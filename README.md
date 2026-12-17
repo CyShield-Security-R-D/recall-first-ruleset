@@ -141,8 +141,10 @@ Useful variations, the same for either edition:
 # one language only, JSON output for a pipeline or a verifier
 opengrep scan --taint-intrafile --json --config vygl-focus/rules/python/ path/to/code > findings.json
 
-# the exact invocation used in the measurements above
-opengrep scan --json --taint-intrafile --no-strict --no-git-ignore --config vygl-focus/rules/ path/to/code
+# the settings used in the measurements above (benchmark/score_cve.py)
+opengrep scan --json --no-strict --x-ignore-semgrepignore-files --no-git-ignore \
+  --timeout 30 --max-target-bytes 1000000 --dataflow-traces --taint-intrafile \
+  --config vygl-focus/rules/ path/to/code
 
 # on the semgrep engine (the measurements above used opengrep)
 semgrep scan --config vygl-focus/rules/ path/to/code
@@ -150,7 +152,9 @@ semgrep scan --config vygl-focus/rules/ path/to/code
 
 `--taint-intrafile` matters: without it the taint rules follow data only within a single
 function. Very large generated or vendored files (bundled JavaScript, for example) can make
-a scan slow; exclude them with `--exclude`.
+a scan slow; exclude them with `--exclude`. A step-by-step [tutorial](docs/TUTORIAL.md) covers
+installing opengrep, narrowing a scan, JSON and SARIF output, leaving out the audit rules, CI
+and the measurement settings, with every command tested.
 
 ## ✦ Quick start
 
