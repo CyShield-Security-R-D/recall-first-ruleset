@@ -1,0 +1,66 @@
+rules:
+- id: vygl.ruby.activerecord.where-string-interpolation
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is interpolated into an ActiveRecord `where` string condition. String
+    interpolation in `where` bypasses ActiveRecord''s query sanitization and allows SQL injection. Use
+    a parameterized form instead: `where("col = ?", value)` or `where(col: value)`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - activerecord
+    references:
+    - https://rails-sqli.org/
+    - https://guides.rubyonrails.org/security.html#sql-injection
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.where("...#{...}...")
+    - pattern: $M.where("...#{...}...", ...)
+    - pattern: $M.rewhere("...#{...}...")
+    - pattern: $M.rewhere("...#{...}...", ...)
+    - pattern: $M.find_by("...#{...}...")
+    - pattern: $M.find_by("...#{...}...", ...)
+    - pattern: $M.find_by!("...#{...}...")
+    - pattern: $M.where.not("...#{...}...")
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

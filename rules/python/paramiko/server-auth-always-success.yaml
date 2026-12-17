@@ -1,0 +1,44 @@
+rules:
+- id: vygl.python.paramiko.server-auth-always-success
+  languages:
+  - python
+  severity: ERROR
+  message: A paramiko ServerInterface authentication callback (check_auth_password / check_auth_publickey / check_auth_none) returns AUTH_SUCCESSFUL unconditionally, accepting every client regardless of the supplied credential. This turns the SSH server into an open door. Validate the username and credential against real records and return AUTH_SUCCESSFUL only on a verified match, otherwise AUTH_FAILED.
+  metadata:
+    cwe:
+    - 'CWE-287: Improper Authentication'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/287.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    - https://docs.paramiko.org/en/stable/api/server.html#paramiko.server.ServerInterface
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: "def check_auth_password(self, $USER, $PW):\n    return paramiko.AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_password(self, $USER, $PW):\n    return paramiko.common.AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_password(self, $USER, $PW):\n    return AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_publickey(self, $USER, $KEY):\n    return paramiko.AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_publickey(self, $USER, $KEY):\n    return AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_none(self, $USER):\n    return paramiko.AUTH_SUCCESSFUL\n"
+    - pattern: "def check_auth_none(self, $USER):\n    return AUTH_SUCCESSFUL\n"

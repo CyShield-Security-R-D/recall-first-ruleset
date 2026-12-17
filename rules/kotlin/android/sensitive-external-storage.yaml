@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.kotlin.android.sensitive-external-storage
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      The app writes to external/shared storage (getExternalStorageDirectory,
+      getExternalFilesDir, getExternalStoragePublicDirectory, or
+      Environment.DIRECTORY_*). External storage is world-readable on older
+      devices and accessible to any app holding storage permissions, so it must
+      never hold tokens, credentials, PII, or other sensitive data. Keep
+      sensitive files in internal storage (filesDir) and encrypt them; use the
+      MediaStore / SAF for legitimately shared media only.
+    metadata:
+      cwe:
+        - "CWE-921: Storage of Sensitive Data in a Mechanism without Access Control"
+        - "CWE-312: Cleartext Storage of Sensitive Information"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M9: Insecure Data Storage"
+      confidence: LOW
+      category: security
+      subcategory: [mobile, storage]
+      technology: [kotlin, android, storage]
+      references:
+        - "https://developer.android.com/training/data-storage"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/921.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: Environment.getExternalStorageDirectory(...)
+      - pattern: Environment.getExternalStoragePublicDirectory(...)
+      - pattern: $CTX.getExternalFilesDir(...)
+      - pattern: $CTX.getExternalCacheDir(...)
+      - pattern: $CTX.getExternalFilesDirs(...)

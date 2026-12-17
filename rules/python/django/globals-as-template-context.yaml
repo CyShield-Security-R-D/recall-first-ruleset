@@ -1,0 +1,52 @@
+rules:
+- id: vygl.python.django.globals-as-template-context
+  languages:
+  - python
+  severity: ERROR
+  message: 'The return value of globals() is passed as the template context to a Django render() / Template.render() call. globals() exposes every module-level name (imported modules such as os, secret keys, settings, database handles, helper functions) to the template, where any of them can be referenced and rendered. This leaks sensitive server-side state into the response and, because template authors can now reach arbitrary callables and attributes, can escalate to information disclosure or static code injection (CWE-96). Build an explicit context dict that contains ONLY the variables the template legitimately needs, e.g. render(request, ''page.html'', {''msg'': msg}).'
+  metadata:
+    cwe:
+    - 'CWE-96: Improper Neutralization of Directives in Statically Saved Code (''Static Code Injection'')'
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    - django
+    references:
+    - https://cwe.mitre.org/data/definitions/96.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://docs.djangoproject.com/en/stable/topics/http/shortcuts/#render
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import django
+
+        ...
+
+        '
+    - pattern-inside: 'from django import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: render(..., globals())
+    - pattern: render(..., globals(), ...)
+    - pattern: $TMPL.render(..., globals())
+    - pattern: $TMPL.render(..., globals(), ...)
+    - patterns:
+      - pattern-either:
+        - pattern: render(..., $CTX)
+        - pattern: render(..., $CTX, ...)
+        - pattern: $TMPL.render(..., $CTX)
+        - pattern: $TMPL.render(..., $CTX, ...)
+      - pattern-inside: '$CTX = globals()
+
+          ...
+
+          '

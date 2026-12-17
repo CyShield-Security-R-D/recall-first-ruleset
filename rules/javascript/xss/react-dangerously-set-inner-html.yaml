@@ -1,0 +1,137 @@
+rules:
+- id: vygl.javascript.xss.react-dangerously-set-inner-html
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted data is passed to React''s dangerouslySetInnerHTML={{__html: x}} without sanitization.
+    React skips its normal HTML-escaping for this prop, making this equivalent to setting innerHTML directly.
+    Sanitize with DOMPurify.sanitize() before passing to __html, or restructure to avoid raw HTML injection
+    entirely.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - react
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://react.dev/reference/react-dom/components/common#dangerously-setting-the-inner-html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''react'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''react''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''react''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''react''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $C($PROPS) { ... }
+          - pattern-inside: function $C($PROPS, $CTX) { ... }
+          - pattern-inside: const $C = ($PROPS) => { ... }
+          - pattern-inside: const $C = ($PROPS, $CTX) => { ... }
+          - pattern-inside: const $C = ($PROPS) => ( ... )
+          - pattern-inside: $OBJ.$C = ($PROPS) => { ... }
+        - pattern: $PROPS.$F
+      - pattern-either:
+        - pattern: this.state.$F
+        - pattern: location.href
+        - pattern: window.location.href
+        - pattern: document.location.href
+        - pattern: self.location.href
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: document.URL
+        - pattern: document.referrer
+        - pattern: window.name
+        - pattern: new URLSearchParams(...).get(...)
+        - pattern: localStorage.getItem(...)
+        - pattern: sessionStorage.getItem(...)
+        - pattern: document.cookie
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sanitizers:
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $PURIFY.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: '<$EL dangerouslySetInnerHTML={{__html: $CONTENT}} ... />'
+    - focus-metavariable: $CONTENT
+  - patterns:
+    - pattern: 'React.createElement($TAG, {dangerouslySetInnerHTML: {__html: $CONTENT}}, ...)'
+    - focus-metavariable: $CONTENT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

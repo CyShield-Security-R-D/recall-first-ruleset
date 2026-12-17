@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.csharp.entityframework.dapper-query-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper read method (Query / QueryAsync / QueryFirst* / QuerySingle* /
+      QueryFirstOrDefault*) is invoked with a SQL string built by + string
+      concatenation. Dapper sends this string to the database as-is, so any
+      concatenated user input is injectable. Keep the SQL static and pass values
+      via Dapper's anonymous-object parameters, e.g.
+      conn.Query<T>("... WHERE Id = @id", new { id }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query($A + $B, ...)
+          - pattern: $CONN.Query<$T>($A + $B, ...)
+          - pattern: $CONN.QueryAsync($A + $B, ...)
+          - pattern: $CONN.QueryAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirst<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstOrDefaultAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QuerySingle<$T>($A + $B, ...)
+          - pattern: $CONN.QuerySingleOrDefault<$T>($A + $B, ...)
+      - pattern-not: $CONN.Query("..." + "...", ...)
+      - pattern-not: $CONN.Query<$T>("..." + "...", ...)
+      - pattern-not: $CONN.QueryAsync("..." + "...", ...)
+      - pattern-not: $CONN.QueryAsync<$T>("..." + "...", ...)

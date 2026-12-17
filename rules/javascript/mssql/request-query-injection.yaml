@@ -1,0 +1,208 @@
+rules:
+- id: vygl.javascript.mssql.request-query-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a node-mssql / tedious Request command built by string concatenation
+    or a template literal and reaches Request.query() or Request.batch(). The command string is sent to
+    SQL Server verbatim, so attacker input becomes executable SQL (SQL injection). Keep the command a
+    fixed string and bind every dynamic value with request.input(): request.input(''id'', sql.Int, id);
+    request.query(''SELECT * FROM users WHERE id = @id'').'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mssql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://github.com/tediousjs/node-mssql#queries
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: ^_?(?:ctx|context|\w*Ctx|\w*Context)\d*$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $ROUTER.$VERB(..., ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$VERB(..., ($CTX, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, ...) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: ^(?:_+|_?parent|_?root|_?obj|_?source|_?src)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: ^_?(?:ctx|context|contextValue)$
+      # A destructured context object in third position (`(post, args, { db }) => ...`)
+      # is the same resolver signature.
+      - pattern-inside: ($PARENT, $ARGS, {...}, ...) => ...
+      - pattern-inside: function $FN($PARENT, $ARGS, {...}, ...) { ... }
+    - pattern-either:
+      - patterns:
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: ^_?(?:args|input|params|variables)$
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => ...
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RQ.query($SQL, ...)
+      - pattern: $RQ.batch($SQL, ...)
+    - pattern-not: $RQ.query("...", ...)
+    - pattern-not: $RQ.batch("...", ...)
+    - pattern-not: "$RQ.$M((...) => ..., ...)"
+    - pattern-not: "$RQ.$M(function (...) { ... }, ...)"
+    # `.query()` exists on many unrelated objects. The receiver must be tied to
+    # the mssql driver: the file loads it, or the receiver is a Request built
+    # from a pool / `new sql.Request()`.
+    - pattern-either:
+      - pattern-inside: |
+          require("=~/^(mssql|mssql\/msnodesqlv8|tedious)$/")
+          ...
+      - pattern-inside: |
+          import $VYGLIMPORT from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+          ...
+      - pattern-inside: |
+          import {$VYGLIMPORT} from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+          ...
+      - pattern-inside: |
+          import * as $VYGLIMPORT from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+          ...
+      - pattern-inside: |
+          import "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+          ...
+      - pattern-inside: |
+          $RQ = $VPOOL.request(...)
+          ...
+      - pattern-inside: |
+          $RQ = new $VSQL.Request(...)
+          ...
+      - patterns:
+        - pattern: $RQ.$VMETH(...)
+        - metavariable-pattern:
+            metavariable: $RQ
+            pattern-either:
+            - pattern: $VPOOL.request(...)
+            - pattern: $VPOOL.request(...).$VIN(...)
+            - pattern: $VPOOL.request(...).$VIN(...).$VIN2(...)
+            - pattern: $VPOOL.request(...).$VIN(...).$VIN2(...).$VIN3(...)
+            - pattern: new $VSQL.Request(...)
+            - pattern: new $VSQL.Request(...).$VIN(...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

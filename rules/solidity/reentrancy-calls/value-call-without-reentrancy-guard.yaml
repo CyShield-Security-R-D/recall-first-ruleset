@@ -1,0 +1,80 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.value-call-without-reentrancy-guard
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      A function forwards ETH with a low-level .call{value:} but is not
+      protected by a nonReentrant modifier. .call forwards all remaining gas, so
+      the recipient can re-enter the contract during the call. Unless the
+      function strictly follows checks-effects-interactions, add an OpenZeppelin
+      ReentrancyGuard nonReentrant modifier (SWC-107).
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://docs.openzeppelin.com/contracts/4.x/api/security#ReentrancyGuard"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$T.call{value: $V}(...)"
+          - pattern: "$T.call{value: $V, gas: $G}(...)"
+          - pattern: "$T.transfer($V)"
+          - pattern: "$T.send($V)"
+      # only externally-reachable functions (default to public/external)
+      - pattern-inside: function $F(...) { ... }
+      - pattern-not-inside: function $F(...) internal { ... }
+      - pattern-not-inside: function $F(...) private { ... }
+      - pattern-not-inside: function $F(...) view { ... }
+      - pattern-not-inside: function $F(...) pure { ... }
+      # excluded when a nonReentrant guard is present (alone or combined with
+      # one other modifier / visibility / payable, in either order)
+      - pattern-not-inside: function $F(...) nonReentrant { ... }
+      - pattern-not-inside: function $F(...) $M nonReentrant { ... }
+      - pattern-not-inside: function $F(...) nonReentrant $M { ... }
+      - pattern-not-inside: function $F(...) $M1 $M2 nonReentrant { ... }
+      - pattern-not-inside: function $F(...) $M1 nonReentrant $M2 { ... }
+      - pattern-not-inside: function $F(...) nonReentrant $M1 $M2 { ... }
+      - pattern-not-inside: function $F(...) $M $MOD(...) nonReentrant { ... }
+      # auth-gated (admin/governance/owner) value transfers are trusted-caller
+      # -only operations, not user-facing withdrawals — a much lower reentrancy
+      # concern. Exclude an AUTH-shaped modifier in any position.
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $MOD { ... }"
+            - metavariable-regex: &authmod
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*guard.*)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $M3 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      # inline admin/owner authorization check
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require(msg.sender == $ADMIN, ...);
+            ...
+          }

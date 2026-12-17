@@ -1,0 +1,135 @@
+rules:
+- id: vygl.javascript.trustbound.passport-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data is passed directly to Passport's done() callback, req.login(), or
+    stored in req.user, which causes raw, attacker-controlled values to be placed into the authenticated
+    session / user object. Subsequent code trusts req.user for authorization, allowing an attacker to
+    supply privileged fields (role, isAdmin, permissions) and escalate access (CWE-501 Trust Boundary
+    Violation). Authenticate against a database record and build the user object exclusively from the
+    verified principal — never from request inputs.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    - passport
+    technology:
+    - javascript
+    - express
+    - passport
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.passportjs.org/concepts/authentication/strategies/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$FIELD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $DONE(null, $TAINT, ...)
+    - pattern-either:
+      - pattern-inside: (..., $DONE) => { ... }
+      - pattern-inside: function $VERIFY(..., $DONE) { ... }
+    - pattern-either:
+      - pattern-inside: |
+          require("=~/^passport(-.+)?$/")
+          ...
+      - pattern-inside: |
+          import $VYGLIMPORT from "=~/^passport(-.+)?$/"
+          ...
+      - pattern-inside: |
+          import {$VYGLIMPORT} from "=~/^passport(-.+)?$/"
+          ...
+      - pattern-inside: |
+          import * as $VYGLIMPORT from "=~/^passport(-.+)?$/"
+          ...
+    - focus-metavariable: $TAINT
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.login($TAINT, ...)
+      - pattern: $REQ.logIn($TAINT, ...)
+    - focus-metavariable: $TAINT
+  - patterns:
+    - pattern: $REQ.user = $TAINT
+    # `req.session.user = ...` is a session write (express-session-taint), not
+    # an overwrite of the Passport principal `req.user`
+    - pattern-not: $VREQ.session.user = $TAINT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

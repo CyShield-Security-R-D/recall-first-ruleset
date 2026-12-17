@@ -1,0 +1,84 @@
+rules:
+- id: vygl.go.net-http.chi-mux-sql-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted URL path parameters extracted via chi.URLParam / chi.URLParamFromCtx or gorilla/mux
+    mux.Vars flow into a SQL query string and are passed to a database/sql execution method (Query / Exec
+    / QueryRow / Prepare and their *Context variants). URL parameters are attacker-controlled; embedding
+    them in the SQL text enables SQL injection. Pass the value as a placeholder parameter, e.g. db.Query("SELECT
+    * WHERE id = $1", chi.URLParam(r, "id")), instead of concatenating or formatting it into the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - chi
+    - gorilla-mux
+    - database-sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://go.dev/doc/database/sql-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-chi/chi/v5"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-chi/chi"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/gorilla/mux"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: chi.URLParam($R, ...)
+        - pattern: chi.URLParamFromCtx($CTX, ...)
+        - pattern: mux.Vars($R)
+        - pattern: mux.Vars($R)[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.QueryContext($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($Q, ...)
+      - pattern: $DB.QueryRowContext($CTX, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+      - pattern: $DB.Prepare($Q)
+      - pattern: $DB.PrepareContext($CTX, $Q)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

@@ -1,0 +1,94 @@
+rules:
+  - id: vygl.kotlin.android.sqlite-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data (Intent extra, deep-link data, activity argument, or
+      Bundle value) flows into a SQLiteDatabase query or SQLiteQueryBuilder
+      clause (rawQuery / execSQL / query / update / delete / appendWhere with a
+      string-concatenated selection). Concatenating attacker input into SQL
+      enables SQL injection, allowing the caller to read or tamper with arbitrary
+      rows in the local database. Use parameterized queries: pass placeholders
+      ("?") in the SQL and supply values via the selectionArgs / bindArgs array.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, mobile]
+      technology: [kotlin, android, sqlite]
+      references:
+        - "https://developer.android.com/reference/android/database/sqlite/SQLiteDatabase#rawQuery(java.lang.String,%20java.lang.String[])"
+        - "https://developer.android.com/reference/android/database/sqlite/SQLiteQueryBuilder"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled
+      - pattern: getIntent()
+      # Intent extras / data, anchored to a receiver named like an Intent
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getCharSequenceExtra(...)
+              - pattern: $INTENT.getStringArrayExtra(...)
+              - pattern: $INTENT.getExtras()
+              - pattern: $INTENT.getData()
+              - pattern: $INTENT.dataString
+              - pattern: $INTENT.data
+              - pattern: $INTENT.extras
+      # Bundle / Fragment arguments, anchored to a Bundle-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $BUNDLE
+              regex: ^(bundle|.*Bundle|extras|args|arguments|savedInstanceState)$
+          - pattern-either:
+              - pattern: $BUNDLE.getString(...)
+              - pattern: $BUNDLE.getCharSequence(...)
+      - patterns:
+          - pattern: $ARGS.getString(...)
+          - metavariable-regex:
+              metavariable: $ARGS
+              regex: ^(args|arguments|bundle|extras)$
+      # Uri (deep links / content URIs), anchored to a Uri-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $URI
+              regex: ^(uri|.*Uri|data)$
+          - pattern-either:
+              - pattern: $URI.getQueryParameter(...)
+              - pattern: $URI.getLastPathSegment()
+              - pattern: $URI.getPathSegments()
+      # Interactive input (concrete)
+      - pattern: readLine()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $DB.rawQuery(...)
+          - pattern: $DB.rawQueryWithFactory(...)
+          - pattern: $DB.execSQL(...)
+          - pattern: $DB.execPerConnectionSQL(...)
+          - pattern: $DB.query(...)
+          - pattern: $DB.queryWithFactory(...)
+          - pattern: $DB.delete(...)
+          - pattern: $DB.update(...)
+          - pattern: $DB.updateWithOnConflict(...)
+          - pattern: $QB.appendWhere(...)
+          - pattern: $QB.appendWhereEscapeString(...)
+          - pattern: $QB.appendWhereStandalone(...)
+          - pattern: $QB.setTables(...)
+          - pattern: $QB.buildQuery(...)
+          - pattern: $QB.buildUnionQuery(...)
+          - pattern: $QB.buildQueryString(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()

@@ -1,0 +1,78 @@
+rules:
+  - id: vygl.kotlin.ktor.reflected-xss-respondtext
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Ktor request data is reflected into an HTML response (respondText
+      / respondTextWriter / respondBytes / respond with an HTML content type, or a
+      raw HTML string). Without output encoding this is reflected cross-site
+      scripting (XSS). HTML-encode the value for the rendered context, build the
+      page with the kotlinx.html DSL (which escapes by default), or respond with a
+      non-HTML content type such as ContentType.Text.Plain / application/json.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A07:2017 - Cross-Site Scripting (XSS)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [kotlin, ktor]
+      references:
+        - "https://owasp.org/www-community/attacks/xss/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://ktor.io/docs/server-responses.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getAll(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getAll(...)
+              - pattern: $CALL.request.rawQueryParameters[...]
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.headers.get(...)
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.cookies[...]
+              - pattern: $CALL.request.cookies.get(...)
+              - pattern: $CALL.request.path()
+              - pattern: $CALL.request.uri
+              - pattern: $CALL.request.queryString()
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText()
+              - pattern: $CALL.receiveParameters()
+              - pattern: $CALL.receiveNullable<$T>()
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $V.escapeHTML()
+          - pattern: $V?.escapeHTML()
+          - pattern: escapeHTML(...)
+          - pattern: encodeURLParameter(...)
+          - pattern: $V.encodeURLParameter()
+          - pattern: $V?.encodeURLParameter()
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $X
+          - pattern-either:
+              - pattern: $CALL.respondText($X, ContentType.Text.Html, ...)
+              - pattern: $CALL.respondText($X, ContentType.Text.Html)
+              - pattern: $CALL.respondText(contentType = ContentType.Text.Html, text = $X)
+              - pattern: $CALL.respondText(text = $X, contentType = ContentType.Text.Html, ...)
+              - pattern: $CALL.respondText(text = $X, contentType = ContentType.Text.Html)
+              - pattern: $CALL.respondText($X, ContentType.Text.Xml, ...)
+              - pattern: $CALL.respondText($X, ContentType.Application.Xhtml, ...)
+              - pattern: $CALL.respondBytes($X, ContentType.Text.Html, ...)
+              - pattern: $CALL.respond(HtmlContent($X, ...), ...)
+              - pattern: $CALL.respond(TextContent($X, ContentType.Text.Html, ...), ...)

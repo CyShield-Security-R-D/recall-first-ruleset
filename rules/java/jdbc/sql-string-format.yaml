@@ -1,0 +1,55 @@
+rules:
+  - id: vygl.java.jdbc.sql-string-format
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A SQL string is assembled with String.format (or a `%s`/`+` template) and
+      then executed via Statement / prepareStatement. String.format performs no
+      SQL escaping, so any value interpolated into a `%s` placeholder is injected
+      verbatim into the query. Use PreparedStatement `?` bind parameters instead
+      of formatting values into the SQL text.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A1:2017-Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, jdbc]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: (java.sql.Statement $S).executeQuery(String.format(...))
+          - pattern: (java.sql.Statement $S).executeUpdate(String.format(...))
+          - pattern: (java.sql.Statement $S).executeUpdate(String.format(...), ...)
+          - pattern: (java.sql.Statement $S).execute(String.format(...))
+          - pattern: (java.sql.Statement $S).execute(String.format(...), ...)
+          - pattern: (java.sql.Statement $S).executeLargeUpdate(String.format(...))
+          - pattern: (java.sql.Statement $S).executeLargeUpdate(String.format(...), ...)
+          - pattern: (java.sql.Statement $S).addBatch(String.format(...))
+          - pattern: (java.sql.Connection $C).prepareStatement(String.format(...))
+          - pattern: (java.sql.Connection $C).prepareStatement(String.format(...), ...)
+          - pattern: (java.sql.Connection $C).prepareCall(String.format(...))
+          - pattern: (java.sql.Connection $C).prepareCall(String.format(...), ...)
+          - pattern: (java.sql.Connection $C).nativeSQL(String.format(...))
+          - pattern: $T.query(String.format(...), ...)
+          - pattern: $T.queryForObject(String.format(...), ...)
+          - pattern: $T.queryForList(String.format(...), ...)
+          - pattern: $T.queryForMap(String.format(...), ...)
+          - pattern: $T.queryForRowSet(String.format(...), ...)
+          - pattern: $T.update(String.format(...), ...)
+          - pattern: $T.execute(String.format(...))
+          - pattern: $T.batchUpdate(String.format(...), ...)
+          - pattern: $EM.createQuery(String.format(...), ...)
+          - pattern: $EM.createQuery(String.format(...))
+          - pattern: $EM.createNativeQuery(String.format(...), ...)
+          - pattern: $EM.createNativeQuery(String.format(...))
+          - pattern: $S.createNativeQuery(String.format(...))
+          - pattern: $S.createSQLQuery(String.format(...))
+          - pattern: $S.createQuery(String.format(...))

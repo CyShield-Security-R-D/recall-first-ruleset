@@ -1,0 +1,74 @@
+rules:
+  - id: vygl.swift.swift-command-injection.posix-system-popen
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into the C library functions system() or popen()
+      (available in Swift via the Darwin/Glibc import). Both hand the entire
+      string to "/bin/sh -c", so shell metacharacters (; | & $() `` > <) in
+      attacker-controlled data execute arbitrary commands — OS command injection
+      (CWE-78). Do not call system()/popen() with dynamic data; use Foundation's
+      Process with a hard-coded executable and a separate, validated argument
+      array, or a Swift-native library API.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, darwin, glibc, posix, libc]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://man7.org/linux/man-pages/man3/system.3.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.userInput/.untrustedInput) were deleted
+      # per INTERNAL-REVIEW §B1/B5 — they matched ANY property of that name,
+      # including trusted values. The remaining sources are canonical iOS/Foundation
+      # input APIs rooted at free instances with no uniform lexical wrapper, and
+      # Swift has no Semgrep metavariable-type support to constrain the receiver.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField.text, UserDefaults.string(forKey:))
+        have no lexical wrapper to anchor and Swift lacks metavariable-type; precision comes
+        from the specific system()/popen() sinks and sanitizers. Naming-convention pseudo-
+        sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              # UI text input
+              - pattern: $TF.text
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: 'ProcessInfo.processInfo.environment[...]'
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: system(...)
+              - pattern: Glibc.system(...)
+              - pattern: Darwin.system(...)
+              - pattern: popen(...)
+              - pattern: Glibc.popen(...)
+              - pattern: Darwin.popen(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: isAllowedCommand(...)
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

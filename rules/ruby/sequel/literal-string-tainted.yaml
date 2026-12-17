@@ -1,0 +1,77 @@
+rules:
+- id: vygl.ruby.sequel.literal-string-tainted
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Sequel literal-SQL constructor (`Sequel.lit`, `String#lit`)
+    or into a dataset clause as a raw SQL string (`where`, `filter`, `having`, `order`, `group`, `select`,
+    `exclude` given an interpolated/concatenated string). `Sequel.lit` and bare string fragments are treated
+    as raw SQL, so user input enables SQL injection. Use placeholders: `Sequel.lit(''a = ?'', value)`
+    or a filter hash (`where(a: value)`).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - sequel
+    references:
+    - https://github.com/jeremyevans/sequel/blob/master/doc/security.rdoc
+    - https://sequel.jeremyevans.net/rdoc/files/doc/security_rdoc.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+    - pattern: gets
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Sequel.lit("...#{...}...")
+    - pattern: Sequel.lit("..." + ...)
+    - pattern: Sequel.lit(... % ...)
+    - pattern: $S.lit("...#{...}...")
+    - pattern: $S.lit("..." + ...)
+    - pattern: $D.where("...#{...}...")
+    - pattern: $D.where("..." + ...)
+    - pattern: $D.filter("...#{...}...")
+    - pattern: $D.filter("..." + ...)
+    - pattern: $D.exclude("...#{...}...")
+    - pattern: $D.having("...#{...}...")
+    - pattern: $D.having("..." + ...)
+    - pattern: $D.order("...#{...}...")
+    - pattern: $D.order("..." + ...)
+    - pattern: $D.group("...#{...}...")
+    - pattern: $D.select("...#{...}...")
+    - pattern: $D.select_append("...#{...}...")
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

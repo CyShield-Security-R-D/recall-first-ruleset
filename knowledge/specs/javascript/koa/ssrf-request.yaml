@@ -1,0 +1,184 @@
+schema: vygl.spec/1
+id: vygl.javascript.koa.ssrf-request
+rule: rules/javascript/koa/ssrf-request.yaml
+class: ssrf
+revision: 2
+applicability:
+  summary: JavaScript Koa applications (ES module or CommonJS) whose middleware or router handlers make
+    outbound HTTP requests.
+  languages:
+  - javascript
+  frameworks:
+  - name: koa
+    detect:
+      imports:
+      - from\s+[\"']koa[\"']
+      - require\(\s*[\"']koa[\"']\s*\)
+      - from\s+[\"']@koa/router[\"']
+      - require\(\s*[\"']@koa/router[\"']\s*\)
+      - from\s+[\"']koa-router[\"']
+      - require\(\s*[\"']koa-router[\"']\s*\)
+      manifests:
+        npm:
+        - koa
+        - '@koa/router'
+        - koa-router
+    versions:
+      tested:
+      - 3.2.1
+      notes:
+      - 'Checked with Koa 3.2.1 (scratch install): ctx.get() delegates to ctx.request.get(); ctx.query/params/headers
+        are request data.'
+  libraries:
+  - axios
+  - undici
+  - got
+  - node-fetch
+observation:
+  statement: In a file importing Koa or a Koa plugin, inside a (ctx[, next]) function (router handler,
+    app.use middleware), ctx.query/querystring/request.query/request.body/params/request.params/headers/header
+    or ctx.request.get()/ctx.cookies.get() -- or ctx.get() inside a two-parameter middleware or a
+    router callback -- flows into the URL argument of fetch, node-fetch, axios (call,
+    get/post/put/delete/patch/head/options, request(config)), undici fetch/request/stream/pipeline, got
+    (call and methods), http(s).get/request, request, superagent, needle, phin, ky, wreck, when it is
+    not a string literal.
+  location: The outbound call.
+  bindings:
+    $URL: The URL argument.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: (ctx) function shape in a Koa file; registration is not checked.
+- ref: ssrf#destination-control
+  on_match: partially-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The URL argument is tainted.
+- ref: ssrf#reaches-network-request
+  on_match: established
+  resolved_by:
+  - client-config
+  note: Every sink performs a request.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: destination-construction
+  question: Which part of the URL does the untrusted value control?
+  why: Only control of scheme, host or port makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $URL
+  - kind: flow-steps
+- id: validation
+  question: Is the URL parsed and its hostname compared exactly against an allow-list before the call,
+    with redirects disabled or re-validated?
+  why: Exact parsed-host allow-lists are effective; prefix and name-based checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: fetch and axios follow redirects by default.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: not-recognized
+  note: Allow-list checks do not stop taint.
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#scheme-check-only
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: Address checks do not stop taint.
+limitations:
+- kind: false-negative
+  statement: ctx.get() is a source only inside two-parameter middleware and router callbacks. A
+    single-parameter function defined elsewhere (for example a helper later passed to app.use) is
+    not recognised as a handler for ctx.get(), so that its argument's .get() on a Map or similar
+    does not become a source. Revision 1 did not treat ctx.get() as a source at all.
+  test: knowledge/tests/vygl.javascript.koa.ssrf-request/shapes.js (refresh helper)
+- kind: false-negative
+  statement: Requests through client instances are not sinks.
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/javascript/koa/ssrf-request.js
+  semantic:
+  - knowledge/tests/vygl.javascript.koa.ssrf-request/shapes.js
+  - knowledge/tests/vygl.javascript.koa.ssrf-request/cjs/shapes_cjs.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://koajs.com/#request-aliases
+  research:
+  - docs/research/javascript.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; Koa 3.2.1
+    ctx delegation checked in a scratch install.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that made the change)
+  reviewer_kind: author-self
+  scope: 'Revision 2: ctx.get() added as a source for two-parameter middleware and router callbacks
+    (the worked example in CONTRIBUTING.md). Regression tests failed before the change and pass after
+    it on opengrep 1.25.0 and semgrep 1.177.0; detection differences measured in
+    docs/evidence/parity-contrib-koa-ctx-get.json.'
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

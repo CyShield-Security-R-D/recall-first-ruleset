@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.kotlin.android.cleartext-http-traffic
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A cleartext http:// URL is passed to a network client (java.net.URL,
+      OkHttp Request.Builder().url(), or Retrofit baseUrl()). HTTP traffic is
+      unencrypted and unauthenticated, so any on-path attacker on the same
+      network can read and tamper with request and response data, including
+      session tokens and personal information. Use https:// and enforce it with
+      a Network Security Configuration (cleartextTrafficPermitted="false").
+      Loopback/private addresses are excluded as likely local-dev endpoints.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+        - "M5: Insecure Communication"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mobile, network]
+      technology: [kotlin, android, okhttp, retrofit]
+      references:
+        - "https://developer.android.com/privacy-and-security/security-config"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: URL("=~/^http:\/\/.*/")
+          - pattern: $X.url("=~/^http:\/\/.*/")
+          - pattern: $X.baseUrl("=~/^http:\/\/.*/")
+      - pattern-not: URL("=~/^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.).*/")
+      - pattern-not: $X.url("=~/^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.).*/")
+      - pattern-not: $X.baseUrl("=~/^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.).*/")

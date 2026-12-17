@@ -1,0 +1,117 @@
+rules:
+- id: vygl.javascript.code-injection.require-tainted-request
+  languages:
+  - javascript
+  mode: taint
+  severity: ERROR
+  message: 'A Node.js `require()` (or `require.resolve()` / dynamic `import()`) call is resolving a module
+    specifier built from untrusted request data (`req.query` / `req.params` / `req.body` / `req.headers`
+    / `req.cookies`). Because the module path is attacker-controlled, the application loads and executes
+    an incorrectly-resolved name or reference (CWE-706): an adversary can point `require` at an arbitrary
+    file on disk (e.g. an uploaded path or a `../` traversal) or an attacker-installed dependency, causing
+    the loaded module''s top-level code to run with the privileges of the process - a direct path to remote
+    code execution (CWE-94). Never feed request input into `require`/`import`. Instead, map the user-supplied
+    value through an explicit allowlist of vetted module identifiers (e.g. `const mod = ({list: ''./list'',
+    show: ''./show''})[req.query.action]`), reject anything not in the set, and resolve only fixed string
+    literals.'
+  metadata:
+    cwe:
+    - 'CWE-706: Use of Incorrectly-Resolved Name or Reference'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - javascript
+    - node
+    - express
+    references:
+    - https://cwe.mitre.org/data/definitions/706.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://nodejs.org/api/modules.html#requireid
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # inline route registration: the callback is a handler whatever its parameters are called
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - pattern: $REQ.query
+      - pattern: $REQ.params
+      - pattern: $REQ.body
+      - pattern: $REQ.headers
+      - pattern: $REQ.cookies
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: require($PATH)
+      - pattern: require.resolve($PATH)
+      - pattern: import($PATH)
+    - pattern-not: require("...")
+    - pattern-not: require.resolve("...")
+    - pattern-not: import("...")
+    focus-metavariable: $PATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

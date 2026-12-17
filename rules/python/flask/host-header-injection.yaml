@@ -1,0 +1,96 @@
+rules:
+- id: vygl.python.flask.host-header-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'The client-supplied Host header (request.host / request.headers[''Host'']) is used to build
+    an absolute URL or link. The Host header is fully attacker-controllable and must never be trusted
+    to construct security-sensitive URLs such as password-reset or email-confirmation links. An attacker
+    can set a malicious Host so the generated link points at a domain they control, enabling account-takeover
+    via poisoned reset links, web-cache poisoning, or password-reset token theft. Do not derive URLs from
+    the incoming Host header: validate the host against an allowlist (e.g. Flask''s SERVER_NAME / TRUSTED_HOSTS
+    or werkzeug''s trusted_hosts), or build links from a server-side configured base URL.'
+  metadata:
+    cwe:
+    - 'CWE-20: Improper Input Validation'
+    - 'CWE-644: Improper Neutralization of HTTP Headers for Scripting Syntax'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - flask
+    references:
+    - https://portswigger.net/web-security/host-header
+    - https://cwe.mitre.org/data/definitions/20.html
+    - https://owasp.org/www-community/attacks/Cache_Poisoning
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.host
+        - pattern: flask.request.host_url
+        - pattern: flask.request.url_root
+        - pattern: flask.request.headers.get("Host", ...)
+        - pattern: flask.request.headers.get("Host")
+        - pattern: flask.request.headers["Host"]
+        - pattern: flask.request.headers.get("X-Forwarded-Host", ...)
+        - pattern: flask.request.headers.get("X-Forwarded-Host")
+        - pattern: flask.request.headers["X-Forwarded-Host"]
+        - pattern: request.host
+        - pattern: request.host_url
+        - pattern: request.url_root
+        - pattern: request.headers.get("Host", ...)
+        - pattern: request.headers.get("Host")
+        - pattern: request.headers["Host"]
+        - pattern: request.headers.get("X-Forwarded-Host", ...)
+        - pattern: request.headers.get("X-Forwarded-Host")
+        - pattern: request.headers["X-Forwarded-Host"]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: '"http://" + ...'
+    - pattern: '"https://" + ...'
+    - pattern: f"http://{...}..."
+    - pattern: f"https://{...}..."
+    - pattern: $STR.format(...)
+    - pattern: $STR % ...
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: flask.url_for(...)
+    - pattern: url_for(...)
+    - pattern: werkzeug.security.safe_join(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,129 @@
+rules:
+- id: vygl.javascript.fastify.open-redirect
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Untrusted Fastify request data flows into reply.redirect() (or a Location header). An attacker
+    can supply an absolute URL to redirect victims to a malicious site (open redirect, used for phishing
+    and OAuth token theft). Validate the target against an allowlist of paths/hosts, or only allow relative
+    paths that start with a single '/'.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+          - patterns:
+            # shorthand declaration: fastify.get(path, { schema, handler }) and route-level hook keys
+            - pattern-either:
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: ($REQ, $REP, ...) => { ... }, ... })'
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: function ($REQ, $REP, ...) { ... }, ... })'
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+            - metavariable-regex:
+                metavariable: $HK
+                regex: '^(handler|preHandler|preValidation|onRequest|preParsing|preSerialization|onSend)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($REQ, $REP) => { ... }
+              - pattern-inside: ($REQ, $REP) => { ... }
+              - pattern-inside: async ($REQ, $REP, ...) => { ... }
+              - pattern-inside: ($REQ, $REP, ...) => { ... }
+              - pattern-inside: async function ($REQ, $REP) { ... }
+              - pattern-inside: function ($REQ, $REP) { ... }
+              - pattern-inside: async function $H($REQ, $REP) { ... }
+              - pattern-inside: function $H($REQ, $REP) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+              - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+              - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param|addHook)$'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $REPLY.redirect($URL)
+      - pattern: $REPLY.redirect($CODE, $URL)
+      - pattern: $REPLY.redirect($URL, $CODE)
+      - pattern: $REPLY.header("location", $URL)
+      - pattern: $REPLY.header("Location", $URL)
+    # a target that starts with a fixed local path or a fixed origin cannot leave the site
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: $REPLY.redirect($URL)
+          - pattern: $REPLY.redirect($CODE, $URL)
+          - pattern: $REPLY.redirect($URL, $CODE)
+          - pattern: $REPLY.header("location", $URL)
+          - pattern: $REPLY.header("Location", $URL)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: '^[`''"](/[^/\\`''"$]|https?://[^/`''"$]+/)'
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

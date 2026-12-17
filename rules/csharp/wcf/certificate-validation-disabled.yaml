@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.csharp.wcf.certificate-validation-disabled
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $X.CertificateValidationMode = X509CertificateValidationMode.None;
+          - pattern: $X.CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.None;
+          - pattern: $X.CertificateValidationMode = X509CertificateValidationMode.PeerTrust;
+          - pattern: $X.CertificateValidationMode = System.ServiceModel.Security.X509CertificateValidationMode.PeerTrust;
+          - pattern: $X.RevocationMode = X509RevocationMode.NoCheck;
+          - pattern: $X.RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;
+    message: >-
+      WCF X.509 certificate validation is weakened or disabled
+      (CertificateValidationMode = None/PeerTrust, or RevocationMode = NoCheck). With
+      None the peer certificate is not validated at all and with PeerTrust any
+      self-signed certificate in the trust store is accepted, allowing man-in-the-middle
+      attackers to impersonate the service or client. Use ChainTrust with revocation
+      checking, or a custom validator that pins the expected certificate.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [authentication, crypto]
+      technology: [csharp, wcf]
+      references:
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.servicemodel.security.x509certificatevalidationmode"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+      vygl_provenance: net-new

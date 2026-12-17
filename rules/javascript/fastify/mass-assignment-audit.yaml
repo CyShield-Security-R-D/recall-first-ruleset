@@ -1,0 +1,114 @@
+rules:
+- id: vygl.javascript.fastify.mass-assignment-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). The entire Fastify request body is passed directly into an ORM/model
+    create/update call (Sequelize, Mongoose, Prisma, TypeORM). An attacker can set fields that were never
+    meant to be client-controlled (e.g. role, isAdmin, ownerId), resulting in privilege escalation or
+    data tampering (mass assignment). Bind an explicit allowlist of fields, or validate the body against
+    a strict JSON schema with additionalProperties: false.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/915.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.mass-assignment
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - fastify
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:fastify|@fastify/[^'"]+|fastify-[^'"]+)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $_.pick(...)
+    - pattern: pick(...)
+    - pattern: lodash.pick(...)
+    - pattern: _.pick(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $MODEL.create($BODY, ...)
+      - pattern: $MODEL.create($BODY)
+      - pattern: $MODEL.update($BODY, ...)
+      - pattern: $MODEL.build($BODY)
+      - pattern: $MODEL.insertMany($BODY)
+      - pattern: new $MODEL($BODY)
+      - pattern: '$MODEL.create({ data: $BODY })'
+      - pattern: $MODEL.save($BODY)
+    - pattern-not:
+        patterns:
+        - pattern: new $MODEL(...)
+        - metavariable-regex:
+            metavariable: $MODEL
+            regex: ^(\w*Error|URL|URLSearchParams|Map|Set|WeakMap|WeakSet|Date|RegExp|Array|Object|String|Number|Boolean|Promise|Buffer|Blob|File|FormData|Headers|Request|Response|\w*Array|TextEncoder|TextDecoder|Proxy)$
+    - pattern-not:
+        patterns:
+        - pattern: $MODEL.update(...)
+        - metavariable-regex:
+            metavariable: $MODEL
+            regex: ^(.*[.])?(hash|hasher|hmac|cipher|decipher|digest|signer|verifier|md5|sha\d*|[a-z_$]\w*(Hash|Hasher|Hmac|Cipher|Decipher|Digest|Signer|Verifier)|create(Hash|Hmac|Cipheriv|Decipheriv|Cipher|Decipher|Sign|Verify)\(.*\))\d*$
+    - focus-metavariable: $BODY
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

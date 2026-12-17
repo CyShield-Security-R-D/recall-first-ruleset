@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.rust.rust-stdlib.insecure-temp-dir
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      `std::env::temp_dir()` only returns the path of the shared system
+      temporary directory (e.g. /tmp). Building a file path inside it yourself
+      and then opening/creating that file is insecure: the directory is
+      world-writable and the name is predictable, so a local attacker can
+      pre-create the path (symlink/hardlink attack) or race you (TOCTOU),
+      leading to information disclosure or arbitrary file overwrite (CWE-377).
+      Use the `tempfile` crate (`tempfile::NamedTempFile`, `tempfile::tempdir`,
+      `Builder::new().tempfile_in(...)`), which atomically creates a uniquely
+      named file/dir with O_EXCL and safe permissions.
+    metadata:
+      cwe:
+        - "CWE-377: Insecure Temporary File"
+        - "CWE-378: Creation of Temporary File With Insecure Permissions"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [insecure-design]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://cwe.mitre.org/data/definitions/377.html"
+        - "https://docs.rs/tempfile/latest/tempfile/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: std::env::temp_dir()
+      - pattern: env::temp_dir()

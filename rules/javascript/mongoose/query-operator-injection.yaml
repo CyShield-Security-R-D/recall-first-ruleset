@@ -1,0 +1,162 @@
+rules:
+- id: vygl.javascript.mongoose.query-operator-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data (req.body / req.query / req.params) flows directly into a Mongoose
+    query method such as find(), findOne(), updateOne(), or deleteMany(). Because the query filter is
+    interpreted as a BSON object, an attacker can submit a JSON value like {"$ne": null} or {"$gt": ""}
+    to turn an equality check into an operator query and bypass authentication or dump records (NoSQL
+    operator injection). Cast each field to its expected scalar type (String(...), Number(...)), reject
+    values that are objects, or validate the input against a schema before passing it to the query.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://mongoosejs.com/docs/queries.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  - pattern: mongoose.Types.ObjectId(...)
+  - pattern: new mongoose.Types.ObjectId(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $M.find($FILTER, ...)
+      - pattern: $M.findOne($FILTER, ...)
+      - pattern: $M.findOneAndUpdate($FILTER, ...)
+      - pattern: $M.findOneAndDelete($FILTER, ...)
+      - pattern: $M.findOneAndReplace($FILTER, ...)
+      - pattern: $M.updateOne($FILTER, ...)
+      - pattern: $M.updateMany($FILTER, ...)
+      - pattern: $M.replaceOne($FILTER, ...)
+      - pattern: $M.deleteOne($FILTER, ...)
+      - pattern: $M.deleteMany($FILTER, ...)
+      - pattern: $M.countDocuments($FILTER, ...)
+      - pattern: $M.exists($FILTER, ...)
+    # the query document: a callback first argument is Array.prototype.find on
+    # a collection, and taint in the trailing options argument is not operator
+    # injection
+    - pattern-not: $M.$METH((...) => ..., ...)
+    - pattern-not: $M.$METH(function (...) { ... }, ...)
+    - focus-metavariable: $FILTER
+  # second positional argument: the update/replacement document (operators such
+  # as $set/$rename chosen by the client) or the projection (client-selected
+  # fields, e.g. `+passwordHash`)
+  - patterns:
+    - pattern-either:
+      - pattern: $M.find($FILTER, $DOC, ...)
+      - pattern: $M.findOne($FILTER, $DOC, ...)
+      - pattern: $M.findOneAndUpdate($FILTER, $DOC, ...)
+      - pattern: $M.findOneAndReplace($FILTER, $DOC, ...)
+      - pattern: $M.updateOne($FILTER, $DOC, ...)
+      - pattern: $M.updateMany($FILTER, $DOC, ...)
+      - pattern: $M.replaceOne($FILTER, $DOC, ...)
+    - pattern-not: $M.$METH((...) => ..., ...)
+    - pattern-not: $M.$METH(function (...) { ... }, ...)
+    - pattern-not: $M.$METH($FILTER, (...) => ..., ...)
+    - pattern-not: $M.$METH($FILTER, function (...) { ... }, ...)
+    - focus-metavariable: $DOC
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,128 @@
+rules:
+- id: vygl.ruby.sinatra.reflected-xss
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data is interpolated into an HTML response body or an inline template
+    string (erb/haml/slim/liquid/builder/markaby/markdown) without escaping. The value is reflected to
+    the browser unescaped, enabling reflected cross-site scripting (XSS). Escape with Rack::Utils.escape_html
+    (or CGI.escapeHTML), or render through a file-based template that auto-escapes and pass the value
+    as a local.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017 - Cross-Site Scripting (XSS)
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://semgrep.dev/docs/cheat-sheets/rails-xss
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.GET
+    - pattern: request.POST
+    - pattern: request.body.read(...)
+    - pattern: request.query_string
+    - pattern: request.path_info
+    - pattern: request.path
+    - pattern: request.fullpath
+    - pattern: request.url
+    - pattern: request.referer
+    - pattern: request.referrer
+    - pattern: request.user_agent
+    - pattern: request.host
+    - pattern: request.host_with_port
+    - pattern: request.get_header(...)
+    - pattern: request.env[...]
+    - pattern: request.headers[...]
+    - pattern: env[...]
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+    - pattern: session[...]
+    - pattern: flash[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '"...#{...}..."'
+      - pattern: '"..." + ...'
+    - pattern-inside: "$VERB $ROUTE do\n  ...\nend\n"
+    - metavariable-regex:
+        metavariable: $VERB
+        regex: ^(get|post|put|patch|delete|options|head|link|unlink)$
+  - pattern-either:
+    - pattern: body("...#{...}...")
+    - pattern: body("..." + ...)
+    - pattern: $S.body("...#{...}...")
+    - pattern: $S.write("...#{...}...")
+    - pattern: erb("...#{...}...")
+    - pattern: erb("..." + ...)
+    - pattern: erubis("...#{...}...")
+    - pattern: erubis("..." + ...)
+    - pattern: haml("...#{...}...")
+    - pattern: haml("..." + ...)
+    - pattern: slim("...#{...}...")
+    - pattern: slim("..." + ...)
+    - pattern: liquid("...#{...}...")
+    - pattern: liquid("..." + ...)
+    - pattern: builder("...#{...}...")
+    - pattern: builder("..." + ...)
+    - pattern: markaby("...#{...}...")
+    - pattern: markaby("..." + ...)
+    - pattern: markdown("...#{...}...")
+    - pattern: markdown("..." + ...)
+    - pattern: textile("...#{...}...")
+    - pattern: textile("..." + ...)
+    - pattern: rdoc("...#{...}...")
+    - pattern: rdoc("..." + ...)
+    - pattern: nokogiri("...#{...}...")
+    - pattern: nokogiri("..." + ...)
+    - pattern: stylus("...#{...}...")
+    - pattern: sass("...#{...}...")
+    - pattern: scss("...#{...}...")
+    - pattern: halt($CODE, "...#{...}...")
+    - pattern: halt($CODE, "..." + ...)
+    - pattern: halt("...#{...}...")
+    - pattern: halt("..." + ...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: Rack::Utils.escape_html(...)
+    - pattern: CGI.escapeHTML(...)
+    - pattern: CGI.escape_html(...)
+    - pattern: ERB::Util.html_escape(...)
+    - pattern: ERB::Util.html_escape_once(...)
+    - pattern: ERB::Util.h(...)
+    - pattern: h(...)
+    - pattern: escape_html(...)
+    - pattern: HtmlEntities.new.encode(...)
+    - pattern: $X.to_i
+    - pattern: $X.to_f
+    - pattern: Integer(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

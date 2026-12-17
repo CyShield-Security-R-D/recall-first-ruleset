@@ -1,0 +1,41 @@
+rules:
+- id: vygl.python.paramiko.custom-accept-all-host-key-policy
+  languages:
+  - python
+  severity: ERROR
+  message: A custom paramiko MissingHostKeyPolicy subclass implements missing_host_key as a no-op (it just passes or returns without recording/validating the key). This silently accepts any unknown server key, reintroducing the man-in-the-middle exposure that RejectPolicy prevents. Either reject unknown keys, or verify the presented key against a pinned/known value before returning.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://docs.paramiko.org/en/stable/api/client.html#paramiko.client.MissingHostKeyPolicy
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: "def missing_host_key(self, $CLIENT, $HOST, $KEY):\n    pass\n"
+    - pattern: "def missing_host_key(self, $CLIENT, $HOST, $KEY):\n    return\n"
+    - pattern: "def missing_host_key(self, $CLIENT, $HOST, $KEY):\n    return None\n"
+    - pattern: "def missing_host_key(self, $CLIENT, $HOST, $KEY):\n    ...\n    return True\n"

@@ -1,0 +1,85 @@
+rules:
+- id: vygl.python.tornado.open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into self.redirect() as the destination
+    URL. self.redirect() emits a raw Location header, so a user-controlled next/url parameter (e.g. //evil.com)
+    lets an attacker redirect victims to a phishing site while the link still appears to originate from
+    your trusted domain (open redirect). Validate that the target is a relative path or belongs to an
+    allowlist of hosts before redirecting.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.headers.get(...)
+        - pattern: self.request.uri
+        - pattern: self.request.full_url()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: self.redirect($URL, ...)
+    - pattern: self.redirect($URL)
+  pattern-sanitizers:
+  - pattern: tornado.escape.url_escape(...)
+  - pattern: escape.url_escape(...)
+  - pattern: url_escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

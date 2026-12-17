@@ -1,0 +1,194 @@
+rules:
+- id: vygl.typescript.pg-promise.query-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a pg-promise raw-query method: `db.any(...)`, `db.one(...)`,
+    `db.many(...)`, `db.none(...)`, `db.result(...)`, `db.query(...)`, or `pgp.as.format(sql, values)`
+    with raw `^` or `~` format modifiers. These methods pass the SQL text verbatim to PostgreSQL, so attacker-controlled
+    input concatenated into the query string is SQL injection. Keep the SQL text a constant and pass dynamic
+    values through pg-promise''s parameterization (`$1`, named `$(name)`, or `$<name>` placeholders).
+    Never use `^`/`~` format modifiers on untrusted values — they bypass escaping intentionally.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - pg-promise
+    - postgresql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://vitaly-t.github.io/pg-promise/formatting.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+      # TypeScript: a first parameter typed as an HTTP request is a request whatever
+      # it is called (`(r: Request, w: Response) => ...`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+          - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $REQT
+            regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+      # A handler is also recognised by its other parameters: a conventionally named
+      # response/reply second parameter or a Koa-style `next` second parameter (unless the
+      # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+      # third parameter.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+          - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $NEXT
+            regex: ^_?next$
+      # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+      - patterns:
+        - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $HTYPE
+            regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+      # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.path
+      - pattern: $REQ.originalUrl
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.params.$F
+    - metavariable-regex:
+        metavariable: $CTX
+        regex: ^(ctx|context)$
+  - patterns:
+    - pattern: function $M(..., @Body(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Query(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Param(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Headers(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: await $REQ.json()
+      - pattern: await $REQ.formData()
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req)$
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.any($SQL, ...)
+      - pattern: $DB.any($SQL)
+      - pattern: $DB.one($SQL, ...)
+      - pattern: $DB.one($SQL)
+      - pattern: $DB.many($SQL, ...)
+      - pattern: $DB.many($SQL)
+      - pattern: $DB.none($SQL, ...)
+      - pattern: $DB.none($SQL)
+      - pattern: $DB.result($SQL, ...)
+      - pattern: $DB.result($SQL)
+      - pattern: $DB.query($SQL, ...)
+      - pattern: $DB.query($SQL)
+      - pattern: $DB.oneOrNone($SQL, ...)
+      - pattern: $DB.oneOrNone($SQL)
+      - pattern: $DB.manyOrNone($SQL, ...)
+      - pattern: $DB.manyOrNone($SQL)
+    - pattern-not: $DB.any("...", ...)
+    - pattern-not: $DB.any("...")
+    - pattern-not: $DB.one("...", ...)
+    - pattern-not: $DB.one("...")
+    - pattern-not: $DB.many("...", ...)
+    - pattern-not: $DB.none("...", ...)
+    - pattern-not: $DB.result("...", ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.query("...")
+    - pattern-not: $DB.oneOrNone("...", ...)
+    - pattern-not: $DB.manyOrNone("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

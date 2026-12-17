@@ -1,0 +1,68 @@
+rules:
+  - id: vygl.javascript.lodash.proto-pollution-merge-empty-target
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      lodash _.merge / _.mergeWith / _.defaultsDeep is called with a fresh empty
+      object literal {} as the destination and a second argument that is not a
+      literal. This pattern ("clone or absorb an external object via deep merge")
+      is the classic prototype-pollution gadget: if the source object ever
+      contains a "__proto__", "constructor", or "prototype" key it is copied onto
+      Object.prototype (CWE-1321). Prefer structuredClone, an explicit field map,
+      or sanitize keys before merging untrusted objects.
+    metadata:
+      cwe:
+        - "CWE-1321: Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [injection, audit]
+      technology: [javascript, lodash]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1321.html"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://learn.snyk.io/lesson/prototype-pollution/"
+      vygl_provenance: net-new
+    patterns:
+      # a method call must be on lodash: conventional alias or a name bound to a
+      # lodash import (`state.merge({}, patch)` on a store is not lodash)
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: $L.merge({}, $SRC, ...)
+                  - pattern: $L.mergeWith({}, $SRC, ...)
+                  - pattern: $L.defaultsDeep({}, $SRC, ...)
+              - metavariable-regex:
+                  metavariable: $L
+                  regex: '^((window|globalThis|global|self|this)\.)?(_|lodash|_lodash|lodashFp|fp)$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $L.merge({}, $SRC, ...)
+                  - pattern: $L.mergeWith({}, $SRC, ...)
+                  - pattern: $L.defaultsDeep({}, $SRC, ...)
+              - pattern-either:
+                  - pattern-inside: '$L = require("=~/^lodash([-.\/].*)?$/")
+
+                      ...
+
+                      '
+                  - pattern-inside: 'import $L from "=~/^lodash([-.\/].*)?$/"
+
+                      ...
+
+                      '
+                  - pattern-inside: 'import * as $L from "=~/^lodash([-.\/].*)?$/"
+
+                      ...
+
+                      '
+          - pattern: merge({}, $SRC, ...)
+          - pattern: mergeWith({}, $SRC, ...)
+          - pattern: defaultsDeep({}, $SRC, ...)
+      - pattern-not: $L.merge({}, {...}, ...)
+      - pattern-not: $L.mergeWith({}, {...}, ...)
+      - pattern-not: $L.defaultsDeep({}, {...}, ...)
+      - pattern-not: merge({}, {...}, ...)
+      - pattern-not: mergeWith({}, {...}, ...)
+      - pattern-not: defaultsDeep({}, {...}, ...)

@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.python.graphql.django-view-csrf-exempt
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A Django GraphQL view is wrapped with csrf_exempt (or GraphQLView is
+      subclassed with csrf_exempt) so it accepts cross-site POST requests without
+      a CSRF token. If the GraphQL endpoint authenticates via cookies/session,
+      this allows cross-site request forgery: a malicious page can submit
+      mutations as the logged-in victim. Keep CSRF protection on cookie-authed
+      GraphQL endpoints, or require a custom non-simple header / token-based auth
+      (Authorization bearer) that browsers cannot forge.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [python, graphql, graphene, django]
+      references:
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: csrf_exempt(GraphQLView.as_view(...))
+      - pattern: django.views.decorators.csrf.csrf_exempt(GraphQLView.as_view(...))
+      - pattern: csrf_exempt($SCHEMA_VIEW.as_view(...))
+      - patterns:
+          - pattern: |
+              @csrf_exempt
+              class $V(GraphQLView):
+                  ...
+      - patterns:
+          - pattern: |
+              @csrf_exempt
+              class $V(AsyncGraphQLView):
+                  ...
+      - pattern: $V.as_view(..., csrf_exempt=True, ...)

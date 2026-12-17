@@ -1,0 +1,117 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-puppeteer-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted user input flows into a headless browser navigation
+    call (puppeteer/playwright page.goto). An attacker can make the server render arbitrary URLs, accessing
+    internal services or metadata endpoints (Server-Side Request Forgery). Validate the URL against an
+    allowlist of permitted origins before navigating.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    - puppeteer
+    - playwright
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://pptr.dev/api/puppeteer.page.goto
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.ssrf-puppeteer
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - puppeteer
+    vygl_audit_sink_refinements:
+      builtin-shape: 3
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:puppeteer|puppeteer-[^'"]+|playwright|playwright-[^'"]+|@playwright/[^'"]+)['"]).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $PAGE.goto($URL, ...)
+        - pattern-not: $PAGE.$VYGLM((...) => ..., ...)
+        - pattern-not: $PAGE.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PAGE.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PAGE
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $PAGE.goto($URL)
+        - pattern-not: $PAGE.$VYGLM((...) => ..., ...)
+        - pattern-not: $PAGE.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PAGE.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PAGE
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $PAGE.evaluate($EXPR, $URL)
+        - pattern-not: $PAGE.$VYGLM((...) => ..., ...)
+        - pattern-not: $PAGE.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PAGE.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PAGE
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $PAGE.goto("...", ...)
+    - pattern-not: $PAGE.goto("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

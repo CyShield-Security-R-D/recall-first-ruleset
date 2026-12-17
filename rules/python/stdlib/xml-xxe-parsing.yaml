@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.stdlib.xml-xxe-parsing
+  languages:
+  - python
+  severity: WARNING
+  message: XML is parsed with a standard-library parser (xml.etree.ElementTree, xml.dom.minidom, xml.dom.pulldom, or xml.sax) that does not defend against malicious entity declarations. Untrusted XML can trigger XML External Entity (XXE) disclosure of local files / SSRF, or billion-laughs entity-expansion denial of service. Parse untrusted XML with the drop-in defusedxml package (e.g. defusedxml.ElementTree.parse / fromstring), which disables external entities and DTD processing.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/xml.html#xml-vulnerabilities
+    - https://cwe.mitre.org/data/definitions/611.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import xml
+
+        ...
+
+        '
+    - pattern-inside: 'from xml import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: xml.etree.ElementTree.parse(...)
+    - pattern: xml.etree.ElementTree.fromstring(...)
+    - pattern: xml.etree.ElementTree.XML(...)
+    - pattern: xml.etree.ElementTree.iterparse(...)
+    - pattern: xml.dom.minidom.parse(...)
+    - pattern: xml.dom.minidom.parseString(...)
+    - pattern: xml.dom.pulldom.parse(...)
+    - pattern: xml.dom.pulldom.parseString(...)
+    - pattern: xml.sax.parse(...)
+    - pattern: xml.sax.parseString(...)
+    - pattern: xml.sax.make_parser(...).parse(...)
+    - pattern: xml.sax.expatreader.create_parser(...)
+    - pattern: xml.dom.expatbuilder.parse(...)
+    - pattern: xml.dom.expatbuilder.parseString(...)
+    - pattern: ElementTree.parse(...)
+    - pattern: ElementTree.fromstring(...)
+    - pattern: minidom.parseString(...)
+    - pattern: minidom.parse(...)
+    - pattern: make_parser(...).parse(...)

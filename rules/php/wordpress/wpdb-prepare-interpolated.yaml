@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.php.wordpress.wpdb-prepare-interpolated
+    languages: [php]
+    severity: ERROR
+    message: >-
+      A variable is interpolated or concatenated directly into the first
+      argument (the query template) of $wpdb->prepare(). prepare() only escapes
+      values bound through its %s / %d / %f placeholders; anything spliced into
+      the template string itself bypasses escaping entirely, reintroducing SQL
+      injection even though prepare() is used. Keep the template a static string
+      literal with placeholders and pass every dynamic value as a trailing
+      argument, e.g. $wpdb->prepare("WHERE id = %d", $id).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [php, wordpress]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://developer.wordpress.org/reference/classes/wpdb/prepare/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $wpdb->prepare("..." . $X, ...)
+          - pattern: $wpdb->prepare($X . "...", ...)
+          - pattern: $wpdb->prepare("...{$X}...", ...)
+          - pattern: $wpdb->prepare("...$X...", ...)
+      - pattern-not: $wpdb->prepare("..." . "...", ...)
+      - pattern-not: $wpdb->prepare("...", ...)

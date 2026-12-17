@@ -1,0 +1,741 @@
+rules:
+- id: vygl.typescript.pathtraversal.express-path-traversal-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data (Express/Koa/Fastify/Hapi) flows
+    into a filesystem path or file-serving call. An attacker can supply `../` sequences or absolute paths
+    to read, write, or delete files outside the intended directory (path traversal / arbitrary file access).
+    Always resolve the path and verify it remains within a fixed base directory before any filesystem
+    operation (`path.resolve` + `startsWith(base + path.sep)` check). Use `path.basename` to strip directory
+    components from user-supplied filenames.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - express
+    - koa
+    - fastify
+    - hapi
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://expressjs.com/en/api.html#res.sendFile
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/pathtraversal/express-path-traversal.yaml
+    vygl_audit_tier_of: vygl.typescript.pathtraversal.express-path-traversal
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - express
+      - koa
+      - fastify
+      - hapi
+    vygl_audit_sinks_narrowed_against:
+      vygl.javascript.node-stdlib.fs-path-traversal-audit: 53
+    vygl_audit_sink_refinements:
+      builtin-shape: 4
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers|koa|@koa/[^'"]+|koa-[^'"]+|fastify|@fastify/[^'"]+|fastify-[^'"]+|@hapi/[^'"]+|hapi|hapi-[^'"]+|yar)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]|\(\s*ctx\s*(?::[^,()=]{1,80})?[,)]|\bctx\s*=>|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*h\s*[:,)]).*\z
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) { ... throw $EXC; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) { ... return ...; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) { ... return; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) throw $EXC;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$V.startsWith(...) ...>) return;
+
+              ...
+
+              '
+        - pattern-either:
+          - pattern-inside: '$V = $CANONFN(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V = $PATHMOD.$CANONFN(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V = await $CANONFN(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V = await $PATHMOD.$CANONFN(...)
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $CANONFN
+            regex: ^(?:resolve|join|normalize|realpath|realpathSync)$
+        - pattern-not-inside: 'if (<... !$V.startsWith(...) ...>) $EXITSTMT
+
+            ...
+
+            $V = $RECANON
+
+            ...
+
+            '
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'if (<... $V.includes("..") ...>) { ... throw $EXC; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $V.includes("..") ...>) { ... return ...; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $V.includes("..") ...>) { ... return; ... }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $V.includes("..") ...>) throw $EXC;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $V.includes("..") ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $V.includes("..") ...>) return;
+
+              ...
+
+              '
+        - pattern-either:
+          - pattern-inside: $PATHMOD.join(...)
+          - pattern-inside: join(...)
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) { ... throw $EXC; ... }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) { ... return ...; ... }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) { ... return; ... }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) throw $EXC;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... path.relative(..., $V) ...>) return;
+
+          ...
+
+          '
+    - pattern: $V
+  - pattern: path.basename(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $RES.sendFile($P, ...)
+        - pattern-not: $RES.$VYGLM((...) => ..., ...)
+        - pattern-not: $RES.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $RES.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $RES.download($P, ...)
+        - pattern-not: $RES.$VYGLM((...) => ..., ...)
+        - pattern-not: $RES.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $RES.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: path.join($BASE, $P)
+      - pattern: path.resolve($BASE, $P)
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) { ... throw $EXC; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) { ... return ...; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) { ... return; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) throw $EXC;
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) return ...;
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... !$GUARDED.startsWith(...) ...>) return;
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) { ... throw $EXC; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) { ... return ...; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) { ... return; ... }
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) throw $EXC;
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) return ...;
+
+        '
+    - pattern-not-inside: '$GUARDED = path.$JOINFN($BASE, $P)
+
+        ...
+
+        if (<... path.relative(..., $GUARDED) ...>) return;
+
+        '
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $FS.readFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.readFileSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.writeFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.writeFileSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.appendFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.appendFileSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.open($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.openSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.createReadStream($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.createWriteStream($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.readdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.readdirSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - pattern: $FS.opendir($P, ...)
+      - patterns:
+        - pattern: $FS.stat($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.statSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.lstat($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.lstatSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.access($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.accessSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.unlink($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.unlinkSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.rm($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.rmSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.rmdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.rmdirSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.rename($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.renameSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.copyFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.mkdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.mkdirSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.realpath($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.realpathSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.readlink($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.readlinkSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - pattern: $FS.symlink($P, ...)
+      - pattern: $FS.symlinkSync($P, ...)
+      - pattern: $FS.link($P, ...)
+      - pattern: $FS.linkSync($P, ...)
+      - patterns:
+        - pattern: $FS.truncate($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.truncateSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.chmod($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.chmodSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.chown($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.chownSync($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - pattern: $FS.utimes($P, ...)
+      - pattern: $FS.utimesSync($P, ...)
+      - patterns:
+        - pattern: $FS.promises.readFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.writeFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.appendFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.open($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.readdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.stat($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.lstat($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.unlink($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.rm($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.rmdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.mkdir($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.rename($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.copyFile($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+      - patterns:
+        - pattern: $FS.promises.realpath($P, ...)
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(?!(?:(?:fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(?:\.promises)?)$).*
+    - metavariable-regex:
+        metavariable: $FS
+        regex: (?i)^(?:.*\.)?\w*(?:fs|fsp|fse|fsx|promises)\w*$
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - patterns:
+          - pattern: $FS.$FSMETH($P, ...)
+          - pattern-not: $FS.$VYGLM((...) => ..., ...)
+          - pattern-not: $FS.$VYGLM(function (...) { ... }, ...)
+          - pattern-not: $FS.$VYGLM(function $VYGLF(...) { ... }, ...)
+          - metavariable-regex:
+              metavariable: $FS
+              regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:accessSync|appendFile|appendFileSync|chmod|chmodSync|chown|chownSync|copyFile|createReadStream|createWriteStream|linkSync|lstat|lstatSync|mkdir|mkdirSync|openSync|opendir|readFile|readFileSync|readdir|readdirSync|readlink|readlinkSync|realpath|realpathSync|renameSync|rmSync|rmdir|rmdirSync|statSync|symlink|symlinkSync|truncateSync|unlink|unlinkSync|utimes|utimesSync|writeFile|writeFileSync)$
+      - patterns:
+        - patterns:
+          - pattern: $FS.promises.$FSMETH($P, ...)
+          - pattern-not: $FS.$VYGLM((...) => ..., ...)
+          - pattern-not: $FS.$VYGLM(function (...) { ... }, ...)
+          - pattern-not: $FS.$VYGLM(function $VYGLF(...) { ... }, ...)
+          - metavariable-regex:
+              metavariable: $FS
+              regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:appendFile|copyFile|lstat|mkdir|open|readFile|readdir|realpath|rename|rm|rmdir|stat|unlink|writeFile)$
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.open($P, ...)
+      - pattern: $FS.openSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.readdir($P, ...)
+      - pattern: $FS.readdirSync($P, ...)
+      - pattern: $FS.opendir($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.lstat($P, ...)
+      - pattern: $FS.lstatSync($P, ...)
+      - pattern: $FS.access($P, ...)
+      - pattern: $FS.accessSync($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.rmdir($P, ...)
+      - pattern: $FS.rmdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.renameSync($P, ...)
+      - pattern: $FS.copyFile($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.realpath($P, ...)
+      - pattern: $FS.realpathSync($P, ...)
+      - pattern: $FS.readlink($P, ...)
+      - pattern: $FS.readlinkSync($P, ...)
+      - pattern: $FS.symlink($P, ...)
+      - pattern: $FS.symlinkSync($P, ...)
+      - pattern: $FS.link($P, ...)
+      - pattern: $FS.linkSync($P, ...)
+      - pattern: $FS.truncate($P, ...)
+      - pattern: $FS.truncateSync($P, ...)
+      - pattern: $FS.chmod($P, ...)
+      - pattern: $FS.chmodSync($P, ...)
+      - pattern: $FS.chown($P, ...)
+      - pattern: $FS.chownSync($P, ...)
+      - pattern: $FS.utimes($P, ...)
+      - pattern: $FS.utimesSync($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+      - pattern: $FS.promises.appendFile($P, ...)
+      - pattern: $FS.promises.open($P, ...)
+      - pattern: $FS.promises.readdir($P, ...)
+      - pattern: $FS.promises.stat($P, ...)
+      - pattern: $FS.promises.lstat($P, ...)
+      - pattern: $FS.promises.unlink($P, ...)
+      - pattern: $FS.promises.rm($P, ...)
+      - pattern: $FS.promises.rmdir($P, ...)
+      - pattern: $FS.promises.mkdir($P, ...)
+      - pattern: $FS.promises.rename($P, ...)
+      - pattern: $FS.promises.copyFile($P, ...)
+      - pattern: $FS.promises.realpath($P, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $FS from "$FSMOD"
+
+          ...
+
+          '
+      - pattern-inside: 'import $FS from "$FSMOD"
+
+          ...
+
+          '
+      - pattern-inside: 'import { ..., promises as $FS, ... } from "$FSMOD"
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require("$FSMOD")
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require("$FSMOD").promises
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $FSMOD
+        regex: ^(?:node:)?(?:fs|fs/promises|fs-extra|graceful-fs)$
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

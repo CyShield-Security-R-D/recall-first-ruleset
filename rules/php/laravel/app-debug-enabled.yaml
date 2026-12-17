@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.php.laravel.app-debug-enabled
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Laravel debug mode is hardcoded to enabled (`'debug' => true` in
+      config/app.php, or `APP_DEBUG` defaulted to true). With debug on, the
+      framework renders verbose error pages that leak stack traces, environment
+      variables, database credentials, and source snippets to anyone who triggers
+      an exception. Drive this value from the environment
+      (`'debug' => env('APP_DEBUG', false)`) and ensure `APP_DEBUG=false` in
+      production.
+    metadata:
+      cwe:
+        - "CWE-489: Active Debug Code"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [php, laravel]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/489.html"
+        - "https://laravel.com/docs/configuration#debug-mode"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "[..., 'debug' => true, ...]"
+          - pattern: "[..., 'debug' => env($K, true), ...]"

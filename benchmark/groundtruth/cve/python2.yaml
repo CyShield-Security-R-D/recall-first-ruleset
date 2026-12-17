@@ -1,0 +1,364 @@
+corpus: cve-python-2
+generated: 2026-09-17
+# Second Python (PyPI) slice. Same method as python.yaml: ground truth is taken from
+# each project's own fixing commit, `vuln_commit` is the FIRST PARENT of `fix_commit`
+# (resolved with `git rev-parse <fix>^`, never from an atom feed, which orders a merge
+# commit's parents by date and would hand back the already-patched branch), and every
+# path/line below was re-read in the file as it exists at `vuln_commit` and asserted to
+# contain the claimed pre-fix expression. See SCHEMA.md for the method.
+entries:
+  # ---------------------------------------------------------------- code injection (eval/exec)
+  - id: CVE-2024-34062
+    repo: https://github.com/tqdm/tqdm
+    vuln_commit: cc372d09dcd5a5eabdc6ed4cf365bdb0be004d44
+    fix_commit: 4e613f84ed2ae029559f539464df83fa91feb316
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: tqdm/cli.py
+        lines: [35, 38]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the eval()-based CLI argument caster with explicit int/float/str/chr conversions"
+    source: "https://github.com/tqdm/tqdm/commit/4e613f84ed2ae029559f539464df83fa91feb316"
+
+  - id: CVE-2024-23346
+    repo: https://github.com/materialsproject/pymatgen
+    vuln_commit: 12ab947261cda104ac87548429c69ce5014bbf02
+    fix_commit: c231cbd3d5147ee920a37b6ee9dd236b376bcf5a
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: pymatgen/symmetry/settings.py
+        lines: [111]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed the JonesFaithfulTransformation string with sympy parse_expr after a character allowlist instead of eval()"
+    source: "https://github.com/materialsproject/pymatgen/commit/c231cbd3d5147ee920a37b6ee9dd236b376bcf5a"
+
+  - id: CVE-2024-21513
+    repo: https://github.com/langchain-ai/langchain
+    vuln_commit: b809c243afb182efc5868ca495074a41e2f7c40c
+    fix_commit: 7b13292e3544b2f5f2bfb8a27a062ea2b0c34561
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: libs/experimental/langchain_experimental/sql/vector_sql.py
+        lines: [81, 91, 94]
+    sink_note: "applied to every column value returned by the SQL query"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted _try_eval() and returned the raw SQL result instead of eval()ing every returned value"
+    source: "https://github.com/langchain-ai/langchain/commit/7b13292e3544b2f5f2bfb8a27a062ea2b0c34561"
+
+  # ---------------------------------------------------------------- XXE
+  - id: CVE-2023-45139
+    repo: https://github.com/fonttools/fonttools
+    vuln_commit: 74240afc35bfb1dd8abc7e225c3f0e8549ae5275
+    fix_commit: 9f61271dc1ca82ed91f529b130fe5dc5c9bf1f4c
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: Lib/fontTools/subset/svg.py
+        lines: [215, 219, 224]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added resolve_entities=False to the lxml XMLParser used to parse OT-SVG documents"
+    source: "https://github.com/fonttools/fonttools/commit/9f61271dc1ca82ed91f529b130fe5dc5c9bf1f4c"
+
+  - id: CVE-2025-46726
+    repo: https://github.com/langroid/langroid
+    vuln_commit: eca5c0677ee27acf71b7ff68e69576135769a2fb
+    fix_commit: 36e7e7db4dd1636de225c2c66c84052b1e9ac3c3
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: langroid/agent/xml_tool_message.py
+        lines: [52, 53]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "constructed the XMLParser with resolve_entities=False, load_dtd=False and no_network=True"
+    source: "https://github.com/langroid/langroid/commit/36e7e7db4dd1636de225c2c66c84052b1e9ac3c3"
+
+  # ---------------------------------------------------------------- LDAP injection
+  - id: CVE-2026-24130
+    repo: https://github.com/Arksine/moonraker
+    vuln_commit: bac55c65f84315ff5a3ba2e02a8fb9aff461ec4b
+    fix_commit: 74c5d8e44c4a4abbfbb06fb991e7ebb9ac947f42
+    cwe: 90
+    class: ldap-injection
+    severity: low
+    files:
+      - path: moonraker/components/ldap.py
+        lines: [78, 80, 83]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed the login name through ldap3.utils.conv.escape_filter_chars() before building the search filter"
+    source: "https://github.com/Arksine/moonraker/commit/74c5d8e44c4a4abbfbb06fb991e7ebb9ac947f42"
+
+  # ---------------------------------------------------------------- path traversal
+  - id: CVE-2024-27318
+    repo: https://github.com/onnx/onnx
+    vuln_commit: aa9efd9ddccf9b4665e5af8b222786ae52aa5a59
+    fix_commit: 66b7fb630903fdcf3e83b6b6d56d82e904264a20
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: onnx/external_data_helper.py
+        lines: [41, 42, 44]
+      - path: onnx/model_container.py
+        lines: [291, 292, 296]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted the lstrip('/.')-based _sanitize_path() and resolved the external-data location through the C++ checker's containment-checked resolver"
+    source: "https://github.com/onnx/onnx/commit/66b7fb630903fdcf3e83b6b6d56d82e904264a20"
+
+  - id: CVE-2026-27641
+    repo: https://github.com/jugmac00/flask-reuploaded
+    vuln_commit: 9e813e919c4f8d9ef17c7fe8ecc0c2efa8fee118
+    fix_commit: d64c6b2f71cb73734fc38baa0e3e156926361288
+    cwe: 22
+    class: path-traversal
+    severity: critical
+    files:
+      - path: src/flask_uploads/flask_uploads.py
+        lines: [313, 325, 328, 336, 337]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "ran secure_filename() over both the folder and the name taken from the caller-supplied name= argument and re-validated the resulting extension"
+    source: "https://github.com/jugmac00/flask-reuploaded/commit/d64c6b2f71cb73734fc38baa0e3e156926361288"
+
+  # ---------------------------------------------------------------- SQL injection
+  - id: CVE-2026-32714
+    repo: https://github.com/scitokens/scitokens
+    vuln_commit: 66b075c35da18f8364276553513a53c596b4b8e3
+    fix_commit: 3dba108853f2f4a6c0f2325c03779bf083c41cf2
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: src/scitokens/utils/keycache.py
+        lines: [83, 103, 140, 160, 226]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every .format()-built keycache statement with '?' placeholders and bound parameters"
+    source: "https://github.com/scitokens/scitokens/commit/3dba108853f2f4a6c0f2325c03779bf083c41cf2"
+
+  # ---------------------------------------------------------------- command injection
+  - id: CVE-2026-42563
+    repo: https://github.com/jelmer/dulwich
+    vuln_commit: 957f0dec2f095d5c87ba12eec383f75ffd021350
+    fix_commit: e3331b3b3a122fc313460182f928f59723580b7b
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: dulwich/merge_drivers.py
+        lines: [120, 124, 126]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "shell-quoted every merge-driver placeholder substitution (%O/%A/%B/%L/%P) before handing the string to the shell"
+    source: "https://github.com/jelmer/dulwich/commit/e3331b3b3a122fc313460182f928f59723580b7b"
+
+  - id: CVE-2026-55798
+    repo: https://github.com/python-pillow/Pillow
+    vuln_commit: 87e788339e8746e7ceb8e901df9b0c7fda55e975
+    fix_commit: 8404ea5fe5df40fc34aa1e51403dd6fce0778b8a
+    cwe: 78
+    class: command-injection
+    severity: medium
+    files:
+      - path: src/PIL/ImageShow.py
+        lines: [134, 135, 137, 146, 147, 148]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the shell=True command string in WindowsViewer.show_file() in favour of os.startfile(path)"
+    source: "https://github.com/python-pillow/Pillow/commit/8404ea5fe5df40fc34aa1e51403dd6fce0778b8a"
+
+  # ---------------------------------------------------------------- XSS
+  - id: CVE-2026-59926
+    repo: https://github.com/lepture/mistune
+    vuln_commit: aa4a81449dd397e384e9b39d1e60ba9be9bf5182
+    fix_commit: a3cb6e5655308797e8be021d6c7b5bab13cbace2
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: src/mistune/directives/admonition.py
+        lines: [67]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "HTML-escaped the admonition :class: option before concatenating it into the class attribute"
+    source: "https://github.com/lepture/mistune/commit/a3cb6e5655308797e8be021d6c7b5bab13cbace2"
+
+  - id: CVE-2026-73262
+    repo: https://github.com/prowler-cloud/prowler
+    vuln_commit: 0b98a34687e05016ee3327146ca0723661d02364
+    fix_commit: 6db407ed3c17d4c73a8f619fdb30580c8465027f
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: prowler/lib/outputs/html/html.py
+        lines: [77, 86, 87]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "wrapped every provider-supplied field interpolated into the HTML report in markupsafe.escape() and stripped non-http(s) hrefs"
+    source: "https://github.com/prowler-cloud/prowler/commit/6db407ed3c17d4c73a8f619fdb30580c8465027f"
+
+  # ---------------------------------------------------------------- template injection (SSTI)
+  - id: CVE-2026-46439
+    repo: https://github.com/oscal-compass/compliance-trestle
+    vuln_commit: 2dd1cce6b9a671dc2fcaed794158d5c16ed17dc5
+    fix_commit: 247fcce289f60103f3d8e28d8ec51a6986b94fb6
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: trestle/core/commands/author/jinja.py
+        lines: [321, 322, 328, 329]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rendered the trusted template exactly once instead of recursively re-loading its own output as a new Jinja template"
+    source: "https://github.com/oscal-compass/compliance-trestle/commit/247fcce289f60103f3d8e28d8ec51a6986b94fb6"
+
+  - id: CVE-2026-33154
+    repo: https://github.com/dynaconf/dynaconf
+    vuln_commit: 8547454cdf46dcc032a2fb46dad57fdb0235ec22
+    fix_commit: 2fbb45ee36b8c0caa5b924fe19f3c1a5e8603fa7
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: dynaconf/utils/parse_conf.py
+        lines: [19, 21, 219]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rendered @jinja settings through jinja2.sandbox.SandboxedEnvironment and swallowed SecurityError"
+    source: "https://github.com/dynaconf/dynaconf/commit/2fbb45ee36b8c0caa5b924fe19f3c1a5e8603fa7"
+
+  # ---------------------------------------------------------------- SSRF
+  - id: CVE-2026-71428
+    repo: https://github.com/Unstructured-IO/unstructured
+    vuln_commit: f6eea758911fcf627cbe6f9df9f790e549500d7b
+    fix_commit: 445c95735c4045057f51f399bc04c657751923bd
+    cwe: 918
+    class: ssrf
+    severity: critical
+    files:
+      - path: unstructured/partition/html/partition.py
+        lines: [161]
+      - path: unstructured/partition/md.py
+        lines: [97]
+      - path: unstructured/partition/auto.py
+        lines: [310]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed every url= partitioner through a new safe_get() that enforces a scheme allowlist, connect-time address validation and per-hop redirect re-validation"
+    source: "https://github.com/Unstructured-IO/unstructured/commit/445c95735c4045057f51f399bc04c657751923bd"
+
+  # ---------------------------------------------------------------- unsafe deserialization
+  - id: CVE-2026-54499
+    repo: https://github.com/stanfordnlp/stanza
+    vuln_commit: f82202f6e2971779c2ddb7fb9846a547ca0ae4af
+    fix_commit: b745008c68c9e50ccb5acd537cb6f2453f8b7ad4
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: stanza/models/classifiers/trainer.py
+        lines: [82]
+      - path: stanza/models/common/pretrain.py
+        lines: [66]
+      - path: stanza/models/constituency/base_trainer.py
+        lines: [96]
+      - path: stanza/models/coref/model.py
+        lines: [253, 331]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed every weights_only=False fallback so a downloaded model can no longer be unpickled"
+    source: "https://github.com/stanfordnlp/stanza/commit/b745008c68c9e50ccb5acd537cb6f2453f8b7ad4"
+
+  # ---------------------------------------------------------------- hardcoded secret
+  - id: CVE-2026-57147
+    repo: https://github.com/MervinPraison/PraisonAI
+    vuln_commit: bc73dd1db9089ea93648c5266b2d6ad9dcf85484
+    fix_commit: e0fb8e7dd1ee6759c18ed07f436c21dbd9c20747
+    cwe: 798
+    class: hardcoded-secret
+    severity: critical
+    files:
+      - path: src/praisonai-platform/praisonai_platform/services/auth_service.py
+        lines: [26]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped defaulting the JWT signing key to the published 'dev-secret-change-me' literal; an unset PLATFORM_JWT_SECRET now generates an ephemeral random key unless PLATFORM_ENV is explicitly 'dev'"
+    source: "https://github.com/MervinPraison/PraisonAI/commit/e0fb8e7dd1ee6759c18ed07f436c21dbd9c20747"
+
+  # ---------------------------------------------------------------- recorded, but not pattern/intrafile-taint detectable
+  - id: CVE-2024-42005
+    repo: https://github.com/django/django
+    vuln_commit: 5f1757142febd95994caa1c0f64c1a0c161982c3
+    fix_commit: c87bfaacf8fb84984243b5055dc70f97996cb115
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: django/db/models/sql/query.py
+        lines: [2462, 2463]
+    sink_note: "a JSONField key transform name reaches the column alias unchecked"
+    sast_detectable: false
+    reason_if_not: "the fix inserts a `self.check_alias(field)` validation loop; no SQL is constructed on the changed lines and the string that actually reaches the database is assembled by the JSONField key-transform compiler in another module, so there is no intrafile tainted sink to key on."
+    fix_summary: "ran every name passed to QuerySet.values()/values_list() through check_alias() so a JSON key transform cannot inject SQL"
+    source: "https://github.com/django/django/commit/c87bfaacf8fb84984243b5055dc70f97996cb115"
+
+  - id: CVE-2025-27520
+    repo: https://github.com/bentoml/BentoML
+    vuln_commit: 93717e2668150df6e132dea71cf026148498914c
+    fix_commit: b35f4f4fcc53a8c3fe8ed9c18a013fe0a728e194
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: src/_bentoml_impl/server/app.py
+        lines: [647, 648]
+    sast_detectable: false
+    reason_if_not: "the fix adds a content-type denylist check; the pickle.loads() sink it protects lives in ../serde.py, reached indirectly through the ALL_SERDE registry, so nothing unsafe appears on the changed lines."
+    fix_summary: "rejected the application/vnd.bentoml+pickle content type on the main API server"
+    source: "https://github.com/bentoml/BentoML/commit/b35f4f4fcc53a8c3fe8ed9c18a013fe0a728e194"
+
+  - id: CVE-2026-35588
+    repo: https://github.com/nicolargo/glances
+    vuln_commit: 24615e52e78584cff41cb61d30a787f6883cb0d7
+    fix_commit: e41b665576f9fd5374e3152078726cc59a01e48c
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: glances/exports/glances_cassandra/__init__.py
+        lines: [80, 83, 93, 94, 112]
+    sast_detectable: false
+    reason_if_not: "the fix only adds a _validate_cql_identifier() allowlist in __init__; the f-string CQL statements and session.execute() calls are byte-for-byte identical at both commits, so any rule that fires on the sink fires after the fix too and earns no credit."
+    fix_summary: "validated the configured Cassandra keyspace/table names against ^[a-zA-Z][a-zA-Z0-9_]*$ before interpolating them into CQL"
+    source: "https://github.com/nicolargo/glances/commit/e41b665576f9fd5374e3152078726cc59a01e48c"
+
+  - id: CVE-2025-67724
+    repo: https://github.com/tornadoweb/tornado
+    vuln_commit: 771472cfdaeebc0d89a9cc46e249f8891a6b29cd
+    fix_commit: 9c163aebeaad9e6e7d28bac1f33580eb00b0e421
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: tornado/web.py
+        lines: [372]
+    sast_detectable: false
+    reason_if_not: "the changed line only stores the reason phrase; the injection happens where it is later written into the HTTP status line (tornado/http1connection.py) and into the default error page body (RequestHandler.write_error), both in other scopes/files."
+    fix_summary: "rejected reason phrases containing '<' or not matching the ABNF reason-phrase grammar, falling back to 'Unknown'"
+    source: "https://github.com/tornadoweb/tornado/commit/9c163aebeaad9e6e7d28bac1f33580eb00b0e421"

@@ -1,0 +1,92 @@
+rules:
+- id: vygl.php.codeigniter.unsafe-deserialization
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted CodeIgniter request data flows into unserialize(). PHP object deserialization of
+    attacker-controlled data enables object injection / POP chains leading to remote code execution, SQL
+    injection, or file operations. Use json_decode() for structured data instead of unserialize(), or
+    pass `['allowed_classes' => false]` and validate the input.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://www.php.net/manual/en/function.unserialize.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: unserialize($SINK)
+      - pattern: unserialize($SINK, ...)
+    - pattern-not: unserialize($X, ['allowed_classes' => false])
+    - pattern-not: unserialize($X, ["allowed_classes" => false])
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

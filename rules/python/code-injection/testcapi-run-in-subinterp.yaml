@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.code-injection.testcapi-run-in-subinterp
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application calls `run_in_subinterp()` from the CPython internal test
+    helpers (`_testcapi`, `_testinternalcapi`, or `test.support`) with a
+    non-literal argument. `run_in_subinterp(code)` spins up a fresh
+    sub-interpreter and executes the supplied string as Python source via the
+    C-level `PyRun_SimpleString`. If any part of that string is derived from
+    untrusted input, an adversary can execute arbitrary Python code inside the
+    process (CWE-95: Eval Injection), exactly like `eval`/`exec`.
+
+    These helpers are undocumented, unstable CPython test internals and must
+    never be used to run dynamically constructed code in production. If you need
+    to run code in a sub-interpreter, use a fixed, trusted string literal, or
+    avoid sub-interpreters entirely and dispatch through an explicit allow-list
+    of vetted operations:
+
+        DISPATCH = {"reload": _reload, "warmup": _warmup}
+        action = DISPATCH.get(name)
+        if action is None:
+            raise ValueError("unknown action")
+        action()
+
+    Never pass a value that originates from a request parameter, header, file,
+    environment variable or any other external source to `run_in_subinterp`.
+  patterns:
+  - pattern-either:
+    - pattern: _testcapi.run_in_subinterp($CODE, ...)
+    - pattern: _testinternalcapi.run_in_subinterp($CODE, ...)
+    - pattern: support.run_in_subinterp($CODE, ...)
+    - pattern: run_in_subinterp($CODE, ...)
+  - pattern-not: $OBJ.run_in_subinterp("...", ...)
+  - pattern-not: run_in_subinterp("...", ...)
+  metadata:
+    cwe:
+    - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    references:
+    - https://github.com/python/cpython/blob/main/Modules/_testcapimodule.c
+    - https://docs.python.org/3/c-api/init.html#sub-interpreter-support
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new

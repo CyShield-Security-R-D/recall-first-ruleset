@@ -1,0 +1,189 @@
+rules:
+- id: vygl.typescript.angular.httpclient-ssrf-untrusted-url
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: An untrusted value (route param, query string, DOM input, or location data) is used as the
+    target URL of an Angular `HttpClient` request. When the request runs server-side (Angular Universal
+    / SSR) or is proxied, an attacker can steer it to internal endpoints, causing Server-Side Request
+    Forgery (SSRF); on the client it enables open-redirect-style data exfiltration. Validate the destination
+    against an allow-list of known hosts and reject attacker-supplied absolute URLs before passing them
+    to `HttpClient`.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://angular.io/api/common/http/HttpClient
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@angular/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/common/http''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/platform-browser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/router''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.route.snapshot.queryParams[...]
+        - pattern: this.route.snapshot.queryParamMap.get(...)
+        - pattern: this.route.snapshot.paramMap.get(...)
+        - pattern: this.route.snapshot.params[...]
+        - pattern: this.route.snapshot.fragment
+        - pattern: window.location.search
+        - pattern: window.location.href
+        - pattern: window.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: location.href
+        - pattern: window.location.href
+        - pattern: document.location.href
+        - pattern: self.location.href
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: new URLSearchParams(window.location.search).get(...)
+        - pattern: new URLSearchParams(location.search).get(...)
+      - patterns:
+        - pattern-either:
+          - pattern: $ROUTE.snapshot.queryParams[...]
+          - pattern: $ROUTE.snapshot.queryParamMap.get(...)
+          - pattern: $ROUTE.snapshot.paramMap.get(...)
+          - pattern: $ROUTE.snapshot.params[...]
+        - metavariable-regex:
+            metavariable: $ROUTE
+            regex: (?i)^(this\.)?\w*route$
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  # `this.x.get(...)` is also Map/ParamMap/cache access: the receiver must be an
+  # HttpClient, by declared type, by inject(HttpClient), or by its conventional name.
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-type:
+        metavariable: $RECV
+        types:
+        - HttpClient
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $RECV
+        pattern: this.$HTTP
+    - pattern-either:
+      - pattern-inside: |
+          class $CLS { ... constructor(..., $HTTP: HttpClient, ...) { ... } ... }
+      - pattern-inside: |
+          class $CLS { ... $HTTP = inject(HttpClient); ... }
+      - pattern-inside: |
+          @$DEC(...)
+          class $CLS { ... $HTTP = inject(HttpClient); ... }
+      - pattern-inside: |
+          export class $CLS { ... $HTTP = inject(HttpClient); ... }
+      - pattern-inside: |
+          @$DEC(...)
+          export class $CLS { ... $HTTP = inject(HttpClient); ... }
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $RECV
+        pattern: this.$HTTP
+    - metavariable-regex:
+        metavariable: $HTTP
+        regex: (?i)^\w*http\w*$
+    - focus-metavariable: $URL
+  # `.post/.put/.patch/.jsonp(url, ...)` and `.request(...)` are not Map/ParamMap/cache
+  # methods: on a `this.<field>` receiver they stay sinks without further evidence (an
+  # HttpClient inherited from a base class or declared in another file).
+  - patterns:
+    - pattern-either:
+      - pattern: this.$HTTP.post($URL, ...)
+      - pattern: this.$HTTP.put($URL, ...)
+      - pattern: this.$HTTP.patch($URL, ...)
+      - pattern: this.$HTTP.jsonp($URL, ...)
+      - pattern: this.$HTTP.request($M, $URL, ...)
+      - pattern: 'this.$HTTP.request({ url: $URL, ... })'
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

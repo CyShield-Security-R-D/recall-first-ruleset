@@ -1,0 +1,177 @@
+rules:
+- id: vygl.typescript.nestjs.shell-library-command-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Request data (NestJS controller `@Body`/`@Query`/`@Param`/`@Headers`) flows into a shell-wrapper
+    library sink (`shelljs`, `execa`, `execaCommand`, `cross-spawn`, `node-cmd`, `zx`, `open`/`opn`, `ssh2`,
+    or `sudo-prompt`). These libraries execute OS commands or pass data to a shell interpreter, allowing
+    OS command injection when user-controlled strings are used. Validate input against a strict allowlist
+    and avoid constructing command strings from request data.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+  pattern-sinks:
+  # shelljs / ssh2 style `.exec(cmd, options|callback, ...)`. RegExp.prototype.exec
+  # takes exactly one argument, so the two-argument form cannot be a regex match.
+  - patterns:
+    - pattern: $SHELL.exec($CMD, $OPTS, ...)
+    - focus-metavariable: $CMD
+  # One-argument `.exec(cmd)`: the receiver must be a shell library, by import or name.
+  - patterns:
+    - pattern: $SHELL.exec($CMD)
+    - pattern-either:
+      - pattern-inside: |
+          import $SHELL from "shelljs"
+          ...
+      - pattern-inside: |
+          import * as $SHELL from "shelljs"
+          ...
+      - pattern-inside: |
+          $SHELL = require("shelljs")
+          ...
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: $SHELL.exec($CMD)
+    - metavariable-regex:
+        metavariable: $SHELL
+        regex: (?i)^(?:.*\.)?(?:\w*(?:shell|ssh|runner|executor|command|cmd|terminal|bash|container|docker|sandbox|remote)\w*|sh|conn|connection|pod)$
+    - focus-metavariable: $CMD
+  # One-argument `.exec(cmd)` on any other receiver (a project wrapper such as
+  # `utils.exec`): the argument must be a command line built in place - it begins with a
+  # literal command word - and not SQL text (`db.exec("DELETE ..." + x)` is another class).
+  - patterns:
+    - pattern: $SHELL.exec($CMD)
+    - metavariable-regex:
+        metavariable: $CMD
+        regex: (?is)^["'`]\s*(?!(?:select|insert|update|delete|create|drop|alter|pragma|begin|commit|rollback|with|replace|attach|vacuum|truncate|grant|set|use|call|exec)\b)[\w./~-]+.*
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: execa($CMD, ...)
+      - pattern: execaCommand($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: crossSpawn($CMD, ...)
+      - pattern: crossSpawn.spawn($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: cmd.run($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: cmd.get($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: open($CMD, ...)
+      - pattern: opn($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: sudo.exec($CMD, ...)
+      - pattern: sudoPrompt.exec($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: 'if ($ALLOWED.includes($ARG)) { ... }
+
+        '
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: 'if ($ALLOWED.has($ARG)) { ... }
+
+        '
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "function $F(...) {\n  ...\n  if (!$ALLOWED.includes($ARG)) { throw $E; }\n  ...\n\
+        }\n"
+    - pattern: $ARG
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

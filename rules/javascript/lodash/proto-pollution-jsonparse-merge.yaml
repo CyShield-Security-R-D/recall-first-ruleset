@@ -1,0 +1,104 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-jsonparse-merge
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: The result of JSON.parse() flows into a lodash deep-write helper (_.merge / _.mergeWith / _.defaultsDeep
+    / _.set / _.setWith). JSON parsed from an external source (HTTP body, file, message queue, websocket)
+    frequently contains a "__proto__" key, which these recursive helpers copy onto Object.prototype (prototype
+    pollution, CWE-1321). Sanitize parsed objects (strip __proto__/constructor/prototype) or use a JSON.parse
+    reviver / Object.create(null) before deep-merging.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://github.com/advisories/GHSA-jf85-cpcp-j695
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: JSON.parse(...)
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - patterns:
+    # the receiver is lodash by its conventional alias ...
+    - pattern-either:
+      - pattern: $L.merge($DST, ..., $SRC, ...)
+      - pattern: $L.mergeWith($DST, ..., $SRC, ...)
+      - pattern: $L.defaultsDeep($DST, ..., $SRC, ...)
+      - pattern: $L.set($DST, ..., $SRC, ...)
+      - pattern: $L.setWith($DST, ..., $SRC, ...)
+    - metavariable-regex:
+        metavariable: $L
+        regex: '^((window|globalThis|global|self|this)\.)?(_|lodash|_lodash|lodashFp|fp)$'
+    - focus-metavariable: $SRC
+  - patterns:
+    # ... or by being bound to a lodash import under any name
+    - pattern-either:
+      - pattern: $L.merge($DST, ..., $SRC, ...)
+      - pattern: $L.mergeWith($DST, ..., $SRC, ...)
+      - pattern: $L.defaultsDeep($DST, ..., $SRC, ...)
+      - pattern: $L.set($DST, ..., $SRC, ...)
+      - pattern: $L.setWith($DST, ..., $SRC, ...)
+    - pattern-either:
+      - pattern-inside: '$L = require("=~/^lodash([-.\/].*)?$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $L from "=~/^lodash([-.\/].*)?$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $L from "=~/^lodash([-.\/].*)?$/"
+
+          ...
+
+          '
+    - focus-metavariable: $SRC
+  - patterns:
+    # a bare merge()/set()/template() call is lodash only if the file imports lodash
+    - pattern-either:
+      - pattern: merge($DST, ..., $SRC, ...)
+      - pattern: mergeWith($DST, ..., $SRC, ...)
+      - pattern: defaultsDeep($DST, ..., $SRC, ...)
+    - pattern-either:
+      # a bare merge()/set()/template() call is lodash only if the file imports it
+      - pattern-inside: |
+          require("=~/^lodash([-.\/].*)?$/")
+          ...
+      - pattern-inside: |
+          import "=~/^lodash([-.\/].*)?$/"
+          ...
+    - focus-metavariable: $SRC
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

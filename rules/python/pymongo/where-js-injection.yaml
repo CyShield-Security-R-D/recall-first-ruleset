@@ -1,0 +1,121 @@
+rules:
+- id: vygl.python.pymongo.where-js-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a MongoDB `$where` query operator. The `$where` value is
+    evaluated as JavaScript on the database server, so a tainted string here is server-side JavaScript
+    injection (RCE-class). Never build a `$where` clause from user input — express the predicate with
+    normal query operators, or move the logic into the application after type-coercing and validating
+    each field.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/where/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pymongo
+
+          ...
+
+          '
+      - pattern-inside: 'from pymongo import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import bson
+
+          ...
+
+          '
+      - pattern-inside: 'from bson import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import motor
+
+          ...
+
+          '
+      - pattern-inside: 'from motor import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bson.ObjectId(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: '{..., "$where": $JS, ...}'
+    - pattern: '{"$where": $JS}'
+    - pattern: bson.Code($JS, ...)
+    - pattern: Code($JS, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

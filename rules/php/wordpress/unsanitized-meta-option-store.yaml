@@ -1,0 +1,66 @@
+rules:
+- id: vygl.php.wordpress.unsanitized-meta-option-store
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data is persisted via a WordPress storage API (update_option / add_option
+    / update_post_meta / add_post_meta / update_user_meta) without sanitization. Stored request input
+    is later rendered or trusted elsewhere, enabling stored XSS or option/meta tampering. Sanitize first
+    with sanitize_text_field(), sanitize_key(), absint(), wp_kses_post(), or a sanitize_callback registered
+    with register_setting() before storing.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    - 'CWE-20: Improper Input Validation'
+    owasp:
+    - A03:2021 - Injection
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://developer.wordpress.org/apis/security/sanitizing/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.wordpress.org/reference/functions/update_option/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sanitizers:
+  - pattern: sanitize_text_field(...)
+  - pattern: sanitize_textarea_field(...)
+  - pattern: sanitize_key(...)
+  - pattern: sanitize_email(...)
+  - pattern: sanitize_title(...)
+  - pattern: wp_kses(...)
+  - pattern: wp_kses_post(...)
+  - pattern: esc_url_raw(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: update_option($KEY, $VAL)
+    - pattern: update_option($KEY, $VAL, ...)
+    - pattern: add_option($KEY, $VAL, ...)
+    - pattern: update_post_meta($ID, $KEY, $VAL)
+    - pattern: add_post_meta($ID, $KEY, $VAL, ...)
+    - pattern: update_user_meta($ID, $KEY, $VAL)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

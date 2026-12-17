@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.javascript.crypto.gcm-missing-auth-tag-length
+    languages: [javascript]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          # AES-*-GCM decryption with no options argument at all. The algorithm
+          # must match a GCM cipher so CBC/CTR ciphers (no auth tag) are skipped.
+          - pattern: crypto.createDecipheriv("=~/aes-.*-gcm/i", $K, $IV)
+          - pattern: $CRYPTO.createDecipheriv("=~/aes-.*-gcm/i", $K, $IV)
+          - pattern: createDecipheriv("=~/aes-.*-gcm/i", $K, $IV)
+      # Only the 3-arg form (no options object) is unsafe; any call that already
+      # passes an options object is treated as a conscious choice and skipped.
+      - pattern-not: crypto.createDecipheriv($ALGO, $K, $IV, $OPTS)
+      - pattern-not: $CRYPTO.createDecipheriv($ALGO, $K, $IV, $OPTS)
+      - pattern-not: createDecipheriv($ALGO, $K, $IV, $OPTS)
+      # chacha20-poly1305 has a fixed 16-byte tag and is not affected.
+      - pattern-not: crypto.createDecipheriv("=~/chacha20-poly1305/i", ...)
+      - pattern-not: $CRYPTO.createDecipheriv("=~/chacha20-poly1305/i", ...)
+      - pattern-not: createDecipheriv("=~/chacha20-poly1305/i", ...)
+    message: >-
+      An AES-GCM decipher is created with crypto.createDecipheriv() without
+      specifying the `authTagLength` option. When authTagLength is omitted, Node
+      accepts authentication tags of any length down to a few bytes. An attacker
+      who can supply a truncated (e.g. 1-2 byte) GCM authentication tag has a
+      dramatically higher chance of forging a valid tag, defeating the integrity
+      and authenticity guarantees of GCM and weakening the effective encryption
+      strength. Always pass an explicit, full-length tag option, e.g.
+      crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 }),
+      and reject auth tags whose length does not match before calling
+      setAuthTag().
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [javascript, nodejs]
+      references:
+        - "https://cwe.mitre.org/data/definitions/326.html"
+        - "https://nodejs.org/api/crypto.html#cryptocreatedecipherivalgorithm-key-iv-options"
+        - "https://nodejs.org/api/crypto.html#decipher_setauthtagbuffer"
+      vygl_provenance: net-new

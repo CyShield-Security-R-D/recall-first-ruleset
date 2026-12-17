@@ -1,0 +1,80 @@
+rules:
+- id: vygl.typescript.angular.insert-adjacent-html-untrusted
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into `Element.insertAdjacentHTML(...)`. This API parses its second argument
+    as raw HTML and inserts it into the DOM without Angular sanitization, enabling Cross-Site Scripting
+    (XSS). Use Angular bindings (`[innerHTML]`, which sanitizes) or `Renderer2` text APIs, or run the
+    markup through `DomSanitizer.sanitize(SecurityContext.HTML, value)` before insertion.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/API/Element/insertAdjacentHTML
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@angular/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/common/http''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/platform-browser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/router''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.route.snapshot.queryParams[...]
+        - pattern: this.route.snapshot.paramMap.get(...)
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sinks:
+  - pattern: $EL.insertAdjacentHTML($POS, $X)
+  pattern-sanitizers:
+  - pattern: $S.sanitize(...)
+  - pattern: DOMPurify.sanitize(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

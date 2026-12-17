@@ -1,0 +1,100 @@
+rules:
+- id: vygl.php.laravel.open-redirect
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a Laravel redirect target (redirect(), Redirect::to(), or
+    $response->redirect()). An attacker can supply an absolute URL to redirect victims to an attacker-controlled
+    site (open redirect), enabling phishing and OAuth token theft. Validate the destination against an
+    allowlist, use named routes (`redirect()->route()`), or restrict to same-origin relative paths and
+    reject values containing a scheme or `//`.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://laravel.com/docs/responses#redirects
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->url(...)
+        - pattern: $REQ->fullUrl(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->url(...)
+        - pattern: $REQ->fullUrl(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->url(...)
+        - pattern: $REQ->fullUrl(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_REQUEST[...]
+  pattern-sanitizers:
+  - pattern: $MAP[$REQ->input(...)]
+  - pattern: $MAP[$REQ->query(...)]
+  - pattern: $MAP[$REQ->get(...)]
+  - pattern: $MAP[request(...)]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: redirect(...)
+    - pattern: redirect()->to(...)
+    - pattern: redirect()->away(...)
+    - pattern: Redirect::to(...)
+    - pattern: Redirect::away(...)
+    - pattern: $RESP->redirect(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

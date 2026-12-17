@@ -1,0 +1,117 @@
+rules:
+  - id: vygl.kotlin.spring.ssrf-resttemplate-webclient
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data (a @RequestParam / @PathVariable / @RequestHeader /
+      @RequestBody value or servlet request) flows into the target URL of a
+      Spring HTTP client (RestTemplate getForObject/getForEntity/postForObject/
+      exchange/execute, WebClient ...uri(...), or RestClient). An attacker can
+      coerce the server into requesting arbitrary internal or external hosts
+      (Server-Side Request Forgery), reaching cloud metadata endpoints
+      (169.254.169.254), loopback, or internal services. Validate the target
+      against a strict allow-list of hosts and schemes before issuing the
+      request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [kotlin, spring, spring-web, http-client]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://docs.spring.io/spring-framework/reference/integration/rest-clients.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Spring MVC controller parameter bindings
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  fun $F(@org.springframework.web.bind.annotation.RequestParam $X: $T, ...): $R { ... }
+              - pattern: |
+                  fun $F(@org.springframework.web.bind.annotation.PathVariable $X: $T, ...): $R { ... }
+              - pattern: |
+                  fun $F(@org.springframework.web.bind.annotation.RequestHeader $X: $T, ...): $R { ... }
+              - pattern: |
+                  fun $F(@org.springframework.web.bind.annotation.RequestBody $X: $T, ...): $R { ... }
+      # Servlet request fallthrough, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          # Simple type names: a package-qualified name in metavariable-type does not parse for
+          # Kotlin in the production engine (the rule is then skipped at load).
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getHeader|getQueryString)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # RestTemplate
+              - pattern: $RT.getForObject(...)
+              - pattern: $RT.getForEntity(...)
+              - pattern: $RT.postForObject(...)
+              - pattern: $RT.postForEntity(...)
+              - pattern: $RT.postForLocation(...)
+              # put / delete / exchange / execute are also map, repository and executor
+              # methods: for these the receiver must be named for a REST / HTTP client.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $RT.put(...)
+                      - pattern: $RT.delete(...)
+                      - pattern: $RT.exchange(...)
+                      - pattern: $RT.execute(...)
+                  - metavariable-regex:
+                      metavariable: $RT
+                      regex: ^(.*\.)?((?i:\w*(client|http|template)\w*)|rest|rest[A-Z_]\w*|\w*Rest([A-Z_]\w*)?)(\(.*\))?$
+              # ... or be a RestTemplate by declared type, whatever it is called.
+              - patterns:
+                  - pattern: $RT.$RTM(...)
+                  - metavariable-regex:
+                      metavariable: $RTM
+                      regex: ^(put|delete|exchange|execute)$
+                  - metavariable-type:
+                      metavariable: $RT
+                      types: [RestTemplate, RestOperations, TestRestTemplate]
+              # ... or by construction (val r = RestTemplate()): no declared type to read.
+              - patterns:
+                  - pattern: $RT.$RTM(...)
+                  - metavariable-regex:
+                      metavariable: $RTM
+                      regex: ^(put|delete|exchange|execute)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $RT = RestTemplate(...)
+                          ...
+                      - patterns:
+                          - pattern-inside: |
+                              val $RT = $B.build()
+                              ...
+                          - metavariable-regex:
+                              metavariable: $B
+                              regex: (?i)rest\w*builder
+              - pattern: $RT.patchForObject(...)
+              - pattern: $RT.headForHeaders(...)
+              - pattern: $RT.optionsForAllow(...)
+              # WebClient / RestClient fluent uri()
+              - pattern: $WC.get().uri(...)
+              - pattern: $WC.post().uri(...)
+              - pattern: $WC.put().uri(...)
+              - pattern: $WC.delete().uri(...)
+              - pattern: $WC.patch().uri(...)
+              - pattern: $WC.method($M).uri(...)
+              - pattern: $B.uri(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: isAllowedHost(...)
+              - pattern: isAllowedUrl(...)
+              - pattern: validateUrl(...)

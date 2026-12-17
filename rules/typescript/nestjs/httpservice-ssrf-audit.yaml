@@ -1,0 +1,293 @@
+rules:
+- id: vygl.typescript.nestjs.httpservice-ssrf-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Request data (controller `@Body`/`@Query`/`@Param`) flows into
+    the URL of a NestJS `HttpService` request (`get`/`post`/`put`/`patch`/`delete`/`head`/ `request`/`axiosRef`).
+    An attacker-controlled URL lets the server be coerced into making requests to internal hosts or cloud
+    metadata endpoints (Server-Side Request Forgery). Validate the destination against an allowlist of
+    hosts/schemes before issuing the request, and resolve and reject private or link-local addresses.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nestjs
+    - axios
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://docs.nestjs.com/techniques/http-module
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nestjs/httpservice-ssrf.yaml
+    vygl_audit_tier_of: vygl.typescript.nestjs.httpservice-ssrf
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - nestjs
+    vygl_audit_sink_refinements:
+      builtin-shape: 11
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:@nestjs/[^'"]+|nestjs-[^'"]+|nest-[^'"]+)['"]).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $HTTP
+        pattern: this.$FIELD
+    - pattern-either:
+      - pattern-inside: 'class $CLS { ... constructor(..., $FIELD: HttpService, ...) { ... } ... }
+
+          '
+      - pattern-inside: 'class $CLS { ... $FIELD: HttpService; ... }
+
+          '
+      - pattern-inside: 'class $CLS { ... constructor(..., @Inject(HttpService) $FIELD, ...) { ... } ...
+          }
+
+          '
+      - pattern-inside: 'class $CLS { ... @Inject(HttpService) $FIELD; ... }
+
+          '
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - pattern-inside: '$HTTP = $HTTPSRC
+
+        ...
+
+        '
+    - metavariable-regex:
+        metavariable: $HTTPSRC
+        regex: (?i)^(?:.*\.)?\w*http\w*$
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - metavariable-type:
+        metavariable: $HTTP
+        types:
+        - HttpService
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - metavariable-regex:
+        metavariable: $HTTP
+        regex: (?i)^(?:.*\.)?(?:\w*(?:http|axios|superagent|needle|fetcher|undici|wretch)\w*|got|ky|\w*(?:api|rest)(?:client)?)$
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+    - pattern-inside: '$HTTP = $HTTPLIB.$FACTORY(...)
+
+        ...
+
+        '
+    - metavariable-regex:
+        metavariable: $HTTPLIB
+        regex: (?i)^(?:axios|got|ky|superagent|needle|wretch|undici)$
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $HTTP.post($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.put($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.patch($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $HTTP.axiosRef.get($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.post($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.put($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.patch($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.delete($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.head($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $HTTP.axiosRef.options($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: '$HTTP.axiosRef.request({ url: $URL, ... })'
+      - patterns:
+        - pattern: $HTTP.axiosRef($URL, ...)
+        - pattern-not: $HTTP.$VYGLM((...) => ..., ...)
+        - pattern-not: $HTTP.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $HTTP.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $HTTP
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $O.$F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $MAP[$K]
+    - metavariable-regex:
+        metavariable: $MAP
+        regex: ^[A-Z0-9_]*(ALLOW|WHITELIST)[A-Z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

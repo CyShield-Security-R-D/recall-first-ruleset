@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.diesel-raw-sql-fragment
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A raw SQL fragment built with format! / concatenation is spliced into a
+      Diesel query via .filter(sql(...)), .order(sql(...)), .select(sql(...)) or
+      .order_by(sql(...)). The diesel::dsl::sql escape hatch emits the string
+      verbatim with no parameterization, so interpolated values (and dynamic
+      column / direction identifiers) cause SQL injection (CWE-89). Use typed DSL
+      columns, or .bind() the values onto a placeholder fragment.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, diesel]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.diesel.rs/master/diesel/dsl/fn.sql.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: sql::<$T>(...)
+          - pattern: diesel::dsl::sql::<$T>(...)
+          - pattern: dsl::sql::<$T>(...)

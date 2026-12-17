@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.java.mybatis.selectprovider-sql-concat
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A MyBatis SQL-provider builds its SQL with the `org.apache.ibatis.jdbc.SQL`
+      DSL (`WHERE(...)`, `SET(...)`, `ORDER_BY(...)`, `HAVING(...)`, `FROM(...)`)
+      and passes a non-literal — a concatenation or a raw variable — as the clause
+      fragment. The DSL emits that fragment verbatim into the statement, so any
+      parameter spliced into it produces SQL injection. Pass a constant template
+      that uses `#{...}` bind tokens (e.g. `WHERE("name = #{name}")`) and let
+      MyBatis bind the value, instead of concatenating the raw input.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/java-api.html"
+        - "https://mybatis.org/mybatis-3/statement-builders.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: WHERE($Q)
+          - pattern: SET($Q)
+          - pattern: ORDER_BY($Q)
+          - pattern: HAVING($Q)
+          - pattern: FROM($Q)
+          - pattern: GROUP_BY($Q)
+      - focus-metavariable: $Q
+      - pattern-not: WHERE("...")
+      - pattern-not: SET("...")
+      - pattern-not: ORDER_BY("...")
+      - pattern-not: HAVING("...")
+      - pattern-not: FROM("...")
+      - pattern-not: GROUP_BY("...")
+      - pattern-inside: 'new org.apache.ibatis.jdbc.SQL() { ... }'

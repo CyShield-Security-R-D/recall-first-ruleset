@@ -1,0 +1,134 @@
+rules:
+- id: vygl.java.servlet-jsp.reflected-xss-writer
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data is written verbatim into the servlet response body via PrintWriter
+    (print/println/printf/format/write/append) or the ServletOutputStream (write/print/println). Because
+    the response is rendered as HTML, an attacker can inject script and cause reflected Cross-Site Scripting
+    (XSS). HTML-encode the value with OWASP Encoder (Encode.forHtml) or StringEscapeUtils.escapeHtml4
+    for its output context before writing, or set Content-Type to a non-HTML media type such as text/plain
+    / application/json with X-Content-Type-Options: nosniff.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).$M(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).$M(...)
+      - pattern: (javax.servlet.ServletRequest $REQ).$M(...)
+      - pattern: (jakarta.servlet.ServletRequest $REQ).$M(...)
+      - pattern: (javax.servlet.http.Cookie $C).getValue(...)
+      - pattern: (jakarta.servlet.http.Cookie $C).getValue(...)
+    - metavariable-regex:
+        metavariable: $M
+        regex: (getParameter|getParameterValues|getParameterMap|getParameterNames|getHeader|getHeaders|getHeaderNames|getQueryString|getRequestURI|getRequestURL|getPathInfo|getPathTranslated|getServletPath|getRequestedSessionId|getRemoteUser|getRemoteHost|getAuthType|getMethod|getCookies|getInputStream|getReader)
+  pattern-propagators:
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $MAP.put($K, $X)
+    from: $X
+    to: $MAP
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: String.join($SEP, ..., $X, ...)
+    from: $X
+    to: $SEP
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlContent(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlAttribute(...)
+  - pattern: org.owasp.encoder.Encode.forJavaScript(...)
+  - pattern: org.owasp.encoder.Encode.forUriComponent(...)
+  - pattern: org.owasp.encoder.Encode.forCssString(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: Encode.forHtmlAttribute(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml3(...)
+  - pattern: org.apache.commons.lang.StringEscapeUtils.escapeHtml(...)
+  - pattern: org.apache.commons.lang3.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+  - pattern: $POLICY.sanitize(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.io.PrintWriter $W).print(...)
+      - pattern: (java.io.PrintWriter $W).println(...)
+      - pattern: (java.io.PrintWriter $W).printf(...)
+      - pattern: (java.io.PrintWriter $W).format(...)
+      - pattern: (java.io.PrintWriter $W).write(...)
+      - pattern: (java.io.PrintWriter $W).append(...)
+      - pattern: (java.io.Writer $W).write(...)
+      - pattern: (java.io.Writer $W).append(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).print(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).println(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).write(...)
+      - pattern: (jakarta.servlet.ServletOutputStream $O).print(...)
+      - pattern: (jakarta.servlet.ServletOutputStream $O).println(...)
+      - pattern: (jakarta.servlet.ServletOutputStream $O).write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().print(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().println(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().printf(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().format(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().append(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getWriter().print(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getWriter().println(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getWriter().write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getOutputStream().write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getOutputStream().print(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getOutputStream().println(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getOutputStream().write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).sendError($CODE, ...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).sendError($CODE, ...)

@@ -1,0 +1,88 @@
+rules:
+- id: vygl.java.thymeleaf.utext-unescaped-html-model
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is concatenated into an HTML markup string and then placed into the
+    Spring model / Thymeleaf context. If the template renders this attribute with th:utext (or an unescaped
+    inlined expression [(...)]), the markup is emitted without HTML escaping and the user input executes
+    as script, causing stored/reflected Cross-Site Scripting. Pass plain values and let Thymeleaf escape
+    them with th:text, or sanitize the HTML with a library such as OWASP Java HTML Sanitizer before storing
+    it.
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+      - pattern-inside: $RET $METH(..., @$ANNO(...) $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $M.addAttribute($KEY, $HTML)
+      - pattern: $M.addObject($KEY, $HTML)
+      - pattern: $M.put($KEY, $HTML)
+      - pattern: $C.setVariable($KEY, $HTML)
+    - focus-metavariable: $HTML
+    - metavariable-regex:
+        metavariable: $KEY
+        regex: (?i)"[^"]*(html|markup|utext|raw|body|content|rendered|snippet)[^"]*"
+  pattern-sanitizers:
+  - pattern: org.owasp.html.PolicyFactory.sanitize(...)
+  - pattern: $POLICY.sanitize(...)
+  - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://www.thymeleaf.org/doc/tutorials/3.0/usingthymeleaf.html#unescaped-text
+    vygl_provenance: net-new

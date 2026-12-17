@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.erc20-approve-frontrunning
+    languages: [solidity]
+    severity: INFO
+    message: >-
+      ERC20 approve() sets the allowance to an absolute value. When an owner
+      changes a non-zero allowance to another non-zero value, a spender can
+      front-run the change and spend the old allowance, then spend the new one
+      too (the classic approve race). NOTE: this is inherent to the ERC20
+      standard's approve semantics and is present in every standard-compliant
+      token (including OpenZeppelin's), so it is informational, not a defect in
+      any particular contract. Mitigate at the call site with increaseAllowance
+      / decreaseAllowance, or require the current allowance to be zero before
+      setting a new non-zero value.
+    metadata:
+      cwe:
+        - "CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [logic]
+      technology: [solidity, ethereum, erc20]
+      references:
+        - "https://swcregistry.io/docs/SWC-114"
+        - "https://cwe.mitre.org/data/definitions/362.html"
+      vygl_provenance: net-new
+    patterns:
+      # match the approve() entry point regardless of visibility / return spec
+      - pattern: "function approve(...) { ... }"
+      - pattern-not: "function approve(...) internal { ... }"
+      - pattern-not: "function approve(...) private { ... }"
+      # excluded when the body requires the prior allowance (or new value) to be
+      # zero before setting a non-zero one (the standard mitigation)
+      - pattern-not: "function approve(...) { ... require(... == 0 || ... == 0, ...); ... }"
+      - pattern-not: "function approve(...) { ... require(... == 0 || ... == 0); ... }"
+      - pattern-not: "function approve(...) { ... require($CUR == 0, ...); ... }"
+      - pattern-not: "function approve(...) { ... require(allowance[$O][$S] == 0, ...); ... }"
+      - pattern-not: "function approve(...) { ... require($AMT == 0 || allowance[$O][$S] == 0, ...); ... }"

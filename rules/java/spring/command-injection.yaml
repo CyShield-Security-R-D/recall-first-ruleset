@@ -1,0 +1,150 @@
+rules:
+- id: vygl.java.spring.command-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted Spring MVC / WebFlux request data (a controller method argument bound via @RequestParam
+    / @PathVariable / @RequestBody / @RequestHeader / @CookieValue / @RequestPart / @ModelAttribute /
+    @MatrixVariable, or a ServletRequest getter) flows into an OS command execution sink (Runtime.exec,
+    ProcessBuilder, Apache Commons Exec, zt-exec, or the Groovy String.execute helper). An attacker can
+    inject shell metacharacters to run arbitrary OS commands. Do not pass request input to a shell; invoke
+    a fixed program with a strictly allow-listed argument array.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - spring
+    - spring-mvc
+    - spring-webflux
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  # A bound request object (@RequestBody / @ModelAttribute DTO) or a multi-valued parameter
+  # (@RequestParam List<String>): every field / element is request data. Scalars that cannot
+  # carry a command (numbers, booleans, UUIDs, dates) are left out.
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @RequestBody(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @ModelAttribute(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @RequestParam(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @RequestHeader(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestBody(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.ModelAttribute(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestParam(...) $PT $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestHeader(...) $PT $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $PT
+        regex: ^(?!(java\.lang\.|java\.util\.|java\.math\.|java\.time\.)?(String|int|long|short|byte|char|boolean|double|float|Integer|Long|Short|Byte|Character|Boolean|Double|Float|Number|BigDecimal|BigInteger|UUID|Date|Instant|LocalDate|LocalDateTime|LocalTime|ZonedDateTime|OffsetDateTime|Duration)$)(?!(java\.util\.)?(Optional|List|Set|Collection)<\s*(Integer|Long|Short|Boolean|Double|Float|UUID|BigDecimal|BigInteger)\s*>$)(?!(int|long|short|byte|boolean|double|float)\[\]$).+$
+    - focus-metavariable: $P
+  - patterns:
+    # Annotated handler parameter, bound through the method signature (the parenthesised
+    # typed-metavariable form with an annotation does not parse in the production engine).
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.PathVariable(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestHeader(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.CookieValue(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestBody(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.RequestPart(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.ModelAttribute(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @org.springframework.web.bind.annotation.MatrixVariable(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @RequestParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @PathVariable(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @RequestHeader(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @CookieValue(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @RequestBody(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @RequestPart(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @ModelAttribute(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @MatrixVariable(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).$M(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).$M(...)
+  - pattern: (org.springframework.web.multipart.MultipartFile $MF).getOriginalFilename(...)
+  - pattern: (org.springframework.web.multipart.MultipartFile $MF).getName(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $MAP.put(..., $X)
+    from: $X
+    to: $MAP
+  - pattern: $STR = String.format(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $STR = String.join(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RT.exec(...)
+      - pattern: new ProcessBuilder(...)
+      - pattern: new java.lang.ProcessBuilder(...)
+      - pattern: (ProcessBuilder $PB).command(...)
+      - pattern: (java.lang.ProcessBuilder $PB).command(...)
+      - pattern: (ProcessBuilder $PB).start(...)
+      - pattern: (java.lang.ProcessBuilder $PB).start(...)
+      - pattern: ProcessBuilder.startPipeline(...)
+      - pattern: java.lang.ProcessBuilder.startPipeline(...)
+      - pattern: org.apache.commons.exec.CommandLine.parse(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArgument(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArguments(...)
+      - pattern: (org.apache.commons.exec.Executor $EX).execute(...)
+      - pattern: (org.apache.commons.exec.DefaultExecutor $EX).execute(...)
+      - pattern: new org.zeroturnaround.exec.ProcessExecutor(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).command(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).commandSplit(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).execute(...)
+      - pattern: (String $S).execute(...)
+    - pattern-not: $RT.exec("...")
+    - pattern-not: $RT.exec("...", ...)
+    - pattern-not: new ProcessBuilder("...")
+    - pattern-not: new ProcessBuilder("...", "...")
+    - pattern-not: new ProcessBuilder("...", "...", "...")
+    - pattern-not: (ProcessBuilder $PB).command("...")
+    - pattern-not: org.apache.commons.exec.CommandLine.parse("...")
+    - pattern-not: new ProcessBuilder("...").start()
+    - pattern-not: new ProcessBuilder("...", "...").start()
+    - pattern-not: new ProcessBuilder("...", "...", "...").start()

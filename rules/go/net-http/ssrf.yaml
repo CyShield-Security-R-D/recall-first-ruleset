@@ -1,0 +1,148 @@
+rules:
+- id: vygl.go.net-http.ssrf
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a server-side HTTP request URL (http.Get / http.Post
+    / http.NewRequest / client.Get). An attacker can point the request at internal services, cloud metadata
+    endpoints (169.254.169.254), or arbitrary hosts (Server-Side Request Forgery). Validate the URL against
+    a strict allow-list of permitted hosts/schemes and block requests to private, loopback, and link-local
+    address ranges before issuing the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  # A destination validator whose NAME states an outbound-destination policy (allow-list /
+  # SSRF / outbound check on a URL, host or address) and whose failure REJECTS the request.
+  # Syntax-only checks (isValidURL, url.Parse) are deliberately not accepted.
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|unvalidated|untrusted))[^.]*(ssrf|outbound|egress|(allow|permit|safe|trusted|whitelist)[^.]*(url|uri|host|addr|endpoint|domain|origin|target|dest|redirect)|(url|uri|host|addr|endpoint|domain|origin|target|dest)[^.]*(allow|permit|safe|trusted|whitelist))[^.]*$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|unvalidated|untrusted))[^.]*(ssrf|outbound|egress|(allow|permit|safe|trusted|whitelist)[^.]*(url|uri|host|addr|endpoint|domain|origin|target|dest|redirect)|(url|uri|host|addr|endpoint|domain|origin|target|dest)[^.]*(allow|permit|safe|trusted|whitelist))[^.]*$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|unvalidated|untrusted))[^.]*(ssrf|outbound|egress|(allow|permit|safe|trusted|whitelist)[^.]*(url|uri|host|addr|endpoint|domain|origin|target|dest|redirect)|(url|uri|host|addr|endpoint|domain|origin|target|dest)[^.]*(allow|permit|safe|trusted|whitelist))[^.]*$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: http.Get($URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.Head($URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.Post($URL, ...)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.NewRequest($METHOD, $URL, ...)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.NewRequestWithContext($CTX, $METHOD, $URL, ...)
+        - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

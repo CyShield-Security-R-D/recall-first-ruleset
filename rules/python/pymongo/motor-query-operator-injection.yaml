@@ -1,0 +1,82 @@
+rules:
+- id: vygl.python.pymongo.motor-query-operator-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Motor async MongoDB query filter (AsyncIOMotorCollection.find
+    / find_one / delete / update). Motor is the async driver for MongoDB and shares pymongo''s query semantics,
+    so a raw request value used as a filter value lets an attacker submit an operator object like {"$ne":
+    null} or {"$gt": ""} instead of a scalar — NoSQL operator injection enabling auth bypass and data
+    exfiltration. Coerce each field to its expected scalar type before building the filter.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - motor
+    - fastapi
+    - tornado
+    references:
+    - https://motor.readthedocs.io/en/stable/
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/www-community/Injection_Flaws
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.data
+    - pattern: request.body
+    - pattern: await request.json()
+    - pattern: await request.body()
+    - pattern: await request.form()
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bool(...)
+    - pattern: bson.ObjectId(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: await $COLL.find_one($FILTER, ...)
+    - pattern: await $COLL.delete_one($FILTER, ...)
+    - pattern: await $COLL.delete_many($FILTER, ...)
+    - pattern: await $COLL.count_documents($FILTER, ...)
+    - pattern: await $COLL.find_one_and_delete($FILTER, ...)
+    - pattern: await $COLL.find_one_and_update($FILTER, ...)
+    - pattern: await $COLL.find_one_and_replace($FILTER, ...)
+    - pattern: $COLL.find($FILTER, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

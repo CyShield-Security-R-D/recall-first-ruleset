@@ -1,0 +1,89 @@
+rules:
+  - id: vygl.scala.play.path-traversal
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data flows into a filesystem path used to open or serve a
+      file (new File(...) / Paths.get(...) / Files.* / Source.fromFile(...), or a
+      Play Result helper such as Ok.sendFile(...), .sendPath(...) or
+      .sendResource(...)). An attacker can use '../' sequences or absolute paths
+      to read or write files outside the intended directory (path traversal).
+      Resolve the path against a fixed base directory and reject any result that
+      escapes it, or look the file up by an opaque allow-listed key.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2017 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [path-traversal]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Cheat_Sheet.html"
+        - "https://www.playframework.com/documentation/2.8.x/ScalaStream"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString($K)
+              - pattern: $REQ.queryString
+              - pattern: $REQ.rawQueryString
+              - pattern: $REQ.getQueryParameter(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get($K)
+              - pattern: $REQ.body.asFormUrlEncoded
+              - pattern: $REQ.body.asText
+              - pattern: $REQ.body.asJson
+              - pattern: $REQ.body.asMultipartFormData
+              - pattern: $REQ.body
+              - pattern: $REQ.headers.get($K)
+              - pattern: $REQ.headers.apply($K)
+              - pattern: $REQ.headers($K)
+              - pattern: $REQ.cookies.get($K)
+              - pattern: $REQ.flash.get($K)
+              - pattern: $REQ.session.get($K)
+              - pattern: $REQ.path
+              - pattern: $REQ.uri
+              - pattern: $REQ.target.uriString
+              - pattern: $REQ.getHeader(...)
+              - pattern: $REQ.getParameter(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new java.io.File(...)
+              - pattern: new File(...)
+              - pattern: new java.io.FileInputStream(...)
+              - pattern: new FileInputStream(...)
+              - pattern: new java.io.FileOutputStream(...)
+              - pattern: new FileOutputStream(...)
+              - pattern: java.nio.file.Paths.get(...)
+              - pattern: Paths.get(...)
+              - pattern: java.nio.file.Path.of(...)
+              - pattern: Path.of(...)
+              - pattern: java.nio.file.Files.readAllBytes(...)
+              - pattern: Files.readAllBytes(...)
+              - pattern: java.nio.file.Files.readString(...)
+              - pattern: Files.readString(...)
+              - pattern: java.nio.file.Files.newInputStream(...)
+              - pattern: Files.newInputStream(...)
+              - pattern: scala.io.Source.fromFile(...)
+              - pattern: Source.fromFile(...)
+              - pattern: $R.sendFile(...)
+              - pattern: $R.sendPath(...)
+              - pattern: $R.sendResource(...)
+              - pattern: $R.streamed(...)

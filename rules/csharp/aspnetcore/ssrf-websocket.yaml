@@ -1,0 +1,81 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-websocket
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: A URI taken from untrusted HTTP request input flows into a WebSocket connection, enabling Server-Side
+    Request Forgery (SSRF) over the WebSocket scheme (ws:// / wss://). An attacker can coerce the server
+    into connecting to internal services or arbitrary hosts. Validate the target URI against an allow-list
+    of permitted hosts/schemes before calling ConnectAsync.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - csharp
+    - aspnetcore
+    - websocket
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.net.websockets.clientwebsocket
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Headers.$M(...)
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.Cookies.$M(...)
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Body
+      - pattern: $CTX.Request.Query[...]
+      - pattern: $CTX.Request.Form[...]
+      - pattern: $CTX.Request.Headers[...]
+      - pattern: $CTX.Request.Cookies[...]
+      - pattern: Request.QueryString[...]
+      - pattern: Request.Form[...]
+      - pattern: Request.Params[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: $RT $FN(..., HttpContext $CTX, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $WS.ConnectAsync(...)
+      - pattern: new Uri(...)
+    - pattern-not: $WS.ConnectAsync(new Uri("..."), ...)
+    - pattern-not: new Uri("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

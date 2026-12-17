@@ -1,0 +1,114 @@
+rules:
+- id: vygl.javascript.sequelize.raw-query-string-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into sequelize.query() as a concatenated
+    or template-literal SQL string. Sequelize executes the raw string verbatim, so an attacker controls
+    the SQL and can read or modify arbitrary data (SQL injection). Never build the query string from input.
+    Use bind parameters or replacements instead: sequelize.query(''... WHERE id = :id'', { replacements:
+    { id }, type: QueryTypes.SELECT }), or pass values via the { bind: [...] } option with $1 placeholders.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://sequelize.org/docs/v6/core-concepts/raw-queries/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/javascript/sequelize/raw-query-string-injection.yaml
+    vygl_audit_tier_of: vygl.javascript.sequelize.raw-query-string-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - sequelize
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:sequelize|sequelize-typescript|@nestjs/sequelize)['"]|\bsequelize\.(?:query|literal|fn|col|where|transaction|define)\s*\(|\bSequelize\.(?:literal|fn|col)\s*\(|\bSequelize\.(?:Op|QueryTypes)\b|\bQueryTypes\.[A-Z]+\b).*\z
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $SEQ.query($SQL, ...)
+        - pattern-not: $SEQ.$VYGLM((...) => ..., ...)
+        - pattern-not: $SEQ.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $SEQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $SEQ
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $SEQ.query($SQL)
+        - pattern-not: $SEQ.$VYGLM((...) => ..., ...)
+        - pattern-not: $SEQ.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $SEQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $SEQ
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $SEQ.query("...", ...)
+    - pattern-not: $SEQ.query("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

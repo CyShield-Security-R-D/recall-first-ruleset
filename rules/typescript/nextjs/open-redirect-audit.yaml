@@ -1,0 +1,113 @@
+rules:
+- id: vygl.typescript.nextjs.open-redirect-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted request value (`searchParams`, `req.query`, route
+    `params`, `request.json()`) flows into a Next.js redirect target — `redirect(...)` from `next/navigation`,
+    `NextResponse.redirect(...)`, or `res.redirect(...)`. An attacker can supply an external/`javascript:`
+    URL and use the trusted origin to redirect victims (open redirect / phishing, and possible XSS via
+    `javascript:` URLs). Allowlist redirect destinations or only accept relative paths that begin with
+    a single `/`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    - https://nextjs.org/docs/app/api-reference/functions/redirect
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nextjs.open-redirect
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - nextjs
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:next|next/[^'"]+|@next/[^'"]+|next-[^'"]+|iron-session|@auth/[^'"]+)['"]|export\s+(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|getInitialProps|middleware|handler)\b|export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|middleware)\b|^\s*['"]use
+          server['"]|export\s+default\s+(?:async\s+)?(?:function\s*\w*\s*)?\(\s*_?req(?:uest)?\b|\bfunction\s+handler\s*\(\s*_?req(?:uest)?\b|\bNext(?:Api)?(?:Request|Response)\b|\bGetServerSideProps(?:Context)?\b|export\s+(?:default\s+)?(?:async\s+)?function\s+\w+\s*\(\s*\{[^(){}]*\b(?:params|searchParams)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: redirect($URL)
+      - pattern: redirect($URL, ...)
+      - pattern: NextResponse.redirect($URL)
+      - pattern: NextResponse.redirect($URL, ...)
+      - patterns:
+        - pattern: $RES.redirect($URL)
+        - pattern-not: $RES.$VYGLM((...) => ..., ...)
+        - pattern-not: $RES.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $RES.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $RES.redirect($CODE, $URL)
+        - pattern-not: $RES.$VYGLM((...) => ..., ...)
+        - pattern-not: $RES.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $RES.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

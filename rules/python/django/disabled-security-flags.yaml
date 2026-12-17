@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.python.django.disabled-security-flags
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Django settings explicitly disable a security-hardening flag (cookie
+      Secure/HttpOnly/SameSite, SSL redirect, HSTS, content-type sniffing
+      protection, or X-Frame-Options clickjacking protection). Each disabled flag
+      removes a defense: cookies can be stolen over HTTP or by JavaScript, CSRF
+      via cross-site cookies becomes possible, traffic is not forced to HTTPS,
+      and the site can be framed for clickjacking. Set these to their secure
+      values in production.
+    metadata:
+      cwe:
+        - "CWE-16: Configuration"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [python, django]
+      references:
+        - "https://docs.djangoproject.com/en/stable/ref/settings/#session-cookie-secure"
+        - "https://cwe.mitre.org/data/definitions/16.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: SESSION_COOKIE_SECURE = False
+          - pattern: CSRF_COOKIE_SECURE = False
+          - pattern: SESSION_COOKIE_HTTPONLY = False
+          - pattern: CSRF_COOKIE_HTTPONLY = False
+          - pattern: SECURE_SSL_REDIRECT = False
+          - pattern: SECURE_HSTS_SECONDS = 0
+          - pattern: SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+          - pattern: SECURE_HSTS_PRELOAD = False
+          - pattern: SECURE_CONTENT_TYPE_NOSNIFF = False
+          - pattern: SECURE_BROWSER_XSS_FILTER = False
+          - pattern: X_FRAME_OPTIONS = "ALLOWALL"
+          - pattern: X_FRAME_OPTIONS = 'ALLOWALL'
+          - pattern: SESSION_COOKIE_SAMESITE = None
+          - pattern: CSRF_COOKIE_SAMESITE = None

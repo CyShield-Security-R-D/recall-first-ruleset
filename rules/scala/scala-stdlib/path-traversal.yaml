@@ -1,0 +1,111 @@
+rules:
+  - id: vygl.scala.scala-stdlib.path-traversal
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a filesystem path sink (new java.io.File(...),
+      java.nio.file.Paths.get(...) / Path.of(...), java.nio.file.Files.* readers
+      and writers, scala.io.Source.fromFile(...), scala.reflect.io.File/Path,
+      a FileInputStream / FileOutputStream / FileReader / FileWriter /
+      RandomAccessFile, or os-lib / better-files path constructors). An attacker
+      can use `../` sequences or absolute paths to read or write files outside
+      the intended directory (path traversal). Canonicalize the resolved path and
+      verify it stays under a fixed base directory, or map the input through an
+      allowlist.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2017 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [path-traversal]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Cheat_Sheet.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+        - "https://github.com/find-sec-bugs/find-sec-bugs/pull/223"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getHeaders|getInputStream|getParameter|getParameterValues|getPathInfo|getPathTranslated|getQueryString|getReader|getRequestURI|getServletPath)$
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+      - pattern: scala.io.StdIn.readLine
+      - pattern: StdIn.readLine
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new java.io.File(...)
+              - pattern: new File(...)
+              - pattern: new java.io.FileInputStream(...)
+              - pattern: new FileInputStream(...)
+              - pattern: new java.io.FileOutputStream(...)
+              - pattern: new FileOutputStream(...)
+              - pattern: new java.io.FileReader(...)
+              - pattern: new FileReader(...)
+              - pattern: new java.io.FileWriter(...)
+              - pattern: new FileWriter(...)
+              - pattern: new java.io.RandomAccessFile(...)
+              - pattern: new RandomAccessFile(...)
+              - pattern: java.nio.file.Paths.get(...)
+              - pattern: Paths.get(...)
+              - pattern: java.nio.file.Path.of(...)
+              - pattern: Path.of(...)
+              - pattern: java.nio.file.Files.readAllBytes(...)
+              - pattern: Files.readAllBytes(...)
+              - pattern: java.nio.file.Files.readAllLines(...)
+              - pattern: Files.readAllLines(...)
+              - pattern: java.nio.file.Files.readString(...)
+              - pattern: Files.readString(...)
+              - pattern: java.nio.file.Files.lines(...)
+              - pattern: Files.lines(...)
+              - pattern: java.nio.file.Files.newInputStream(...)
+              - pattern: Files.newInputStream(...)
+              - pattern: java.nio.file.Files.newOutputStream(...)
+              - pattern: Files.newOutputStream(...)
+              - pattern: java.nio.file.Files.newBufferedReader(...)
+              - pattern: Files.newBufferedReader(...)
+              - pattern: java.nio.file.Files.newBufferedWriter(...)
+              - pattern: Files.newBufferedWriter(...)
+              - pattern: java.nio.file.Files.newByteChannel(...)
+              - pattern: Files.newByteChannel(...)
+              - pattern: java.nio.file.Files.write(...)
+              - pattern: Files.write(...)
+              - pattern: java.nio.file.Files.writeString(...)
+              - pattern: Files.writeString(...)
+              - pattern: java.nio.file.Files.copy(...)
+              - pattern: Files.copy(...)
+              - pattern: java.nio.file.Files.move(...)
+              - pattern: Files.move(...)
+              - pattern: java.nio.file.Files.delete(...)
+              - pattern: Files.delete(...)
+              - pattern: java.nio.file.Files.deleteIfExists(...)
+              - pattern: Files.deleteIfExists(...)
+              - pattern: scala.io.Source.fromFile(...)
+              - pattern: Source.fromFile(...)
+              - pattern: scala.reflect.io.File(...)
+              - pattern: scala.reflect.io.Path(...)
+              - pattern: os.read(...)
+              - pattern: os.read.bytes(...)
+              - pattern: os.read.lines(...)
+              - pattern: os.write(...)
+              - pattern: os.write.over(...)
+              - pattern: os.write.append(...)
+              - pattern: os.Path(...)
+              - pattern: os.RelPath(...)

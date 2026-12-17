@@ -1,0 +1,694 @@
+rules:
+- id: vygl.javascript.node-stdlib.zip-slip-path-traversal-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Archive entry names (from tar, unzipper, node-stream-zip, adm-zip,
+    or similar) flow unsanitized into a filesystem write path, enabling a Zip-Slip attack. A malicious
+    archive can contain entries with paths like "../../etc/cron.d/payload" that escape the extraction
+    root and overwrite arbitrary files. Before extracting any entry, validate that the resolved destination
+    path starts with (and stays within) the intended extraction directory. Use path.resolve(destDir, entryName)
+    and check resolved.startsWith(destDir + path.sep), or strip directory components with path.basename(entryName)
+    before joining with the destination directory.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://security.snyk.io/research/zip-slip-vulnerability
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.zip-slip-path-traversal
+    vygl_audit_gate:
+      kind: none
+      reason: the fs write leaves are owned by fs-path-traversal-audit; what remains are the archive-library
+        extraction methods (extractEntryTo / extractAllTo), whose names are specific to those libraries
+    vygl_audit_sinks_owned_by:
+      vygl.javascript.node-stdlib.fs-path-traversal-audit: 31
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '$GP = $GPM.$GNORM(...);
+
+          ...
+
+          '
+      - pattern-inside: '$GP = await $GPM.$GNORM(...);
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $GNORM
+        regex: ^(?:resolve|normalize|join|realpath|realpathSync)$
+    - pattern-either:
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... !$GP.startsWith(...) ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf($GBASE) != 0 ...>) continue;
+
+          ...
+
+          '
+      - patterns:
+        - pattern-inside: 'if (<... $GP.startsWith(...) ...>) { ... }
+
+            '
+        - pattern-not-inside: 'if (<... !$GP.startsWith(...) ...>) { ... }
+
+            '
+        - pattern-not-inside: 'if (...) { ... } else { ... }
+
+            '
+    - pattern-not-inside: 'if (<... !$GP.startsWith(...) && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && !$GP.startsWith(...) ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf($GBASE) !== 0 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf($GBASE) !== 0 ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf($GBASE) != 0 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf($GBASE) != 0 ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.startsWith(...) || $GX ...>) { ... }
+
+        '
+    - pattern-not-inside: 'if (<... $GX || $GP.startsWith(...) ...>) { ... }
+
+        '
+    - pattern: $GP
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... return; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... continue; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) return;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) throw $GE;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) continue;
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: ^\^(?:(?:\[(?:[A-Za-z0-9_ -]|\\[wd-])+\]|\\[wd]|[A-Za-z0-9_-])(?:[+*?]|\{[0-9,]+\})?|\\\.(?![+*{]|\\\.)\??)+\$$
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) continue;
+
+          ...
+
+          '
+    - pattern-not-inside: 'if (<... !/$GRE/.test($GP) && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && !/$GRE/.test($GP) ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GREL.startsWith("..") && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GREL.startsWith("..") ...>) ...
+
+        ...
+
+        '
+    - pattern: $GP
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... return; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) return;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) continue;
+
+          ...
+
+          '
+    - pattern-not-inside: 'if (<... $GP.includes("..") && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.includes("..") ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf("..") !== -1 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf("..") !== -1 ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf("..") != -1 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf("..") != -1 ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf("..") >= 0 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf("..") >= 0 ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GP.indexOf("..") > -1 && $GX ...>) ...
+
+        ...
+
+        '
+    - pattern-not-inside: 'if (<... $GX && $GP.indexOf("..") > -1 ...>) ...
+
+        ...
+
+        '
+    - pattern-either:
+      - pattern-inside: $GJM.join($GJB, ..., $GP, ...)
+      - pattern-inside: $GJB + $GP
+    - pattern: $GP
+  - patterns:
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: (?i)^(?!.*(?:un|in|not|non)_?(?:safe|secure|sanitiz))(?:.*(?:safe|secure|sanitiz|within|inside).*(?:path|file|dir|join|name|resolve).*|.*(?:path|file|dir|join|name|resolve).*(?:safe|secure|sanitiz|within|inside).*|secure_?filename|sanitize)$
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $ZIP.extractEntryTo(...)
+      - pattern-not: $ZIP.$VYGLM((...) => ..., ...)
+      - pattern-not: $ZIP.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $ZIP.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $ZIP
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - patterns:
+      - pattern: $ZIP.extractAllTo(...)
+      - pattern-not: $ZIP.$VYGLM((...) => ..., ...)
+      - pattern-not: $ZIP.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $ZIP.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $ZIP
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

@@ -1,0 +1,128 @@
+rules:
+- id: vygl.javascript.lodash.template-from-external-source-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A template string read from an external, non-HTTP-parameter source
+    — request cookies/headers, a file, a database row, or an environment variable — is compiled with lodash
+    _.template(). Because _.template turns the template body into executable JavaScript, any attacker
+    who can influence that stored/forwarded content achieves server-side code execution (CWE-94). Treat
+    template bodies as code: only compile fixed literals shipped with the application.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://lodash.com/docs/4.17.15#template
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.lodash.template-from-external-source
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - lodash
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:lodash|lodash[./-][^'"]+|underscore)['"]|\b(?:_|lodash)\.(?:template|merge|mergeWith|defaultsDeep|defaults|set|setWith|zipObjectDeep)\s*\().*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $L.template($TPL, ...)
+      - pattern: $L.template($TPL)
+    - metavariable-regex:
+        metavariable: $L
+        regex: ^((window|globalThis|global|self|this)\.)?(_|lodash|_lodash|lodashFp|fp)$
+  - patterns:
+    - pattern-either:
+      - pattern: $L.template($TPL, ...)
+      - pattern: $L.template($TPL)
+    - pattern-either:
+      - pattern-inside: '$L = require("=~/^(lodash([-.\/].*)?|underscore)$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $L from "=~/^(lodash([-.\/].*)?|underscore)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $L from "=~/^(lodash([-.\/].*)?|underscore)$/"
+
+          ...
+
+          '
+  - patterns:
+    - pattern-either:
+      - pattern: template($TPL, ...)
+      - pattern: template($TPL)
+    - pattern-either:
+      - pattern-inside: 'require("=~/^(lodash([-.\/].*)?|underscore)$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import "=~/^(lodash([-.\/].*)?|underscore)$/"
+
+          ...
+
+          '
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

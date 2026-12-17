@@ -1,0 +1,152 @@
+rules:
+- id: vygl.python.requests.ssrf-data-fetch-libraries
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a data-loading / rendering library that will dereference
+    the value as a remote URL (feedparser.parse, pandas.read_csv / read_json / read_html / read_xml /
+    read_table / read_parquet, PIL.Image.open, lxml etree.parse / fromstring / parse with a network-enabled
+    parser, a headless browser .get() / .goto() (selenium / playwright / pyppeteer), or an HTML-to-PDF
+    renderer such as weasyprint / pdfkit / wkhtmltopdf / xhtml2pdf). These helpers fetch the supplied
+    URL server-side, so an attacker-controlled value lets them reach internal services, the cloud metadata
+    endpoint (169.254.169.254), or file:// targets (Server-Side Request Forgery). Validate the URL against
+    a strict allow-list of hosts and schemes, resolve and block private/link-local IP ranges, and never
+    pass user input straight into these loaders.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - pandas
+    - feedparser
+    - lxml
+    - pillow
+    - selenium
+    - playwright
+    - weasyprint
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.$M(...)
+    - pattern: flask.request.$D[...]
+    - pattern: flask.request.$D.get(...)
+    - pattern: flask.request.$ATTR
+    - pattern: request.args.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form.get(...)
+    - pattern: request.form[...]
+    - pattern: request.values.get(...)
+    - pattern: request.values[...]
+    - pattern: request.json.get(...)
+    - pattern: request.json[...]
+    - pattern: request.json
+    - pattern: request.get_json(...)
+    - pattern: request.get_data(...)
+    - pattern: request.data
+    - pattern: request.cookies.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.view_args[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.GET.getlist(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.META.get(...)
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.path_params[...]
+    - pattern: request.path_params.get(...)
+    - pattern: await request.json()
+    - pattern: await request.form()
+    - pattern: await request.body()
+    - pattern: self.get_argument(...)
+    - pattern: self.get_query_argument(...)
+    - pattern: self.get_body_argument(...)
+    - pattern: request.query.get(...)
+    - pattern: request.query[...]
+    - pattern: request.match_info[...]
+    - pattern: request.match_info.get(...)
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.matchdict[...]
+    - pattern: request.get_param(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $V in $ALLOW:\n    ...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $LIB.urlparse($V).hostname in $ALLOW:\n    ...\n"
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: feedparser.parse($URL, ...)
+      - pattern: $PD.read_csv($URL, ...)
+      - pattern: $PD.read_json($URL, ...)
+      - pattern: $PD.read_html($URL, ...)
+      - pattern: $PD.read_xml($URL, ...)
+      - pattern: $PD.read_table($URL, ...)
+      - pattern: $PD.read_parquet($URL, ...)
+      - pattern: $PD.read_excel($URL, ...)
+      - pattern: PIL.Image.open($URL, ...)
+      - pattern: Image.open($URL, ...)
+      - pattern: lxml.etree.parse($URL, ...)
+      - pattern: lxml.etree.fromstring($URL, ...)
+      - pattern: lxml.objectify.parse($URL, ...)
+      - pattern: etree.parse($URL, ...)
+      - pattern: $PAGE.goto($URL, ...)
+      - pattern: weasyprint.HTML(url=$URL, ...)
+      - pattern: weasyprint.HTML($URL, ...)
+      - pattern: pdfkit.from_url($URL, ...)
+      - pattern: xhtml2pdf.pisa.CreatePDF(..., link_callback=$URL, ...)
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $DRIVER.get($URL, ...)
+        - pattern-inside: |
+            $DRIVER = $MOD.$CTOR(...)
+            ...
+        - metavariable-regex:
+            metavariable: $MOD
+            regex: ^(webdriver|selenium|seleniumwire|uc|undetected_chromedriver|playwright|sync_playwright|async_playwright|pyppeteer|splinter)$
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: $DRIVER.get($URL, ...)
+        - metavariable-regex:
+            metavariable: $DRIVER
+            regex: ^([A-Za-z0-9_]+_)?(driver|drv|browser|webdriver|wd|chrome|firefox|webkit|chromium|selenium)$
+        - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

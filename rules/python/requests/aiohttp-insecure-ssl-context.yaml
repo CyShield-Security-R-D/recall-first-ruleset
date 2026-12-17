@@ -1,0 +1,167 @@
+rules:
+- id: vygl.python.requests.aiohttp-insecure-ssl-context
+  languages:
+  - python
+  severity: ERROR
+  message: An aiohttp client request or connector disables TLS certificate verification. This happens by passing ssl=False / verify_ssl=False, or by passing an ssl.SSLContext that has check_hostname=False or verify_mode=ssl.CERT_NONE to a request, ClientSession, or TCPConnector. Any host on the network path can then impersonate the server and intercept traffic. Remove the disabling argument so verification stays on, or build the SSLContext from a trusted CA bundle without relaxing check_hostname / verify_mode.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://docs.aiohttp.org/en/stable/client_advanced.html#ssl-control-for-tcp-sockets
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., ssl=False, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., verify_ssl=False, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+    - pattern: aiohttp.TCPConnector(..., ssl=False, ...)
+    - pattern: aiohttp.TCPConnector(..., verify_ssl=False, ...)
+    - pattern: aiohttp.ClientSession(..., connector=aiohttp.TCPConnector(..., ssl=False, ...), ...)
+    - patterns:
+      - pattern: aiohttp.TCPConnector(..., ssl=$CTX, ...)
+      - pattern-either:
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.check_hostname = False
+
+            ...
+
+            '
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.verify_mode = ssl.CERT_NONE
+
+            ...
+
+            '
+        - pattern-inside: '$CTX = ssl.create_default_context(...)
+
+            ...
+
+            $CTX.check_hostname = False
+
+            ...
+
+            '
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., ssl=$CTX, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+      - pattern-either:
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.check_hostname = False
+
+            ...
+
+            '
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.verify_mode = ssl.CERT_NONE
+
+            ...
+
+            '

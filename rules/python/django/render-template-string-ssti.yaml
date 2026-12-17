@@ -1,0 +1,92 @@
+rules:
+- id: vygl.python.django.render-template-string-ssti
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamically constructed template source or template NAME
+    (Django Template()/Engine.from_string(), a Jinja2 Template()/Environment.from_string(), or the name
+    argument of get_template()/select_template()/render()/render_to_string()). Building template source
+    from user input allows server-side template injection (SSTI, RCE on the Jinja2 backend); a user-controlled
+    template name allows template-name injection / local file inclusion. Load templates from a fixed set
+    of files and pass user data only through the Context, never into the template source or name.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/ref/templates/api/#django.template.Template
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.body
+        - pattern: request.headers.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Template(...)
+    - pattern: django.template.Template(...)
+    - pattern: $ENG.from_string(...)
+    - pattern: Engine(...).from_string(...)
+    - pattern: engines[...].from_string(...)
+    - pattern: jinja2.Template(...)
+    - pattern: jinja2.Environment(...).from_string(...)
+    - pattern: Environment(...).from_string(...)
+    - pattern: get_template(...)
+    - pattern: loader.get_template(...)
+    - pattern: select_template(...)
+    - pattern: render_to_string(...)
+    - patterns:
+      - pattern: render($REQ, $NAME, ...)
+      - focus-metavariable: $NAME
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

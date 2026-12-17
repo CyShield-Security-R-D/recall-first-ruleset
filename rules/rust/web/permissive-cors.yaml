@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.rust.web.permissive-cors
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      CORS is configured to allow any origin (actix-cors `Cors::permissive()` /
+      `allow_any_origin()`, or tower-http `AllowOrigin::any()` / `Any`). Combined
+      with credentialed requests this exposes the API to cross-origin attacks.
+      Restrict allowed origins to an explicit allowlist.
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [cors]
+      technology: [rust, actix-cors, tower-http]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/942.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: Cors::permissive()
+      - pattern: $C.allow_any_origin()
+      - pattern: $C.send_wildcard()
+      - pattern: AllowOrigin::any()
+      - pattern: CorsLayer::permissive()
+      - pattern: $C.allow_origin(Any)
+      - pattern: $C.allow_origin(tower_http::cors::Any)

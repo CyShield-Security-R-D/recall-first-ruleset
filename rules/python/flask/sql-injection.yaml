@@ -1,0 +1,166 @@
+rules:
+- id: vygl.python.flask.sql-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is concatenated or interpolated into a SQL string that is then executed,
+    allowing SQL injection. This covers raw DB-API cursors (cursor.execute) as well as SQLAlchemy / Flask-SQLAlchemy
+    raw execution (db.session.execute(text(...)), engine.execute(...), Query.from_statement(text(...))).
+    An attacker can manipulate the query to read, modify, or delete arbitrary data. Use parameterized
+    queries: pass the SQL with bind placeholders and the user values separately (e.g. text("... WHERE
+    id = :id").bindparams(id=uid)) instead of building the query string yourself.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - flask
+    - sqlalchemy
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/flask/sql-injection.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.data
+        - pattern: flask.request.get_data(...)
+        - pattern: flask.request.stream
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.path
+        - pattern: flask.request.full_path
+        - pattern: flask.request.url
+        - pattern: flask.request.query_string
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.values[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.data
+        - pattern: request.get_data(...)
+        - pattern: request.stream
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.path
+        - pattern: request.full_path
+        - pattern: request.url
+        - pattern: request.query_string
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import flask
+          ...
+      - pattern-inside: |
+          from flask import $ANY
+          ...
+    - pattern-inside: |
+        @$APP.$ROUTE($PATH, ...)
+        def $VIEW(..., $PARAM, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $ROUTE
+        regex: ^(route|get|post|put|delete|patch)$
+    - metavariable-regex:
+        metavariable: $PATH
+        regex: .*<(?!(int|float|uuid):)[^>]+>.*
+    - focus-metavariable: $PARAM
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CUR.execute($Q, ...)
+      - pattern: $CUR.execute($Q)
+      - pattern: $CUR.executemany($Q, ...)
+      - pattern: $CUR.executemany($Q)
+      - pattern: $CUR.executescript($Q)
+      - pattern: $CUR.callproc($Q, ...)
+      - pattern: $CONN.exec_driver_sql($Q, ...)
+      - pattern: $CONN.exec_driver_sql($Q)
+      - pattern: sqlalchemy.text($Q)
+      - pattern: text($Q)
+      - pattern: sqlalchemy.literal_column($Q)
+      - pattern: literal_column($Q)
+    - pattern-not: $CUR.execute("...", ...)
+    - pattern-not: $CUR.execute("...")
+    - pattern-not: $CUR.executemany("...", ...)
+    - pattern-not: $CUR.executemany("...")
+    - pattern-not: $CUR.executescript("...")
+    - pattern-not: $CUR.callproc("...", ...)
+    - pattern-not: $CONN.exec_driver_sql("...", ...)
+    - pattern-not: $CONN.exec_driver_sql("...")
+    - pattern-not: sqlalchemy.text("...")
+    - pattern-not: text("...")
+    - pattern-not: sqlalchemy.literal_column("...")
+    - pattern-not: literal_column("...")
+    - focus-metavariable: $Q
+  - pattern: $Q.from_statement(...)
+  - patterns:
+    - pattern-either:
+      - pattern: pandas.read_sql_query($Q, ...)
+      - pattern: pandas.read_sql($Q, ...)
+      - pattern: pandas.read_sql_query(..., sql=$Q, ...)
+      - pattern: pandas.read_sql(..., sql=$Q, ...)
+    - metavariable-pattern:
+        metavariable: $Q
+        patterns:
+        - pattern-not: '"..."'
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

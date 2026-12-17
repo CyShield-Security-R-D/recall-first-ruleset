@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.java.hibernate.hbm2ddl-auto-destructive
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Hibernate is configured with `hibernate.hbm2ddl.auto` set to a schema-mutating
+      value (`create`, `create-drop`, or `update`). In a production deployment this
+      lets the ORM drop, recreate, or silently alter database tables on startup,
+      risking data loss and schema drift, and `update` can mask migration errors.
+      Manage schema with versioned migrations (Flyway/Liquibase) and set this to
+      `validate` or `none` for production.
+    patterns:
+      - pattern-either:
+          - pattern: $P.setProperty("hibernate.hbm2ddl.auto", "create")
+          - pattern: $P.setProperty("hibernate.hbm2ddl.auto", "create-drop")
+          - pattern: $P.setProperty("hibernate.hbm2ddl.auto", "update")
+          - pattern: $P.put("hibernate.hbm2ddl.auto", "create")
+          - pattern: $P.put("hibernate.hbm2ddl.auto", "create-drop")
+          - pattern: $P.put("hibernate.hbm2ddl.auto", "update")
+          - pattern: $C.setProperty(org.hibernate.cfg.Environment.HBM2DDL_AUTO, "create")
+          - pattern: $C.setProperty(org.hibernate.cfg.Environment.HBM2DDL_AUTO, "create-drop")
+          - pattern: $C.setProperty(org.hibernate.cfg.Environment.HBM2DDL_AUTO, "update")
+    metadata:
+      cwe:
+        - "CWE-1188: Insecure Default Initialization of Resource"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [audit]
+      technology: [java, hibernate]
+      references:
+        - "https://docs.jboss.org/hibernate/orm/current/userguide/html_single/Hibernate_User_Guide.html#configurations-hbmddl"
+        - "https://cwe.mitre.org/data/definitions/1188.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new

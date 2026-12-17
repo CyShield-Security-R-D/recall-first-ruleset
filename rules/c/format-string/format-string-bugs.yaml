@@ -1,0 +1,255 @@
+rules:
+- id: vygl.c.format-string.format-string-bugs
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://cwe.mitre.org/data/definitions/134.html
+    - https://owasp.org/www-community/attacks/Format_string_attack
+    - https://julianor.tripod.com/bc/formatstring-1.2.pdf
+    - http://phrack.org/issues/70/13.html#article
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    - https://docs.gtk.org/glib/logging.html
+    cwe:
+    - 'CWE-134: Use of Externally-Controlled Format String'
+    owasp:
+    - A05:2025 - Injection
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-format-string-bugs
+    vygl_license: MIT
+  message: The software uses a function that accepts a format string as an argument,
+    but the format string originates from a non-literal (potentially external) source.
+    This can lead to information disclosure (%x/%s reads), arbitrary memory writes
+    (%n), denial of service, or data representation problems. Always pass a fixed
+    string literal as the format argument, e.g. printf("%s", user_input).
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  # --- Format string at argument position 1 (no stream/dest before it) ---
+  - patterns:
+    - pattern-either:
+      - pattern: printf(...)
+      - pattern: vprintf(...)
+      - pattern: wprintf(...)
+      - pattern: vwprintf(...)
+      - pattern: vcprintf(...)
+      - pattern: vcwprintf(...)
+      - pattern: vscprintf(...)
+      - pattern: vscwprintf(...)
+      - pattern: printk(...)
+      - pattern: scanf(...)
+      - pattern: __isoc99_scanf(...)
+      - pattern: vscanf(...)
+      - pattern: __isoc99_vscanf(...)
+      - pattern: wscanf(...)
+      - pattern: vwscanf(...)
+      - pattern: warn(...)
+      - pattern: vwarn(...)
+      - pattern: warnx(...)
+      - pattern: vwarnx(...)
+      - pattern: setproctitle(...)
+      # GLib logging family (format string is the FIRST argument)
+      - pattern: g_print(...)
+      - pattern: g_printerr(...)
+      - pattern: g_error(...)
+      - pattern: g_critical(...)
+      - pattern: g_warning(...)
+      - pattern: g_message(...)
+      - pattern: g_info(...)
+      - pattern: g_debug(...)
+      - pattern: g_strdup_printf(...)
+      - pattern: g_strdup_vprintf(...)
+      # Apple / CoreFoundation & Cocoa
+      - pattern: NSLog(...)
+      - pattern: NSLogv(...)
+    # A literal concatenated with a macro ("%" PRIu64, "" LLU, PRIu64 "\n"), a bare
+    # <inttypes.h> conversion macro and a choice between two literals are still
+    # constant formats.
+    - pattern-not:
+        patterns:
+        - pattern: $_($FMT, ...)
+        - metavariable-regex:
+            metavariable: $FMT
+            regex: '(?s)^\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$).*'
+    - pattern-not: '$_($COND ? "..." : "...", ...)'
+    - pattern-not: $_("...", ...)
+    - pattern-not: $_(L"...", ...)
+    - pattern-not: $_(gettext(...), ...)
+    - pattern-not: $_(_(...), ...)
+    - pattern-not: $_(N_(...), ...)
+    - pattern-not: $_(dgettext(...), ...)
+    - pattern-not: $_(dcgettext(...), ...)
+  # --- Format string at argument position 2 (one stream/dest/priority before it) ---
+  - patterns:
+    - pattern-either:
+      - pattern: fprintf(...)
+      - pattern: vfprintf(...)
+      - pattern: fwprintf(...)
+      - pattern: vfwprintf(...)
+      # __printf_chk(flag, fmt, ...) -> fmt is arg 2
+      - pattern: __printf_chk(...)
+      - pattern: __vprintf_chk(...)
+      - pattern: __wprintf_chk(...)
+      - pattern: __vwprintf_chk(...)
+      - pattern: sprintf(...)
+      - pattern: vsprintf(...)
+      - pattern: asprintf(...)
+      - pattern: vasprintf(...)
+      - pattern: dprintf(...)
+      - pattern: vdprintf(...)
+      - pattern: wsprintf(...)
+      - pattern: wsprintfW(...)
+      - pattern: wsprintfA(...)
+      - pattern: fscanf(...)
+      - pattern: __isoc99_fscanf(...)
+      - pattern: vfscanf(...)
+      - pattern: __isoc99_vfscanf(...)
+      - pattern: fwscanf(...)
+      - pattern: vfwscanf(...)
+      - pattern: sscanf(...)
+      - pattern: __isoc99_sscanf(...)
+      - pattern: vsscanf(...)
+      - pattern: __isoc99_vsscanf(...)
+      - pattern: swscanf(...)
+      - pattern: vswscanf(...)
+      - pattern: syslog(...)
+      - pattern: vsyslog(...)
+      - pattern: err(...)
+      - pattern: verr(...)
+      - pattern: errx(...)
+      - pattern: verrx(...)
+      - pattern: warnc(...)
+      - pattern: vwarnc(...)
+      # GLib: g_strdup_printf to a destination-like form, g_log domain APIs
+      - pattern: g_sprintf(...)
+      # Apache Portable Runtime (pool, fmt, ...)
+      - pattern: apr_psprintf(...)
+      - pattern: apr_pvsprintf(...)
+      # CoreFoundation: CFStringCreateWithFormat(alloc, fmt, ...) -> fmt is arg 2
+      - pattern: CFStringCreateWithFormat(...)
+    # A literal concatenated with a macro ("%" PRIu64, "" LLU, PRIu64 "\n"), a bare
+    # <inttypes.h> conversion macro and a choice between two literals are still
+    # constant formats.
+    - pattern-not:
+        patterns:
+        - pattern: $_($_, $FMT, ...)
+        - metavariable-regex:
+            metavariable: $FMT
+            regex: '(?s)^\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$).*'
+    - pattern-not: '$_($_, $COND ? "..." : "...", ...)'
+    - pattern-not: $_($_, "...", ...)
+    - pattern-not: $_($_, L"...", ...)
+    - pattern-not: $_($_, gettext(...), ...)
+    - pattern-not: $_($_, _(...), ...)
+    - pattern-not: $_($_, N_(...), ...)
+    - pattern-not: $_($_, dgettext(...), ...)
+    - pattern-not: $_($_, dcgettext(...), ...)
+  # --- Format string at argument position 3 (two args before it) ---
+  - patterns:
+    - pattern-either:
+      - pattern: snprintf(...)
+      - pattern: vsnprintf(...)
+      - pattern: swprintf(...)
+      - pattern: vswprintf(...)
+      - pattern: errc(...)
+      - pattern: verrc(...)
+      # GLib bounded sprintf: g_snprintf(buf, n, fmt, ...)
+      - pattern: g_snprintf(...)
+      - pattern: g_vsnprintf(...)
+      # GLib structured log: g_log(domain, level, fmt, ...) -> fmt is arg 3
+      - pattern: g_log(...)
+      - pattern: g_logv(...)
+      # __fprintf_chk(fp, flag, fmt, ...) -> fmt is arg 3
+      - pattern: __fprintf_chk(...)
+      - pattern: __vfprintf_chk(...)
+      # __syslog_chk(priority, flag, fmt, ...) -> fmt is arg 3
+      - pattern: __syslog_chk(...)
+    # A literal concatenated with a macro ("%" PRIu64, "" LLU, PRIu64 "\n"), a bare
+    # <inttypes.h> conversion macro and a choice between two literals are still
+    # constant formats.
+    - pattern-not:
+        patterns:
+        - pattern: $_($_, $_, $FMT, ...)
+        - metavariable-regex:
+            metavariable: $FMT
+            regex: '(?s)^\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$).*'
+    - pattern-not: '$_($_, $_, $COND ? "..." : "...", ...)'
+    - pattern-not: $_($_, $_, "...", ...)
+    - pattern-not: $_($_, $_, L"...", ...)
+    - pattern-not: $_($_, $_, gettext(...), ...)
+    - pattern-not: $_($_, $_, _(...), ...)
+    - pattern-not: $_($_, $_, N_(...), ...)
+    - pattern-not: $_($_, $_, dgettext(...), ...)
+    - pattern-not: $_($_, $_, dcgettext(...), ...)
+  # --- Fortified _chk variants where the format string sits deeper ---
+  # __sprintf_chk(dst, flag, strlen, fmt, ...) -> fmt is arg 4
+  - patterns:
+    - pattern-either:
+      - pattern: __sprintf_chk(...)
+    # A literal concatenated with a macro ("%" PRIu64, "" LLU, PRIu64 "\n"), a bare
+    # <inttypes.h> conversion macro and a choice between two literals are still
+    # constant formats.
+    - pattern-not:
+        patterns:
+        - pattern: $_($_, $_, $_, $FMT, ...)
+        - metavariable-regex:
+            metavariable: $FMT
+            regex: '(?s)^\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$).*'
+    - pattern-not: '$_($_, $_, $_, $COND ? "..." : "...", ...)'
+    - pattern-not: $_($_, $_, $_, "...", ...)
+    - pattern-not: $_($_, $_, $_, L"...", ...)
+    - pattern-not: $_($_, $_, $_, gettext(...), ...)
+    - pattern-not: $_($_, $_, $_, _(...), ...)
+    - pattern-not: $_($_, $_, $_, dgettext(...), ...)
+    - pattern-not: $_($_, $_, $_, dcgettext(...), ...)
+  # __snprintf_chk(dst, maxlen, flag, strlen, fmt, ...) -> fmt is arg 5
+  - patterns:
+    - pattern-either:
+      - pattern: __snprintf_chk(...)
+    # A literal concatenated with a macro ("%" PRIu64, "" LLU, PRIu64 "\n"), a bare
+    # <inttypes.h> conversion macro and a choice between two literals are still
+    # constant formats.
+    - pattern-not:
+        patterns:
+        - pattern: $_($_, $_, $_, $_, $FMT, ...)
+        - metavariable-regex:
+            metavariable: $FMT
+            regex: '(?s)^\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$).*'
+    - pattern-not: '$_($_, $_, $_, $_, $COND ? "..." : "...", ...)'
+    - pattern-not: $_($_, $_, $_, $_, "...", ...)
+    - pattern-not: $_($_, $_, $_, $_, L"...", ...)
+    - pattern-not: $_($_, $_, $_, $_, gettext(...), ...)
+    - pattern-not: $_($_, $_, $_, $_, _(...), ...)
+    - pattern-not: $_($_, $_, $_, $_, dgettext(...), ...)
+    - pattern-not: $_($_, $_, $_, $_, dcgettext(...), ...)
+  # --- hiredis command formatters (printf-style; a non-literal format lets input
+  # --- inject conversion specifiers and extra command arguments) ---
+  - patterns:
+    - pattern-either:
+      # redisCommand(ctx, fmt, ...) family -> fmt is arg 2
+      - pattern: redisCommand($CTX, $FMT, ...)
+      - pattern: redisvCommand($CTX, $FMT, ...)
+      - pattern: redisAppendCommand($CTX, $FMT, ...)
+      - pattern: redisvAppendCommand($CTX, $FMT, ...)
+      - pattern: redisFormatCommand($CTX, $FMT, ...)
+      - pattern: redisvFormatCommand($CTX, $FMT, ...)
+      # redisAsyncCommand(ctx, callback, privdata, fmt, ...) -> fmt is arg 4
+      - pattern: redisAsyncCommand($CTX, $CB, $PRIV, $FMT, ...)
+      - pattern: redisvAsyncCommand($CTX, $CB, $PRIV, $FMT, ...)
+    - metavariable-regex:
+        metavariable: $FMT
+        regex: '(?s)^(?!\s*((L|u8|u|U)?R?"|[A-Za-z_]\w*\s*(L|u8|u|U)?"|(PRI|SCN)[diouxX](8|16|32|64|MAX|PTR|FAST\d+|LEAST\d+)\s*$)).*'
+    - pattern-not: '$_(..., $COND ? "..." : "...", ...)'

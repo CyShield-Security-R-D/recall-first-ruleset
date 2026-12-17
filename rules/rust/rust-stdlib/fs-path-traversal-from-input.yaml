@@ -1,0 +1,133 @@
+rules:
+  - id: vygl.rust.rust-stdlib.fs-path-traversal-from-input
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A filesystem path derived from untrusted input (CLI args, env vars, stdin,
+      or a previously-read file) reaches a filesystem operation
+      (read/write/open/create/copy/rename/remove/symlink/dir/metadata) without
+      canonicalization or a containment check. An attacker can inject `../`
+      sequences or absolute paths to read, overwrite, or delete files outside the
+      intended directory. Join the input onto a fixed base, `canonicalize()` it,
+      and verify the result still starts with that base before any filesystem
+      access.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [rust, rust-stdlib, tokio, async-std]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # CLI arguments
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: std::env::args_os().nth(...)
+          - pattern: env::args_os().nth(...)
+          # environment variables
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+          - pattern: std::env::var_os(...)
+          - pattern: env::var_os(...)
+          # standard input
+          - pattern: std::io::stdin().read_line(...)
+          - pattern: io::stdin().read_line(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $P.canonicalize()
+          - pattern: std::fs::canonicalize(...)
+          - pattern: fs::canonicalize(...)
+          - pattern: validate_path(...)
+          - pattern: sanitize_path(...)
+          - pattern: sanitize_filename::sanitize(...)
+    pattern-sinks:
+      - pattern-either:
+          # std::fs free functions
+          - pattern: std::fs::read($P)
+          - pattern: std::fs::read_to_string($P)
+          - pattern: std::fs::read_dir($P)
+          - pattern: std::fs::read_link($P)
+          - pattern: std::fs::write($P, ...)
+          - pattern: std::fs::remove_file($P)
+          - pattern: std::fs::remove_dir($P)
+          - pattern: std::fs::remove_dir_all($P)
+          - pattern: std::fs::create_dir($P)
+          - pattern: std::fs::create_dir_all($P)
+          - pattern: std::fs::copy($P, ...)
+          - pattern: std::fs::copy(..., $P)
+          - pattern: std::fs::rename($P, ...)
+          - pattern: std::fs::rename(..., $P)
+          - pattern: std::fs::hard_link($P, ...)
+          - pattern: std::fs::hard_link(..., $P)
+          - pattern: std::fs::soft_link($P, ...)
+          - pattern: std::fs::soft_link(..., $P)
+          - pattern: std::fs::metadata($P)
+          - pattern: std::fs::symlink_metadata($P)
+          - pattern: std::fs::set_permissions($P, ...)
+          - pattern: fs::read($P)
+          - pattern: fs::read_to_string($P)
+          - pattern: fs::read_dir($P)
+          - pattern: fs::read_link($P)
+          - pattern: fs::write($P, ...)
+          - pattern: fs::remove_file($P)
+          - pattern: fs::remove_dir($P)
+          - pattern: fs::remove_dir_all($P)
+          - pattern: fs::create_dir($P)
+          - pattern: fs::create_dir_all($P)
+          - pattern: fs::copy($P, ...)
+          - pattern: fs::copy(..., $P)
+          - pattern: fs::rename($P, ...)
+          - pattern: fs::rename(..., $P)
+          - pattern: fs::hard_link($P, ...)
+          - pattern: fs::metadata($P)
+          - pattern: fs::symlink_metadata($P)
+          - pattern: fs::set_permissions($P, ...)
+          # std::fs::File constructors
+          - pattern: std::fs::File::open($P)
+          - pattern: std::fs::File::create($P)
+          - pattern: std::fs::File::create_new($P)
+          - pattern: std::fs::File::open_buffered($P)
+          - pattern: File::open($P)
+          - pattern: File::create($P)
+          - pattern: File::create_new($P)
+          - pattern: File::open_buffered($P)
+          # OpenOptions builder
+          - pattern: $OPTS.open($P)
+          # tokio::fs
+          - pattern: tokio::fs::read($P)
+          - pattern: tokio::fs::read_to_string($P)
+          - pattern: tokio::fs::read_dir($P)
+          - pattern: tokio::fs::write($P, ...)
+          - pattern: tokio::fs::remove_file($P)
+          - pattern: tokio::fs::remove_dir($P)
+          - pattern: tokio::fs::remove_dir_all($P)
+          - pattern: tokio::fs::create_dir($P)
+          - pattern: tokio::fs::create_dir_all($P)
+          - pattern: tokio::fs::copy($P, ...)
+          - pattern: tokio::fs::rename($P, ...)
+          - pattern: tokio::fs::metadata($P)
+          - pattern: tokio::fs::symlink_metadata($P)
+          - pattern: tokio::fs::File::open($P)
+          - pattern: tokio::fs::File::create($P)
+          # async_std::fs
+          - pattern: async_std::fs::read($P)
+          - pattern: async_std::fs::read_to_string($P)
+          - pattern: async_std::fs::write($P, ...)
+          - pattern: async_std::fs::remove_file($P)
+          - pattern: async_std::fs::create_dir_all($P)
+          - pattern: async_std::fs::File::open($P)
+          - pattern: async_std::fs::File::create($P)
+          # path construction (paths flow downstream into the above)
+          - pattern: std::path::Path::new($P)
+          - pattern: Path::new($P)
+          - pattern: std::path::PathBuf::from($P)
+          - pattern: PathBuf::from($P)

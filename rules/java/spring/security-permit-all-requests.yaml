@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.spring.security-permit-all-requests
+    languages: [java]
+    severity: WARNING
+    message: >-
+      The Spring Security filter chain permits every request
+      (`anyRequest().permitAll()`), so the whole application is reachable
+      without authentication. Unless this is an intentionally public service,
+      this disables access control for protected endpoints. Replace the blanket
+      `permitAll()` with `anyRequest().authenticated()` and explicitly allow-list
+      only the public paths.
+    pattern-either:
+      - pattern: $X.anyRequest().permitAll()
+      - pattern: $X.anyRequest(...).permitAll()
+      - pattern: $REG.antMatchers("/**").permitAll()
+      - pattern: $REG.requestMatchers("/**").permitAll()
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [java, spring, spring-security]
+      references:
+        - "https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+      vygl_provenance: net-new

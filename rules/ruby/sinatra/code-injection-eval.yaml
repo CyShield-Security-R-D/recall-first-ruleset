@@ -1,0 +1,49 @@
+rules:
+- id: vygl.ruby.sinatra.code-injection-eval
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data flows into a dynamic code-evaluation sink (eval / instance_eval
+    / class_eval / module_eval / Kernel#send with a tainted method name). This allows arbitrary Ruby code
+    or method execution. Never evaluate request data; use an explicit allow-list dispatch instead.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: instance_eval(...)
+    - pattern: class_eval(...)
+    - pattern: module_eval(...)
+    - pattern: $OBJ.instance_eval(...)
+    - pattern: $OBJ.send(...)
+    - pattern: $OBJ.public_send(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.swift.ios.webview-javascript-enabled
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      JavaScript is explicitly enabled on a web view
+      (WKPreferences.javaScriptEnabled = true,
+      WKWebpagePreferences.allowsContentJavaScript = true, or
+      UIWebView). When the web view renders any non-trusted or remotely loaded
+      content, enabling JavaScript widens the attack surface for XSS and
+      native-bridge abuse. Disable JavaScript for views that only display static
+      or first-party content, and isolate any required scripting.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [misconfiguration, xss]
+      technology: [swift, ios, webkit]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06h-Testing-Platform-Interaction/"
+        - "https://developer.apple.com/documentation/webkit/wkpreferences"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $P.javaScriptEnabled = true
+      - pattern: $P.allowsContentJavaScript = true

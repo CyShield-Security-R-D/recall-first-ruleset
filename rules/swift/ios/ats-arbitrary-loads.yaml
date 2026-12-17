@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.swift.ios.ats-arbitrary-loads
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      App Transport Security is being disabled at runtime by setting
+      allowsArbitraryLoads / allowsArbitraryLoadsInWebContent / allowsLocalNetworking
+      to true (or NSExceptionAllowsInsecureHTTPLoads). This permits plaintext HTTP
+      and downgraded-TLS connections, exposing traffic to interception and
+      tampering. Keep ATS enabled and scope any required exception to a specific,
+      minimal NSExceptionDomains entry instead of globally disabling it.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [misconfiguration, transport]
+      technology: [swift, ios, ats]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06g-Testing-Network-Communication/"
+        - "https://developer.apple.com/documentation/bundleresources/information_property_list/nsapptransportsecurity"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $D["NSAllowsArbitraryLoads"] = true
+      - pattern: $D["NSAllowsArbitraryLoadsInWebContent"] = true
+      - pattern: $D["NSAllowsLocalNetworking"] = true
+      - pattern: $D["NSExceptionAllowsInsecureHTTPLoads"] = true
+      - pattern-regex: 'NSAllowsArbitraryLoads(InWebContent)?\s*=\s*true'

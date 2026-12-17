@@ -1,0 +1,99 @@
+rules:
+- id: vygl.javascript.koa.eval-on-request
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Koa request data flows into a dynamic code-execution sink (eval, Function constructor,
+    vm.runInNewContext/runInThisContext, or setTimeout/setInterval with a string argument). This allows
+    arbitrary JavaScript / code injection. Never evaluate request-derived strings as code; parse structured
+    data with JSON.parse and dispatch on validated, allowlisted values instead.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $NEXT
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.querystring
+      - pattern: $CTX.request.query.$F
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.params.$F
+      - pattern: $CTX.headers.$F
+      - pattern: $CTX.header.$F
+      - pattern: $CTX.request.get($H)
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: Function(...)
+    - pattern: new Function(...)
+    - pattern: vm.runInNewContext(...)
+    - pattern: vm.runInThisContext(...)
+    - pattern: vm.runInContext(...)
+    - pattern: vm.compileFunction(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

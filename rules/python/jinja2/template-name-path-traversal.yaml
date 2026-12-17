@@ -1,0 +1,116 @@
+rules:
+- id: vygl.python.jinja2.template-name-path-traversal
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Jinja2 template name resolved by a FileSystemLoader-backed
+    environment (get_template / select_template / get_or_select_template / Environment.get_template) or
+    into Flask / Django render_template(name). When the loader resolves names against the filesystem,
+    an attacker-controlled name containing ../ sequences can read template files (and, depending on configuration,
+    arbitrary files) outside the intended templates directory (local file inclusion / path traversal).
+    Map the user input to a fixed allowlist of permitted template names rather than passing it to the
+    loader directly, and never build the template name by concatenating user input.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - lfi
+    technology:
+    - python
+    - jinja2
+    - flask
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://jinja.palletsprojects.com/en/stable/api/#jinja2.FileSystemLoader
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.sandbox import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.view_args[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $ENV.get_template($NAME, ...)
+    - pattern: $ENV.select_template($NAME, ...)
+    - pattern: $ENV.get_or_select_template($NAME, ...)
+    - pattern: jinja2.Environment(...).get_template($NAME, ...)
+    - pattern: $LOADER.get_source($ENV, $NAME)
+    - pattern: render_template($NAME, ...)
+    - pattern: flask.render_template($NAME, ...)
+    - pattern: django.shortcuts.render($REQ, $NAME, ...)
+    - pattern: render($REQ, $NAME, ...)
+    - pattern: loader.get_template($NAME, ...)
+    - pattern: template.loader.get_template($NAME, ...)
+  pattern-sanitizers:
+  - pattern: os.path.basename(...)
+  - pattern: secure_filename(...)
+  - pattern: werkzeug.utils.secure_filename(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

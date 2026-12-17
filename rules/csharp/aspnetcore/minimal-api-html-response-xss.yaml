@@ -1,0 +1,127 @@
+rules:
+- id: vygl.csharp.aspnetcore.minimal-api-html-response-xss
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a raw HTML response sink: Results.Content(..., "text/html"),
+    ContentResult with ContentType "text/html", or HttpResponse.WriteAsync. These write the value verbatim
+    to the browser as HTML without encoding, producing a cross-site scripting (XSS) vulnerability. Encode
+    untrusted values with HtmlEncoder before placing them in HTML responses, or return JSON/plain-text
+    content types instead.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - csharp
+    - aspnetcore
+    - minimal-api
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Path
+      - pattern: $REQ.PathBase
+      - pattern: $REQ.QueryString.Value
+    - pattern-either:
+      - pattern-inside: $RT $M(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: $RT $M(..., HttpContext $CTX, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; HttpContext $CTX = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: 'class $C : PageModel { ... }'
+      - pattern-inside: 'class $C : RazorPage { ... }'
+      - pattern-inside: 'class $C : RazorPage<$T> { ... }'
+  - pattern-either:
+    - pattern: Request[...]
+    - pattern: Request.QueryString[...]
+    - pattern: Request.Form[...]
+    - pattern: Request.Params[...]
+    - pattern: Request.Cookies[...]
+  pattern-sanitizers:
+  - pattern: $ENC.HtmlEncode(...)
+  - pattern: HtmlEncoder.Default.Encode(...)
+  - pattern: System.Net.WebUtility.HtmlEncode(...)
+  - pattern: WebUtility.HtmlEncode(...)
+  - pattern: $SAN.Sanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Results.Content(...)
+    - pattern: Content(..., "text/html")
+    - pattern: Content(..., "text/html", ...)
+    - patterns:
+      - pattern-either:
+        - pattern: $RESP.WriteAsync(...)
+        - pattern: $RESP.Write(...)
+        - pattern: $RESP.Output.Write(...)
+      - metavariable-regex:
+          metavariable: $RESP
+          regex: (?i)^(.*[._])?(\w*(response|resp)|res)(\.(Body|BodyWriter|OutputStream|Output))?$
+    - patterns:
+      - pattern-either:
+        - pattern: $RESP.WriteAsync(...)
+        - pattern: $RESP.Write(...)
+      - metavariable-pattern:
+          metavariable: $RESP
+          pattern-either:
+          - pattern: (HttpResponse $X)
+          - pattern: (HttpResponse $X).Body
+          - pattern: (HttpResponse $X).BodyWriter
+          - pattern: (HttpResponse $X).OutputStream
+          - pattern: (HttpResponse $X).Output
+          - pattern: (HttpResponseBase $X)
+          - pattern: (HttpResponseBase $X).Body
+          - pattern: (HttpResponseBase $X).BodyWriter
+          - pattern: (HttpResponseBase $X).OutputStream
+          - pattern: (HttpResponseBase $X).Output
+    - patterns:
+      - pattern-either:
+        - pattern: $RESP.WriteAsync(...)
+        - pattern: $RESP.Write(...)
+        - pattern: $RESP.Body.WriteAsync(...)
+        - pattern: $RESP.Output.Write(...)
+      - pattern-either:
+        - pattern-inside: |
+            var $RESP = $CTX.Response;
+            ...
+        - pattern-inside: |
+            $T $RESP = $CTX.Response;
+            ...
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

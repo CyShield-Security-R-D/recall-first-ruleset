@@ -1,0 +1,92 @@
+rules:
+- id: vygl.java.thymeleaf.spel-expression-tainted-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a Spring Expression Language
+    (SpEL) parser used by Thymeleaf''s Spring dialect. Parsing attacker-controlled input as a SpEL expression
+    and evaluating it allows arbitrary Java method invocation (e.g. T(java.lang.Runtime).getRuntime().exec(...))
+    and Remote Code Execution. Do not evaluate user input as an expression; if dynamic evaluation is unavoidable,
+    use a SimpleEvaluationContext and a strict allow-list.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.thymeleaf|org\.springframework)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.springframework.expression.spel.standard.SpelExpressionParser $SP).parseExpression($X,
+          ...)
+      - pattern: (org.springframework.expression.ExpressionParser $SP).parseExpression($X, ...)
+      - pattern: (org.springframework.expression.ExpressionParser $SP).parseRaw($X, ...)
+      - pattern: (org.thymeleaf.standard.expression.IStandardExpressionParser $SP).parseExpression(...,
+          $X)
+      - pattern: org.thymeleaf.standard.expression.StandardExpressions.getExpressionParser(...).parseExpression(...,
+          $X)
+    - focus-metavariable: $X
+    - pattern-not: $SP.parseExpression("...")
+  metadata:
+    cwe:
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://0xn3va.gitbook.io/cheat-sheets/framework/spring/view-manipulation
+    - https://cwe.mitre.org/data/definitions/917.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.thymeleaf.spel-expression-tainted
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - thymeleaf
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

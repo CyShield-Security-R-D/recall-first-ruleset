@@ -1,0 +1,82 @@
+rules:
+- id: vygl.python.pymongo.dynamic-field-name-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is used as a dictionary KEY in a MongoDB query, projection, sort, or
+    update document. When the field name itself is attacker-controlled, a client can supply a MongoDB
+    operator (e.g. "$where", "$expr", "$function") as the key, or address fields the application never
+    intended to expose or modify — operator and field injection. Restrict dynamic field names to a server-side
+    allow-list of permitted field names instead of passing request data as the key.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://owasp.org/www-community/Injection_Flaws
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://www.mongodb.com/docs/manual/reference/operator/query/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '$COLL.find({$KEY: $V}, ...)'
+      - pattern: '$COLL.find_one({$KEY: $V}, ...)'
+      - pattern: '$COLL.find(..., {$KEY: $V})'
+      - pattern: '$COLL.update_one(..., {$OP: {$KEY: $V}}, ...)'
+      - pattern: '$COLL.update_many(..., {$OP: {$KEY: $V}}, ...)'
+      - pattern: $COLL.find(...).sort($KEY, ...)
+    - focus-metavariable: $KEY
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $F
+    - pattern-inside: "if $F in $ALLOWED:\n    ...\n"
+  - patterns:
+    - pattern: $F
+    - pattern-inside: "if $F not in $ALLOWED:\n    return ...\n...\n"
+  - pattern: $F if $F in $ALLOWED else $DEFAULT
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

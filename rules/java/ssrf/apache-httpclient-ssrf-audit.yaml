@@ -1,0 +1,94 @@
+rules:
+- id: vygl.java.ssrf.apache-httpclient-ssrf-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into an Apache HttpClient request
+    target — a request object (`new HttpGet/HttpPost/HttpPut/HttpDelete/HttpHead/ HttpPatch/HttpOptions(<tainted>)`),
+    `new HttpHost(<tainted>)`, or a `ClassicRequestBuilder/RequestBuilder` URI — that is then executed.
+    An attacker can coerce the server into requesting internal services or the cloud metadata endpoint
+    (169.254.169.254): Server-Side Request Forgery. Works for Apache HttpClient 4.x (`org.apache.http`)
+    and 5.x (`org.apache.hc.client5`). Parse the value with java.net.URI, validate the resolved host against
+    an allow-list, and block private/link-local ranges.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new $REQT($URL)
+      - pattern: new $REQT($URL, ...)
+    - metavariable-regex:
+        metavariable: $REQT
+        regex: (HttpGet|HttpPost|HttpPut|HttpDelete|HttpHead|HttpPatch|HttpOptions|HttpTrace|HttpHost|HttpUriRequestBase)
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $RB.setUri($URL)
+      - pattern: org.apache.http.client.methods.RequestBuilder.get($URL)
+      - pattern: org.apache.http.client.methods.RequestBuilder.post($URL)
+      - pattern: org.apache.hc.client5.http.classic.methods.ClassicRequestBuilder.get($URL)
+      - pattern: org.apache.hc.client5.http.classic.methods.ClassicRequestBuilder.post($URL)
+      - pattern: RequestBuilder.get($URL)
+      - pattern: RequestBuilder.post($URL)
+      - pattern: ClassicRequestBuilder.get($URL)
+      - pattern: ClassicRequestBuilder.post($URL)
+    - focus-metavariable: $URL
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - apache-httpclient
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.ssrf.apache-httpclient-ssrf
+    vygl_audit_gate:
+      kind: none
+      reason: sinks are typed HTTP-client receivers (Apache HttpClient, OkHttp)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,266 @@
+rules:
+- id: vygl.python.requests.ssrf-user-url
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the URL of an outbound HTTP call (requests / httpx / urllib
+    / urllib3 / aiohttp). An attacker who controls the URL can coerce the server into making requests
+    to internal services, cloud metadata endpoints (169.254.169.254), or arbitrary hosts (Server-Side
+    Request Forgery). Validate the destination against a strict allowlist of permitted hosts/schemes before
+    issuing the request, and resolve+pin the IP to reject private/link-local ranges. Never build the request
+    URL directly from user input.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - requests
+    - httpx
+    - aiohttp
+    - urllib
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/requests/ssrf-user-url.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from httplib2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from httpx import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from requests import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from treq import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib.request import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib3 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'import httplib2
+
+          ...
+
+          '
+      - pattern-inside: 'import httpx
+
+          ...
+
+          '
+      - pattern-inside: 'import requests
+
+          ...
+
+          '
+      - pattern-inside: 'import treq
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib.request
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib2
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib3
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.$ATTR
+        - pattern: flask.request.$M(...)
+        - pattern: flask.request.$D[...]
+        - pattern: flask.request.$D.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.values[...]
+        - pattern: request.json.get(...)
+        - pattern: request.json[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.get_data(...)
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.view_args.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.body
+        - pattern: request.META.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.resolver_match.kwargs[...]
+        - pattern: request.path_params[...]
+        - pattern: request.path_params.get(...)
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: await request.body()
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: request.query.get(...)
+        - pattern: request.query[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: request.params.get(...)
+        - pattern: request.params[...]
+        - pattern: request.matchdict[...]
+        - pattern: request.get_param(...)
+  pattern-sanitizers:
+  # A request value passed as query parameters, body, headers, cookies, credentials or a
+  # timeout of an outbound call does not choose where the request goes.
+  - patterns:
+    - pattern: $HTTPOBJ.$HTTPM(..., $HTTPKW=$HTTPV, ...)
+    - metavariable-regex:
+        metavariable: $HTTPM
+        regex: ^(get|post|put|delete|head|patch|options|request|stream|fetch|urlopen)$
+    - metavariable-regex:
+        metavariable: $HTTPKW
+        regex: ^(params|data|json|body|headers|cookies|files|auth|timeout|connect_timeout|request_timeout)$
+    - focus-metavariable: $HTTPV
+  - pattern: urllib.parse.quote(...)
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $V in $ALLOW:\n    ...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $LIB.urlparse($V).hostname in $ALLOW:\n    ...\n"
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: requests.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: requests.request($METHOD, $URL, ...)
+    - pattern: requests.api.request($METHOD, $URL, ...)
+    - patterns:
+      - pattern: httpx.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: httpx.request($METHOD, $URL, ...)
+    - pattern: httpx.stream($METHOD, $URL, ...)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.Request($URL, ...)
+    - pattern: urllib.request.urlretrieve($URL, ...)
+    - pattern: urllib2.urlopen($URL, ...)
+    - pattern: urllib.urlopen($URL, ...)
+    - patterns:
+      - pattern: $POOL.request($METHOD, $URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^["'](GET|POST|PUT|DELETE|HEAD|PATCH|OPTIONS)["']$
+    - pattern: urllib3.request($METHOD, $URL, ...)
+    - patterns:
+      - pattern: treq.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+    - patterns:
+      - pattern: $CLIENT.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect|urlopen)$
+      - pattern-either:
+        - pattern-inside: '$CLIENT = $MOD.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: '$CLIENT = $MOD.$SUB.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: "with $MOD.$CTOR(...) as $CLIENT:\n    ...\n"
+        - pattern-inside: "async with $MOD.$CTOR(...) as $CLIENT:\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(requests|httpx|aiohttp|urllib3|httplib2|treq|urllib2?)$
+    - patterns:
+      - pattern: self.$ATTR.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect|urlopen)$
+      - pattern-inside: "class $CLS:\n    ...\n    def $INIT(...):\n        ...\n        self.$ATTR =\
+          \ <... $MOD.$CTOR(...) ...>\n        ...\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(requests|httpx|aiohttp|urllib3|httplib2|treq|urllib2?)$
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

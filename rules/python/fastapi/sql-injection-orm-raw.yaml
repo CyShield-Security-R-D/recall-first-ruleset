@@ -1,0 +1,128 @@
+rules:
+- id: vygl.python.fastapi.sql-injection-orm-raw
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted FastAPI request data flows into a SQLAlchemy ORM raw-SQL escape hatch built by string
+    interpolation: session.execute(text(f"...")), .filter(text(...)), .order_by(text(...)), .from_statement(text(...)),
+    conn.exec_driver_sql(...), or scalars(text(...)). These bypass the ORM''s parameter binding and allow
+    SQL injection. Use bound parameters: pass text("... :name") together with a params dict / .bindparams(),
+    and never interpolate request data into the SQL text.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - fastapi
+    - sqlalchemy
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://docs.sqlalchemy.org/en/20/core/connections.html#sqlalchemy.engine.Connection.exec_driver_sql
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: await request.body()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $S.scalars(text($SQL), ...)
+      - pattern: $S.scalars(text($SQL))
+      - pattern: $S.scalar(text($SQL), ...)
+      - pattern: $S.scalar(text($SQL))
+      - pattern: $S.execute(text($SQL), ...)
+      - pattern: $S.execute(text($SQL))
+      - pattern: $S.exec(text($SQL))
+      - pattern: $C.exec_driver_sql($SQL, ...)
+      - pattern: $C.exec_driver_sql($SQL)
+      - pattern: $Q.filter(text($SQL))
+      - pattern: $Q.filter_by(text($SQL))
+      - pattern: $Q.where(text($SQL))
+      - pattern: $Q.having(text($SQL))
+      - pattern: $Q.order_by(text($SQL))
+      - pattern: $Q.group_by(text($SQL))
+      - pattern: $Q.distinct(text($SQL))
+      - pattern: $Q.from_statement(text($SQL))
+      - pattern: text($SQL)
+      - pattern: sqlalchemy.text($SQL)
+      - pattern: literal_column($SQL)
+      - pattern: sqlalchemy.literal_column($SQL)
+      - pattern: column($SQL)
+      - pattern: table($SQL)
+    - pattern-not: $S.scalars(text("..."), ...)
+    - pattern-not: $S.scalars(text("..."))
+    - pattern-not: $S.scalar(text("..."), ...)
+    - pattern-not: $S.scalar(text("..."))
+    - pattern-not: $S.execute(text("..."), ...)
+    - pattern-not: $S.execute(text("..."))
+    - pattern-not: $S.exec(text("..."))
+    - pattern-not: $C.exec_driver_sql("...")
+    - pattern-not: $Q.filter(text("..."))
+    - pattern-not: $Q.filter_by(text("..."))
+    - pattern-not: $Q.where(text("..."))
+    - pattern-not: $Q.having(text("..."))
+    - pattern-not: $Q.order_by(text("..."))
+    - pattern-not: $Q.group_by(text("..."))
+    - pattern-not: $Q.distinct(text("..."))
+    - pattern-not: $Q.from_statement(text("..."))
+    - pattern-not: text("...")
+    - pattern-not: sqlalchemy.text("...")
+    - pattern-not: literal_column("...")
+    - pattern-not: sqlalchemy.literal_column("...")
+    - pattern-not: column("...")
+    - pattern-not: table("...")
+    - pattern-not: literal_column("...")
+    - focus-metavariable: $SQL
+  pattern-sanitizers:
+  - pattern: text(...).bindparams(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

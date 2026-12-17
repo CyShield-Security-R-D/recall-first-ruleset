@@ -1,0 +1,70 @@
+rules:
+- id: vygl.java.logging.logging-request-body
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: The raw HTTP request body (read via HttpServletRequest.getReader / getInputStream / getParameterMap,
+    or a Spring @RequestBody argument) is written to the application log. Request bodies frequently contain
+    passwords, tokens, payment data, and other PII, and unbounded body content can be used for log injection
+    or to flood the log. Do not log full request bodies; log only specific, sanitized, non-sensitive fields.
+  metadata:
+    cwe:
+    - 'CWE-532: Insertion of Sensitive Information into Log File'
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    - spring
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/532.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+  pattern-sinks:
+  - pattern: $LOG.trace(...)
+  - pattern: $LOG.debug(...)
+  - pattern: $LOG.info(...)
+  - pattern: $LOG.warn(...)
+  - pattern: $LOG.error(...)
+  - pattern: $LOG.fatal(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,69 @@
+rules:
+- id: vygl.javascript.xss.vue-v-html
+  languages:
+  - javascript
+  severity: ERROR
+  message: Vue's v-html directive sets innerHTML of an element to the supplied value without escaping. Passing untrusted user data via v-html is Cross-Site Scripting (XSS). Vue's template {{ }} syntax auto-escapes; use it instead. If raw HTML is required, sanitize with DOMPurify.sanitize() before binding.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - vue
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://vuejs.org/guide/best-practices/security.html#never-use-v-html-with-user-data
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''vue'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''vue''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''vue''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''vue''
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: '$H($TAG, {domProps: {innerHTML: $X}}, ...)'
+      - pattern-not: '$H($TAG, {domProps: {innerHTML: "..."}}, ...)'
+    - patterns:
+      - pattern: 'h($TAG, {innerHTML: $X}, ...)'
+      - pattern-not: 'h($TAG, {innerHTML: "..."}, ...)'
+      - pattern-not: 'h($TAG, {innerHTML: DOMPurify.sanitize(...)}, ...)'
+      - pattern-not: 'h($TAG, {innerHTML: $P.sanitize(...)}, ...)'
+      - pattern-not: 'h($TAG, {innerHTML: sanitizeHtml(...)}, ...)'
+    - patterns:
+      - pattern: 'createElementVNode($TAG, {innerHTML: $X}, ...)'
+      - pattern-not: 'createElementVNode($TAG, {innerHTML: "..."}, ...)'
+      - pattern-not: 'createElementVNode($TAG, {innerHTML: DOMPurify.sanitize(...)}, ...)'
+      - pattern-not: 'createElementVNode($TAG, {innerHTML: $P.sanitize(...)}, ...)'
+      - pattern-not: 'createElementVNode($TAG, {innerHTML: sanitizeHtml(...)}, ...)'
+    - patterns:
+      - patterns:
+        - pattern: $EL.innerHTML = $X
+        - pattern-not: $EL.innerHTML = "..."
+      - pattern-inside: "{\n  ...,\n  mounted: function() { ... },\n  ...\n}\n"
+    - patterns:
+      - pattern: $THIS.$el.innerHTML = $X
+      - pattern-not: $THIS.$el.innerHTML = "..."

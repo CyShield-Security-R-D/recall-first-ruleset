@@ -1,0 +1,262 @@
+rules:
+- id: vygl.python.stdlib.urllib-ssrf
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a stdlib network client (urllib.request.urlopen / Request
+    / urlretrieve, http.client HTTPConnection / HTTPSConnection, socket.create_connection, ftplib.FTP,
+    or xmlrpc.client.ServerProxy) as the target URL / host. An attacker can supply an internal or metadata
+    URL (e.g. http://169.254.169.254/, file://, or a localhost admin port) causing the server to make
+    requests on their behalf (Server-Side Request Forgery). Validate the URL / host against an allow-list
+    of permitted hosts and schemes (https only), resolve and reject private/link-local IP ranges, and
+    disable automatic redirects.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import urllib
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib2
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib3
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib3 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import http
+
+          ...
+
+          '
+      - pattern-inside: 'from http import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import httplib
+
+          ...
+
+          '
+      - pattern-inside: 'from httplib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import pycurl
+
+          ...
+
+          '
+      - pattern-inside: 'from pycurl import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import socket
+
+          ...
+
+          '
+      - pattern-inside: 'from socket import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import ftplib
+
+          ...
+
+          '
+      - pattern-inside: 'from ftplib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import smtplib
+
+          ...
+
+          '
+      - pattern-inside: 'from smtplib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import telnetlib
+
+          ...
+
+          '
+      - pattern-inside: 'from telnetlib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import imaplib
+
+          ...
+
+          '
+      - pattern-inside: 'from imaplib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import xmlrpc
+
+          ...
+
+          '
+      - pattern-inside: 'from xmlrpc import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.$M(...)
+        - pattern: flask.request.$D[...]
+        - pattern: flask.request.$D.get(...)
+        - pattern: flask.request.$ATTR
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.values[...]
+        - pattern: request.json.get(...)
+        - pattern: request.json[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.get_data(...)
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.body
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.META.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.resolver_match.kwargs[...]
+        - pattern: request.path_params[...]
+        - pattern: request.path_params.get(...)
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: await request.body()
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: request.query.get(...)
+        - pattern: request.query[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: request.params.get(...)
+        - pattern: request.params[...]
+        - pattern: request.matchdict[...]
+        - pattern: request.get_param(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: urllib.request.urlopen(...)
+    - pattern: urllib.request.Request(...)
+    - pattern: urllib.request.urlretrieve(...)
+    - pattern: urllib.request.URLopener(...).open(...)
+    - pattern: urllib.request.URLopener(...).retrieve(...)
+    - pattern: urllib.request.FancyURLopener(...).open(...)
+    - pattern: urllib.urlopen(...)
+    - pattern: urllib2.urlopen(...)
+    - pattern: urllib2.Request(...)
+    - pattern: urllib3.request(...)
+    - pattern: urllib3.PoolManager(...).request(...)
+    - pattern: urllib3.PoolManager(...).urlopen(...)
+    - pattern: http.client.HTTPConnection(...)
+    - pattern: http.client.HTTPSConnection(...)
+    - pattern: httplib.HTTPConnection(...)
+    - pattern: httplib.HTTPSConnection(...)
+    - pattern: http.client.HTTPConnection(...).request(...)
+    - pattern: http.client.HTTPSConnection(...).request(...)
+    - pattern: pycurl.Curl(...).setopt(pycurl.URL, ...)
+    - pattern: $C.setopt(pycurl.URL, ...)
+    - pattern: socket.create_connection(...)
+    - pattern: $S.connect((...))
+    - pattern: ftplib.FTP(...)
+    - pattern: ftplib.FTP_TLS(...)
+    - pattern: smtplib.SMTP(...)
+    - pattern: smtplib.SMTP_SSL(...)
+    - pattern: poplib.POP3(...)
+    - pattern: poplib.POP3_SSL(...)
+    - pattern: imaplib.IMAP4(...)
+    - pattern: imaplib.IMAP4_SSL(...)
+    - pattern: telnetlib.Telnet(...)
+    - pattern: nntplib.NNTP(...)
+    - pattern: xmlrpc.client.ServerProxy(...)
+    - pattern: xmlrpclib.ServerProxy(...)
+  pattern-sanitizers:
+  - pattern: ipaddress.ip_address(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

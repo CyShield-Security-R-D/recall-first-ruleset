@@ -1,0 +1,144 @@
+rules:
+- id: vygl.typescript.pathtraversal.dynamic-require-path-traversal
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted user input flows into a dynamic `require()` or `import()` call. An attacker can supply
+    a path like `../../config/secrets` to load arbitrary files or modules (path traversal and arbitrary
+    code execution — CWE-22 / CWE-94). Only allow dynamic module loading from a fixed allowlist; never
+    construct a module path from user-controlled input.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    - code-injection
+    technology:
+    - typescript
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+      # TypeScript: a first parameter typed as an HTTP request is a request whatever
+      # it is called (`(r: Request, w: Response) => ...`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+          - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $REQT
+            regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+      # A handler is also recognised by its other parameters: a conventionally named
+      # response/reply second parameter or a Koa-style `next` second parameter (unless the
+      # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+      # third parameter.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+          - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $NEXT
+            regex: ^_?next$
+      # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+      - patterns:
+        - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $HTYPE
+            regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+      # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+    - pattern-either:
+      - pattern: $REQ.query[...]
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params[...]
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: function $H($CTX) { ... }
+      - pattern-inside: function $H($CTX, $NEXT) { ... }
+    - metavariable-regex:
+        metavariable: $CTX
+        regex: (?i)^(ctx|context)$
+    - pattern-either:
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.body.$F
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: require($P)
+      - pattern: import($P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,94 @@
+rules:
+- id: vygl.java.struts.unvalidated-redirect-param-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A Struts action parameter flows into a redirect target — either
+    `HttpServletResponse.sendRedirect(...)`, a programmatically built `ServletRedirectResult` / `ServletActionRedirectResult`
+    location, or `setLocation(...)`. Attacker-controlled redirect destinations enable open redirect /
+    phishing. Validate the target against an allowlist of permitted paths before redirecting.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - struts
+    - struts2
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.struts.unvalidated-redirect-param
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - struts
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.apache\.struts2?|com\.opensymphony\.xwork2)\b).*\z
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $URL
+    - pattern-inside: 'if ($ALLOW.contains($URL)) { ... }
+
+        '
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.sendRedirect($URL)
+      - pattern: $RES.setHeader("Location", $URL)
+      - pattern: $RES.addHeader("Location", $URL)
+      - pattern: $RESULT.setLocation($URL)
+      - pattern: $RESULT.setUrl($URL)
+    - focus-metavariable: $URL
+    - pattern-not: $RES.sendRedirect("...")
+    - pattern-not: $RESULT.setLocation("...")
+    - pattern-not: $RESULT.setUrl("...")

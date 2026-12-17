@@ -1,0 +1,100 @@
+rules:
+- id: vygl.python.flask.insecure-deserialization
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is passed to an unsafe deserializer (pickle.loads, yaml.load without
+    SafeLoader, or jsonpickle.decode). These deserializers can instantiate arbitrary objects and invoke
+    __reduce__/constructors, giving an attacker remote code execution. Never deserialize untrusted input
+    with pickle or unsafe YAML. Use json.loads for data interchange, or yaml.safe_load for YAML, and validate
+    the resulting structure.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.data
+        - pattern: flask.request.get_data(...)
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.files[...]
+        - pattern: flask.request.files.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.data
+        - pattern: request.get_data(...)
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.files[...]
+        - pattern: request.files.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: pickle.loads(...)
+    - pattern: pickle.load(...)
+    - pattern: cPickle.loads(...)
+    - pattern: _pickle.loads(...)
+    - pattern: dill.loads(...)
+    - pattern: marshal.loads(...)
+    - pattern: jsonpickle.decode(...)
+    - pattern: yaml.load($DATA)
+    - pattern: yaml.load($DATA, Loader=yaml.Loader)
+    - pattern: yaml.load($DATA, Loader=yaml.UnsafeLoader)
+    - pattern: yaml.load($DATA, Loader=yaml.FullLoader)
+    - pattern: yaml.unsafe_load(...)
+    - pattern: yaml.full_load(...)
+    - pattern: numpy.load(..., allow_pickle=True, ...)
+    - pattern: pandas.read_pickle(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

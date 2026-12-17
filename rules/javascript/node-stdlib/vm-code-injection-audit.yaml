@@ -1,0 +1,128 @@
+rules:
+- id: vygl.javascript.node-stdlib.vm-code-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request input flows into a Node.js dynamic code-execution
+    sink (vm.runInNewContext / vm.runInThisContext / vm.runInContext / new vm.Script, or eval). The vm
+    module is NOT a security sandbox; code run through it executes with full access to the Node process
+    and can escape to the host. Never evaluate user-controlled strings as code. Parse structured input
+    with JSON.parse, or dispatch to a fixed allow-list of operations.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://nodejs.org/api/vm.html#vm-executing-javascript
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.vm-code-injection
+    vygl_audit_gate:
+      kind: none
+      reason: canonical ungated owner of the dynamic-code sinks (global eval/Function and the import-bound
+        vm module)
+    vygl_audit_sink_refinements:
+      builtin-shape: 3
+    vygl_audit_sinks_widened_for:
+    - vygl.javascript.fastify.code-injection-eval-audit
+    vygl_audit_sinks_adopted:
+      Function(...):
+      - vygl.javascript.express.eval-on-request-audit
+      - vygl.javascript.fastify.code-injection-eval-audit
+      - vygl.javascript.koa.eval-on-request-audit
+      new Function(...):
+      - vygl.javascript.express.eval-on-request-audit
+      - vygl.javascript.fastify.code-injection-eval-audit
+      - vygl.javascript.koa.eval-on-request-audit
+      - vygl.typescript.nestjs.eval-on-request-input-audit
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $VM.runInNewContext($CODE, ...)
+      - pattern-not: $VM.$VYGLM((...) => ..., ...)
+      - pattern-not: $VM.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $VM.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $VM
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - patterns:
+      - pattern: $VM.runInThisContext($CODE, ...)
+      - pattern-not: $VM.$VYGLM((...) => ..., ...)
+      - pattern-not: $VM.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $VM.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $VM
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - patterns:
+      - pattern: $VM.runInContext($CODE, ...)
+      - pattern-not: $VM.$VYGLM((...) => ..., ...)
+      - pattern-not: $VM.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $VM.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $VM
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern: new $VM.Script($CODE, ...)
+    - pattern: eval(...)
+  - pattern: new Function(...)
+  - pattern: Function(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

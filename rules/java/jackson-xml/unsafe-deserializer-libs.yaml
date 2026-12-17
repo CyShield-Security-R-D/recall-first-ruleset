@@ -1,0 +1,59 @@
+rules:
+  - id: vygl.java.jackson-xml.unsafe-deserializer-libs
+    languages: [java]
+    severity: ERROR
+    message: >-
+      An object-graph deserialization library is reading data into live Java objects with type
+      information taken from the document: json-io (JsonReader.jsonToJava / readObject), Kryo
+      (readClassAndObject / readObject), Hessian/Burlap (HessianInput.readObject /
+      BurlapInput.readObject), Castor (Unmarshaller.unmarshal), flexjson
+      (JSONDeserializer.deserialize), Genson (Genson.deserialize), Jodd (JsonParser.parse with a
+      target class), or YamlBeans (YamlReader.read). Each can instantiate attacker-named classes,
+      so parsing untrusted input enables gadget-chain remote code execution. Bind to a concrete,
+      fixed type, disable type metadata, enable the library's allowlist (e.g. Kryo
+      setRegistrationRequired(true), json-io read-options type filtering), or switch to a data-only
+      JSON mapper without polymorphism.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [deserialization, audit]
+      technology: [java, json-io, kryo, hessian, castor, flexjson, genson, jodd, yamlbeans]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://github.com/mbechler/marshalsec"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # json-io
+          - pattern: com.cedarsoftware.util.io.JsonReader.jsonToJava(...)
+          - pattern: (com.cedarsoftware.util.io.JsonReader $R).readObject(...)
+          - pattern: new com.cedarsoftware.util.io.JsonReader(...).readObject(...)
+          # Kryo
+          - pattern: (com.esotericsoftware.kryo.Kryo $K).readClassAndObject(...)
+          - pattern: (com.esotericsoftware.kryo.Kryo $K).readObject(...)
+          - pattern: (com.esotericsoftware.kryo.Kryo $K).readObjectOrNull(...)
+          # Hessian / Burlap
+          - pattern: (com.caucho.hessian.io.HessianInput $H).readObject(...)
+          - pattern: (com.caucho.hessian.io.Hessian2Input $H).readObject(...)
+          - pattern: (com.caucho.burlap.io.BurlapInput $B).readObject(...)
+          # Castor
+          - pattern: org.exolab.castor.xml.Unmarshaller.unmarshal(...)
+          - pattern: (org.exolab.castor.xml.Unmarshaller $U).unmarshal(...)
+          - pattern: new org.exolab.castor.xml.Unmarshaller(...).unmarshal(...)
+          # flexjson
+          - pattern: (flexjson.JSONDeserializer $D).deserialize(...)
+          - pattern: new flexjson.JSONDeserializer(...).deserialize(...)
+          # Genson
+          - pattern: (com.owlike.genson.Genson $G).deserialize(...)
+          - pattern: new com.owlike.genson.Genson(...).deserialize(...)
+          # Jodd json
+          - pattern: (jodd.json.JsonParser $P).parse(...)
+          - pattern: new jodd.json.JsonParser(...).parse(...)
+          # YamlBeans
+          - pattern: (com.esotericsoftware.yamlbeans.YamlReader $Y).read(...)
+          - pattern: new com.esotericsoftware.yamlbeans.YamlReader(...).read(...)

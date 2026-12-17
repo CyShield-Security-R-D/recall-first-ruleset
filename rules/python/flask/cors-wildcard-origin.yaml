@@ -1,0 +1,70 @@
+rules:
+- id: vygl.python.flask.cors-wildcard-origin
+  languages:
+  - python
+  severity: WARNING
+  message: 'CORS is configured with a wildcard origin ("*") or by reflecting the request Origin header into Access-Control-Allow-Origin, allowing any website to make authenticated cross-origin requests to this API. This is especially dangerous when combined with supports_credentials / Access-Control-Allow-Credentials: true, which exposes the user''s authenticated session to attacker-controlled pages. Restrict origins to an explicit allowlist of trusted domains and never pair credentialed requests with a wildcard or reflected origin.'
+  metadata:
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cors
+    - misconfiguration
+    technology:
+    - python
+    - flask
+    - flask-cors
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
+    - https://cwe.mitre.org/data/definitions/942.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import flask_cors
+
+        ...
+
+        '
+    - pattern-inside: 'from flask_cors import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: flask_cors.CORS(..., origins="*", ...)
+    - pattern: CORS(..., origins="*", ...)
+    - pattern: flask_cors.CORS(..., origins=["*"], ...)
+    - pattern: CORS(..., origins=["*"], ...)
+    - pattern: CORS(..., supports_credentials=True, ...)
+    - pattern: cross_origin(..., origins="*", ...)
+    - pattern: cross_origin(..., origins=["*"], ...)
+    - pattern: cross_origin(..., supports_credentials=True, ...)
+    - pattern: $RESP.headers["Access-Control-Allow-Origin"] = "*"
+    - pattern: $RESP.headers.add("Access-Control-Allow-Origin", "*")
+    - patterns:
+      - pattern: $RESP.headers["Access-Control-Allow-Origin"] = $ORIGIN
+      - pattern-either:
+        - pattern-inside: '$ORIGIN = request.headers.get("Origin")
+
+            ...
+
+            '
+        - pattern-inside: '$ORIGIN = request.headers["Origin"]
+
+            ...
+
+            '

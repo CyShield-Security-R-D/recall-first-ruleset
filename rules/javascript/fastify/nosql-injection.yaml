@@ -1,0 +1,141 @@
+rules:
+- id: vygl.javascript.fastify.nosql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Fastify request data flows into a MongoDB query filter without validation. If the
+    value is an object (e.g. {"$gt": ""} or {"$ne": null}), an attacker can inject query operators to
+    bypass authentication or extract data (NoSQL injection). Validate the type with a JSON schema (force
+    string), or cast/sanitize the value before building the filter.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - fastify
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($REQ, $REPLY) => { ... }
+              - pattern-inside: ($REQ, $REPLY) => { ... }
+              - pattern-inside: function ($REQ, $REPLY) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($REQ, $REPLY) => { ... }
+              - pattern-inside: ($REQ, $REPLY) => { ... }
+              - pattern-inside: function ($REQ, $REPLY) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $REPLY
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            # shorthand declaration: fastify.get(path, { schema, handler }) and route-level hook keys
+            - pattern-either:
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: ($REQ, $REPLY, ...) => { ... }, ... })'
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: function ($REQ, $REPLY, ...) { ... }, ... })'
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+            - metavariable-regex:
+                metavariable: $HK
+                regex: '^(handler|preHandler|preValidation|onRequest|preParsing|preSerialization|onSend)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $F.$M($PATH, async ($REQ, $REPLY) => { ... })
+              - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REPLY) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param|addHook)$'
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    # the query/filter document is the injection point: a tainted options
+    # argument, callback or receiver (req.body.items.find(cb)) is not
+    - pattern: $COL.$NM($NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(find|findOne|findOneAndUpdate|deleteOne|deleteMany|updateOne|count)$'
+    - pattern-not: $COL.$NM(($...CBP) => $CBB, ...)
+    - pattern-not: $COL.$NM(function (...) { ... }, ...)
+    - pattern-not: $COL.$NM(function $CBF(...) { ... }, ...)
+    - pattern-not: $COL.$NM("...", ...)
+    - focus-metavariable: $NQ
+
+  - patterns:
+    # update family: the update document (second argument) carries operators too
+    - pattern: $COL.$NM($NFILTER, $NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(findOneAndUpdate|updateOne)$'
+    - focus-metavariable: $NQ
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

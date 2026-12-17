@@ -1,0 +1,48 @@
+rules:
+- id: vygl.go.text-template.safe-type-nonconstant
+  languages:
+  - go
+  severity: WARNING
+  message: A non-constant value is converted to one of html/template's "safe" string types (template.HTML, template.JS, template.JSStr, template.URL, template.CSS, template.HTMLAttr, template.Srcset). These types instruct html/template to emit the value WITHOUT contextual escaping. If the value is ever influenced by user input this is an XSS bypass. Only convert string literals or values you have provably sanitized; render everything else as a plain string so the engine escapes it.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template#hdr-Security_Model
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "html/template"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: template.HTML($X)
+    - pattern: template.JS($X)
+    - pattern: template.JSStr($X)
+    - pattern: template.URL($X)
+    - pattern: template.CSS($X)
+    - pattern: template.HTMLAttr($X)
+    - pattern: template.Srcset($X)
+  - pattern-not: template.HTML("...")
+  - pattern-not: template.JS("...")
+  - pattern-not: template.JSStr("...")
+  - pattern-not: template.URL("...")
+  - pattern-not: template.CSS("...")
+  - pattern-not: template.HTMLAttr("...")
+  - pattern-not: template.Srcset("...")
+  - metavariable-regex:
+      metavariable: $X
+      regex: ^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$

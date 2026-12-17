@@ -1,0 +1,78 @@
+rules:
+- id: vygl.go.trustbound.fiber-session-taint
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fiber request data (c.Query / c.FormValue / c.Params / c.Get / c.Body*) is stored
+    directly into the Fiber session middleware via sess.Set(key, tainted) without validation. The session
+    is a high-trust store; values read back are treated as authoritative for identity, role, or authorization
+    decisions (CWE-501 trust-boundary violation). Validate the request value with an allowlist, strconv
+    parse, or regexp match, or derive the stored value from a server-side lookup, before calling sess.Set.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary-violation
+    technology:
+    - go
+    - fiber
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://docs.gofiber.io/api/middleware/session
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "func $H($C *fiber.Ctx) error {\n  ...\n}\n"
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Queries()
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.Body()
+      - pattern: $C.BodyParser(...)
+      - pattern: $C.QueryParser(...)
+      - pattern: $C.ParamsParser(...)
+      - pattern: $C.Cookies(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: strconv.Atoi(...)
+  - patterns:
+    - pattern: strconv.ParseInt(...)
+  - patterns:
+    - pattern: strconv.ParseFloat(...)
+  - patterns:
+    - pattern: strconv.ParseBool(...)
+  - patterns:
+    - pattern: strconv.ParseUint(...)
+  - patterns:
+    - pattern: $M[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern: $SESS.Set($KEY, $VAL)
+    - pattern-inside: '$SESS, ... = $STORE.Get($C)
+
+        ...
+
+        '
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

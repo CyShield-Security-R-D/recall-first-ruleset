@@ -1,0 +1,553 @@
+# Python SAST Detection Knowledge Base (DKB)
+# Single source of truth for Python sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every alias/wrapper/overload).
+# Sink notation: "module.func(...)" / "obj.method(...)" means any call to that callable,
+# including aliased imports (e.g. `from os import system as sh`) and attribute access
+# on an instance of the relevant type. Detect on the bound name AND the qualified name.
+# Frameworks covered: Flask, Django, FastAPI/Starlette, Pyramid, Bottle, Tornado,
+# aiohttp.web, Sanic, Falcon, Quart, web2py, CherryPy.
+classes:
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- DB-API 2.0 cursors (PEP 249) — driver-agnostic, the core sink ---
+      # cursor objects produced by sqlite3, psycopg2/psycopg(3), mysqlclient (MySQLdb),
+      # PyMySQL, mysql.connector, cx_Oracle/oracledb, pyodbc, pymssql, pg8000, asyncpg, aiomysql, aiosqlite
+      - "cursor.execute(<query>)            # SQLi when <query> is built by f-string/%/+/.format/concat"
+      - "cursor.execute(<query>, params)    # still SQLi if <query> string itself is tainted (params don't help a tainted query)"
+      - "cursor.executemany(<query>, seq)"
+      - "cursor.executescript(<sql>)        # sqlite3 — runs multiple statements, no params accepted at all"
+      - "connection.execute(<query>)        # sqlite3 Connection shortcut + SQLAlchemy Engine/Connection"
+      - "connection.executemany(<query>)"
+      - "connection.executescript(<sql>)"
+      - "cursor.callproc(procname, params)  # tainted procname"
+      - "asyncpg Connection.execute/fetch/fetchval/fetchrow(<query>)  # uses $1 placeholders when safe"
+      - "aiosqlite/aiomysql/databases cursor.execute(<query>) (async DB-API)"
+      - "databases.Database.execute/fetch_all/fetch_one(query=<raw string>)  (encode/databases)"
+      # --- SQLAlchemy Core / ORM raw escape hatches ---
+      - "sqlalchemy.text(<string built from user input>)  # text() does NOT sanitize; only :bindparams are safe"
+      - "Engine.execute(<raw string>)        # 1.x legacy"
+      - "Connection.execute(<raw string>)    # passing a plain str, not a text()/select() construct"
+      - "Connection.exec_driver_sql(<raw string>)"
+      - "Session.execute(<raw string>)       # ORM session w/ plain string"
+      - "Session.query(...).filter(text(<concatenated>))"
+      - "Query.filter / filter_by with text() fragments built from input"
+      - "Query.from_statement(text(<concatenated>))"
+      - "Query.order_by(text(<tainted column>)) / group_by / having(text(...))"
+      - "select().where(text(<tainted>)) / literal_column(<tainted>) / column(<tainted>) / table(<tainted>)"
+      - "sqlalchemy.literal_column(<tainted>)  # emitted verbatim into SQL"
+      - "sqlalchemy.column(<tainted>) / sqlalchemy.table(<tainted>)  # dynamic identifiers"
+      - "func.<anything>(text(<tainted>))"
+      - "bindparam used but surrounding text() string concatenated (binding bypassed)"
+      # --- Django ORM raw escape hatches ---
+      - "Model.objects.raw(<raw SQL>)        # raw() with string formatting instead of params=[]"
+      - "Manager.raw(<raw SQL>, params)      # tainted SQL string still injectable"
+      - "QuerySet.extra(select=/where=/tables=/order_by=/params=) # extra() is the classic Django SQLi vector"
+      - "QuerySet.annotate(RawSQL(<sql>, params))"
+      - "django.db.models.expressions.RawSQL(<sql>, params)  # sql arg tainted"
+      - "django.db.connection.cursor().execute(<raw>)  # connection.cursor() DB-API path"
+      - "django.db.connections['alias'].cursor().execute(<raw>)"
+      - "QuerySet.order_by(<tainted field name>) / values(<tainted>) / values_list  # field-name injection"
+      - ".extra(order_by=[<tainted>])"
+      - "F() / RawSQL inside aggregate/annotate with tainted fragment"
+      # --- Peewee ---
+      - "peewee.SQL(<tainted>) / Database.execute_sql(<raw>) / RawQuery / .raw(<sql>)"
+      - "Model.raw(<sql>)"
+      # --- Other ORMs / query builders ---
+      - "Tortoise ORM: Model.raw(<sql>) / connection.execute_query(<raw>)"
+      - "Pony ORM: db.execute(<raw>) / db.select(<f-string>) / select(... raw ...)"
+      - "SQLModel (built on SQLAlchemy): session.exec(text(<tainted>))"
+      - "Pandas: pandas.read_sql / read_sql_query / read_sql_table with f-string/concatenated SQL"
+      - "Dataset library: db.query(<raw sql>)"
+      - "Records library: db.query(<raw sql>)"
+      - "aiopg / psycopg2.extras with mogrify result reused unsafely"
+      # --- NoSQL injection (folded into injection family; see also fp_traps) ---
+      - "PyMongo: collection.find/find_one({'$where': <user JS string>})  # $where executes JS"
+      - "PyMongo: passing raw dict from request body straight into query (operator injection: {'$gt':''})"
+      - "MongoEngine .raw(<user dict>) ; Motor async equivalents"
+      - "$where / mapReduce / $expr with user-controlled JS"
+      - "Elasticsearch/OpenSearch: es.search(body=<string-built query/JSON>) with concatenation"
+    sources:
+      # Flask / Quart
+      - "flask.request.args / .args.get / .values / .form / .form.get / .json / .get_json() / .data"
+      - "flask.request.files / .cookies / .headers / .view_args / .path / .full_path / .url / .query_string"
+      - "flask.request.get_data() / .stream"
+      # Django
+      - "django HttpRequest.GET / .POST / .GET.get / .POST.get / .body / .COOKIES / .headers / .META"
+      - "django HttpRequest.FILES / .path / .path_info / .GET.getlist / view kwargs (URLconf captured params)"
+      - "request.resolver_match.kwargs"
+      # FastAPI / Starlette
+      - "FastAPI path/query/body params (function args), Query(), Path(), Body(), Form(), Header(), Cookie()"
+      - "Pydantic model fields populated from request body"
+      - "starlette Request.query_params / .path_params / .headers / .cookies / .form() / .json() / .body() / .stream()"
+      # Other frameworks
+      - "tornado RequestHandler.get_argument / get_query_argument / get_body_argument / get_arguments / request.headers / request.body"
+      - "aiohttp web.Request.query / .match_info / .post() / .json() / .read() / .text() / .headers / .cookies"
+      - "pyramid request.params / .GET / .POST / .matchdict / .json_body / .headers / .cookies"
+      - "bottle request.query / .forms / .json / .GET / .POST / .params / .cookies / .headers"
+      - "sanic request.args / .form / .json / .body / .headers / .cookies / .match_info"
+      - "falcon req.params / req.get_param / req.media / req.bounded_stream / req.headers"
+      - "cherrypy.request.params / .body / .headers / .cookie"
+      - "web2py request.vars / request.get_vars / request.post_vars / request.args"
+      # Generic / non-web
+      - "os.environ / os.getenv when attacker-influenced (context dependent)"
+      - "sys.argv (CLI args), input() / sys.stdin, file/network reads of untrusted data"
+      - "click/argparse/typer parameters; message-queue payloads (kombu/celery task args, kafka, pika)"
+    sanitizers:
+      - "DB-API parameterized query: cursor.execute('... WHERE x=?', (val,)) / %s / :name / $1 with a CONSTANT query string"
+      - "SQLAlchemy text('... :p ...').bindparams(p=val) OR ORM expression API (Column == val) with constant text"
+      - "SQLAlchemy Core select()/insert()/update() construct (not raw strings)"
+      - "Django ORM filter()/get()/exclude()/Q() (auto-parameterized); .raw(sql, params=[...]) with params + constant sql"
+      - "Django .extra(..., params=[...]) with placeholders (still risky for identifiers)"
+      - "Identifier (table/column/ORDER BY/ASC|DESC) NOT parameterizable: strict allowlist mapping user token -> fixed safe identifier"
+      - "int()/float()/Decimal() cast of a single numeric token before interpolation"
+      - "psycopg2.sql.SQL / sql.Identifier / sql.Literal composition (proper identifier quoting)"
+      - "PyMongo: explicit field-keyed query dict (no $where, reject keys starting with '$'); pydantic-validated body"
+    fp_traps:
+      - "Fully constant/literal SQL string (no interpolation of any variable)"
+      - "Parameterized execute() where the % / .format / f-string only builds the PARAMS tuple, not the query"
+      - "ORM high-level calls (filter/get/objects.create) with no raw() / extra() / text()"
+      - "String formatting that only inserts compile-time constants or values from a fixed allowlist dict"
+      - "text() whose string is a module-level constant (no taint reaches it)"
+      - "Logging/print of a query string (not executed)"
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Jinja2 / Flask ---
+      - "flask.render_template_string(<tainted template source>)  # template injection => XSS/RCE"
+      - "jinja2.Template(<tainted source>).render(...)  # compiling user input as template"
+      - "jinja2.Environment(autoescape=False)  # global escaping OFF -> all vars are XSS sinks"
+      - "Environment(...).from_string(<tainted>)"
+      - "flask.Markup(<tainted>) / markupsafe.Markup(<tainted>)  # marks string as safe, bypasses escaping"
+      - "Jinja2 template `{{ x|safe }}` / `{% autoescape false %}` with tainted x"
+      - "returning a raw HTML str directly from a Flask/Quart view (no template, no escaping)"
+      - "flask.Response(<tainted html>, mimetype='text/html') / make_response(<tainted html>)"
+      # --- Django ---
+      - "django.utils.safestring.mark_safe(<tainted>)  # disables autoescaping"
+      - "django.utils.safestring.SafeString/SafeText(<tainted>)"
+      - "django.utils.html.format_html(fmt, <tainted unescaped via mark_safe>)  # misuse"
+      - "Template filter `|safe` / `{% autoescape off %}` over tainted var"
+      - "django.http.HttpResponse(<tainted html>) / HttpResponseBadRequest etc. written directly (bypasses template engine)"
+      - "django.shortcuts.render with a template that |safe's tainted context"
+      - "Template(<tainted source>).render() / engine.from_string(<tainted>)"
+      - "JsonResponse with content_type text/html OR reflected into <script> without escaping"
+      # --- Other template engines (autoescape often OFF by default) ---
+      - "Mako Template(<source>).render() / TemplateLookup  # NO autoescape by default -> every ${var} is a sink"
+      - "Genshi / Cheetah / Chameleon / Tornado tornado.web.UIModule / xhtml_escape bypass"
+      - "Tornado RequestHandler.write(<tainted html>) / .render_string with {% raw %}"
+      - "Bottle template(<tainted>) / SimpleTemplate(noescape) ; Sanic/aiohttp raw text responses with html content-type"
+      # --- Direct response writers (framework-agnostic) ---
+      - "starlette/FastAPI HTMLResponse(<tainted>) / Response(content=<tainted>, media_type='text/html')"
+      - "aiohttp web.Response(text=<tainted>, content_type='text/html') / Response(body=...)"
+      - "pyramid Response(<tainted>) with text/html ; @view_config(renderer='string') returning HTML"
+      - "WSGI start_response + write(<tainted html>)"
+    sources:
+      - "(same web request sources as CWE-89: Flask request.args/form/json/values/cookies/headers/view_args)"
+      - "Django request.GET/POST/body/COOKIES/headers/META + URL captured kwargs"
+      - "FastAPI/Starlette query/path/body/form/header/cookie params; Pydantic fields"
+      - "tornado/aiohttp/pyramid/bottle/sanic/falcon request accessors (see CWE-89 sources)"
+      - "values read back from DB/cache that originated from user input (stored/persistent XSS)"
+      - "WebSocket message payloads echoed into HTML"
+    sanitizers:
+      - "Jinja2/Flask default autoescape (DO NOT disable) — `{{ var }}` is escaped by default for .html/.xml"
+      - "Django template autoescaping ON (default) — `{{ var }}` escaped"
+      - "markupsafe.escape() / flask.escape() / django.utils.html.escape() / format_html() with escaped args"
+      - "html.escape(s, quote=True) before insertion into HTML/attribute context"
+      - "bleach.clean()/sanitize with strict allowlist for rich-HTML use cases"
+      - "json.dumps for embedding data in <script> (plus proper escaping of </script>)"
+      - "Returning JSON via jsonify()/JSONResponse with application/json content type"
+      - "Context-correct encoders (URL encode in href, JS-string encode in script) per OWASP XSS Cheat Sheet"
+    fp_traps:
+      - "Autoescaped Jinja2/Django `{{ var }}` with NO |safe / Markup / autoescape off"
+      - "Markup()/mark_safe() applied to a constant or already-escaped/format_html'd value"
+      - "Response with content_type application/json or text/plain (not HTML-interpreted)"
+      - "Server-side-only strings (logs, emails as plain text) never rendered as HTML in a browser"
+      - "render_template (file-based, not _string) with a constant template name"
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- os module ---
+      - "os.system(<cmd>)                 # always via /bin/sh -> shell metachar injection"
+      - "os.popen(<cmd>) / os.popen(cmd, mode, buffering)  # shell"
+      - "os.popen2 / os.popen3 / os.popen4 (py2 legacy)"
+      - "os.startfile(<path>)  # Windows; tainted path"
+      - "os.exec*(...) family WHEN program is a shell: os.execl/execle/execlp/execlpe/execv/execve/execvp/execvpe"
+      - "os.spawn*(...) family: spawnl/spawnle/spawnlp/spawnlpe/spawnv/spawnve/spawnvp/spawnvpe (shell program or tainted argv)"
+      - "os.posix_spawn / os.posix_spawnp (tainted argv / shell)"
+      # --- subprocess module ---
+      - "subprocess.run(<args>, shell=True)            # shell=True is the danger; string goes to /bin/sh -c"
+      - "subprocess.call(<args>, shell=True)"
+      - "subprocess.check_call(<args>, shell=True)"
+      - "subprocess.check_output(<args>, shell=True)"
+      - "subprocess.Popen(<args>, shell=True)"
+      - "subprocess.getoutput(<cmd>) / subprocess.getstatusoutput(<cmd>)  # ALWAYS shell, no shell= flag"
+      - "subprocess.* with shell=False BUT argv[0] is a shell/interpreter: sh -c / bash -c / cmd /c / powershell -Command / 'python','-c' / 'perl','-e' / awk / find -exec (interpreter injection)"
+      - "subprocess.* where the args LIST is built by splitting a tainted string (shlex.split of user input feeding a shell)"
+      # --- asyncio ---
+      - "asyncio.create_subprocess_shell(<cmd>)        # shell"
+      - "asyncio.subprocess via loop.subprocess_shell(...)"
+      - "asyncio.create_subprocess_exec(prog, *args)  # when prog is a shell/interpreter with -c"
+      - "loop.run_in_executor(... os.system ...)"
+      # --- legacy / wrappers ---
+      - "commands.getoutput / commands.getstatusoutput (Python 2)"
+      - "popen2.Popen3 / popen2.Popen4 (Python 2)"
+      - "pty.spawn(<argv>)  # tainted argv / shell"
+      - "pexpect.spawn(<cmd>) / pexpect.run(<cmd>)  # default invokes via shell-like parsing"
+      - "fabric Connection.run / sudo / local(<cmd>)  ; invoke.run / Context.run(<cmd>)  # run shell commands"
+      - "paramiko SSHClient.exec_command(<cmd>)  # runs on remote shell"
+      - "plumbum local[<tainted>] / bg / fg with tainted program; sh library sh.bash('-c', <tainted>)"
+      - "distutils/setuptools spawn(); ctypes system() via libc"
+      - "os.fork + os.exec with tainted; subprocess via shlex misuse"
+      - "django.core.management.call_command(<tainted command name/args>)  # internal but command injection-like"
+    sources:
+      - "(all web request sources from CWE-89)"
+      - "filenames / archive entry names / uploaded file names"
+      - "sys.argv, environment variables, config files, message-queue payloads"
+      - "values from DB originally user-supplied"
+    sanitizers:
+      - "subprocess with shell=False (default) AND args as a LIST of separate elements, fixed program name"
+      - "No shell metacharacter interpretation: each user value is its own argv element (not concatenated)"
+      - "shlex.quote() for each arg ONLY when shell=True is unavoidable (still discouraged)"
+      - "Strict allowlist of permitted commands / per-arg allowlist regex"
+      - "Replace user-controlled filenames with generated UUIDs/hashes (OWASP OS Command Injection Cheat Sheet)"
+      - "Use native Python libraries (shutil, os, pathlib, requests) instead of shelling out"
+    fp_traps:
+      - "subprocess.run(['ls','-l', path], shell=False) with a list and no shell -> generally safe (path not interpreted by shell)"
+      - "Fully constant command string"
+      - "shell=True but the command is a compile-time constant with no interpolation"
+      - "shlex.quote applied to every interpolated value in a shell=True command"
+
+  - cwe: "CWE-22"
+    name: "Path Traversal / Arbitrary File Access"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      # --- file open / IO ---
+      - "open(<path>) / io.open / built-in open with tainted path (read OR write)"
+      - "pathlib.Path(<tainted>).open() / .read_text() / .read_bytes() / .write_text() / .write_bytes()"
+      - "codecs.open(<tainted>) ; gzip.open / bz2.open / lzma.open(<tainted>)"
+      - "os.open(<tainted>, flags) / os.fdopen ; os.remove / os.unlink / os.rename / os.replace(<tainted>)"
+      - "os.mkdir / os.makedirs / os.rmdir / os.removedirs(<tainted>)"
+      - "os.chmod / os.chown / os.utime / os.symlink / os.link(<tainted>)"
+      - "os.listdir / os.scandir / os.walk(<tainted root>) ; os.stat / os.lstat"
+      # --- shutil / archive (Zip Slip) ---
+      - "shutil.copy / copy2 / copyfile / copytree / move / rmtree(<tainted>)"
+      - "tarfile.open(<tainted>) ; TarFile.extract / extractall(path=<tainted> OR malicious member names == Zip Slip)"
+      - "zipfile.ZipFile.extract / extractall (manual member-name handling), zipfile member open"
+      - "shutil.unpack_archive(<tainted>)"
+      - "patoolib / py7zr / rarfile extractall (Zip Slip)"
+      # --- framework file-serving / static ---
+      - "flask.send_file(<tainted path>) ; flask.send_from_directory(directory, <tainted filename>)"
+      - "flask.helpers.send_file ; Flask static route serving user-joined paths"
+      - "django.http.FileResponse(open(<tainted>)) ; django.views.static.serve(path=<tainted>)"
+      - "django.core.files.storage default_storage.open/save(<tainted name>)"
+      - "starlette/FastAPI FileResponse(<tainted>) ; StaticFiles serving joined tainted path"
+      - "aiohttp web.FileResponse(<tainted>) / web.static with follow_symlinks"
+      - "tornado StaticFileHandler with tainted path ; send_file equivalents"
+      - "bottle static_file(<tainted filename>, root=...) when root check bypassed"
+      - "pyramid FileResponse / static_view"
+      - "werkzeug.utils.send_file ; werkzeug SharedDataMiddleware misconfig"
+      # --- path construction that enables traversal ---
+      - "os.path.join(base, <tainted>)  # absolute-path component or ../ defeats base (combined with an open/serve sink)"
+      - "pathlib.Path(base) / <tainted>  # same; '/'-joining with absolute or .. escapes base"
+      - "string concatenation of base + user path fed to any file sink"
+      # --- template/include path traversal & LFI ---
+      - "jinja2 FileSystemLoader get_source(<tainted template name>) ; render_template(<tainted name>)"
+      - "importlib / __import__ / pkgutil with tainted module path (LFI -> code load)"
+    sources:
+      - "(all web request sources from CWE-89, esp. request.args/GET filename params, path/route params)"
+      - "uploaded file's original filename (request.files[..].filename / UploadFile.filename)"
+      - "archive entry names (member.name from tarfile/zipfile)"
+      - "URL path segments captured by route patterns (<path:...> Flask, <path> FastAPI)"
+    sanitizers:
+      - "werkzeug.utils.secure_filename(name) for upload filenames (strips ../, slashes)"
+      - "os.path.realpath(join)/Path.resolve() THEN verify startswith(base_realpath) / Path.is_relative_to(base)"
+      - "os.path.basename() to strip directory components when only a filename is expected"
+      - "send_from_directory (validates final path stays within directory) — preferred over send_file(join(...))"
+      - "Allowlist of permitted filenames / map user token -> fixed server-side path (indirection)"
+      - "Reject paths containing '..', leading '/', null bytes, drive letters; canonicalize before the check"
+      - "Path.resolve(strict=True) + containment check; pathlib commonpath verification"
+    fp_traps:
+      - "Path joined ONLY with a constant or an allowlisted token"
+      - "send_from_directory used correctly (its internal safe_join blocks traversal)"
+      - "secure_filename() applied before join/open"
+      - "zipfile.extractall (CPython >=2.7.4 sanitizes member paths) — but manual member open is NOT safe; tarfile.extractall IS unsafe pre-3.12 / without filter='data'"
+      - "realpath/resolve + startswith(base) containment check present"
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - Server-Side Request Forgery"
+    sinks:
+      # --- requests / sessions ---
+      - "requests.get/post/put/delete/patch/head/options/request(<tainted url>)"
+      - "requests.Session().get/post/...(<tainted url>) ; Session.request / send(prepared with tainted url)"
+      - "requests.api.request(method, <tainted url>)"
+      # --- urllib / urllib3 ---
+      - "urllib.request.urlopen(<tainted url>) / Request(<tainted url>) / urlretrieve(<tainted url>)"
+      - "urllib2.urlopen (py2) ; urllib.urlopen (py2)"
+      - "urllib3.PoolManager().request(method, <tainted url>) / .urlopen ; urllib3.request(...)"
+      - "http.client.HTTPConnection/HTTPSConnection(<tainted host>).request(...)"
+      # --- async / modern HTTP clients ---
+      - "httpx.get/post/...(<tainted url>) ; httpx.Client/AsyncClient().request/get/stream(<tainted url>)"
+      - "aiohttp.ClientSession().get/post/request/ws_connect(<tainted url>)"
+      - "tornado.httpclient.AsyncHTTPClient/HTTPClient().fetch(<tainted url>)"
+      - "treq.get/post(<tainted url>) ; httplib2.Http().request(<tainted url>)"
+      # --- lower-level / other transports ---
+      - "pycurl.Curl().setopt(pycurl.URL, <tainted>)"
+      - "socket.create_connection((<tainted host>, port)) / socket.connect((host,port)) with tainted host"
+      - "ftplib.FTP(<tainted host>) ; smtplib.SMTP(<tainted host>) ; poplib / imaplib / telnetlib with tainted host"
+      - "xmlrpc.client.ServerProxy(<tainted url>) ; suds/zeep SOAP client(<tainted wsdl url>)"
+      - "boto3/botocore endpoint_url=<tainted> ; aws presigned fetch of tainted url"
+      - "selenium/playwright/pyppeteer .get(<tainted url>) (headless browser SSRF)"
+      - "webhook / image-proxy / URL-preview / PDF-render (weasyprint, wkhtmltopdf, xhtml2pdf) fetching tainted url"
+      - "feedparser.parse(<tainted url>) ; pandas.read_csv/read_json/read_html(<tainted url>) ; PIL Image.open(<tainted url-ish>)"
+      - "lxml etree.parse(<tainted url>) / SchemaLocation fetch (network-enabled parser)"
+      - "django storages / urllib fetch of remote avatar/logo from user URL"
+    sources:
+      - "(all web request sources from CWE-89, esp. a `url` / `uri` / `endpoint` / `callback` / `webhook` param)"
+      - "user-supplied hostnames, redirect targets, image/avatar URLs, webhook callbacks, OAuth redirect_uri"
+      - "XML/JSON body fields containing URLs; SAML/OIDC metadata URLs"
+    sanitizers:
+      - "Allowlist of permitted schemes (http/https only) + allowlist of permitted hosts/domains"
+      - "Resolve hostname -> IP and BLOCK private/loopback/link-local/reserved ranges (RFC1918, 127/8, 169.254/16, ::1, fc00::/7, 100.64/10) AND re-check after DNS to defeat rebinding"
+      - "Reject redirects (allow_redirects=False) or re-validate each redirect hop"
+      - "Block cloud metadata endpoints (169.254.169.254, fd00:ec2::254, metadata.google.internal)"
+      - "Parse with urllib.parse.urlparse and validate scheme/netloc against allowlist (not substring match)"
+      - "Use a vetted SSRF-safe fetch wrapper / egress proxy with policy"
+    fp_traps:
+      - "URL is a compile-time constant or comes from trusted config (not request)"
+      - "Host validated against a strict allowlist before the request"
+      - "Only a fixed path/query appended to a constant base URL (host not user-controlled)"
+      - "Internal service-to-service call with a constant/configured base"
+
+  - cwe: "CWE-502"
+    name: "Deserialization of Untrusted Data"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      # --- pickle family (RCE by design via __reduce__) ---
+      - "pickle.load(<stream>) / pickle.loads(<bytes>)"
+      - "cPickle.load / cPickle.loads (py2)"
+      - "_pickle.load / _pickle.loads"
+      - "copy_reg / copyreg misuse ; pickle.Unpickler(...).load()"
+      - "dill.load / dill.loads ; cloudpickle.load / cloudpickle.loads"
+      - "joblib.load(<tainted>)  # uses pickle"
+      - "pandas.read_pickle(<tainted>)  # pickle"
+      - "numpy.load(<tainted>, allow_pickle=True) ; numpy.lib.format.read_array(allow_pickle=True)"
+      - "torch.load(<tainted>) (pre-2.6 default weights_only=False) ; torch.jit.load ; torch.package"
+      - "shelve.open(<tainted db>)  # pickle-backed"
+      - "marshal.load / marshal.loads(<tainted>)  # code objects -> RCE"
+      - "jsonpickle.decode(<tainted>)  # reconstructs arbitrary classes -> RCE"
+      # --- YAML ---
+      - "yaml.load(<tainted>)  # without SafeLoader == FullLoader/unsafe in old PyYAML -> object construction"
+      - "yaml.unsafe_load(<tainted>) ; yaml.load(data, Loader=yaml.Loader/FullLoader/UnsafeLoader)"
+      - "ruamel.yaml.YAML(typ='unsafe').load(<tainted>) ; ruamel round-trip with !!python tags"
+      # --- other formats that can construct objects / eval ---
+      - "ast.literal_eval is SAFE; but eval()/exec() on 'parsed' data is a sink (see CWE-94)"
+      - "django.core.signing.loads(<tainted>, serializer=PickleSerializer)  # if pickle serializer configured"
+      - "Django SESSION_SERIALIZER = PickleSerializer with attacker-influenced session payload"
+      - "Flask flask.sessions / itsdangerous loading pickle ; flask-caching/celery PickleSerializer"
+      - "celery with pickle serializer (task message deserialization) ; kombu serializer='pickle'"
+      - "Pyro4/Pyro5 with pickle/serpent unsafe ; rpyc with allow_pickle"
+      - "django REST framework / msgpack with unsafe object hooks ; phpserialize.loads of untrusted"
+      - "xmlrpc with allow_none + custom marshaller ; plistlib with fmt allowing objects"
+      - "configobj / hessian / avro with custom decoders constructing classes"
+    sources:
+      - "(web request bodies/cookies/headers from CWE-89) — esp. session cookies, file uploads, message payloads"
+      - "uploaded .pkl/.npy/.pt/.joblib/.yaml/.model files"
+      - "message-queue payloads (celery/kombu/kafka/redis/pika) serialized with pickle"
+      - "cache values (memcached/redis) if pickle-serialized and cache is poisonable"
+      - "any network stream / signed-but-pickle cookie"
+    sanitizers:
+      - "yaml.safe_load() / yaml.SafeLoader / ruamel YAML(typ='safe')"
+      - "json.loads() instead of pickle for data interchange"
+      - "ast.literal_eval() for Python-literal data (no code execution)"
+      - "numpy.load(allow_pickle=False) (default in modern numpy)"
+      - "torch.load(weights_only=True) (default in torch>=2.6) / safetensors instead of pickle"
+      - "Signed + integrity-checked payloads with HMAC AND a non-pickle serializer (JSON), keys not attacker-known"
+      - "celery/kombu accept_content=['json'] ; Django SESSION_SERIALIZER=JSONSerializer (default)"
+      - "Restricted Unpickler overriding find_class() to an allowlist (defense-in-depth, still risky)"
+    fp_traps:
+      - "pickle/yaml.load of a trusted, integrity-protected, NON-attacker-controlled source (constant file shipped with app)"
+      - "yaml.safe_load / SafeLoader present"
+      - "ast.literal_eval (often confused with eval — it is safe)"
+      - "json.loads (safe) misclassified as deserialization sink"
+      - "torch.load(weights_only=True) / safetensors"
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation (unvalidated request data stored into session)"
+    owasp: "A04:2021 - Insecure Design (data integrity / trust boundary)"
+    # KNOWN RECALL GAP: zero existing rules. Pattern = TAINT(request data) -> stored into SESSION store
+    # without validation. Treat the SESSION write as the sink, web request as the source, validators as sanitizers.
+    sinks:
+      # --- Flask / Quart (session is a signed cookie dict) ---
+      - "flask.session[<key>] = <tainted request value>"
+      - "flask.session.update(<dict containing tainted request data>)"
+      - "flask.session.setdefault(key, <tainted>)"
+      - "session['user'] = request.args/form/json[...] (any direct copy of request data into session)"
+      - "quart.session[...] = <tainted> (async Flask equivalent)"
+      - "flask_login login_user with attributes from request; storing request data on `g` then into session"
+      # --- Django ---
+      - "request.session[<key>] = <tainted request value>"
+      - "request.session.update(<tainted dict>) / request.session.setdefault(...)"
+      - "request.session['key'] = request.GET/POST/body[...]"
+      - "setting request.session from request.COOKIES / headers without validation"
+      # --- Starlette / FastAPI (SessionMiddleware) ---
+      - "request.session[<key>] = <tainted> (starlette SessionMiddleware)"
+      - "request.session.update(<tainted dict>)"
+      # --- Pyramid / Bottle / aiohttp / Tornado / CherryPy sessions ---
+      - "pyramid request.session[<key>] = <tainted> ; request.session.update(...)"
+      - "aiohttp_session get_session(request) -> session[<key>] = <tainted>"
+      - "tornado RequestHandler.set_secure_cookie(name, <tainted>) used as session store ; self.session[...] = <tainted>"
+      - "bottle beaker session['key'] = <tainted> ; cherrypy.session[...] = <tainted>"
+      - "flask-session / server-side session backends: session[...] = <tainted>"
+      - "web2py session.<attr> = request.vars[...]"
+      # --- adjacent trust-boundary writes (broader CWE-501) ---
+      - "caching/storing tainted request data into a structure later treated as trusted (e.g. app config, feature flags, role/permission/is_admin fields)"
+      - "writing request data into JWT/cookie claims that the app later trusts for authz (role, user_id, tenant)"
+    sources:
+      - "flask.request.args / .form / .values / .json / .get_json() / .cookies / .headers / .files / .view_args"
+      - "django request.GET / .POST / .body / .COOKIES / .headers / .META / .FILES + URL kwargs"
+      - "FastAPI/Starlette query/path/body/form/header/cookie params; Pydantic body fields"
+      - "tornado get_argument/get_query_argument/get_body_argument; request.headers/cookies"
+      - "aiohttp request.query/post()/json()/match_info/headers/cookies"
+      - "pyramid/bottle/sanic/falcon/cherrypy/web2py request accessors (see CWE-89 sources)"
+    sanitizers:
+      - "Validate/coerce request value against a schema BEFORE storing (Pydantic model, marshmallow, Django form/serializer, WTForms, voluptuous, cerberus, jsonschema)"
+      - "Map user input to a server-controlled value (allowlist) rather than storing the raw input"
+      - "Type coercion + range/format check (int(), enum membership, regex allowlist) before session write"
+      - "Never store authorization-relevant fields (role/is_admin/tenant) directly from request; derive server-side from authenticated identity"
+      - "Store only an opaque ID/reference; resolve trusted attributes server-side on read"
+    fp_traps:
+      - "Storing a value that was already validated/normalized (form.cleaned_data[...], pydantic model field) into session"
+      - "Storing a server-derived value (current_user.id from auth, a generated token/UUID) — not request data"
+      - "Storing a value selected from a fixed allowlist based on user input (the stored value is trusted)"
+      - "Reading FROM session (session.get) — only WRITES of tainted data are the sink"
+      - "Storing CSRF tokens / framework-managed keys the framework itself sets"
+
+  # ---------------- Python-specific high-value classes (beyond the required 7) ----------------
+
+  - cwe: "CWE-94"
+    name: "Code Injection (eval/exec/dynamic code)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "eval(<tainted>) / eval(<tainted>, globals, locals)"
+      - "exec(<tainted>) / exec(compile(<tainted>, ...))"
+      - "compile(<tainted source>, filename, mode)"
+      - "code.InteractiveInterpreter().runsource / runcode(<tainted>)"
+      - "__import__(<tainted module>) ; importlib.import_module(<tainted>) ; importlib.__import__"
+      - "input() in Python 2 (== eval(raw_input()))"
+      - "ast.literal_eval is SAFE — but eval after ast.parse is a sink"
+      - "timeit.timeit(<tainted stmt>) ; pandas.eval / DataFrame.eval / query(<tainted expr>) ; numexpr.evaluate(<tainted>)"
+      - "type(name, bases, <tainted dict>) / dynamic class creation from input"
+      - "subprocess python -c <tainted> ; py_compile / execfile (py2)"
+      - "Jinja2/Mako template injection reaching eval (overlaps CWE-79 SSTI -> RCE)"
+      - "marshal.loads of code objects (overlaps CWE-502)"
+    sources:
+      - "(all web request sources from CWE-89)"
+      - "config/formula/expression fields, math-expression calculators, rule engines accepting expressions"
+    sanitizers:
+      - "ast.literal_eval() for literal data structures (no code exec)"
+      - "Use a real parser / dedicated expression library with a safe evaluator (asteval, simpleeval) configured with no builtins"
+      - "Allowlist of permitted operations; never pass request data to eval/exec/compile"
+      - "JSON/structured config instead of executable code"
+    fp_traps:
+      - "ast.literal_eval (safe) flagged as eval"
+      - "eval/exec on a compile-time constant string"
+      - "pandas .query/.eval with engine='numexpr' over a constant expression"
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE) / XML Injection"
+    owasp: "A05:2021 - Security Misconfiguration"
+    sinks:
+      - "lxml.etree.parse / fromstring / XML(<tainted>) with a parser allowing entities (resolve_entities=True / no_network=False / load_dtd=True)"
+      - "lxml.etree.XMLParser(resolve_entities=True | load_dtd=True | no_network=False)  # the misconfig itself"
+      - "xml.etree.ElementTree.parse / fromstring / XML  (older Python expands some entities; billion-laughs DoS)"
+      - "xml.dom.minidom.parse / parseString ; xml.dom.pulldom.parse"
+      - "xml.sax.parse / parseString ; xml.sax.make_parser() with external-general-entities feature on"
+      - "xml.sax.expatreader / pyexpat (xml.parsers.expat) with DTD enabled"
+      - "xmlrpc.client / SimpleXMLRPCServer parsing untrusted XML"
+      - "lxml.objectify.fromstring(<tainted>)"
+      - "BeautifulSoup with 'lxml-xml' / 'xml' feature parsing untrusted (entity expansion)"
+      - "zeep / suds SOAP parsing untrusted WSDL/response"
+    sources:
+      - "(web request bodies/uploads from CWE-89) — esp. XML/SOAP/SAML/SVG/DOCX/XLSX/RSS uploads"
+      - "user-supplied XML, SAML assertions, XML-RPC payloads, SVG images"
+    sanitizers:
+      - "defusedxml: defusedxml.ElementTree / defusedxml.lxml / defusedxml.minidom / defusedxml.sax (drop-in safe parsers)"
+      - "lxml XMLParser(resolve_entities=False, no_network=True, load_dtd=False, dtd_validation=False)"
+      - "Disable DTD/external entities/parameter entities; forbid_dtd=True / forbid_entities=True / forbid_external=True"
+      - "Set a size/entity-expansion limit to prevent billion-laughs DoS"
+    fp_traps:
+      - "defusedxml.* parsers (already safe)"
+      - "lxml parser explicitly created with resolve_entities=False / no_network=True"
+      - "stdlib xml.etree on modern Python (does not resolve external entities by default) — still flag DTD/DoS context"
+      - "Parsing a constant/trusted XML resource bundled with the app"
+
+  - cwe: "CWE-601"
+    name: "Open Redirect"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      - "flask.redirect(<tainted url>) ; werkzeug redirect(<tainted>)"
+      - "django.shortcuts.redirect(<tainted>) ; HttpResponseRedirect(<tainted>) / HttpResponsePermanentRedirect(<tainted>)"
+      - "starlette/FastAPI RedirectResponse(<tainted url>)"
+      - "aiohttp web.HTTPFound(<tainted>) / web.HTTPSeeOther(location=<tainted>)"
+      - "pyramid HTTPFound(location=<tainted>) ; bottle redirect(<tainted>) ; tornado self.redirect(<tainted>)"
+      - "setting Location header directly: response.headers['Location'] = <tainted>"
+      - "JS-driven: rendering tainted url into window.location (overlaps XSS) ; meta refresh with tainted url"
+      - "OAuth/OIDC redirect_uri / 'next' / 'returnUrl' / 'callback' param echoed into redirect"
+    sources:
+      - "(web request sources from CWE-89, esp. 'next'/'url'/'redirect'/'returnUrl'/'callback' params)"
+    sanitizers:
+      - "Allowlist of permitted redirect targets / relative-path-only check"
+      - "django.utils.http.url_has_allowed_host_and_scheme(url, allowed_hosts) before redirect"
+      - "Reject absolute URLs / scheme-relative ('//evil') / backslash tricks; only allow same-origin paths"
+      - "Map a token to a server-side target instead of redirecting to a raw URL"
+    fp_traps:
+      - "Redirect to a constant/named route (url_for / reverse()) — not user input"
+      - "url_has_allowed_host_and_scheme check present before redirect"
+      - "Relative path validated to start with '/' and not '//' or '/\\'"
+
+  - cwe: "CWE-943"
+    name: "NoSQL / Query-Object Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "PyMongo collection.find / find_one / update / delete / aggregate with a query dict built from raw request data"
+      - "MongoDB '$where' / '$expr' / mapReduce with user-controlled JavaScript string"
+      - "operator injection: request JSON used directly as query (attacker sends {'password': {'$ne': null}})"
+      - "MongoEngine .raw(<user dict>) ; Motor async find with raw user dict"
+      - "Redis: eval/evalsha Lua script with concatenated user input ; KEYS/SCAN with tainted glob"
+      - "Elasticsearch/OpenSearch query_string/body assembled by string concatenation"
+      - "CouchDB / Cloudant Mango selectors built from raw input ; couchdb view map JS from input"
+      - "Cassandra (cassandra-driver) session.execute(<f-string CQL>)  # CQL injection"
+      - "Neo4j (py2neo / neo4j) graph.run(<f-string Cypher>)  # Cypher injection"
+      - "LDAP injection: ldap3 / python-ldap conn.search(filter=<concatenated>) (CWE-90)"
+    sources:
+      - "(web request sources from CWE-89, especially request.json / request body parsed as dict)"
+    sanitizers:
+      - "Validate body into a typed schema (Pydantic/marshmallow) — reject dict/operator values where scalars expected"
+      - "Reject query keys beginning with '$' ; coerce expected scalar fields to str/int"
+      - "Parameterized CQL (cassandra-driver bind params) / Cypher parameters ($param) / parameterized ES query"
+      - "Never enable server-side JS ($where, mapReduce) on user input"
+      - "LDAP: ldap.filter.escape_filter_chars() / ldap3 escape_filter_chars()"
+    fp_traps:
+      - "Query dict with only scalar, schema-validated fields"
+      - "Parameterized Cypher/CQL/ES query (bind params, not f-string)"
+      - "Constant query / no user input in the query object"
+
+  - cwe: "CWE-330/CWE-338"
+    name: "Insecure Randomness (security context)"
+    owasp: "A02:2021 - Cryptographic Failures"
+    sinks:
+      - "random.random / randint / randrange / choice / choices / sample / shuffle / getrandbits / uniform — when used for tokens/passwords/secrets/session-ids/OTPs/CSRF/password-reset/API keys"
+      - "numpy.random.* for security-sensitive values"
+      - "time-based seeds (random.seed(time.time())) for security values"
+    sources: ["N/A — sink-presence rule (security context inferred from variable/usage naming)"]
+    sanitizers:
+      - "secrets module: secrets.token_bytes / token_hex / token_urlsafe / choice / randbelow / SystemRandom"
+      - "os.urandom() ; random.SystemRandom() ; uuid.uuid4() for non-guessable IDs"
+    fp_traps:
+      - "random used for non-security purposes (jitter, sampling, simulations, test data, shuffling UI items)"

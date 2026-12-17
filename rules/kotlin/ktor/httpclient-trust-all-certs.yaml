@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.kotlin.ktor.httpclient-trust-all-certs
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A TLS TrustManager is configured to accept all certificates (empty
+      checkClientTrusted/checkServerTrusted, getAcceptedIssuers returning an
+      empty array, or a hostname verifier that always returns true). This
+      disables certificate validation for the Ktor HttpClient and exposes
+      outbound traffic to man-in-the-middle attacks. Use the platform default
+      trust store and verify hostnames.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [kotlin, ktor, tls]
+      references:
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://ktor.io/docs/client-ssl.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              object : X509TrustManager {
+                ...
+              }
+          - pattern: HostnameVerifier { _, _ -> true }
+          - pattern: HostnameVerifier { $A, $B -> true }

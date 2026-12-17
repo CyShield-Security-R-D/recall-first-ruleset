@@ -1,0 +1,111 @@
+rules:
+  - id: vygl.kotlin.ktor.path-traversal
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Ktor request data (path/query parameters, headers, or received
+      body) flows into a filesystem path. This covers respondFile / LocalFileContent,
+      java.io constructors (File / FileInputStream / FileReader / RandomAccessFile),
+      java.nio APIs (Paths.get / Path.of / Files.*), and Kotlin File/Path read &
+      write extensions. An attacker can use '../' sequences or absolute paths to
+      read or write files outside the intended directory (path traversal). Resolve
+      the path against a fixed base directory and verify the canonical path stays
+      within it, or map the input through an allow-list.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2017 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [kotlin, ktor]
+      references:
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://ktor.io/docs/server-static-content.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getOrFail(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getOrFail(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.headers.get(...)
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.path(...)
+              - pattern: $CALL.request.uri
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText(...)
+              - pattern: $CALL.receiveParameters(...)
+              - pattern: $CALL.receiveNullable(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # Ktor file responders
+              - pattern: $CALL.respondFile(...)
+              - pattern: LocalFileContent(...)
+              # java.io constructors
+              - pattern: File(...)
+              - pattern: FileInputStream(...)
+              - pattern: FileOutputStream(...)
+              - pattern: FileReader(...)
+              - pattern: FileWriter(...)
+              - pattern: RandomAccessFile(...)
+              - pattern: PrintWriter(...)
+              # java.nio path factories
+              - pattern: Paths.get(...)
+              - pattern: Path.of(...)
+              # java.nio.file.Files operations
+              - pattern: Files.newInputStream(...)
+              - pattern: Files.newOutputStream(...)
+              - pattern: Files.newBufferedReader(...)
+              - pattern: Files.newBufferedWriter(...)
+              - pattern: Files.readAllBytes(...)
+              - pattern: Files.readAllLines(...)
+              - pattern: Files.readString(...)
+              - pattern: Files.lines(...)
+              - pattern: Files.write(...)
+              - pattern: Files.writeString(...)
+              - pattern: Files.copy(...)
+              - pattern: Files.move(...)
+              - pattern: Files.delete(...)
+              # Kotlin stdlib java.io.File extensions
+              - pattern: $F.readText(...)
+              - pattern: $F.readBytes(...)
+              - pattern: $F.readLines(...)
+              - pattern: $F.writeText(...)
+              - pattern: $F.writeBytes(...)
+              - pattern: $F.appendText(...)
+              - pattern: $F.forEachLine(...)
+              - pattern: $F.bufferedReader(...)
+              - pattern: $F.bufferedWriter(...)
+              - pattern: $F.inputStream(...)
+              - pattern: $F.outputStream(...)
+              - pattern: $F.copyTo(...)
+              - pattern: $F.resolve(...)
+              - pattern: $F.resolveSibling(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.canonicalPath
+              - pattern: $X.canonicalFile
+              - pattern: $X.toRealPath(...)
+              - pattern: $X.normalize()
+              - pattern: isSafePath(...)
+              - pattern: isValidPath(...)
+              - pattern: sanitizePath(...)
+              - pattern: FilenameUtils.getName(...)

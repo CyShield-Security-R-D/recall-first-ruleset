@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.javascript.crypto.pseudo-random-bytes
+    languages: [javascript]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: crypto.pseudoRandomBytes
+          - pattern: crypto.pseudoRandomBytes(...)
+          - pattern: $CRYPTO.pseudoRandomBytes(...)
+          - pattern: pseudoRandomBytes(...)
+      # Do not flag the cryptographically secure crypto.randomBytes API.
+      - pattern-not: $C.randomBytes(...)
+      - pattern-not: randomBytes(...)
+    message: >-
+      crypto.pseudoRandomBytes() (a deprecated alias of crypto.prng) is used.
+      Despite the name it produces output from a cryptographically weak,
+      non-secure pseudo-random generator and was deprecated precisely because
+      callers mistook it for a secure source. The bytes it returns are
+      predictable and MUST NOT be used for security-sensitive values such as
+      keys, IVs, nonces, salts, session identifiers, password-reset tokens, or
+      CSRF tokens. Use crypto.randomBytes() (or crypto.randomFillSync /
+      crypto.webcrypto.getRandomValues), which draws from a CSPRNG.
+    metadata:
+      cwe:
+        - "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [javascript, nodejs]
+      references:
+        - "https://cwe.mitre.org/data/definitions/338.html"
+        - "https://nodejs.org/api/crypto.html#cryptorandombytessize-callback"
+      vygl_provenance: net-new

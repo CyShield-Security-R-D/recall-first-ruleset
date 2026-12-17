@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.typescript.react.jwt-in-localstorage
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      An authentication token / credential is written to `localStorage` or
+      `sessionStorage`. Web storage is readable by any JavaScript running in the
+      origin, so a single XSS bug lets an attacker exfiltrate the token and fully
+      impersonate the user; storage also has no expiry or transport protection.
+      Keep session tokens in `HttpOnly`, `Secure`, `SameSite` cookies set by the
+      server so they are never reachable from JavaScript.
+    metadata:
+      cwe:
+        - "CWE-922: Insecure Storage of Sensitive Information"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [auth]
+      technology: [react, typescript]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage"
+        - "https://cwe.mitre.org/data/definitions/922.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: localStorage.setItem($KEY, ...)
+                  - pattern: sessionStorage.setItem($KEY, ...)
+                  - pattern: localStorage[$KEY] = ...
+                  - pattern: sessionStorage[$KEY] = ...
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: (?i)(?:.*(?:token|jwt|access[_-]?key|secret|password|credential|auth|session|apikey|api_key).*|^["'`]?(?:access|refresh)["'`]?$)
+          # An `access`/`refresh`-style key counts when the stored value is itself a token
+          # (`setItem(`access:${user}`, resp.token)`, `setItem('user_access', data.access)`,
+          # `setItem(REFRESH_KEY, refresh)` after `const { access, refresh } = data`).
+          - patterns:
+              - pattern-either:
+                  - pattern: localStorage.setItem($KEY, $TOKVAL)
+                  - pattern: sessionStorage.setItem($KEY, $TOKVAL)
+                  - pattern: localStorage[$KEY] = $TOKVAL
+                  - pattern: sessionStorage[$KEY] = $TOKVAL
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: (?i).*(?:access|refresh).*
+              - metavariable-regex:
+                  metavariable: $TOKVAL
+                  regex: (?is)(?:.*(?:token|jwt|\.access\b|\.refresh\b).*|^\w*(?:access|refresh)$)
+      # A literal value is not a credential issued at runtime.
+      - pattern-not: $STORE.setItem($K0, "...")
+      # Unit tests seed web storage with fixture tokens (describe/it/test callbacks).
+      - pattern-not-inside:
+          patterns:
+            - pattern-either:
+                - pattern: $TESTFN(...)
+                - pattern: $TESTFN.$TESTMOD(...)
+            - metavariable-regex:
+                metavariable: $TESTFN
+                regex: ^(?:describe|it|test|beforeEach|beforeAll|afterEach|afterAll)$

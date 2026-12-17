@@ -1,0 +1,126 @@
+rules:
+- id: vygl.python.stdlib.dynamic-import-path-traversal
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamic module-loading API (importlib.import_module / __import__
+    / importlib.util.spec_from_file_location / SourceFileLoader / machinery loaders / pkgutil). An attacker
+    who controls the module name or file path can traverse the filesystem to load and execute arbitrary
+    Python code outside the intended package (local file inclusion leading to code execution). Resolve
+    user input against a strict allowlist of permitted module names and never pass a request-derived path
+    or dotted name straight into an importer.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    - 'CWE-98: Improper Control of Filename for Include/Require Statement in PHP Program (''PHP Remote
+      File Inclusion'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - lfi
+    technology:
+    - python
+    - importlib
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://docs.python.org/3/library/importlib.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import importlib
+
+          ...
+
+          '
+      - pattern-inside: 'from importlib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import imp
+
+          ...
+
+          '
+      - pattern-inside: 'from imp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import pkgutil
+
+          ...
+
+          '
+      - pattern-inside: 'from pkgutil import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.view_args[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: importlib.import_module(...)
+    - pattern: import_module(...)
+    - pattern: importlib.__import__(...)
+    - pattern: __import__(...)
+    - pattern: importlib.util.spec_from_file_location(...)
+    - pattern: spec_from_file_location(...)
+    - pattern: importlib.machinery.SourceFileLoader(...)
+    - pattern: SourceFileLoader(...)
+    - pattern: importlib.machinery.SourcelessFileLoader(...)
+    - pattern: importlib.machinery.ExtensionFileLoader(...)
+    - pattern: pkgutil.get_loader(...)
+    - pattern: pkgutil.find_loader(...)
+    - pattern: imp.load_source(...)
+    - pattern: imp.load_module(...)
+  pattern-sanitizers:
+  - pattern: os.path.basename(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

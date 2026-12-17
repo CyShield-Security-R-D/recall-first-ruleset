@@ -1,0 +1,102 @@
+rules:
+- id: vygl.python.graphql.resolver-open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: A GraphQL resolver / mutation argument flows unvalidated into an HTTP redirect target (flask.redirect,
+    django HttpResponseRedirect / redirect, starlette RedirectResponse, or a Location header). An attacker
+    can craft a link that, after passing through this endpoint, sends the victim to an external phishing
+    site (open redirect). Validate the destination against an allowlist of internal paths/hosts, or only
+    allow relative URLs.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - pattern: info.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+    - pattern: $INFO.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ..., **$KWARGS):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ..., **$KWARGS):\n    ...\n"
+    - pattern-either:
+      - pattern: $KWARGS[...]
+      - pattern: $KWARGS.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.redirect($URL, ...)
+    - pattern: flask.redirect($URL)
+    - pattern: redirect($URL, ...)
+    - pattern: redirect($URL)
+    - pattern: django.shortcuts.redirect($URL, ...)
+    - pattern: HttpResponseRedirect($URL, ...)
+    - pattern: HttpResponseRedirect($URL)
+    - pattern: RedirectResponse($URL, ...)
+    - pattern: RedirectResponse($URL)
+    - patterns:
+      - pattern: $RESP.headers["Location"] = $URL
+      - focus-metavariable: $URL
+  pattern-sanitizers:
+  - pattern: is_safe_url(...)
+  - pattern: url_has_allowed_host_and_scheme(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

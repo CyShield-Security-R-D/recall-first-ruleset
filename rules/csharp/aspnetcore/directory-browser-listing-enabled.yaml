@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.aspnetcore.directory-browser-listing-enabled
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: $APP.UseDirectoryBrowser(...)
+          - pattern: $SVC.AddDirectoryBrowser(...)
+    message: >-
+      This ASP.NET Core application enables directory browsing via
+      UseDirectoryBrowser / AddDirectoryBrowser. The directory browser
+      middleware serves an HTML listing of the files and subdirectories of
+      the served path, exposing names, sizes and modification times of every
+      file under the mapped location. Attackers use such listings to discover
+      backup files, source archives, configuration, logs and other resources
+      that were never meant to be linked, aiding reconnaissance and broken
+      access control. Remove the directory browser in production, or restrict
+      it behind authorization and a tightly scoped PhysicalFileProvider /
+      RequestPath that contains no sensitive content.
+    metadata:
+      cwe:
+        - "CWE-548: Exposure of Information Through Directory Listing"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [misconfiguration]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/548.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/static-files#directory-browsing"
+      vygl_provenance: net-new

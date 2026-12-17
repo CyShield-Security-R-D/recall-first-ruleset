@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.default-function-visibility
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      The compiler pragma admits Solidity <0.5.0, where a function declared
+      without an explicit visibility specifier defaults to `public` (SWC-100) —
+      a helper the author assumed was internal becomes callable by anyone (a
+      classic root cause of stolen-funds incidents, e.g. Parity). Declare
+      visibility explicitly (external / public / internal / private); from 0.5.0
+      on the compiler enforces this.
+    metadata:
+      cwe:
+        - "CWE-710: Improper Adherence to Coding Standards"
+        - "CWE-284: Improper Access Control"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-100"
+        - "https://cwe.mitre.org/data/definitions/710.html"
+      vygl_provenance: net-new
+    # Version-gate: implicit-public visibility only exists in Solidity <0.5.0.
+    # Since 0.5.0 an explicit visibility specifier is mandatory (the compiler
+    # errors otherwise), so scanning function headers on a modern pragma flags
+    # nothing but noise. Pragma lines are only reachable via a pattern-regex.
+    # This fires on ^0.4.x / >=0.4.x ranges and is silent on >=0.5.0.
+    pattern-regex: 'pragma\s+solidity\s+[^;]*(\^|>=|>|=)?\s*0\.[0-4]\.'

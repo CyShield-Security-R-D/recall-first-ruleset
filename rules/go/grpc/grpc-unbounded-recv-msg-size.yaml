@@ -1,0 +1,38 @@
+rules:
+- id: vygl.go.grpc.grpc-unbounded-recv-msg-size
+  languages:
+  - go
+  severity: WARNING
+  message: gRPC server is configured with grpc.MaxRecvMsgSize set to math.MaxInt32, math.MaxInt, math.MaxInt64 or a negative value, effectively removing the bound on inbound message size. An attacker can send very large messages to exhaust server memory (denial of service). Set MaxRecvMsgSize to a concrete, reasonable byte limit that matches your largest legitimate request.
+  metadata:
+    cwe:
+    - 'CWE-770: Allocation of Resources Without Limits or Throttling'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - go
+    - grpc
+    references:
+    - https://pkg.go.dev/google.golang.org/grpc#MaxRecvMsgSize
+    - https://cwe.mitre.org/data/definitions/770.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern: grpc.MaxRecvMsgSize($N)
+  - metavariable-pattern:
+      metavariable: $N
+      patterns:
+      - pattern-either:
+        - pattern: math.MaxInt32
+        - pattern: math.MaxInt64
+        - pattern: math.MaxInt
+        - pattern: '-1'

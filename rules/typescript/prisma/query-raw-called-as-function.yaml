@@ -1,0 +1,73 @@
+rules:
+- id: vygl.typescript.prisma.query-raw-called-as-function
+  languages:
+  - typescript
+  severity: ERROR
+  message: '`$queryRaw` / `$executeRaw` is being invoked as a normal function with a string argument instead of as a tagged template literal. Parameterization only happens for the tagged-template form (`$queryRaw\`...\``). When called like `$queryRaw(someString)` Prisma treats the argument as a pre-built `Sql` fragment / raw string, so any concatenated user input is injected directly into the query (SQL injection). Use the tagged-template form, or build the query exclusively from `Prisma.sql\`...\`` parameterized fragments.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#sql-injection-prevention
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''@prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''.prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''.prisma/client''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.$M(`...${...}...`)
+    - pattern: $DB.$M($A + $B)
+    - pattern: $DB.$M(`...` + $B)
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^\$(queryRaw|executeRaw)$

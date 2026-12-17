@@ -1,0 +1,223 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-ssrf
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Next.js route handler / API route (`searchParams`, `req.query`,
+    `req.body`, `request.json()`) flows into the URL of a server-side HTTP request (`fetch`, `axios`,
+    `got`, `node-fetch`, `superagent`, `needle`, `ky`, `http.request`, `https.request`, `undici.request`).
+    An attacker-controlled URL lets the server be coerced into requesting internal services or cloud metadata
+    endpoints (e.g. `http://169.254.169.254/`) — Server-Side Request Forgery. Validate the destination
+    against an allowlist of hosts and schemes, and reject private / link-local addresses before issuing
+    the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nextjs/route-handler-ssrf.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.text()
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export default async function $H($REQ, $RES) { ... }
+              - pattern-inside: export default function $H($REQ, $RES) { ... }
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+          # TypeScript: a first parameter typed as an HTTP request is a request whatever
+          # it is called (`(r: Request, w: Response) => ...`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+              - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $REQT
+                regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+          # A handler is also recognised by its other parameters: a conventionally named
+          # response/reply second parameter or a Koa-style `next` second parameter (unless the
+          # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+          # third parameter.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+              - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $NEXT
+                regex: ^_?next$
+          # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+          - patterns:
+            - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $HTYPE
+                regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+          # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.cookies[...]
+      - pattern: new URL($REQ.url).searchParams.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: fetch($URL, ...)
+      - pattern: fetch($URL)
+      - pattern: axios($URL, ...)
+      - pattern: axios($URL)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.head($URL, ...)
+      - pattern: axios.options($URL, ...)
+      - pattern: '$axios.request({ url: $URL, ... })'
+      - pattern: got($URL, ...)
+      - pattern: got($URL)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: nodeFetch($URL)
+      - pattern: superagent.get($URL)
+      - pattern: superagent.post($URL)
+      - pattern: superagent.put($URL)
+      - pattern: superagent.patch($URL)
+      - pattern: superagent.delete($URL)
+      - pattern: superagent.head($URL)
+      - pattern: needle($M, $URL, ...)
+      - pattern: needle.get($URL, ...)
+      - pattern: needle.post($URL, ...)
+      - pattern: needle.put($URL, ...)
+      - pattern: needle.patch($URL, ...)
+      - pattern: needle.delete($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: ky($URL)
+      - pattern: ky.get($URL, ...)
+      - pattern: ky.post($URL, ...)
+      - pattern: ky.put($URL, ...)
+      - pattern: ky.patch($URL, ...)
+      - pattern: ky.delete($URL, ...)
+      - pattern: ky.head($URL, ...)
+      - pattern: http.request($URL, ...)
+      - pattern: http.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: new undici.Client($URL, ...)
+      - pattern: new undici.Pool($URL, ...)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'if (!$ALLOW.has(new URL($U).hostname)) { ... }
+
+          ...
+
+          '
+      - pattern-inside: 'if (!$ALLOW.includes(new URL($U).hostname)) { ... }
+
+          ...
+
+          '
+    - pattern: $U
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,78 @@
+rules:
+- id: vygl.java.logging.log4j2-user-input-message-log4shell
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into an Apache Log4j2 logging call. On Log4j2 versions before
+    2.15.0 (CVE-2021-44228, "Log4Shell"), message content is scanned for ${...} lookups, so an attacker
+    who controls the logged value (an HTTP header such as User-Agent / X-Forwarded-For, a query parameter,
+    etc.) can supply ${jndi:ldap://...} and achieve remote code execution. Upgrade Log4j2 to >= 2.17.1,
+    set log4j2.formatMsgNoLookups=true, and never log raw user input.
+  metadata:
+    cwe:
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - log4j
+    - log4j2
+    references:
+    - https://nvd.nist.gov/vuln/detail/CVE-2021-44228
+    - https://logging.apache.org/log4j/2.x/security.html
+    - https://www.cisa.gov/news-events/cybersecurity-advisories/aa21-356a
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.apache.logging.log4j.Logger $L).trace(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).debug(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).info(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).warn(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).error(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).fatal(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).log(...)
+      - pattern: (org.apache.logging.log4j.Logger $L).printf(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

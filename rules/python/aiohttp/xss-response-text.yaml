@@ -1,0 +1,123 @@
+rules:
+- id: vygl.python.aiohttp.xss-response-text
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted data from an aiohttp web.Request flows into an HTML response body built with web.Response(text=...)
+    / web.Response(body=...) / aiohttp_jinja2.render_string(...). aiohttp''s web.Response does NOT HTML-escape
+    its body, so reflecting request data into an HTML response is a reflected XSS: an attacker can inject
+    <script> and run code in the victim''s browser. HTML-escape the value with html.escape() (or render
+    through a Jinja2 template with autoescaping enabled) before placing it in the body.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://docs.aiohttp.org/en/stable/web_reference.html#aiohttp.web.Response
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_session
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp_session import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.query.get(...)
+          - pattern: $REQ.query.getall(...)
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.rel_url.query.get(...)
+          - pattern: $REQ.rel_url.query.getall(...)
+          - pattern: $REQ.rel_url.query[...]
+          - pattern: $REQ.match_info.get(...)
+          - pattern: $REQ.match_info[...]
+          - pattern: $REQ.headers.get(...)
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.cookies.get(...)
+          - pattern: $REQ.cookies[...]
+          - pattern: $REQ.path
+          - pattern: $REQ.path_qs
+          - pattern: $REQ.raw_path
+          - pattern: $REQ.query_string
+          - pattern: await $REQ.post()
+          - pattern: await $REQ.json(...)
+          - pattern: await $REQ.text(...)
+          - pattern: await $REQ.read(...)
+          - pattern: await $REQ.multipart(...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(request|req|r)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: web.Response(text=$HTML, ...)
+    - pattern: web.Response(text=$HTML)
+    - pattern: web.Response($HTML, ...)
+    - pattern: web.Response($HTML)
+    - pattern: aiohttp.web.Response(text=$HTML, ...)
+    - pattern: aiohttp.web.Response(text=$HTML)
+    - pattern: aiohttp.web.Response($HTML, ...)
+    - pattern: web.Response(body=$HTML, content_type="text/html", ...)
+    - pattern: web.Response(body=$HTML, ...)
+    - pattern: aiohttp.web.Response(body=$HTML, ...)
+    - pattern: aiohttp_jinja2.render_string($HTML, ...)
+    - pattern: aiohttp_jinja2.render_template($HTML, ...)
+    - pattern: $RESP.write($HTML)
+    - pattern: $RESP.write($HTML, ...)
+  pattern-sanitizers:
+  - pattern: html.escape(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: escape(...)
+  - pattern: cgi.escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

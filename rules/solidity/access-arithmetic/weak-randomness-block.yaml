@@ -1,0 +1,60 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.weak-randomness-block
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      Randomness is derived from on-chain block attributes (block.timestamp,
+      block.number, block.difficulty / block.prevrandao, blockhash, now,
+      gasleft) often via keccak256. These values are predictable and can be
+      influenced by miners/validators, so the "random" result is attacker-
+      controllable. Use a verifiable randomness source (e.g. Chainlink VRF) or
+      a commit-reveal scheme.
+    metadata:
+      cwe:
+        - "CWE-330: Use of Insufficiently Random Values"
+        - "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [randomness]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-120"
+        - "https://cwe.mitre.org/data/definitions/330.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # --- keccak256 hashing of a block/time source (any wrapping: encode,
+      #     encodePacked, bare, abi.encode, with/without other args) ---
+      - pattern: "keccak256(<... block.timestamp ...>)"
+      - pattern: "keccak256(<... block.number ...>)"
+      - pattern: "keccak256(<... block.difficulty ...>)"
+      - pattern: "keccak256(<... block.prevrandao ...>)"
+      - pattern: "keccak256(<... block.coinbase ...>)"
+      - pattern: "keccak256(<... block.gaslimit ...>)"
+      - pattern: "keccak256(<... blockhash(...) ...>)"
+      - pattern: "keccak256(<... blockhash ...>)"
+      - pattern: "keccak256(<... now ...>)"
+      - pattern: "keccak256(<... gasleft() ...>)"
+      # --- modulo (taking a "random" bucket) off a block/time source, in
+      #     either operand position ---
+      - pattern: "uint(keccak256(...)) % $N"
+      - pattern: "uint256(keccak256(...)) % $N"
+      - pattern: "<... block.difficulty ...> % $N"
+      - pattern: "<... block.prevrandao ...> % $N"
+      - pattern: "<... block.timestamp ...> % $N"
+      - pattern: "<... block.number ...> % $N"
+      - pattern: "<... block.coinbase ...> % $N"
+      - pattern: "<... now ...> % $N"
+      - pattern: "uint(blockhash(...)) % $N"
+      - pattern: "uint256(blockhash(...)) % $N"
+      - pattern: "blockhash(...) % $N"
+      # --- direct assignment of a blockhash into a "random"/"seed" variable.
+      #     Assigning a blockhash is randomness-shaped. Bare `$R = block.timestamp;`
+      #     / block.number / block.difficulty / now assignments were REMOVED: they
+      #     match ordinary timekeeping (`lastUpdated = block.timestamp;`) and are
+      #     the dominant false-positive source. Real weak-randomness use of those
+      #     values still trips the keccak/modulo patterns above. ---
+      - pattern: "$R = blockhash(...);"
+      - pattern: "$R = uint(blockhash(...));"
+      - pattern: "$R = uint256(blockhash(...));"

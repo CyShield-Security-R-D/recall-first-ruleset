@@ -1,0 +1,105 @@
+rules:
+- id: vygl.python.jinja2.from-string-ssti
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a Jinja2 template-compilation sink (jinja2.Template(...), Environment().from_string(...),
+    NativeEnvironment().from_string(...), NativeTemplate(...), or even SandboxedEnvironment().from_string(...)).
+    The template engine compiles and evaluates its first argument as template SOURCE, so attacker-controlled
+    template syntax (e.g. {{7*7}}, {{config}}, {{().__class__.__mro__}}, or the cycler/lipsum gadgets)
+    yields secret disclosure and remote code execution (Server-Side Template Injection, cf. CVE-2019-8341).
+    Sandboxing reduces but does not eliminate this risk. Never compile a template from user input. Load
+    templates from fixed files and pass user data as render() context variables, which are escaped and
+    not evaluated as template code.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server_Side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/1336.html
+    - https://jinja.palletsprojects.com/en/stable/api/#jinja2.Environment.from_string
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.sandbox import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json[...]
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+        - pattern: input(...)
+        - pattern: sys.argv[...]
+  pattern-sinks:
+  - patterns:
+    - focus-metavariable: $SRC
+    - pattern-either:
+      - pattern: jinja2.Template($SRC, ...)
+      - pattern: Template($SRC, ...)
+      - pattern: jinja2.nativetypes.NativeTemplate($SRC, ...)
+      - pattern: NativeTemplate($SRC, ...)
+      - pattern: $ENV.from_string($SRC, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

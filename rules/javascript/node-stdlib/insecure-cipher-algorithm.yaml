@@ -1,0 +1,71 @@
+rules:
+- id: vygl.javascript.node-stdlib.insecure-cipher-algorithm
+  languages:
+  - javascript
+  severity: WARNING
+  message: A weak or broken symmetric cipher is selected via Node's crypto.createCipheriv / createDecipheriv (DES, 3DES/des-ede3, RC4, Blowfish) or an AES mode without authentication and with a known weakness (ECB). DES/3DES have inadequate key/block sizes, RC4 is broken, and ECB leaks plaintext structure. Use an authenticated mode such as AES-256-GCM (or ChaCha20-Poly1305) with a unique IV/nonce per message.
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/327.html
+    - https://nodejs.org/api/crypto.html#cryptocreatecipherivalgorithm-key-iv-options
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''node:crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''node:crypto''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $C.createCipheriv($ALGO, ...)
+    - pattern: $C.createDecipheriv($ALGO, ...)
+  - metavariable-regex:
+      metavariable: $ALGO
+      regex: (?i)^["'](des|des-cbc|des-ede|des-ede3|des-ede3-cbc|des3|rc4|rc4-40|bf|bf-cbc|blowfish|aes-128-ecb|aes-192-ecb|aes-256-ecb)["']$

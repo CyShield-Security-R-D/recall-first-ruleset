@@ -1,0 +1,85 @@
+rules:
+- id: vygl.java.spring.mongo-query-concat
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is concatenated into a Spring Data MongoDB query built from a JSON string
+    (`BasicQuery`, `Document.parse`, or `Criteria.where(...).is(...)` with a raw `$where`/`$regex` payload).
+    An attacker can inject MongoDB operators (`$ne`, `$gt`, `$where` JavaScript) to bypass filters or
+    execute server-side JS — NoSQL injection. Build queries with typed `Criteria` and bound values rather
+    than concatenating input into JSON.
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $REQ).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).$M(...)
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new org.springframework.data.mongodb.core.query.BasicQuery($X, ...)
+      - pattern: new org.springframework.data.mongodb.core.query.BasicQuery($X)
+      - pattern: org.bson.Document.parse($X)
+      - pattern: com.mongodb.BasicDBObject.parse($X)
+      - pattern: com.mongodb.util.JSON.parse($X)
+      - pattern: org.bson.BsonDocument.parse($X)
+    - focus-metavariable: $X
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - java
+    - spring
+    - mongodb
+    references:
+    - https://docs.spring.io/spring-data/mongodb/reference/mongodb/template-query-operations.html
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new

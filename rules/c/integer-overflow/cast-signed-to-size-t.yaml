@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.c.integer-overflow.cast-signed-to-size-t
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A signed integer is explicitly cast to size_t / unsigned and used as an
+      allocation or copy size (e.g. malloc((size_t)n), memcpy(d, s, (size_t)len)).
+      If the signed value is negative, the cast reinterprets it as a value near
+      SIZE_MAX (CWE-195 signed-to-unsigned conversion), driving a huge allocation or
+      an out-of-bounds copy (CWE-787). The cast also silences compiler sign-compare
+      warnings, hiding the bug. Reject negative values before casting, and keep size
+      computations in size_t throughout.
+    metadata:
+      cwe:
+        - "CWE-195: Signed to Unsigned Conversion Error"
+        - "CWE-190: Integer Overflow or Wraparound"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/195.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT02-C.+Understand+integer+conversion+rules"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: malloc((size_t)$X)
+          - pattern: malloc((unsigned)$X)
+          - pattern: malloc((unsigned int)$X)
+          - pattern: realloc($P, (size_t)$X)
+          - pattern: alloca((size_t)$X)
+          - pattern: memcpy($D, $S, (size_t)$X)
+          - pattern: memmove($D, $S, (size_t)$X)
+          - pattern: memset($D, $C, (size_t)$X)
+      - pattern-not: malloc((size_t)sizeof(...))
+      - metavariable-pattern:
+          metavariable: $X
+          patterns:
+            - pattern-not-regex: '^[0-9]+$'

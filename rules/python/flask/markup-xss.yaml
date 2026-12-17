@@ -1,0 +1,149 @@
+rules:
+- id: vygl.python.flask.markup-xss
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is wrapped in flask.Markup() / markupsafe.Markup(), which marks the
+    string as already-safe HTML and disables Jinja2 auto-escaping. When the resulting object is rendered,
+    the attacker-controlled markup is emitted verbatim, producing reflected cross-site scripting (XSS).
+    Do not wrap user input in Markup(); pass it as a normal context value so it is escaped, or sanitize
+    it with a vetted HTML sanitizer (e.g. bleach.clean) first.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - flask
+    - jinja2
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.args.getlist(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.form.getlist(...)
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.values.getlist(...)
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json.get(...)
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.json
+        - pattern: flask.request.data
+        - pattern: flask.request.get_data(...)
+        - pattern: flask.request.stream
+        - pattern: flask.request.files.get(...)
+        - pattern: flask.request.files[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.path
+        - pattern: flask.request.full_path
+        - pattern: flask.request.url
+        - pattern: flask.request.query_string
+        - pattern: request.args.get(...)
+        - pattern: request.args.getlist(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form.getlist(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.values.getlist(...)
+        - pattern: request.values[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json.get(...)
+        - pattern: request.json[...]
+        - pattern: request.json
+        - pattern: request.data
+        - pattern: request.get_data(...)
+        - pattern: request.stream
+        - pattern: request.files.get(...)
+        - pattern: request.files[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args.get(...)
+        - pattern: request.view_args[...]
+        - pattern: request.path
+        - pattern: request.full_path
+        - pattern: request.url
+        - pattern: request.query_string
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import flask
+          ...
+      - pattern-inside: |
+          from flask import $ANY
+          ...
+    - pattern-inside: |
+        @$APP.$ROUTE($PATH, ...)
+        def $VIEW(..., $PARAM, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $ROUTE
+        regex: ^(route|get|post|put|delete|patch)$
+    - metavariable-regex:
+        metavariable: $PATH
+        regex: .*<(?!(int|float|uuid):)[^>]+>.*
+    - focus-metavariable: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.Markup(...)
+    - pattern: markupsafe.Markup(...)
+    - pattern: jinja2.Markup(...)
+    - pattern: Markup(...)
+  pattern-sanitizers:
+  - pattern: bleach.clean(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: flask.escape(...)
+  - pattern: html.escape(...)
+  - pattern: escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

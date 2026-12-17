@@ -1,0 +1,83 @@
+rules:
+- id: vygl.go.net-http.header-injection
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows into a response header value via w.Header().Set / Add. If
+    the input contains CR/LF or is reflected into a sensitive header, it can enable response splitting,
+    cache poisoning, or header-based injection. (net/http strips raw CR/LF, but reflecting attacker data
+    into headers such as Set-Cookie, Content-Type, or Access-Control-Allow-Origin is still dangerous.)
+    Validate the value against an allow-list before setting the header.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $W.Header().Set($K, $V)
+        - focus-metavariable: $V
+      - patterns:
+        - pattern: $W.Header().Add($K, $V)
+        - focus-metavariable: $V
+    - pattern-not: $W.Header().Set("Location", $V)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

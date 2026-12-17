@@ -1,0 +1,41 @@
+rules:
+- id: vygl.typescript.react.eval-use
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'Use of `eval()`, `new Function(...)`, or `setTimeout`/`setInterval` with a string body executes arbitrary code. In a React app any string that reaches these sinks (props, state derived from user input, URL fragments, fetched JSON) leads to Cross-Site Scripting / arbitrary code execution. Remove the dynamic-code-execution call: parse data with `JSON.parse`, dispatch on a lookup table of known functions, and pass a function reference (not a string) to `setTimeout`/`setInterval`.'
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_eval!
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: new Function(...)
+    - pattern: window.eval(...)
+    - pattern: globalThis.eval(...)
+  - pattern-not: eval("...")

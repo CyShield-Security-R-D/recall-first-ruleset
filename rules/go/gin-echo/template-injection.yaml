@@ -1,0 +1,135 @@
+rules:
+- id: vygl.go.gin-echo.template-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Gin/Echo request data flows into the template text of text/template or html/template
+    (template.New(...).Parse / template.Must(...Parse)). Parsing attacker-controlled template source lets
+    an attacker invoke arbitrary template actions and exposed methods (server-side template injection),
+    and with text/template also bypasses contextual auto-escaping. Treat templates as code: load them
+    only from trusted files/constants and pass user input strictly as template DATA (via .Execute), never
+    as the template source.'
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    - https://pkg.go.dev/html/template
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.FormValue(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $T.Parse($SRC)
+    # $T must be a text/template or html/template handle: Parse(string) is also the name of
+    # url.Parse, uuid.Parse, semver.Parse and many other typed-value parsers.
+    - pattern-either:
+      - pattern: template.$CTOR(...).Parse(...)
+      - pattern: '($T : *template.Template).Parse(...)'
+      - patterns:
+        - pattern: $T.Parse(...)
+        - pattern-either:
+          - pattern-inside: "$T := template.$CTOR(...)\n...\n"
+          - pattern-inside: "$T = template.$CTOR(...)\n...\n"
+          - pattern-inside: "$T, $TERR := template.$CTOR(...)\n...\n"
+          - pattern-inside: "$T, $TERR = template.$CTOR(...)\n...\n"
+      # receiver is itself a template-builder call chain: template.New(..).Funcs(..).Option(..),
+      # base.New("partial"), set.Lookup(name), template.Must(base.Clone())
+      - patterns:
+        - pattern: $T.Parse(...)
+        - metavariable-regex:
+            metavariable: $T
+            regex: (?s)^((\w+\.)*template\.\w+\(.*\)|.*\.(Clone|Lookup|Funcs|Delims|Option|New)\(.*\))$
+      # receiver variable was assigned from such a chain (any depth), e.g. clone, _ := base.Clone()
+      - patterns:
+        - pattern: $T.Parse(...)
+        - pattern-either:
+          - pattern-inside: "$T := $TRHS\n...\n"
+          - pattern-inside: "$T = $TRHS\n...\n"
+          - pattern-inside: "$T, $TERR := $TRHS\n...\n"
+          - pattern-inside: "$T, $TERR = $TRHS\n...\n"
+        - metavariable-regex:
+            metavariable: $TRHS
+            regex: (?s)^((\w+\.)*template\.\w+\(.*|.*\.(Clone|Lookup|Funcs|Delims|Option)\(.*\))$
+      # conventional handle names, for handles kept in struct fields declared in another file
+      - patterns:
+        - pattern: $T.Parse(...)
+        - metavariable-regex:
+            metavariable: $T
+            regex: (?i)^(.*\.)?(t|\w*(tmpl|tpl|templ|template|view|page|layout)s?)$
+    - focus-metavariable: $SRC
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

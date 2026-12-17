@@ -1,0 +1,125 @@
+rules:
+- id: vygl.java.trustbound.application-scope-setattribute
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Unvalidated HTTP request data is promoted into a broad trust boundary — the ServletContext
+    (application scope, shared across all sessions), a JSP PageContext SESSION/APPLICATION scope, a Spring
+    session-scoped RequestAttributes store, or a PortletSession. Raw untrusted input written into these
+    trusted, long-lived, shared stores is later read back as if it were safe (CWE-501 Trust Boundary Violation,
+    FindSecBugs TRUST_BOUNDARY_VIOLATION). Validate against a strict allowlist/format before storing,
+    type-convert/canonicalize the value, or store a server-derived value instead of the raw request string.
+    Prefer keeping untrusted data in request scope.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    - jsp
+    - spring
+    - portlet
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://find-sec-bugs.github.io/bugs.htm#TRUST_BOUNDARY_VIOLATION
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+      - pattern: (javax.servlet.http.Cookie $C).getValue(...)
+      - pattern: (jakarta.servlet.http.Cookie $C).getValue(...)
+      - patterns:
+        - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ANNO
+            regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute|QueryParam|PathParam|HeaderParam|FormParam|CookieParam|MatrixParam|org\.springframework\.web\.bind\.annotation\.\w+|javax\.ws\.rs\.\w+|jakarta\.ws\.rs\.\w+)
+        - focus-metavariable: $P
+  pattern-sinks:
+  - pattern: (javax.servlet.ServletContext $APP).setAttribute(...)
+  - pattern: (jakarta.servlet.ServletContext $APP).setAttribute(...)
+  - pattern: $REQ.getServletContext().setAttribute(...)
+  - pattern: $SVL.getServletContext().setAttribute(...)
+  - pattern: $CFG.getServletContext().setAttribute(...)
+  - pattern: getServletContext().setAttribute(...)
+  - pattern: (javax.servlet.jsp.PageContext $PC).setAttribute($K, $V, $SCOPE)
+  - pattern: (jakarta.servlet.jsp.PageContext $PC).setAttribute($K, $V, $SCOPE)
+  - pattern: $PC.setAttribute($K, $V, javax.servlet.jsp.PageContext.SESSION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, javax.servlet.jsp.PageContext.APPLICATION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, jakarta.servlet.jsp.PageContext.SESSION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, jakarta.servlet.jsp.PageContext.APPLICATION_SCOPE)
+  - pattern: (org.springframework.web.context.request.RequestAttributes $RA).setAttribute(...)
+  - pattern: (org.springframework.web.context.request.ServletRequestAttributes $RA).setAttribute(...)
+  - pattern: (javax.portlet.PortletSession $PS).setAttribute(...)
+  - pattern: (javax.portlet.PortletSession $PS).setAttribute($K, $V, $SCOPE)
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Integer.valueOf(...)
+  - pattern: Long.parseLong(...)
+  - pattern: Long.valueOf(...)
+  - pattern: Double.parseDouble(...)
+  - pattern: Boolean.parseBoolean(...)
+  - pattern: $ENUM.valueOf(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().getValidInput(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().isValidInput(...)
+  - pattern: $V.getValidInput(...)
+  - pattern: $V.isValidInput(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

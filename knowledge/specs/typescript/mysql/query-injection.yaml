@@ -1,0 +1,197 @@
+schema: vygl.spec/1
+id: vygl.typescript.mysql.query-injection
+rule: rules/typescript/mysql/query-injection.yaml
+class: sql-injection
+revision: 1
+applicability:
+  summary: TypeScript handlers passing SQL text to mysql/mysql2 query()/execute() on a connection or pool.
+  languages:
+  - typescript
+  frameworks:
+  - name: mysql2
+    detect:
+      imports:
+      - from\s+[\"']mysql2?(/promise)?[\"']
+      - require\(\s*[\"']mysql2?(/promise)?[\"']\s*\)
+      manifests:
+        npm:
+        - mysql
+        - mysql2
+    versions:
+      tested:
+      - 3.24.4
+      notes:
+      - 'Checked with mysql2 3.24.4 (scratch install): ? placeholders escape values, ?? escape identifiers,
+        escape()/format() produce quoted literals.'
+  - name: express
+    role: library
+    detect:
+      imports:
+      - from\s+[\"']express[\"']
+      - require\(\s*[\"']express[\"']\s*\)
+      manifests:
+        npm:
+        - express
+    versions:
+      tested:
+      - 5.2.1
+      notes:
+      - Handler shape and req.* accessors checked on Express 5.2.1.
+  libraries:
+  - mysql
+  - mysql2
+  - express
+  - koa
+  - nestjs
+  - nextjs
+observation:
+  statement: Inside any function or arrow function with at least two parameters, treated as (req, res)
+    (or a Koa ctx, a NestJS @Body/@Query/@Param/@Headers parameter, or a Next.js request's searchParams/json()/formData()),
+    a request value flows into the first argument of query()/execute() or promise().query()/execute()
+    on any receiver, when that argument is not a string literal. parseInt/Number/Number.parseInt/Number.parseFloat/parseFloat
+    are sanitizers.
+  location: The SQL argument.
+  bindings:
+    $SQL: The SQL argument.
+    $CONN: The receiver (connection); its type is not checked.
+    $POOL: The receiver (pool); its type is not checked.
+  engine_scope: Intra-file taint; opengrep follows same-file helpers.
+conditions:
+- ref: sql-injection#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Handler shape only; registration is not checked.
+- ref: sql-injection#enters-sql-text
+  on_match: partially-established
+  resolved_by:
+  - statement-construction
+  note: An options object {sql, values} as the first argument is also matched.
+- ref: sql-injection#no-effective-neutralization
+  on_match: partially-established
+  resolved_by:
+  - statement-construction
+  note: Numeric conversion is recognised; the driver's escape()/format() are not.
+- ref: sql-injection#executed-as-sql
+  on_match: partially-established
+  resolved_by:
+  - receiver-type
+  note: Any receiver's query()/execute() matches.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: statement-construction
+  question: Is the untrusted value part of the SQL text, or only a bound value?
+  why: Only values in the statement text can change it.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $SQL
+  - kind: flow-steps
+- id: receiver-type
+  question: Is the receiver a mysql/mysql2 connection or pool?
+  why: query()/execute() are common method names.
+  retrieve:
+  - kind: binding-definition
+    binding: $POOL
+  - kind: binding-definition
+    binding: $CONN
+  - kind: imports
+- id: dependency-versions
+  question: Which driver/ORM and framework versions does the project declare?
+  why: Placeholder and escaping semantics are driver-specific.
+  retrieve:
+  - kind: manifest
+mitigations:
+- ref: sql-injection#parameterized-query
+  rule_handling: partially-recognized
+  idioms:
+  - pool.execute("... WHERE id = ?", [id])
+  - 'pool.query({ sql: "... ?", values: [id] })'
+  note: Literal SQL is excluded; the options-object form is still reported.
+- ref: sql-injection#numeric-coercion
+  rule_handling: recognized
+  note: Number()/parseInt()/parseFloat() are sanitizers.
+- ref: sql-injection#safe-composition-api
+  rule_handling: not-recognized
+  idioms:
+  - pool.escape(v)
+  - mysql.format(sql, values)
+  note: Driver escaping is not recognised.
+- ref: sql-injection#identifier-allowlist
+  rule_handling: not-recognized
+  note: includes()/switch allow-lists do not stop taint.
+- ref: sql-injection#manual-escaping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-positive
+  statement: The {sql, values} options form is reported.
+  test: knowledge/tests/vygl.typescript.mysql.query-injection/shapes.ts (options-object)
+- kind: false-positive
+  statement: Values escaped with the driver's escape() are reported.
+  test: knowledge/tests/vygl.typescript.mysql.query-injection/shapes.ts (escaped)
+- kind: scope
+  statement: The rule declares `typescript` only.
+repair:
+  strategies:
+  - sql-injection#bind-parameters
+  - sql-injection#allowlist-identifier
+  - sql-injection#use-query-builder
+  examples: []
+tests:
+  fixture: rules/typescript/mysql/query-injection.ts
+  semantic:
+  - knowledge/tests/vygl.typescript.mysql.query-injection/shapes.ts
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/sql-injection.yaml
+  - https://sidorares.github.io/node-mysql2/docs/documentation/prepared-statements
+  research:
+  - docs/research/typescript.yaml (CWE-89)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; mysql2 3.24.4
+    escaping executed in a scratch install.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

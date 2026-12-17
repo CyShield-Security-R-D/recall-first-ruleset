@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.php.php-stdlib.extract-request
+    languages: [php]
+    severity: ERROR
+    message: >-
+      extract() is called directly on a request superglobal
+      ($_GET / $_POST / $_REQUEST / $_COOKIE), importing every attacker-supplied
+      key as a local variable. This lets an attacker overwrite arbitrary
+      variables (including ones already set for auth/control flow), causing
+      variable-injection bugs and authentication bypass. Never extract() request
+      data — read the specific keys you expect by name, or at minimum pass
+      EXTR_SKIP with a strict allow-list.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://www.php.net/manual/en/function.extract.php"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: extract($_GET)
+      - pattern: extract($_GET, ...)
+      - pattern: extract($_POST)
+      - pattern: extract($_POST, ...)
+      - pattern: extract($_REQUEST)
+      - pattern: extract($_REQUEST, ...)
+      - pattern: extract($_COOKIE)
+      - pattern: extract($_COOKIE, ...)

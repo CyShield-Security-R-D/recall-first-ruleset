@@ -1,0 +1,78 @@
+rules:
+- id: vygl.python.jinja2.autoescape-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: A Jinja2 Environment (or a SandboxedEnvironment in a web application module) is created without autoescaping enabled. Jinja2 defaults autoescape to False, so unless autoescape=True or autoescape=select_autoescape(...) is passed, any user-supplied data rendered into HTML is emitted unescaped, producing cross-site scripting (XSS). Enable autoescaping explicitly, e.g. Environment(autoescape=select_autoescape(["html", "xml"])).
+  metadata:
+    cwe:
+    - 'CWE-116: Improper Encoding or Escaping of Output'
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://jinja.palletsprojects.com/en/stable/api/#autoescaping
+    - https://cwe.mitre.org/data/definitions/116.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.sandbox import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: Environment(...)
+    - patterns:
+      - pattern-either:
+        - pattern: jinja2.sandbox.SandboxedEnvironment(...)
+        - pattern: jinja2.sandbox.ImmutableSandboxedEnvironment(...)
+      - pattern-either:
+        - pattern-inside: 'import $FW
+
+            ...
+
+            '
+        - pattern-inside: 'import $FW.$SUB
+
+            ...
+
+            '
+        - pattern-inside: 'import $FW as $ALIAS
+
+            ...
+
+            '
+        - pattern-inside: 'from $FW import $NAME
+
+            ...
+
+            '
+        - pattern-inside: 'from $FW.$SUB import $NAME
+
+            ...
+
+            '
+      - metavariable-regex:
+          metavariable: $FW
+          regex: ^(flask|fastapi|starlette|django|tornado|bottle|pyramid|sanic|quart|falcon)$
+  - pattern-not: $ENV(..., autoescape=True, ...)
+  - pattern-not: $ENV(..., autoescape=select_autoescape(...), ...)
+  - pattern-not: $ENV(..., autoescape=jinja2.select_autoescape(...), ...)

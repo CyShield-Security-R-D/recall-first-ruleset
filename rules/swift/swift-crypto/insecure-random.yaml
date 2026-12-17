@@ -1,0 +1,25 @@
+rules:
+  - id: vygl.swift.swift-crypto.insecure-random
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A non-cryptographic random number generator (arc4random, arc4random_uniform,
+      random, rand, drand48, or Int.random/Double.random with the default generator)
+      is used to produce a value that looks security-sensitive (token, nonce, key,
+      salt, OTP, session/CSRF identifier). These generators are predictable and
+      unsuitable for security material. Use SecRandomCopyBytes or CryptoKit's
+      SymmetricKey(size:) / RandomNumberGenerator backed by the system CSPRNG.
+    metadata:
+      cwe:
+        - "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto, randomness]
+      technology: [swift]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/338.html"
+      vygl_provenance: net-new
+    pattern-regex: '(?i)\b\w*(token|nonce|secret|salt|otp|session|csrf|key|password|seed)\w*\s*(:\s*[\w<>\[\].]+)?\s*=\s*(arc4random|arc4random_uniform|random|rand|drand48|Int\.random|UInt32\.random|Int64\.random)\b'

@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.java.jackson-xml.xmldecoder-readobject
+    languages: [java]
+    severity: ERROR
+    message: >-
+      java.beans.XMLDecoder.readObject() is being called on a stream that is not constrained by a
+      class-filtering ClassLoader. XMLDecoder interprets the <object>/<void method="..."> tags in
+      the XML as live Java method calls, so any attacker who controls the XML achieves remote code
+      execution (e.g. <object class="java.lang.ProcessBuilder">). Never use XMLDecoder on untrusted
+      input; prefer a data-binding parser bound to a concrete DTO, or supply a ClassLoader that
+      rejects unexpected class names.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [deserialization, audit]
+      technology: [java]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: (java.beans.XMLDecoder $D).readObject()

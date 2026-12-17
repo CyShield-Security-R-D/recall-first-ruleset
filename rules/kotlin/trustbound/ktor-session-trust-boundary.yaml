@@ -1,0 +1,96 @@
+rules:
+  - id: vygl.kotlin.trustbound.ktor-session-trust-boundary
+    languages: [kotlin]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted Ktor request data (path/query parameters, headers, cookies, or the
+      received request body) is stored directly into the server-side session via
+      call.sessions.set(...) or written into the Sessions/CurrentSession store
+      without validation. This is a trust boundary violation (CWE-501): later
+      handlers read call.sessions.get<T>() and assume the value was set by the
+      application, but the attacker controls it. Even when the session payload is
+      signed or encrypted, the integrity guarantee only proves the server wrote
+      the value, not that the value is trustworthy. Validate and canonicalize the
+      input against an allow-list before placing it in the session.
+    metadata:
+      cwe:
+        - "CWE-501: Trust Boundary Violation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [trust-boundary]
+      technology: [kotlin, ktor]
+      references:
+        - "https://cwe.mitre.org/data/definitions/501.html"
+        - "https://ktor.io/docs/server-sessions.html"
+        - "https://codeql.github.com/codeql-query-help/java/java-trust-boundary-violation/"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getOrFail(...)
+              - pattern: $CALL.parameters.getAll(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getOrFail(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.headers.get(...)
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.cookies[...]
+              - pattern: $CALL.request.cookies.get(...)
+              - pattern: $CALL.request.path(...)
+              - pattern: $CALL.request.uri
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText(...)
+              - pattern: $CALL.receiveParameters(...)
+              - pattern: $CALL.receiveNullable(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CALL.sessions.set(...)
+              # set(...) is also the list / map / property setter: an untyped receiver must be
+              # named for the sessions feature (val sessions = call.sessions).
+              - patterns:
+                  - pattern: $SESS.set(...)
+                  - metavariable-regex:
+                      metavariable: $SESS
+                      regex: (?i)^(.*\.)?\w*sessions?\w*$
+              # ... or the sessions feature by construction (val s = call.sessions) or by declared
+              # type, whatever it is called.
+              - patterns:
+                  - pattern: $SESS.set(...)
+                  - pattern-inside: |
+                      val $SESS = $C.sessions
+                      ...
+              - patterns:
+                  - pattern: $SESS.set(...)
+                  - metavariable-type:
+                      metavariable: $SESS
+                      types: [CurrentSession]
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: validate(...)
+              - pattern: sanitize(...)
+              - pattern: isValid(...)
+              - pattern: isValidInput(...)
+              - pattern: $X.toInt()
+              - pattern: $X.toLong()
+              - pattern: $X.toIntOrNull()
+              - pattern: $X.toLongOrNull()
+              - pattern: $X.toBoolean()
+              - pattern: $X.toBooleanStrict()
+              - pattern: UUID.fromString(...)
+              - pattern: $E.valueOf(...)

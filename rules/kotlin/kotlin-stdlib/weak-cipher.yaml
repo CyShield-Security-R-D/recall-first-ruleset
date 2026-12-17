@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.weak-cipher
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Cipher.getInstance(...) is configured with a weak or insecure algorithm
+      or mode: DES, DESede/3DES, RC2, RC4/ARCFOUR, Blowfish, the ECB block mode,
+      or a "plain" AES/DES transformation (which defaults to ECB). These leak
+      plaintext structure or are brute-forceable. Use AES with an authenticated
+      mode such as AES/GCM/NoPadding (or AES/CBC/PKCS5Padding with a random IV
+      and a separate MAC).
+    patterns:
+      - pattern: Cipher.getInstance($X)
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i).*(des|rc2|rc4|arcfour|blowfish|ecb).*|^"?aes"?$
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [kotlin, jvm, crypto]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+        - "https://docs.oracle.com/javase/8/docs/api/javax/crypto/Cipher.html"
+      vygl_provenance: net-new

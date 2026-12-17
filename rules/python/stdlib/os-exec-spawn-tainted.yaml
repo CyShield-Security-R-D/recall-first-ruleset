@@ -1,0 +1,139 @@
+rules:
+- id: vygl.python.stdlib.os-exec-spawn-tainted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input (HTTP request data, sys.argv, environment, or stdin) flows into the program
+    path or arguments of an os.exec* / os.spawn* / os.posix_spawn / pty.spawn / commands.getoutput call.
+    These execute a program by name/path, so a tainted program path or argument is OS command / argument
+    injection. Use a fixed, validated executable path; pass user input only as a data argument after allow-list
+    validation, and prefer subprocess with an argument list over the os.exec/spawn family.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import os
+
+          ...
+
+          '
+      - pattern-inside: 'from os import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import pty
+
+          ...
+
+          '
+      - pattern-inside: 'from pty import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import commands
+
+          ...
+
+          '
+      - pattern-inside: 'from commands import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: sys.argv[...]
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: os.getenv(...)
+        - pattern: sys.stdin.read(...)
+        - pattern: input(...)
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.data
+        - pattern: request.body
+        - pattern: request.headers.get(...)
+        - pattern: request.cookies.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_body_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: os.startfile(...)
+    - pattern: pty.spawn(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

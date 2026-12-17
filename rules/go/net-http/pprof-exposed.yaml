@@ -1,0 +1,32 @@
+rules:
+- id: vygl.go.net-http.pprof-exposed
+  languages:
+  - go
+  severity: WARNING
+  message: The net/http/pprof package is imported for its side effects (blank import), which automatically registers profiling and debug handlers (/debug/pprof/...) on http.DefaultServeMux. If the default mux is served on a public listener, these endpoints leak goroutine stacks, heap/CPU profiles, and command-line arguments, and can be abused to cause resource exhaustion. Expose pprof only on a separate, access-controlled, loopback-bound listener and never on the public DefaultServeMux.
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - information-disclosure
+    technology:
+    - go
+    - net-http
+    - pprof
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/200.html
+    - https://pkg.go.dev/net/http/pprof
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern: import _ "net/http/pprof"

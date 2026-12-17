@@ -1,0 +1,100 @@
+rules:
+- id: vygl.python.stdlib.unpack-archive-traversal
+  languages:
+  - python
+  severity: WARNING
+  message: An archive is extracted with shutil.unpack_archive() or a third-party extractor (py7zr.SevenZipFile.extractall, rarfile.RarFile.extractall, patoolib.extract_archive). These helpers expand every entry to disk without validating member paths, so an archive containing ../ sequences, absolute paths, or symlinks can write files outside the destination directory ("Zip Slip"), letting an attacker who supplies the archive overwrite arbitrary files. Validate each member's resolved path stays within the destination before extracting, or extract to an isolated, throw-away directory and copy out only vetted regular files.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - zip-slip
+    technology:
+    - python
+    - shutil
+    - py7zr
+    - rarfile
+    - patool
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://docs.python.org/3/library/shutil.html#shutil.unpack_archive
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import shutil
+
+        ...
+
+        '
+    - pattern-inside: 'from shutil import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import py7zr
+
+        ...
+
+        '
+    - pattern-inside: 'from py7zr import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import rarfile
+
+        ...
+
+        '
+    - pattern-inside: 'from rarfile import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import patoolib
+
+        ...
+
+        '
+    - pattern-inside: 'from patoolib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import patool
+
+        ...
+
+        '
+    - pattern-inside: 'from patool import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: shutil.unpack_archive(...)
+    - pattern: py7zr.SevenZipFile(...).extractall(...)
+    - pattern: rarfile.RarFile(...).extractall(...)
+    - pattern: patoolib.extract_archive(...)
+    - pattern: patool.extract_archive(...)
+    - patterns:
+      - pattern: $Z.extractall(...)
+      - pattern-either:
+        - pattern-inside: '$Z = py7zr.SevenZipFile(...)
+
+            ...
+
+            '
+        - pattern-inside: "with py7zr.SevenZipFile(...) as $Z:\n    ...\n"
+        - pattern-inside: '$Z = rarfile.RarFile(...)
+
+            ...
+
+            '
+        - pattern-inside: "with rarfile.RarFile(...) as $Z:\n    ...\n"

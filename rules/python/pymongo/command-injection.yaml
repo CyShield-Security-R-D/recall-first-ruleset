@@ -1,0 +1,80 @@
+rules:
+- id: vygl.python.pymongo.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a raw MongoDB command run via Database.command / Database.command_raw.
+    The command document is executed directly by the server, so a user-controlled command (or command
+    field) lets an attacker run privileged or dangerous operations — eval / $where / mapReduce server-side
+    JavaScript, dropDatabase, killOp, or replication and sharding administration. Never build the command
+    document from request data; issue commands with hardcoded names and validated, type-coerced arguments.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/command/
+    - https://pymongo.readthedocs.io/en/stable/api/pymongo/database.html
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.get_json(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: await request.json()
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bool(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $DB.command($CMD, ...)
+    - pattern: $DB.command_raw($CMD, ...)
+    - pattern: await $DB.command($CMD, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

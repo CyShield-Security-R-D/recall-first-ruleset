@@ -1,0 +1,175 @@
+rules:
+- id: vygl.javascript.trustbound.nestjs-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Unvalidated NestJS request data (body / query / params or the raw request object) is written
+    directly into the session store or used to sign a JWT without prior validation. Because these session
+    values are subsequently trusted for authorization, an attacker can inject privileged fields (role,
+    isAdmin, userId) to escalate access (CWE-501 Trust Boundary Violation). Use a validated DTO (class-validator
+    with whitelist: true) and build session or token payloads only from authenticated principal data from
+    your service layer.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    - nestjs
+    technology:
+    - javascript
+    - nestjs
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.nestjs.com/security/authentication
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.$PROP = $TAINT
+      - pattern: $SESSION[$KEY] = $TAINT
+      - pattern: $SESSION.set(...)
+      - pattern: Object.assign($SESSION, ...)
+    # The receiver is a session object: named like one, or a local alias of the
+    # request's session (`const s = req.session; s.role = ...`).
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $SESSION.$PROP = $TAINT
+          - pattern: $SESSION[$KEY] = $TAINT
+          - pattern: $SESSION.set(...)
+          - pattern: Object.assign($SESSION, ...)
+        - metavariable-regex:
+            metavariable: $SESSION
+            regex: (?i)^(?:.*\W)?(?:\w*session\w*|sess)(?:\W.*)?$
+      - pattern-inside: |
+          $SESSION = $VSREQ.session
+          ...
+    # One id per site: a session reached through the request object
+    # (`req.session.x = ...`) is owned by
+    # vygl.javascript.trustbound.express-session-taint (same sources); this rule
+    # keeps the injected `@Session() session` object.
+    - pattern-not: $VREQ.session.$PROP = $TAINT
+    - pattern-not: $VREQ.session[$KEY] = $TAINT
+    - pattern-not: Object.assign($VREQ.session, ...)
+    # `request.session.set(...)` is the @fastify/secure-session API, owned by
+    # vygl.javascript.trustbound.fastify-session-taint.
+    - pattern-not: $VREQ.session.set(...)
+  # Token minting. One id per site: outside NestJS code the same `jwt.sign(...)`
+  # call is owned by vygl.javascript.trustbound.jwt-sign-tainted-claims (same
+  # sources), so it is reported here only in a file that loads a @nestjs package.
+  - patterns:
+    # The payload, and the options object: jsonwebtoken / JwtService options
+    # (subject, audience, issuer, jwtid, expiresIn, keyid, header) are written
+    # into the token as claims and header fields.
+    - pattern-either:
+      - pattern: $JWT.sign($PAYLOAD, ...)
+      - pattern: $JWT.sign($VCLAIMS, $PAYLOAD)
+      - pattern: $JWT.sign($VCLAIMS, $VKEY, $PAYLOAD, ...)
+    - pattern-either:
+      - pattern-inside: |
+          require("=~/^@nestjs\/.+$/")
+          ...
+      - pattern-inside: |
+          import $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+          ...
+      - pattern-inside: |
+          import {$VYGLIMPORT} from "=~/^@nestjs\/.+$/"
+          ...
+      - pattern-inside: |
+          import * as $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+          ...
+      - pattern-inside: |
+          import "=~/^@nestjs\/.+$/"
+          ...
+    - pattern-either:
+      - patterns:
+        - pattern: $JWT.sign(...)
+        - metavariable-regex:
+            metavariable: $JWT
+            regex: (?i).*(?:jwt|jsonwebtoken|token).*
+      - pattern-inside: |
+          $JWT = require('jsonwebtoken')
+          ...
+      - pattern-inside: |
+          import $JWT from 'jsonwebtoken'
+          ...
+      - pattern-inside: |
+          import * as $JWT from 'jsonwebtoken'
+          ...
+    - focus-metavariable: $PAYLOAD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

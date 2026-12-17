@@ -1,0 +1,140 @@
+rules:
+- id: vygl.java.jdbc.jdbctemplate-sqli-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a Spring JdbcTemplate query
+    (query / queryForObject / queryForList / update / execute / batchUpdate) whose SQL string is built
+    by concatenation. The single-string overloads of these methods execute the SQL verbatim, so interpolating
+    request input is SQL injection. Use the parameterized overloads with `?` placeholders and a varargs
+    / Object[] argument list, or a NamedParameterJdbcTemplate.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - jdbc
+    - spring
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.jdbc.jdbctemplate-sqli
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: technology
+      keys:
+      - spring
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\borg\.springframework\b).*\z
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).query($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForObject($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForList($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForMap($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForRowSet($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForStream($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForInt($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForLong($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).update($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).execute($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).execute($Q)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).batchUpdate($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).query($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForObject($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForList($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForMap($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForRowSet($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).update($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).execute($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).batchUpdate($Q,
+          ...)
+      - pattern: $T.queryForObject($Q, ...)
+      - pattern: $T.queryForList($Q, ...)
+      - pattern: $T.queryForMap($Q, ...)
+      - pattern: $T.queryForRowSet($Q, ...)
+      - pattern: $T.queryForStream($Q, ...)
+      - pattern: $T.queryForInt($Q, ...)
+      - pattern: $T.queryForLong($Q, ...)
+      - patterns:
+        - pattern-either:
+          - pattern: $T.query($Q, ...)
+          - pattern: $T.update($Q, ...)
+        - metavariable-pattern:
+            metavariable: $T
+            pattern-either:
+            - pattern: (org.springframework.jdbc.core.JdbcTemplate $JDBCX)
+            - pattern: (org.springframework.jdbc.core.JdbcOperations $JDBCX)
+            - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $JDBCX)
+            - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations $JDBCX)
+            - pattern: (JdbcTemplate $JDBCX)
+            - pattern: (JdbcOperations $JDBCX)
+            - pattern: (NamedParameterJdbcTemplate $JDBCX)
+            - pattern: (org.apache.commons.dbutils.QueryRunner $JDBCX)
+            - pattern: (QueryRunner $JDBCX)
+            - pattern-regex: (?i)jdbc|template|sql|dao|(^|[._])db|database|runner|(^|[._])qr$
+      - pattern: $T.batchUpdate($Q, ...)
+    - focus-metavariable: $Q
+    - pattern-not: $T.$M("...", ...)
+    - pattern-not: $T.$M("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

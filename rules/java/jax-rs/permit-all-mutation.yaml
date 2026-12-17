@@ -1,0 +1,52 @@
+rules:
+  - id: vygl.java.jax-rs.permit-all-mutation
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A state-changing JAX-RS endpoint (@POST / @PUT / @DELETE / @PATCH) is
+      annotated @PermitAll, which disables role-based access control and lets
+      any caller — including unauthenticated ones — invoke it. Mutating
+      operations should require an explicit @RolesAllowed authorization check.
+      Replace @PermitAll with @RolesAllowed listing the permitted roles, or
+      enforce authorization in a request filter.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A5:2017-Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [java, jax-rs, jersey, resteasy]
+      references:
+        - "https://cwe.mitre.org/data/definitions/862.html"
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @javax.annotation.security.PermitAll
+              @$HTTP
+              public $RT $M(...) { ... }
+          - pattern: |
+              @jakarta.annotation.security.PermitAll
+              @$HTTP
+              public $RT $M(...) { ... }
+          - pattern: |
+              @PermitAll
+              @$HTTP
+              public $RT $M(...) { ... }
+      - metavariable-pattern:
+          metavariable: $HTTP
+          pattern-either:
+            - pattern: POST
+            - pattern: PUT
+            - pattern: DELETE
+            - pattern: PATCH
+            - pattern: javax.ws.rs.POST
+            - pattern: javax.ws.rs.PUT
+            - pattern: javax.ws.rs.DELETE
+            - pattern: jakarta.ws.rs.POST
+            - pattern: jakarta.ws.rs.PUT
+            - pattern: jakarta.ws.rs.DELETE

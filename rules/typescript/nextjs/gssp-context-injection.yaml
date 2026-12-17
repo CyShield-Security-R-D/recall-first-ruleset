@@ -1,0 +1,223 @@
+rules:
+- id: vygl.typescript.nextjs.gssp-context-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted data from the `getServerSideProps` / `getStaticProps` context (`context.query`, `context.params`,
+    `context.req.cookies`, `context.resolvedUrl`) flows into a dangerous server-side sink — a raw SQL
+    query, an OS command, or an outbound HTTP request URL. Because these functions run on the server,
+    attacker-controlled route/query values lead to SQL injection, command injection, or SSRF. Parameterize
+    SQL, use an argument array for child processes, and allowlist outbound hosts.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A03:2021 - Injection
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssrf
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://nextjs.org/docs/pages/building-your-application/data-fetching/get-server-side-props
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: function getServerSideProps($CTX) { ... }
+          - pattern: function getServerSideProps($CTX, $REST) { ... }
+          - pattern: async function getServerSideProps($CTX) { ... }
+          - pattern: function getStaticProps($CTX) { ... }
+        - focus-metavariable: $CTX
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $GSSP($CTX) { ... }
+          - pattern-inside: function $GSSP($CTX, $REST) { ... }
+        - metavariable-regex:
+            metavariable: $GSSP
+            regex: ^get(ServerSideProps|StaticProps|InitialProps)
+        - pattern-either:
+          - pattern: $CTX.query
+          - pattern: $CTX.query[...]
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.resolvedUrl
+          - pattern: $CTX.req.cookies
+          - pattern: $CTX.req.cookies[...]
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($CTX, $RES, ...) { ... }
+          - pattern-inside: function $H($CTX, $RES) { ... }
+          - pattern-inside: ($CTX, $RES, ...) => { ... }
+          - pattern-inside: ($CTX, $RES) => { ... }
+          - pattern-inside: async ($CTX, $RES, ...) => { ... }
+          - pattern-inside: async ($CTX, $RES) => { ... }
+        - pattern-either:
+          - pattern: $CTX.query
+          - pattern: $CTX.query[...]
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.resolvedUrl
+          - pattern: $CTX.req.cookies
+          - pattern: $CTX.req.cookies[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($Q, ...)
+      - pattern: $DB.query($Q)
+      - pattern: $DB.execute($Q, ...)
+      - pattern: $DB.execute($Q)
+      - pattern: $P.$queryRawUnsafe($Q, ...)
+      - pattern: $P.$executeRawUnsafe($Q, ...)
+      - pattern: $KNEX.raw($Q, ...)
+      - pattern: $KNEX.raw($Q)
+      - pattern: $QB.whereRaw($Q, ...)
+      - pattern: $QB.orderByRaw($Q, ...)
+      - pattern: $QB.havingRaw($Q, ...)
+      - pattern: Sequelize.literal($Q)
+      - pattern: $MSSQL.batch($Q)
+      - pattern: $MSSQL.batch($Q, ...)
+      - pattern: exec($Q, ...)
+      - pattern: execSync($Q, ...)
+      - pattern: spawn($Q, ...)
+      - pattern: spawnSync($Q, ...)
+      - pattern: execFile($Q, ...)
+      - pattern: execFileSync($Q, ...)
+      - pattern: fork($Q, ...)
+      - pattern: fetch($Q, ...)
+      - pattern: fetch($Q)
+    - focus-metavariable: $Q
+  # Method names that only child_process has.
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.execSync($Q, ...)
+      - pattern: $CP.spawnSync($Q, ...)
+      - pattern: $CP.execFile($Q, ...)
+      - pattern: $CP.execFileSync($Q, ...)
+    - focus-metavariable: $Q
+  # `.exec(...)` is also RegExp.prototype.exec, and `.spawn/.fork` exist on worker
+  # pools and schedulers: the receiver must be the child_process module, bound by
+  # its import in this file or by its conventional name.
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($Q, ...)
+      - pattern: $CP.spawn($Q, ...)
+      - pattern: $CP.fork($Q, ...)
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              import * as $CP from "$CPMOD"
+              ...
+          - pattern-inside: |
+              import $CP from "$CPMOD"
+              ...
+          - pattern-inside: |
+              $CP = require("$CPMOD")
+              ...
+          - pattern-inside: |
+              $CP = await import("$CPMOD")
+              ...
+        - metavariable-regex:
+            metavariable: $CPMOD
+            regex: ^(?:node:)?child_process$
+      - patterns:
+        - pattern: $CP.$CPFN(...)
+        - metavariable-regex:
+            metavariable: $CP
+            regex: (?i)^(?:.*\.)?(?:(?:node|child)?_?cp\d*|\w*child_?proc\w*|child|(?:sub|node)?proc(?:ess)?(?:es)?(?:runner|launcher|spawner|manager|utils?|helper)?|\w*pty|execa|bun)$
+      # Inline `require("child_process").exec(cmd)`.
+      - patterns:
+        - pattern: require("$CPREQ").$CPFN(...)
+        - metavariable-regex:
+            metavariable: $CPREQ
+            regex: ^(?:node:)?child_process$
+    - focus-metavariable: $Q
+  # Shell libraries and wrappers (shelljs, ssh2, `utils.exec`): `.exec(cmd, opts|cb)` with
+  # two or more arguments cannot be RegExp.prototype.exec; the one-argument form needs a
+  # shell-like receiver name, or a command line built in place that is not SQL text.
+  - patterns:
+    - pattern: $SHELL.exec($Q, $OPTS, ...)
+    - focus-metavariable: $Q
+  - patterns:
+    - pattern: $SHELL.exec($Q)
+    - metavariable-regex:
+        metavariable: $SHELL
+        regex: (?i)^(?:.*\.)?(?:\w*(?:shell|ssh|runner|executor|command|cmd|terminal|bash|container|docker|sandbox|remote)\w*|sh|conn|connection|pod)$
+    - focus-metavariable: $Q
+  - patterns:
+    - pattern: $SHELL.exec($Q)
+    - metavariable-regex:
+        metavariable: $Q
+        regex: (?is)^["'`]\s*(?!(?:select|insert|update|delete|create|drop|alter|pragma|begin|commit|rollback|with|replace|attach|vacuum|truncate|grant|set|use|call|exec)\b)[\w./~-]+.*
+    - focus-metavariable: $Q
+  # `.get/.post(...)` are also Map/Headers/URLSearchParams methods: the receiver must
+  # be an HTTP client, by name or because it was built by an HTTP library factory
+  # (`const instance = axios.create(...)`, `got.extend(...)`).
+  - patterns:
+    - pattern-either:
+      - pattern: $AX.get($Q, ...)
+      - pattern: $AX.post($Q, ...)
+      - pattern: $AX.request($Q, ...)
+    - metavariable-regex:
+        metavariable: $AX
+        regex: (?i)^(?:.*\.)?\w*(?:axios|http|https|got|ky|superagent|needle|client|api|fetcher|request|undici|wretch|backend|service|svc)\w*$
+    - focus-metavariable: $Q
+  - patterns:
+    - pattern-either:
+      - pattern: $AX.get($Q, ...)
+      - pattern: $AX.post($Q, ...)
+      - pattern: $AX.request($Q, ...)
+    - pattern-inside: |
+        $AX = $HTTPLIB.$FACTORY(...)
+        ...
+    - metavariable-regex:
+        metavariable: $HTTPLIB
+        regex: (?i)^(?:axios|got|ky|superagent|needle|wretch|undici)$
+    - focus-metavariable: $Q
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: 'if ($ALLOWED.includes($X)) { ... }
+
+        '
+    - pattern: $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

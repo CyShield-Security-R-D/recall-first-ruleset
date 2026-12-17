@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.c.command-exec.execv-tainted-path
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input is used as the program path for execv/execve/fexecve/execl.
+      A tainted path lets an attacker choose which executable runs, equivalent to OS
+      command execution. Hard-code the absolute program path and pass user data only as
+      validated argument-vector elements.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-73: External Control of File Name or Path"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/73.html"
+        - "https://man7.org/linux/man-pages/man3/exec.3.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: secure_getenv(...)
+              - pattern: g_getenv(...)
+              - pattern: argv[$I]
+              - pattern: optarg
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: getline(&$BUF, ...)
+              - pattern: getdelim(&$BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strncat($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strncpy($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: snprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: sprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: asprintf(&$DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: execv($PATH, ...)
+              - pattern: execve($PATH, ...)
+              - pattern: execveat($DFD, $PATH, ...)
+              - pattern: fexecve($PATH, ...)
+              - pattern: execl($PATH, ...)
+              - pattern: execle($PATH, ...)
+          - focus-metavariable: $PATH

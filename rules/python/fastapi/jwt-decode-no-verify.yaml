@@ -1,0 +1,58 @@
+rules:
+- id: vygl.python.fastapi.jwt-decode-no-verify
+  languages:
+  - python
+  severity: ERROR
+  message: 'A JWT is decoded in a way that bypasses or weakens signature verification: verify=False / verify_signature=False, algorithms=["none"], an empty algorithms list, no algorithms kwarg at all (ambiguous/insecure default), or a list mixing HMAC and RSA/EC algorithms (HS/RS key-confusion attack). Any of these let an attacker forge tokens and arbitrary claims, bypassing authentication and authorization. Always verify with an explicit single algorithm and key, e.g. jwt.decode(token, key, algorithms=["RS256"]).'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - auth
+    technology:
+    - python
+    - fastapi
+    - pyjwt
+    references:
+    - https://cwe.mitre.org/data/definitions/347.html
+    - https://pyjwt.readthedocs.io/en/stable/api.html#jwt.decode
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import fastapi
+
+        ...
+
+        '
+    - pattern-inside: 'from fastapi import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jwt.decode(..., verify=False, ...)
+    - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+    - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...})'
+    - pattern: 'jose.jwt.decode(..., options={..., "verify_signature": False, ...})'
+    - pattern: jwt.decode(..., algorithms=["none"], ...)
+    - pattern: jwt.decode(..., algorithms=["none", ...], ...)
+    - pattern: jwt.decode(..., algorithms=[], ...)
+    - patterns:
+      - pattern: jwt.decode($T, $K)
+      - pattern-not: jwt.decode("...", $K)
+    - patterns:
+      - pattern: jwt.decode(..., algorithms=$ALGS, ...)
+      - metavariable-pattern:
+          metavariable: $ALGS
+          patterns:
+          - pattern-either:
+            - pattern: '[..., "HS256", ..., "RS256", ...]'
+            - pattern: '[..., "RS256", ..., "HS256", ...]'
+            - pattern: '[..., "HS256", ..., "RS512", ...]'
+            - pattern: '[..., "HS384", ..., "RS256", ...]'

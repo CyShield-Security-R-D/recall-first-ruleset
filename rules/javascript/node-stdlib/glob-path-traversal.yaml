@@ -1,0 +1,602 @@
+rules:
+- id: vygl.javascript.node-stdlib.glob-path-traversal
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: A user-controlled string flows into a glob / fast-glob pattern, allowing an attacker to inject
+    traversal sequences (e.g. "../../**/secret") and read file listings or file contents outside the intended
+    directory. Validate that the pattern resolves only within an allowed base directory (resolve + startsWith),
+    or allowlist the permitted glob patterns rather than passing raw user input.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - glob
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://github.com/mrmlnc/fast-glob
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''fast-glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''globby'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''globby''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.body
+          - pattern: $REQ.headers.$H
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: ^_?(?:ctx|context|\w*Ctx|\w*Context)\d*$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.body.$F
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - patterns:
+    # Containment guard: the path was normalised (path.resolve / join / normalize /
+    # realpath) and then prefix-checked against a base, and the function is left
+    # (return / throw / continue) when the check fails. A prefix check on a path
+    # that was not normalised first proves nothing (`base/../../etc`), so it is
+    # not accepted.
+    - pattern-either:
+      - pattern-inside: |
+          $GP = $GPM.$GNORM(...);
+          ...
+      - pattern-inside: |
+          $GP = await $GPM.$GNORM(...);
+          ...
+    - metavariable-regex:
+        metavariable: $GNORM
+        regex: ^(?:resolve|normalize|join|realpath|realpathSync)$
+    - pattern-either:
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... !$GP.startsWith(...) ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) !== 0 ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf($GBASE) != 0 ...>) continue;
+          ...
+      # ... or the sink sits in the branch taken when the prefix check holds
+      - patterns:
+        - pattern-inside: |
+            if (<... $GP.startsWith(...) ...>) { ... }
+        - pattern-not-inside: |
+            if (<... !$GP.startsWith(...) ...>) { ... }
+        - pattern-not-inside: |
+            if (...) { ... } else { ... }
+    # A conjunction weakens the exit test (`!p.startsWith(base) && !force`): the
+    # function is then not left on every failed check, so it is not a guard.
+    - pattern-not-inside: |
+        if (<... !$GP.startsWith(...) && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && !$GP.startsWith(...) ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf($GBASE) !== 0 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf($GBASE) !== 0 ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf($GBASE) != 0 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf($GBASE) != 0 ...>) ...
+        ...
+    # ... and a disjunction weakens the positive branch (`p.startsWith(base) || isAdmin`).
+    - pattern-not-inside: |
+        if (<... $GP.startsWith(...) || $GX ...>) { ... }
+    - pattern-not-inside: |
+        if (<... $GX || $GP.startsWith(...) ...>) { ... }
+    - pattern: $GP
+  - patterns:
+    # Rejection guards on the raw value: a path.relative() test, or a fully
+    # anchored allow-list regex whose alphabet has no path separator and cannot
+    # spell `..`; the function is left when the test fails.
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... return; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... continue; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) return;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) throw $GE;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) continue;
+              ...
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: '^\^(?:(?:\[(?:[A-Za-z0-9_ -]|\\[wd-])+\]|\\[wd]|[A-Za-z0-9_-])(?:[+*?]|\{[0-9,]+\})?|\\\.(?![+*{]|\\\.)\??)+\$$'
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) return;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) continue;
+          ...
+    - pattern-not-inside: |
+        if (<... !/$GRE/.test($GP) && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && !/$GRE/.test($GP) ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GREL.startsWith("..") && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GREL.startsWith("..") ...>) ...
+        ...
+    - pattern: $GP
+  - patterns:
+    # Dot-dot rejection (`if (p.includes("..")) return`): it stops climbing out
+    # of a base, but not an absolute path, so it only neutralises a value that is
+    # then appended under a base (path.join(base, p) / base + p). Used raw, or
+    # through path.resolve(base, p), `/etc/passwd` still gets through.
+    - pattern-either:
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) continue;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... return; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... continue; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) return;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) continue;
+          ...
+    - pattern-not-inside: |
+        if (<... $GP.includes("..") && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.includes("..") ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf("..") !== -1 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf("..") !== -1 ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf("..") != -1 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf("..") != -1 ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf("..") >= 0 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf("..") >= 0 ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GP.indexOf("..") > -1 && $GX ...>) ...
+        ...
+    - pattern-not-inside: |
+        if (<... $GX && $GP.indexOf("..") > -1 ...>) ...
+        ...
+    - pattern-either:
+      - pattern-inside: $GJM.join($GJB, ..., $GP, ...)
+      - pattern-inside: $GJB + $GP
+    - pattern: $GP
+  - patterns:
+    # project-local helpers named for what they do: safeJoin, securePath,
+    # sanitizeFilename, resolveWithin, ... (but not unsafeJoin / insecurePath, and
+    # not names that merely contain "contain": getContainerFilePath)
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: '(?i)^(?!.*(?:un|in|not|non)_?(?:safe|secure|sanitiz))(?:.*(?:safe|secure|sanitiz|within|inside).*(?:path|file|dir|join|name|resolve).*|.*(?:path|file|dir|join|name|resolve).*(?:safe|secure|sanitiz|within|inside).*|secure_?filename|sanitize)$'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: glob($VPATH, ...)
+      - pattern: 'glob($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'glob($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: glob.sync($VPATH, ...)
+      - pattern: 'glob.sync($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'glob.sync($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: glob.stream($VPATH, ...)
+      - pattern: 'glob.stream($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'glob.stream($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: fg($VPATH, ...)
+      - pattern: 'fg($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'fg($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: fg.sync($VPATH, ...)
+      - pattern: 'fg.sync($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'fg.sync($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: fg.stream($VPATH, ...)
+      - pattern: 'fg.stream($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'fg.stream($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: fastGlob($VPATH, ...)
+      - pattern: 'fastGlob($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'fastGlob($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: fastGlob.sync($VPATH, ...)
+      - pattern: 'fastGlob.sync($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'fastGlob.sync($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: globby($VPATH, ...)
+      - pattern: 'globby($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'globby($VPAT, {..., root: $VPATH, ...}, ...)'
+      - pattern: globby.sync($VPATH, ...)
+      - pattern: 'globby.sync($VPAT, {..., cwd: $VPATH, ...}, ...)'
+      - pattern: 'globby.sync($VPAT, {..., root: $VPATH, ...}, ...)'
+    # the glob pattern or its cwd/root option: other options and the callback
+    # are not a path
+    - focus-metavariable: $VPATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

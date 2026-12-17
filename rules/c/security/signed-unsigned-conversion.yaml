@@ -1,0 +1,186 @@
+rules:
+- id: vygl.c.security.signed-unsigned-conversion
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Other Security
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://github.com/struct/mms
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    - http://www.phrack.org/issues/60/10.html#article
+    - https://docs.microsoft.com/en-us/cpp/sanitizers/asan-error-examples
+    cwe:
+    - CWE-195
+    - CWE-196
+    - CWE-194
+    - CWE-191
+    - CWE-681
+    - CWE-789
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-signed-unsigned-conversion
+    vygl_license: MIT
+  message: The software uses a signed primitive and performs a cast to an unsigned
+    primitive, or uses an unsigned primitive and performs a cast to a signed primitive,
+    which can produce an unexpected value. When the result of a function is to be
+    used as a size parameter, using negative return values can have unexpected results.
+    Although less frequent an issue, unsigned-to-signed conversion can be  the precursor
+    to buffer underwrite conditions. Buffer underwrites  occur frequently when large
+    unsigned values are cast to signed values,  and then used as indexes into a buffer
+    or for pointer arithmetic.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  # signed value flowing into an unsigned destination or size parameter; a
+  # non-negative integer literal (malloc(300), n = 30, len + 1) converts exactly and
+  # is not reported
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: (unsigned int $_) = <... (int $SV) ...>
+          - pattern: (unsigned $_) = <... (int $SV) ...>
+          - pattern: (size_t $_) = <... (int $SV) ...>
+          - pattern: (size_t $_) = <... (off_t $SV) ...>
+        - pattern-not: $_ = 0
+      - patterns:
+        - pattern-either:
+          - pattern: 'unsigned int $FUN(...)
+
+              {
+
+              ...
+
+              return (int $SV);
+
+              }
+
+              '
+          - pattern: 'unsigned $FUN(...)
+
+              {
+
+              ...
+
+              return (int $SV);
+
+              }
+
+              '
+          - pattern: 'size_t $FUN(...)
+
+              {
+
+              ...
+
+              return (int $SV);
+
+              }
+
+              '
+          - pattern: 'size_t $FUN(...)
+
+              {
+
+              ...
+
+              return (off_t $SV);
+
+              }
+
+              '
+        - focus-metavariable: $FUN
+      - pattern: strncpy($_, $_, (int $SV))
+      - pattern: stpncpy($_, $_, (int $SV))
+      - pattern: strncat($_, $_, (int $SV))
+      - pattern: strlcpy($_, $_, (int $SV))
+      - pattern: strscpy($_, $_, (int $SV))
+      - pattern: strlcat($_, $_, (int $SV))
+      - pattern: snprintf($_, (int $SV), ...)
+      - pattern: vsnprintf($_, (int $SV), ...)
+      - pattern: swprintf($_, (int $SV), ...)
+      - pattern: vswprintf($_, (int $SV), ...)
+      - pattern: getcwd($_, (int $SV))
+      - pattern: memcpy($_, $_, (int $SV))
+      - pattern: mempcpy($_, $_, (int $SV))
+      - pattern: memccpy($_, $_, $_, (int $SV))
+      - pattern: memmove($_, $_, (int $SV))
+      - pattern: memset($_, $_, (int $SV))
+      - pattern: bcopy($_, $_, (int $SV))
+      - pattern: alloca((int $SV))
+      - pattern: malloc((int $SV))
+      - pattern: calloc($_, (int $SV))
+      - pattern: calloc((int $SV), $_)
+      - pattern: realloc($_, (int $SV))
+      - pattern: read($_, $_, (int $SV))
+      - pattern: recv($_, $_, (int $SV), $_)
+      - pattern: recvfrom($_, $_, (int $SV), $_, ...)
+      - pattern: fread($_, (int $SV), $_, $_)
+    - metavariable-regex:
+        metavariable: $SV
+        regex: ^(?!\s*\(?\s*(0[xX][0-9a-fA-F]+|[0-9]+)[uUlL]*\s*\)?\s*$)
+  # unsigned value flowing into a signed destination
+  - pattern: (int $_) = <... (unsigned int $_) ...>
+  - pattern: (int $_) = <... (unsigned $_) ...>
+  - pattern: (int $_) = <... (size_t $_) ...>
+  - pattern: (off_t $_) = <... (size_t $_) ...>
+  - patterns:
+    - pattern-either:
+      - pattern: 'int $FUN(...)
+
+          {
+
+          ...
+
+          return (unsigned int $_);
+
+          }
+
+          '
+      - pattern: 'int $FUN(...)
+
+          {
+
+          ...
+
+          return (unsigned $_);
+
+          }
+
+          '
+      - pattern: 'int $FUN(...)
+
+          {
+
+          ...
+
+          return (size_t $_);
+
+          }
+
+          '
+      - pattern: 'off_t $FUN(...)
+
+          {
+
+          ...
+
+          return (size_t $_);
+
+          }
+
+          '
+    - focus-metavariable: $FUN

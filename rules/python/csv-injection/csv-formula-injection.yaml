@@ -1,0 +1,77 @@
+rules:
+- id: vygl.python.csv-injection.csv-formula-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is written to a CSV file/stream via csv.writer without neutralizing
+    leading formula characters. When the resulting CSV is opened in a spreadsheet application (Excel,
+    LibreOffice, Google Sheets), a cell beginning with '=', '+', '-', '@', tab or carriage return is interpreted
+    as a formula, enabling CSV/formula injection (CWE-1236) that can execute commands, exfiltrate data,
+    or trigger DDE attacks. Prefix risky cells with a single quote, strip leading formula characters,
+    or reject untrusted values before writing.
+  metadata:
+    cwe:
+    - 'CWE-1236: Improper Neutralization of Formula Elements in a CSV File'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/CSV_Injection
+    - https://cwe.mitre.org/data/definitions/1236.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.QUERY_PARAMS.get(...)
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.body
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.COOKIES[...]
+    - pattern: request.META.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $W.writerow(...)
+      - pattern: $W.writerows(...)
+  pattern-sanitizers:
+  - pattern: $S.replace(...)
+  - pattern: $S.lstrip(...)
+  - pattern: re.sub(...)
+  - pattern: re.match(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

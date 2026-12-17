@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.php.php-stdlib.mcrypt-use
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Use of the deprecated libmcrypt-based mcrypt_* / mdecrypt_generic API
+      (e.g. mcrypt_encrypt, mcrypt_decrypt, mcrypt_ecb, mcrypt_create_iv,
+      mdecrypt_generic). The mcrypt extension wraps the unmaintained libmcrypt
+      library, defaults to insecure modes (ECB), applies non-standard zero
+      padding that can corrupt or leak data, and was removed in PHP 7.2. It
+      offers no authenticated encryption, making ciphertext vulnerable to
+      tampering and padding-oracle style attacks. Replace mcrypt with OpenSSL
+      (openssl_encrypt / openssl_decrypt using an AEAD mode such as
+      aes-256-gcm) or the libsodium API (sodium_crypto_secretbox).
+    metadata:
+      cwe:
+        - "CWE-676: Use of Potentially Dangerous Function"
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/676.html"
+        - "https://www.php.net/manual/en/migration71.deprecated.php"
+        - "https://www.php.net/manual/en/function.openssl-encrypt.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: mcrypt_encrypt(...)
+          - pattern: mcrypt_decrypt(...)
+          - pattern: mcrypt_ecb(...)
+          - pattern: mcrypt_cbc(...)
+          - pattern: mcrypt_cfb(...)
+          - pattern: mcrypt_ofb(...)
+          - pattern: mcrypt_generic(...)
+          - pattern: mdecrypt_generic(...)
+          - pattern: mcrypt_create_iv(...)
+          - pattern: mcrypt_generic_init(...)
+          - pattern: mcrypt_module_open(...)

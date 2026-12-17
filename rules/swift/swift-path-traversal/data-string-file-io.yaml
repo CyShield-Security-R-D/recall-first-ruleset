@@ -1,0 +1,97 @@
+rules:
+  - id: vygl.swift.swift-path-traversal.data-string-file-io
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a String/Data/NSString/NSData file read or
+      write that takes a caller-supplied path or file URL
+      (String(contentsOfFile:)/String(contentsOf:)/Data(contentsOf:)/
+      NSData(contentsOfFile:)/Data.write(to:)/String.write(toFile:)/
+      String.write(to:)/NSString.write...). If the attacker controls the path,
+      "../" sequences or an absolute path read or clobber files outside the
+      intended directory (CWE-22 path traversal) — leaking secrets or
+      corrupting app state. Confine the path under a fixed base directory and
+      canonicalize it (standardizedFileURL) before reading or writing; reject
+      ".." segments and absolute paths.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [swift, foundation, ios, macos]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html"
+        - "https://developer.apple.com/documentation/foundation/nsdata"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.filename/.fileName/.path/.stringValue/
+      # .userInput/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted values. The remaining
+      # sources are canonical iOS/Foundation input APIs rooted at free instances
+      # with no uniform lexical wrapper, and Swift has no Semgrep metavariable-type
+      # support.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:)/
+        httpBody/allHTTPHeaderFields, URL.query/.lastPathComponent, URLComponents.queryItems,
+        UITextField.text, UserDefaults.string(forKey:)) have no lexical wrapper to anchor and
+        Swift lacks metavariable-type; precision comes from the specific file read/write sinks
+        and the path-canonicalization sanitizers. Naming-convention pseudo-sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / web request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $URL.lastPathComponent
+              - pattern: $COMP.queryItems
+              - pattern: $REQ.httpBody
+              - pattern: $REQ.allHTTPHeaderFields
+              # UI / user-entered text
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # pasteboard
+              - pattern: UIPasteboard.general.string
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # reads — trailing ", ..." absorbs encoding/options overloads
+              - pattern: 'String(contentsOfFile: $P, ...)'
+              - pattern: 'String(contentsOf: $P, ...)'
+              - pattern: 'NSString(contentsOfFile: $P, ...)'
+              - pattern: 'NSString(contentsOf: $P, ...)'
+              - pattern: 'NSString(stringWithContentsOfFile: $P, ...)'
+              - pattern: 'NSString(stringWithContentsOfURL: $P, ...)'
+              - pattern: 'Data(contentsOf: $P, ...)'
+              - pattern: 'Data(contentsOfFile: $P, ...)'
+              - pattern: 'NSData(contentsOfFile: $P, ...)'
+              - pattern: 'NSData(contentsOf: $P, ...)'
+              - pattern: 'NSData(contentsOfURL: $P, ...)'
+              - pattern: 'NSDictionary(contentsOfFile: $P, ...)'
+              - pattern: 'NSDictionary(contentsOf: $P, ...)'
+              - pattern: 'NSArray(contentsOfFile: $P, ...)'
+              - pattern: 'NSArray(contentsOf: $P, ...)'
+              # writes — variable-method-receiver, any path/url operand
+              - pattern: '$D.write(to: $P, ...)'
+              - pattern: '$D.write(toFile: $P, ...)'
+              - pattern: '$S.write(to: $P, ...)'
+              - pattern: '$S.write(toFile: $P, ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.standardizedFileURL
+          - pattern: '$X.contains("..")'
+          - pattern: isPathWithinBase(...)
+          - pattern: sanitizePath(...)
+          - pattern: '$BASE.appendingPathComponent($X, isDirectory: ...)'

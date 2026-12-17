@@ -1,0 +1,35 @@
+rules:
+- id: vygl.go.grpc.grpc-insecure-transport
+  languages:
+  - go
+  severity: ERROR
+  message: gRPC client or server is configured without transport security. Using grpc.WithInsecure(), insecure.NewCredentials(), or grpc.WithTransportCredentials(insecure.NewCredentials()) disables TLS, so all RPC traffic (including credentials and tokens passed in metadata) travels in plaintext and is exposed to interception and tampering. Use credentials built from a TLS config, e.g. grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)) on the client and grpc.Creds(credentials.NewTLS(tlsCfg)) on the server.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - grpc
+    references:
+    - https://grpc.io/docs/guides/auth/
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: grpc.WithInsecure()
+    - pattern: grpc.WithTransportCredentials(insecure.NewCredentials())
+    - pattern: grpc.WithTransportCredentials(insecure.NewCredentials(...))
+    - pattern: grpc.Creds(insecure.NewCredentials())
+    - pattern: grpc.Creds(insecure.NewCredentials(...))

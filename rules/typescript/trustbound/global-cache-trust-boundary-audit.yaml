@@ -1,0 +1,139 @@
+rules:
+- id: vygl.typescript.trustbound.global-cache-trust-boundary-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data is stored into a process-wide trusted
+    store (`app.locals`, `app.set(...)`, `Map`/`global`/`globalThis` acting as a shared cache) from a
+    request handler. Because these stores are shared across all requests and all tenants, writing attacker-controlled
+    values into them can corrupt state visible to other users (cross-tenant data leakage or poisoning).
+    Validate and scope data to the request/session context; never write raw request fields into process-global
+    state.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - express
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.trustbound.global-cache-trust-boundary
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - express
+    vygl_audit_sink_refinements:
+      receiver-binding: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $APP.locals.$KEY = $VAL
+      - pattern: $APP.locals[$VAL] = ...
+      - pattern: $APP.locals[...] = $VAL
+      - pattern: global.$KEY = $VAL
+      - pattern: globalThis.$KEY = $VAL
+    - focus-metavariable: $VAL
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $STORE.set($VAL, ...)
+        - metavariable-regex:
+            metavariable: $STORE
+            regex: (?i)^(?:.*\.)?\w*(?:cache|redis|memo|store|registry|app)\w*$
+      - patterns:
+        - pattern: $STORE.set($KEY, $VAL, ...)
+        - metavariable-regex:
+            metavariable: $STORE
+            regex: (?i)^(?:.*\.)?\w*(?:cache|redis|memo|store|registry|app)\w*$
+    - pattern-not-inside: '$STORE = new Headers(...)
+
+        ...
+
+        '
+    - pattern-not-inside: '$STORE = new URLSearchParams(...)
+
+        ...
+
+        '
+    - pattern-not-inside: '$STORE = new FormData(...)
+
+        ...
+
+        '
+    - pattern-not: $OWNER.headers.set(...)
+    - pattern-not: $OWNER.searchParams.set(...)
+    - pattern-not: res.set(...)
+    - pattern-not: response.set(...)
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.kotlin.ktor.session-cookie-insecure-flags
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A Ktor session cookie explicitly disables a protective flag (secure =
+      false or httpOnly = false). secure = false allows the cookie to be sent
+      over plaintext HTTP where it can be sniffed; httpOnly = false exposes the
+      session cookie to JavaScript, enabling theft via XSS. Set secure = true
+      and httpOnly = true for session cookies.
+    metadata:
+      cwe:
+        - "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [misconfiguration]
+      technology: [kotlin, ktor, sessions]
+      references:
+        - "https://ktor.io/docs/server-sessions.html"
+        - "https://cwe.mitre.org/data/definitions/614.html"
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: cookie.secure = false
+          - pattern: cookie.httpOnly = false
+          - pattern: $C.secure = false
+          - pattern: $C.httpOnly = false

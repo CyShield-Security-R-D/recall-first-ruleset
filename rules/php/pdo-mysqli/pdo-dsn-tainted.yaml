@@ -1,0 +1,57 @@
+rules:
+- id: vygl.php.pdo-mysqli.pdo-dsn-tainted
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into the DSN (data source name) string passed to the PDO constructor.
+    Letting a client control the host, port, dbname, or charset of a database connection lets an attacker
+    redirect the application to a rogue MySQL server (credential capture / response tampering) or inject
+    unexpected connection parameters. Build the DSN from server-side configuration only; never include
+    request input in it.
+  metadata:
+    cwe:
+    - 'CWE-20: Improper Input Validation'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - pdo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/20.html
+    - https://www.php.net/manual/en/pdo.construct.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+  pattern-sinks:
+  - pattern-either:
+    - pattern: new PDO($DSN)
+    - pattern: new PDO($DSN, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

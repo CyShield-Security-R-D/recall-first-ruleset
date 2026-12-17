@@ -1,0 +1,188 @@
+rules:
+- id: vygl.javascript.express.nosql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Express request data (often an entire req.body / req.query object) flows into a
+    MongoDB query method such as find(), findOne(), update(), or deleteOne(). Because query bodies are
+    parsed as objects, an attacker can submit operator payloads like {"$ne": null} or {"$gt": ""} to bypass
+    authentication or exfiltrate data (NoSQL injection). Cast inputs to their expected scalar types (String(...),
+    Number(...)) and reject any value that is an object, or validate with a schema before querying.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - express
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^express(-.+)?$/")
+
+          ...
+
+          '
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '^_?req(uest)?$'
+        - metavariable-regex:
+            metavariable: $RES
+            regex: '^_?res(ponse)?$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # an inline route registration is framework evidence by itself
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            # inline route registration: the callback is a handler whatever its parameters are called
+            - pattern-either:
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+              # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+          - patterns:
+            # router.route(path).get(h).post(h): the handler is the only argument
+            - pattern-either:
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+            - metavariable-regex:
+                metavariable: $RM
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - patterns:
+    # the query/filter document is the injection point: a tainted options
+    # argument, callback or receiver (req.body.items.find(cb)) is not
+    - pattern: $COL.$NM($NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|deleteOne|deleteMany|count)$'
+    - pattern-not: $COL.$NM(($...CBP) => $CBB, ...)
+    - pattern-not: $COL.$NM(function (...) { ... }, ...)
+    - pattern-not: $COL.$NM(function $CBF(...) { ... }, ...)
+    - pattern-not: $COL.$NM("...", ...)
+    - focus-metavariable: $NQ
+
+  - patterns:
+    # update family: the update document (second argument) carries operators too
+    - pattern: $COL.$NM($NFILTER, $NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(findOneAndUpdate|update|updateOne)$'
+    - focus-metavariable: $NQ
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

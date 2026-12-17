@@ -1,0 +1,55 @@
+rules:
+- id: vygl.python.aiohttp.jinja2-autoescape-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: aiohttp_jinja2 is configured with autoescape=False (or an underlying jinja2.Environment with autoescape=False). aiohttp_jinja2.setup defaults autoescape=True, so disabling it is an affirmative downgrade that turns off HTML escaping for every rendered template and reintroduces cross-site scripting (XSS) wherever request data is rendered. Leave autoescape at its default True, and use the |safe filter only on values you have already sanitized.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    - misconfiguration
+    technology:
+    - python
+    - aiohttp
+    - jinja2
+    references:
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://aiohttp-jinja2.readthedocs.io/en/stable/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_session
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp_session import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_jinja2
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: aiohttp_jinja2.setup(..., autoescape=False, ...)
+    - pattern: jinja2.Environment(..., autoescape=False, ...)

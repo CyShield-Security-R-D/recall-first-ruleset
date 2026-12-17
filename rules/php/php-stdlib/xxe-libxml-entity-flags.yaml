@@ -1,0 +1,47 @@
+rules:
+- id: vygl.php.php-stdlib.xxe-libxml-entity-flags
+  languages:
+  - php
+  severity: WARNING
+  message: 'An XML document that is not a literal is parsed with LIBXML_NOENT (entity substitution) or
+    LIBXML_DTDLOAD (external DTD loading) passed explicitly. libxml2 >= 2.9 does not resolve external
+    entities by default; these flags turn that protection off, so a document that an attacker can influence
+    can read local files, reach internal services (SSRF) or exhaust memory (XXE). Remove the flag. If
+    entity substitution is really needed for a trusted document, keep LIBXML_NONET and make sure the
+    document cannot come from a request, an upload or another external source.'
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xxe
+    - audit
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html
+    - https://www.php.net/manual/en/libxml.constants.php
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern: simplexml_load_string($X, $C, $FLAGS, ...)
+    - pattern: simplexml_load_file($X, $C, $FLAGS, ...)
+    - pattern: $DOC->loadXML($X, $FLAGS)
+    - pattern: $DOC->load($X, $FLAGS)
+  # the flag expression names NOENT or DTDLOAD, in any position, with or without the
+  # leading namespace backslash
+  - metavariable-regex:
+      metavariable: $FLAGS
+      regex: (?s).*(?<!~)(?<!~\\)(?<!~ )(?<!~ \\)\bLIBXML_(NOENT|DTDLOAD)\b.*
+  # a document or file name written in the source is not attacker-controlled
+  - pattern-not: simplexml_load_string("...", ...)
+  - pattern-not: simplexml_load_file("...", ...)
+  - pattern-not: $DOC->loadXML("...", ...)
+  - pattern-not: $DOC->load("...", ...)
+  - pattern-not: simplexml_load_file(__DIR__ . "...", ...)
+  - pattern-not: $DOC->load(__DIR__ . "...", ...)

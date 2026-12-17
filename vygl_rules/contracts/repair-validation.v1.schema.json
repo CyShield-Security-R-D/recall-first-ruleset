@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/repair-validation.v1.schema.json",
+  "title": "Repair validation record (v1)",
+  "description": "Outcome of validating a candidate repair on a supplied example. Two deciding checks -- the security property (exploit-style tests) and preserved behaviour (functional tests) -- plus the rule's alert, which is recorded but never decides the verdict.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "example",
+    "spec",
+    "candidate",
+    "checks",
+    "verdict",
+    "alert_cleared",
+    "created"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.repair-validation/1"
+    },
+    "example": {
+      "type": "string"
+    },
+    "spec": {
+      "type": "string"
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "security",
+        "behavior",
+        "alert"
+      ],
+      "properties": {
+        "security": {
+          "$ref": "#/$defs/check"
+        },
+        "behavior": {
+          "$ref": "#/$defs/check"
+        },
+        "alert": {
+          "$ref": "#/$defs/check"
+        },
+        "baseline": {
+          "type": "object",
+          "description": "The same checks on the unrepaired example, proving the tests detect the defect."
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "valid",
+        "insecure",
+        "regressed",
+        "insecure-and-regressed",
+        "error"
+      ],
+      "description": "From the security and behaviour checks only. The alert check never decides the verdict."
+    },
+    "created": {
+      "type": "string"
+    },
+    "alert_cleared": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the rule stopped firing on the candidate. Reported, never trusted: an insecure repair can clear the alert and a valid one can keep it."
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "error",
+            "not-run"
+          ]
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

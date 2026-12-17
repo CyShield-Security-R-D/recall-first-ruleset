@@ -1,0 +1,1127 @@
+# Selection manifest for the reviewed pack. Every candidate in the six cells has a disposition.
+schema: vygl.pack/1
+id: reviewed
+title: vygl-rules reviewed reference pack
+version: 0.1.0-rc.1
+description: Thirty catalog rules across Python and JavaScript/TypeScript for SQL injection, SSRF and path traversal,
+  each with a specification (what a match means, conditions it establishes, required context, mitigations, limitations,
+  repair guidance), semantic tests passing on opengrep --taint-intrafile and semgrep, and a recorded review. All
+  reviews to date are author self-reviews by an AI agent, not independent human validation.
+development_evidence: benchmark/runs/2026-09-23-baseline-v2
+scope:
+  cells:
+  - id: python/sql-injection
+    languages:
+    - python
+    class: sql-injection
+    target: 5
+  - id: python/ssrf
+    languages:
+    - python
+    class: ssrf
+    target: 5
+  - id: python/path-traversal
+    languages:
+    - python
+    class: path-traversal
+    target: 5
+  - id: js-ts/sql-injection
+    languages:
+    - javascript
+    - typescript
+    class: sql-injection
+    target: 5
+  - id: js-ts/ssrf
+    languages:
+    - javascript
+    - typescript
+    class: ssrf
+    target: 5
+  - id: js-ts/path-traversal
+    languages:
+    - javascript
+    - typescript
+    class: path-traversal
+    target: 5
+rules:
+- id: vygl.python.flask.sql-injection
+  cell: python/sql-injection
+  status: reviewed
+- id: vygl.python.fastapi.sql-injection-fstring
+  cell: python/sql-injection
+  status: reviewed
+- id: vygl.python.django.cursor-execute-fstring-sqli
+  cell: python/sql-injection
+  status: reviewed
+- id: vygl.python.sqlalchemy.text-sql-injection
+  cell: python/sql-injection
+  status: reviewed
+- id: vygl.python.tornado.sql-injection
+  cell: python/sql-injection
+  status: reviewed
+- id: vygl.python.fastapi.ssrf-outbound-request
+  cell: python/ssrf
+  status: reviewed
+- id: vygl.python.flask.ssrf-requests
+  cell: python/ssrf
+  status: reviewed
+- id: vygl.python.django.ssrf-requests
+  cell: python/ssrf
+  status: reviewed
+- id: vygl.python.aiohttp.ssrf-outbound-request
+  cell: python/ssrf
+  status: reviewed
+- id: vygl.python.requests.ssrf-user-url
+  cell: python/ssrf
+  status: reviewed
+- id: vygl.python.flask.send-file-path-traversal
+  cell: python/path-traversal
+  status: reviewed
+- id: vygl.python.flask.send-file-route-param-filename
+  cell: python/path-traversal
+  status: reviewed
+- id: vygl.python.fastapi.path-traversal-fileresponse
+  cell: python/path-traversal
+  status: reviewed
+- id: vygl.python.stdlib.open-path-traversal
+  cell: python/path-traversal
+  status: reviewed
+- id: vygl.python.aiohttp.path-traversal-fileresponse
+  cell: python/path-traversal
+  status: reviewed
+- id: vygl.typescript.pg.query-injection
+  cell: js-ts/sql-injection
+  status: reviewed
+- id: vygl.javascript.express.sql-injection-string-concat
+  cell: js-ts/sql-injection
+  status: reviewed
+- id: vygl.typescript.mysql.query-injection
+  cell: js-ts/sql-injection
+  status: reviewed
+- id: vygl.typescript.knex.raw-injection
+  cell: js-ts/sql-injection
+  status: reviewed
+- id: vygl.javascript.sequelize.raw-query-string-injection
+  cell: js-ts/sql-injection
+  status: reviewed
+- id: vygl.javascript.express.ssrf-request
+  cell: js-ts/ssrf
+  status: reviewed
+- id: vygl.javascript.fastify.ssrf-outbound-request
+  cell: js-ts/ssrf
+  status: reviewed
+- id: vygl.javascript.koa.ssrf-request
+  cell: js-ts/ssrf
+  status: reviewed
+- id: vygl.typescript.nestjs.httpservice-ssrf
+  cell: js-ts/ssrf
+  status: reviewed
+- id: vygl.typescript.nextjs.route-handler-ssrf
+  cell: js-ts/ssrf
+  status: reviewed
+- id: vygl.typescript.pathtraversal.express-path-traversal
+  cell: js-ts/path-traversal
+  status: reviewed
+- id: vygl.javascript.express.path-traversal-sendfile
+  cell: js-ts/path-traversal
+  status: reviewed
+- id: vygl.javascript.node-stdlib.fs-path-traversal
+  cell: js-ts/path-traversal
+  status: reviewed
+- id: vygl.typescript.nestjs.path-traversal-fs
+  cell: js-ts/path-traversal
+  status: reviewed
+- id: vygl.javascript.koa.path-traversal-koa-send
+  cell: js-ts/path-traversal
+  status: reviewed
+candidates:
+- id: vygl.javascript.express.path-traversal-sendfile
+  cell: js-ts/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.koa.path-traversal-koa-send
+  cell: js-ts/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.node-stdlib.fs-path-traversal
+  cell: js-ts/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.nestjs.path-traversal-fs
+  cell: js-ts/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.pathtraversal.express-path-traversal
+  cell: js-ts/path-traversal
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.express.render-view-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.express.render-view-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.fastify.sendfile-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.fastify.sendfile-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.graphql.resolver-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.koa.path-traversal-koa-send-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.fs-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.glob-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.glob-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.multer-filename-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.multer-filename-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.zip-slip-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.javascript.node-stdlib.zip-slip-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.path-traversal-fs-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nextjs.route-handler-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nextjs.route-handler-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pathtraversal.dynamic-require-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.pathtraversal.dynamic-require-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pathtraversal.express-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pathtraversal.glob-path-traversal
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.pathtraversal.glob-path-traversal-audit
+  cell: js-ts/path-traversal
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pathtraversal.non-literal-fs-filename
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: vendored upstream rule; review with its upstream provenance and licence is pending
+- id: vygl.typescript.pathtraversal.zip-slip
+  cell: js-ts/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.javascript.express.sql-injection-string-concat
+  cell: js-ts/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.sequelize.raw-query-string-injection
+  cell: js-ts/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.knex.raw-injection
+  cell: js-ts/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.mysql.query-injection
+  cell: js-ts/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.pg.query-injection
+  cell: js-ts/sql-injection
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.drizzle.sql-raw-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.drizzle.sql-raw-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.express.nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.express.nosql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.express.nosql-where-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.express.sql-injection-string-concat-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.fastify.nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.fastify.nosql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.fastify.sql-string-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.fastify.sql-string-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.graphql.resolver-nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.graphql.resolver-sql-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.koa.nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.koa.nosql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.koa.sql-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.koa.sql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mongoose.aggregate-pipeline-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.mongoose.aggregate-pipeline-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mongoose.distinct-field-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.mongoose.distinct-field-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mongoose.findbyid-tainted
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.mongoose.findbyid-tainted-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mongoose.query-operator-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.mongoose.query-operator-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mongoose.where-js-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.javascript.mssql.request-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.mssql.request-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.mysql.format-identifier-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.javascript.pg-promise.raw-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.pg-promise.raw-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.prisma.raw-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.prisma.raw-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.knex-raw-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.sequelize.knex-raw-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.literal-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.sequelize.literal-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.order-by-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.sequelize.query-concatenation-no-replacements
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.javascript.sequelize.raw-query-string-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.typeorm-querybuilder-where-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.sequelize.typeorm-querybuilder-where-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.typeorm-raw-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.sequelize.typeorm-raw-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.sequelize.where-raw-string
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.drizzle.sql-raw-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.drizzle.sql-raw-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.knex.raw-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.mssql.query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.mssql.query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.mysql.query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.mongoose-nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.typescript.nestjs.mongoose-nosql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.typeorm-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.nestjs.typeorm-querybuilder-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.nextjs.gssp-context-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nextjs.gssp-context-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nextjs.route-handler-nosql-injection
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.typescript.nextjs.route-handler-nosql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nextjs.route-handler-sql-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nextjs.route-handler-sql-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pg-promise.query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.pg-promise.query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.pg.query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.prisma.prisma-raw-nestjs-param
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.prisma.prisma-raw-string-concat
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.prisma.prisma-raw-untrusted
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.prisma.prisma-raw-untrusted-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.prisma.query-raw-called-as-function
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.prisma.query-raw-unsafe-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.prisma.query-raw-unsafe-template-literal
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.prisma.raw-escape-hatch-in-template
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.prisma.raw-unsafe-nestjs-param
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.prisma.raw-unsafe-nextjs-source
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.prisma.raw-unsafe-nonliteral-sql
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.prisma.where-filter-from-untrusted
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.typescript.sequelize.raw-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.sequelize.raw-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.sqlite.prepare-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.sqlite.query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.typeorm.find-user-controlled-where
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.typeorm.querybuilder-orderby-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.typeorm.querybuilder-orderby-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.typeorm.querybuilder-where-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.typeorm.querybuilder-where-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.typeorm.raw-find-operator-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.typeorm.raw-query-injection
+  cell: js-ts/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.typeorm.raw-query-injection-audit
+  cell: js-ts/sql-injection
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.express.ssrf-request
+  cell: js-ts/ssrf
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.fastify.ssrf-outbound-request
+  cell: js-ts/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.koa.ssrf-request
+  cell: js-ts/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.nestjs.httpservice-ssrf
+  cell: js-ts/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.typescript.nextjs.route-handler-ssrf
+  cell: js-ts/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.javascript.express.ssrf-request-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.fastify.ssrf-outbound-request-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.graphql.resolver-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.graphql.resolver-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.koa.ssrf-request-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.http-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: 'Reviewed and set aside: its sources lack req.url, the primary input of the raw node:http servers the
+    rule is named after (semantic probe, 2026-09-23); replaced in this release by vygl.typescript.nextjs.route-handler-ssrf.
+    Revisit after a measured source fix.'
+- id: vygl.javascript.node-stdlib.http-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.ssrf-http-proxy
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.ssrf-http-proxy-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.ssrf-net-connect
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.ssrf-net-connect-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.ssrf-puppeteer
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.ssrf-puppeteer-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.node-stdlib.ssrf-websocket-client
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.node-stdlib.ssrf-websocket-client-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.ssrf.phantom-page-injection
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.ssrf.phantom-page-injection-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.ssrf.wkhtmltoimage-generate-injection
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.javascript.ssrf.wkhtmltoimage-generate-injection-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.javascript.ssrf.wkhtmltopdf-injection
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.angular.httpclient-ssrf-untrusted-url
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.angular.httpclient-ssrf-untrusted-url-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.higher-level-fetcher-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nestjs.higher-level-fetcher-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.httpservice-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.node-http-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nestjs.node-http-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nestjs.undici-raw-socket-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nestjs.undici-raw-socket-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nextjs.image-remote-pattern-wildcard
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.typescript.nextjs.response-rewrite-ssrf
+  cell: js-ts/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.typescript.nextjs.response-rewrite-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.typescript.nextjs.route-handler-ssrf-audit
+  cell: js-ts/ssrf
+  disposition: excluded
+  reason: 'audit-tier companion: LOW confidence by design and paired with a primary rule; outside a reviewed precision
+    pack'
+- id: vygl.python.aiohttp.path-traversal-fileresponse
+  cell: python/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.fastapi.path-traversal-fileresponse
+  cell: python/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.flask.send-file-path-traversal
+  cell: python/path-traversal
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.flask.send-file-route-param-filename
+  cell: python/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.stdlib.open-path-traversal
+  cell: python/path-traversal
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.aiohttp.static-follow-symlinks
+  cell: python/path-traversal
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.django.unrestricted-fileupload-storage
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.fastapi.staticfiles-traversal-broad-base
+  cell: python/path-traversal
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.files.tarfile-unsafe-members
+  cell: python/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.python.graphql.resolver-path-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.jinja2.template-name-path-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.paramiko.sftp-path-traversal-taint
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.requests.download-path-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.stdlib.dynamic-import-path-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.stdlib.tarfile-extract-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.python.stdlib.unpack-archive-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.python.stdlib.zipfile-extract-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: archive-extraction path traversal is a separate sink family; this pilot covers request-to-file flows first
+- id: vygl.python.tornado.staticfilehandler-path-traversal
+  cell: python/path-traversal
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.django.cursor-execute-fstring-sqli
+  cell: python/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.fastapi.sql-injection-fstring
+  cell: python/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.flask.sql-injection
+  cell: python/sql-injection
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.sqlalchemy.text-sql-injection
+  cell: python/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.tornado.sql-injection
+  cell: python/sql-injection
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.aiohttp.sql-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.django.django-extra-used
+  cell: python/sql-injection
+  disposition: deferred
+  reason: vendored upstream rule; review with its upstream provenance and licence is pending
+- id: vygl.python.django.queryset-orderby-dynamic-sqli
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.fastapi.nosql-injection-mongo
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.fastapi.sql-injection-orm-raw
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.flask.nosql-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.graphql.resolver-nosql-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.graphql.resolver-sql-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.orm.raw-query-builder-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.pymongo.aggregate-pipeline-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.command-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.deserialized-filter-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.dynamic-field-name-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.expr-operator-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.motor-query-operator-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.query-operator-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.pymongo.string-built-filter-injection
+  cell: python/sql-injection
+  disposition: excluded
+  reason: NoSQL injection (CWE-943); a different class from the SQL-injection cell
+- id: vygl.python.sql.dbapi-execute-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sql.hardcoded-sql-expression
+  cell: python/sql-injection
+  disposition: deferred
+  reason: vendored upstream rule; review with its upstream provenance and licence is pending
+- id: vygl.python.sql.lambda-event-sql-string-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.and-or-text-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.distinct-text-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.dynamic-table-alias-name-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.sqlalchemy.engine-execute-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.engine-url-from-input-credentials
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.exec-driver-sql-format
+  cell: python/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.sqlalchemy.execute-raw-string-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.filter-text-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.from-statement-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.func-raw-clause-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.like-wildcard-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.literal-column-format
+  cell: python/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.sqlalchemy.op-custom-operator-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.sqlalchemy.order-by-text-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.sqlmodel-exec-text-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.text-bindparam-literal-execute-taint
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.text-columns-textual-select-injection
+  cell: python/sql-injection
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.sqlalchemy.text-string-format
+  cell: python/sql-injection
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.aiohttp.ssrf-outbound-request
+  cell: python/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.django.ssrf-requests
+  cell: python/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.fastapi.ssrf-outbound-request
+  cell: python/ssrf
+  disposition: included
+  reason: M1 seed; spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.flask.ssrf-requests
+  cell: python/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.requests.ssrf-user-url
+  cell: python/ssrf
+  disposition: included
+  reason: spec, semantic tests on both engine modes and review record complete
+- id: vygl.python.graphql.resolver-ssrf
+  cell: python/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.requests.file-ftp-scheme-url
+  cell: python/ssrf
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.requests.ssrf-data-fetch-libraries
+  cell: python/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.requests.ssrf-redirect-to-user-host
+  cell: python/ssrf
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.stdlib.urllib-ssrf
+  cell: python/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met
+- id: vygl.python.stdlib.urlopen-dynamic-url
+  cell: python/ssrf
+  disposition: deferred
+  reason: pattern-presence rule without a dataflow observation; outside this pilot's investigation scope
+- id: vygl.python.tornado.ssrf-asynchttpclient
+  cell: python/ssrf
+  disposition: deferred
+  reason: not reviewed in this release; the cell's target of five reviewed rules is met

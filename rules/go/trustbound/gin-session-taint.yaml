@@ -1,0 +1,134 @@
+rules:
+- id: vygl.go.trustbound.gin-session-taint
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin request data (c.Query / c.PostForm / c.Param / c.GetHeader / c.Cookie / c.Bind*)
+    is stored directly into the gin-contrib/sessions session via session.Set(key, tainted) without validation.
+    The session is a high-trust store; later reads of this key are treated as authoritative for identity,
+    role, or authorization decisions (CWE-501 trust-boundary violation). Validate the request value with
+    an allowlist, strconv parse, or regexp, or derive the stored value from a server-side lookup, before
+    calling session.Set.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary-violation
+    technology:
+    - go
+    - gin
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://pkg.go.dev/github.com/gin-contrib/sessions
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+          '
+      - pattern-inside: 'func($C *gin.Context) { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.DefaultQuery(...)
+      - pattern: $C.GetQuery(...)
+      - pattern: $C.QueryArray(...)
+      - pattern: $C.QueryMap(...)
+      - pattern: $C.PostForm(...)
+      - pattern: $C.DefaultPostForm(...)
+      - pattern: $C.PostFormArray(...)
+      - pattern: $C.PostFormMap(...)
+      - pattern: $C.GetPostForm(...)
+      - pattern: $C.Param(...)
+      - pattern: $C.GetHeader(...)
+      - pattern: $C.Cookie(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: strconv.Atoi(...)
+  - patterns:
+    - pattern: strconv.ParseInt(...)
+  - patterns:
+    - pattern: strconv.ParseFloat(...)
+  - patterns:
+    - pattern: strconv.ParseBool(...)
+  - patterns:
+    - pattern: strconv.ParseUint(...)
+  - patterns:
+    - pattern: $M[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PKG.Default(...).Set($KEY, $VAL)
+      - pattern: $PKG.DefaultMany(...).Set($KEY, $VAL)
+      - patterns:
+        - pattern: $SESSION.Set($KEY, $VAL)
+        - pattern-either:
+          - pattern-inside: '$SESSION := $PKG.Default(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESSION := $PKG.DefaultMany(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESSION = $PKG.Default(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESSION = $PKG.DefaultMany(...)
+
+              ...
+
+              '
+      - patterns:
+        - pattern: $SESSION.Set($KEY, $VAL)
+        - metavariable-type:
+            metavariable: $SESSION
+            types:
+            - sessions.Session
+            - ginsessions.Session
+      # The same handle is persisted with .Save() afterwards: the session write/commit pair of
+      # gin-contrib/sessions, whatever the handle is called or wherever it came from.
+      - patterns:
+        - pattern: $SESSION.Set($KEY, $VAL)
+        - pattern-either:
+          - pattern-inside: "$SESSION.Set(...)\n...\n$SESSION.Save()\n"
+          - pattern-inside: "$SESSION.Set(...)\n...\n$SV := $SESSION.Save()\n"
+          - pattern-inside: "$SESSION.Set(...)\n...\n$SV = $SESSION.Save()\n"
+          - pattern-inside: "$SESSION.Set(...)\n...\nreturn $SESSION.Save()\n"
+          - pattern-inside: "$SESSION.Set(...)\n...\nif $SV := $SESSION.Save(); $SC {\n  ...\n}\n"
+      - patterns:
+        - pattern: $SESSION.Set($KEY, $VAL)
+        - metavariable-regex:
+            metavariable: $SESSION
+            regex: (?i)^(.*\.)?\w*sess(ion)?s?$
+    - pattern-not: '($C : *gin.Context).Set(...)'
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

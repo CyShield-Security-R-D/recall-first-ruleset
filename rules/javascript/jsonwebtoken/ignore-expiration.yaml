@@ -1,0 +1,48 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.ignore-expiration
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jsonwebtoken'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jsonwebtoken''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwt.verify(..., {..., ignoreExpiration: true, ...})'
+    - pattern: '$JWT.verify(..., {..., ignoreExpiration: true, ...})'
+  message: 'jwt.verify() is called with ignoreExpiration: true, which disables the "exp" claim check. Expired tokens (including ones stolen long ago or replayed after logout) will be accepted indefinitely, defeating session timeout and token revocation. Remove ignoreExpiration or set it to false so expired tokens are rejected.'
+  metadata:
+    cwe:
+    - 'CWE-613: Insufficient Session Expiration'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - session
+    technology:
+    - javascript
+    - jsonwebtoken
+    references:
+    - https://cwe.mitre.org/data/definitions/613.html
+    - https://github.com/auth0/node-jsonwebtoken#jwtverifytoken-secretorpublickey-options-callback
+    vygl_provenance: net-new

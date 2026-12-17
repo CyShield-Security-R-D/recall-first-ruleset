@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.c.c-memory.malloc-integer-overflow
+    languages: [c]
+    severity: ERROR
+    message: >-
+      An allocation size is computed with a multiplication or addition directly
+      inside malloc/calloc/realloc/alloca. If the operands are attacker-influenced,
+      the arithmetic can wrap around (integer overflow), producing a smaller-than-expected
+      allocation that subsequent writes overflow. Validate each factor against a safe
+      upper bound, use calloc(count, size) (which checks for overflow), or use a
+      builtin overflow-checked multiply such as __builtin_mul_overflow.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: malloc($A * $B)
+          - pattern: malloc($A + $B)
+          - pattern: realloc($P, $A * $B)
+          - pattern: realloc($P, $A + $B)
+          - pattern: alloca($A * $B)
+      - pattern-not: malloc(sizeof($T) * $CONST)
+      - metavariable-pattern:
+          metavariable: $A
+          patterns:
+            - pattern-not: sizeof(...)

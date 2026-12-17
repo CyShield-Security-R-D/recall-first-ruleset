@@ -1,0 +1,46 @@
+rules:
+- id: vygl.python.flask.xss-template-safe-filter
+  languages:
+  - python
+  severity: WARNING
+  message: A Jinja2 Environment or Template is constructed with autoescape disabled (autoescape=False, or omitted so it defaults to False outside Flask's managed environment). With auto-escaping off, any variable rendered into HTML is emitted verbatim, so user-controlled values produce cross-site scripting (XSS). Enable auto-escaping with autoescape=True or autoescape=select_autoescape(["html", "xml"]), and only mark specific values safe after sanitizing them.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - flask
+    - jinja2
+    references:
+    - https://jinja.palletsprojects.com/en/stable/api/#autoescaping
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jinja2.Environment(..., autoescape=False, ...)
+    - pattern: Environment(..., autoescape=False, ...)
+    - pattern: jinja2.Template(..., autoescape=False, ...)
+    - pattern: Template(..., autoescape=False, ...)
+    - patterns:
+      - pattern: jinja2.Environment($LOADER)
+      - pattern-not-inside: jinja2.Environment(..., autoescape=..., ...)
+    - patterns:
+      - pattern: Environment(loader=$LOADER)
+      - pattern-not: Environment(..., autoescape=..., ...)

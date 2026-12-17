@@ -1,0 +1,257 @@
+rules:
+- id: vygl.javascript.express.csrf-missing-protection
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^express(-.+)?$/")
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.post($PATH, ..., function(...) {...})
+    - pattern: $APP.post($PATH, ..., (...) => {...})
+    - pattern: $APP.put($PATH, ..., function(...) {...})
+    - pattern: $APP.put($PATH, ..., (...) => {...})
+    - pattern: $APP.delete($PATH, ..., function(...) {...})
+    - pattern: $APP.delete($PATH, ..., (...) => {...})
+    - pattern: $APP.patch($PATH, ..., function(...) {...})
+    - pattern: $APP.patch($PATH, ..., (...) => {...})
+  - pattern-either:
+    - pattern-inside: '$APP = express(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = require(''express'')(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = $EXPRESS.Router(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = new $EXPRESS.Router(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = Router(...)
+
+        ...
+
+        '
+  - pattern-not: $APP.post($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.put($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.delete($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.patch($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.post($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.put($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.delete($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.patch($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.post($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.put($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.delete($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.patch($PATH, ..., csurf(...), ...)
+  # CSRF middleware mounted on the SAME router/app the route is declared on, before the route.
+  # A mount under a path prefix (app.use('/admin', csrfProtection)) or on an unrelated
+  # router does not cover this route and is not accepted.
+  - pattern-not-inside: |
+      $APP.use(csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use(csurf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", csurf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), csurf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use(csrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", csrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), csrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use($LIB.csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", $LIB.csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), $LIB.csrf(...))
+      ...
+  - pattern-not-inside: |
+      $APP.use(doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use($LIB.doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", $LIB.doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), $LIB.doubleCsrfProtection)
+      ...
+  - pattern-not-inside: |
+      $APP.use(lusca({..., csrf: true, ...}))
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", lusca({..., csrf: true, ...}))
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), lusca({..., csrf: true, ...}))
+      ...
+  - pattern-not-inside: |
+      $APP.use(lusca({..., csrf: {...}, ...}))
+      ...
+  - pattern-not-inside: |
+      $APP.use("/", lusca({..., csrf: {...}, ...}))
+      ...
+  - pattern-not-inside: |
+      $APP.use($MWF(...), lusca({..., csrf: {...}, ...}))
+      ...
+  # ... or mounted application-wide on an express() app declared in this file: routers
+  # declared here are mounted under it
+  - pattern-not:
+      patterns:
+      - pattern: $APP.$VERB(...)
+      - pattern-either:
+        - pattern-inside: |
+            $A.use(csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use("/", csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use(csurf(...))
+            ...
+        - pattern-inside: |
+            $A.use("/", csurf(...))
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), csurf(...))
+            ...
+        - pattern-inside: |
+            $A.use(csrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use("/", csrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), csrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use($LIB.csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use("/", $LIB.csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), $LIB.csrf(...))
+            ...
+        - pattern-inside: |
+            $A.use(doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use("/", doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use($LIB.doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use("/", $LIB.doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), $LIB.doubleCsrfProtection)
+            ...
+        - pattern-inside: |
+            $A.use(lusca({..., csrf: true, ...}))
+            ...
+        - pattern-inside: |
+            $A.use("/", lusca({..., csrf: true, ...}))
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), lusca({..., csrf: true, ...}))
+            ...
+        - pattern-inside: |
+            $A.use(lusca({..., csrf: {...}, ...}))
+            ...
+        - pattern-inside: |
+            $A.use("/", lusca({..., csrf: {...}, ...}))
+            ...
+        - pattern-inside: |
+            $A.use($MWF(...), lusca({..., csrf: {...}, ...}))
+            ...
+      - pattern-either:
+        - pattern-inside: |
+            $A = express(...)
+            ...
+        - pattern-inside: |
+            $A = require('express')(...)
+            ...
+  message: 'A state-changing Express route (POST/PUT/DELETE/PATCH) is registered without CSRF protection middleware (csurf / csrf) in its handler chain. Without a per-request anti-CSRF token, an attacker can forge authenticated requests from a victim''s browser using their session cookies. Add the csurf middleware (e.g. csrfProtection) to every route that mutates state, or apply it globally with app.use(csurf({ cookie: true })).'
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/352.html
+    - https://github.com/expressjs/csurf
+    vygl_provenance: net-new

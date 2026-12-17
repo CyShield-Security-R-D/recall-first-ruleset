@@ -1,0 +1,135 @@
+rules:
+- id: vygl.ruby.rails.path-traversal
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a filesystem read/serve sink in a Rails controller (send_file
+    / send_data with file content, render file:/template:, or File.*/IO.*/Dir.*/FileUtils.* on a user-controlled
+    path). A "../" sequence or absolute path in the input lets an attacker read or serve arbitrary files
+    outside the intended directory. Resolve the path against a fixed base dir with File.expand_path and
+    verify the canonical path stays inside it (start_with? check), or map the input through an allow-list.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A05:2017 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://guides.rubyonrails.org/security.html#file-uploads
+    - https://brakemanscanner.org/docs/warning_types/file_access/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.require(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.path
+    - pattern: request.path_info
+    - pattern: request.fullpath
+    - pattern: request.headers[...]
+    - pattern: cookies[...]
+    - pattern: cookies.signed[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: send_file(...)
+    - pattern: send_data(...)
+    - pattern: 'render(file: $X, ...)'
+    - pattern: 'render(template: $X, ...)'
+    - pattern: 'render(inline: $X, ...)'
+    - pattern: File.read(...)
+    - pattern: File.open(...)
+    - pattern: File.new(...)
+    - pattern: File.binread(...)
+    - pattern: File.binwrite(...)
+    - pattern: File.write(...)
+    - pattern: File.readlines(...)
+    - pattern: File.foreach(...)
+    - pattern: File.delete(...)
+    - pattern: File.unlink(...)
+    - pattern: File.rename(...)
+    - pattern: open(...)
+    - pattern: IO.read(...)
+    - pattern: IO.binread(...)
+    - pattern: IO.readlines(...)
+    - pattern: IO.foreach(...)
+    - pattern: IO.write(...)
+    - pattern: Dir.glob(...)
+    - pattern: Dir[...]
+    - pattern: Dir.entries(...)
+    - pattern: FileUtils.rm(...)
+    - pattern: FileUtils.cp(...)
+    - pattern: FileUtils.mv(...)
+  pattern-sanitizers:
+  - pattern: File.basename(...)
+  # Path containment: the value is canonicalised (File.expand_path / File.realpath /
+  # Pathname#expand_path / #realpath), tested with start_with? against a base directory,
+  # and the failing branch exits (raise / return / halt / next). Only the variable that
+  # was checked is cleared, from the guard onwards. A prefix test on a path that was
+  # not canonicalised does not stop '..' and is not accepted.
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: raise(...) unless $P.start_with?(...)
+      - pattern: return $R unless $P.start_with?(...)
+      - pattern: return unless $P.start_with?(...)
+      - pattern: halt(...) unless $P.start_with?(...)
+      - pattern: next unless $P.start_with?(...)
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            raise(...)
+            ...
+          end
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            return $R
+            ...
+          end
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            halt(...)
+            ...
+          end
+      - pattern: raise(...) if !$P.start_with?(...)
+      - pattern: return $R if !$P.start_with?(...)
+      - pattern: halt(...) if !$P.start_with?(...)
+    - pattern-either:
+      - pattern-inside: |
+          $P = File.expand_path(...)
+          ...
+      - pattern-inside: |
+          $P = File.realpath(...)
+          ...
+      - pattern-inside: |
+          $P = $X.realpath
+          ...
+      - pattern-inside: |
+          $P = $X.expand_path
+          ...
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

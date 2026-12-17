@@ -1,0 +1,48 @@
+rules:
+- id: vygl.javascript.fastify.tls-reject-unauthorized-false
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require("fastify")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "fastify"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^@fastify[/]/")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '{..., rejectUnauthorized: false, ...}'
+    - pattern: 'new https.Agent({..., rejectUnauthorized: false, ...})'
+    - pattern: 'new undici.Agent({..., connect: {..., rejectUnauthorized: false, ...}, ...})'
+  message: 'TLS certificate verification is disabled (rejectUnauthorized: false). This makes outbound HTTPS connections accept any certificate, exposing the service to man-in-the-middle attacks that can intercept or tamper with traffic. Leave certificate verification enabled; for self-signed internal hosts, pin the CA via the `ca` option instead of disabling verification.'
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new

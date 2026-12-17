@@ -1,0 +1,105 @@
+rules:
+- id: vygl.go.trustbound.scs-session-taint
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data is stored directly into an alexedwards/scs session via sessionManager.Put(ctx,
+    key, tainted) without validation. The scs session manager is a high-trust store; values read back
+    are treated as authoritative for identity, role, or authorization decisions (CWE-501 trust-boundary
+    violation). Validate the request value with an allowlist, strconv parse, or regexp match, or derive
+    the stored value from a server-side lookup, before calling sessionManager.Put.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary-violation
+    technology:
+    - go
+    - scs
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://pkg.go.dev/github.com/alexedwards/scs/v2
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  options:
+    taint_assume_safe_indexes: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+          '
+      - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+          '
+    - pattern-either:
+      - pattern: $R.FormValue(...)
+      - pattern: $R.PostFormValue(...)
+      - pattern: $R.URL.Query().Get(...)
+      - pattern: $R.URL.Query()[...]
+      - pattern: $R.URL.RawQuery
+      - pattern: $R.Header.Get(...)
+      - pattern: $R.Header[...]
+      - pattern: $R.Cookie(...)
+      - pattern: $R.Cookies()
+      - pattern: $R.URL.Path
+      - pattern: $R.PathValue(...)
+      - pattern: $R.Form[...]
+      - pattern: $R.PostForm[...]
+  pattern-sanitizers:
+  - patterns:
+    - pattern: strconv.Atoi(...)
+  - patterns:
+    - pattern: strconv.ParseInt(...)
+  - patterns:
+    - pattern: strconv.ParseFloat(...)
+  - patterns:
+    - pattern: strconv.ParseBool(...)
+  - patterns:
+    - pattern: strconv.ParseUint(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $MGR.Put($CTX, $KEY, $VAL)
+    - pattern-either:
+      - pattern: '($MGR : *scs.SessionManager).Put(...)'
+      - patterns:
+        - pattern: $MGR.Put(...)
+        - pattern-either:
+          - pattern-inside: '$MGR := scs.New(...)
+
+              ...
+
+              '
+          - pattern-inside: '$MGR = scs.New(...)
+
+              ...
+
+              '
+      - patterns:
+        - pattern: $MGR.Put(...)
+        - metavariable-regex:
+            metavariable: $MGR
+            regex: (?i)^(.*\.)?\w*(sess|scs)\w*$
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

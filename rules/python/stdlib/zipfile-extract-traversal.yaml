@@ -1,0 +1,62 @@
+rules:
+  - id: vygl.python.stdlib.zipfile-extract-traversal
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A ZIP archive is extracted with ZipFile.extractall() or .extract(). While
+      CPython's zipfile sanitizes leading slashes and drive letters, it does NOT
+      block embedded ../ traversal in older versions, nor does it prevent
+      crafted entries from being written outside the target via symlinks created
+      by the application. An attacker-controlled archive can therefore overwrite
+      arbitrary files ("zip slip"). Before extracting, resolve each entry with
+      os.path.realpath and confirm it is contained within the intended
+      destination directory, rejecting any member that escapes it.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [python]
+      references:
+        - "https://docs.python.org/3/library/zipfile.html#zipfile.ZipFile.extractall"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: zipfile.ZipFile(...).extractall(...)
+          - pattern: zipfile.ZipFile(...).extract(...)
+          - patterns:
+              - pattern-either:
+                  - pattern: $ZIP.extractall(...)
+                  - pattern: $ZIP.extract(...)
+                  - pattern: $ZIP.open($MEMBER, ...)
+              - pattern-either:
+                  - pattern-inside: |
+                      $ZIP = zipfile.ZipFile(...)
+                      ...
+                  - pattern-inside: |
+                      with zipfile.ZipFile(...) as $ZIP:
+                          ...
+      # The recommended mitigation: each entry is resolved with
+      # os.path.realpath and confirmed to be contained within the destination
+      # directory before extraction. That check necessarily happens upstream of
+      # the sink, so it is matched over the enclosing function.
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              $BASE = os.path.realpath(...)
+              ...
+              if not $TARGET.startswith(...):
+                  ...
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              $BASE = os.path.realpath(...)
+              ...
+              if $TARGET.startswith(...):
+                  ...
+              ...

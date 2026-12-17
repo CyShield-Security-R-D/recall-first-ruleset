@@ -1,0 +1,292 @@
+rules:
+- id: vygl.javascript.node-stdlib.child-process-command-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted input flows into a Node.js child_process command sink.
+    exec/execSync always invoke a shell (/bin/sh -c), so any injected metacharacter (;, &&, |, `$()`)
+    executes arbitrary OS commands. spawn/spawnSync/execFile/execFileSync with {shell:true} are equally
+    dangerous. fork() with a tainted modulePath allows loading attacker- chosen modules. Use execFile/spawn
+    with shell:false (the default), pass arguments as an array, keep the command name constant, and validate
+    all user-supplied values.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.child-process-command-injection
+    vygl_audit_gate:
+      kind: none
+      reason: canonical ungated owner of the child_process sinks; every leaf is bound to the child_process
+        import
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: exec($CMD, ...)
+          - pattern: execSync($CMD, ...)
+          - pattern: 'spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: fork($CMD, ...)
+        - pattern-either:
+          - pattern-inside: 'require("=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/")
+
+              ...
+
+              '
+          - pattern-inside: 'import $VYGLIMPORT from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+
+              ...
+
+              '
+          - pattern-inside: 'import {$VYGLIMPORT} from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $VYGLIMPORT from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+
+              ...
+
+              '
+          - patterns:
+            - pattern-either:
+              - pattern-inside: 'const {..., $VFN, ...} = require("=~/^\.{1,2}\//")
+
+                  ...
+
+                  '
+              - pattern-inside: '$VFN = require("=~/^\.{1,2}\//")
+
+                  ...
+
+                  '
+              - pattern-inside: 'import {$VFN} from "=~/^\.{1,2}\//"
+
+                  ...
+
+                  '
+              - pattern-inside: 'import $VFN from "=~/^\.{1,2}\//"
+
+                  ...
+
+                  '
+            - metavariable-regex:
+                metavariable: $VFN
+                regex: ^(?:exec|execSync|spawn|spawnSync|execFile|execFileSync|fork)$
+      - patterns:
+        - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+          - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: $CP.fork($CMD, ...)
+        - pattern-either:
+          - pattern-inside: '$CP = require("child_process")
+
+              ...
+
+              '
+          - pattern-inside: '$CP = require("node:child_process")
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "node:child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "node:child_process"
+
+              ...
+
+              '
+      - patterns:
+        - pattern-either:
+          - pattern: $VO.$VP.exec($CMD, ...)
+          - pattern: $VO.$VP.execSync($CMD, ...)
+          - pattern: '$VO.$VP.spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: $VO.$VP.fork($CMD, ...)
+        - pattern-not: $VO.$VP.exec("...", ...)
+        - pattern-not: $VO.$VP.execSync("...", ...)
+        - pattern-either:
+          - pattern-inside: '$VO = {..., $VP: require("=~/^(?:node:)?child_process$/"), ...}
+
+              ...
+
+              '
+          - pattern-inside: "class $VC {\n  ...\n  constructor(...) {\n    ...\n    $VO.$VP = require(\"\
+              =~/^(?:node:)?child_process$/\");\n    ...\n  }\n  ...\n}\n"
+          - pattern-inside: "function $VC(...) {\n  ...\n  $VO.$VP = require(\"=~/^(?:node:)?child_process$/\"\
+              );\n  ...\n}\n...\n"
+      - patterns:
+        - pattern: $VRUN($CMD, ...)
+        - pattern-not: $VRUN("...", ...)
+        - pattern-either:
+          - pattern-inside: '$VRUN = $VCP.$VF
+
+              ...
+
+              '
+          - pattern-inside: '$VRUN = promisify($VCP.$VF)
+
+              ...
+
+              '
+          - pattern-inside: '$VRUN = $VU.promisify($VCP.$VF)
+
+              ...
+
+              '
+          - pattern-inside: 'const {..., $VF: $VRUN, ...} = $VCP
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $VF
+            regex: ^(?:exec|execSync)$
+        - pattern-either:
+          - pattern-inside: '$VCP = require("=~/^(?:node:)?child_process$/")
+
+              ...
+
+              '
+          - pattern-inside: 'import $VCP from "=~/^(?:node:)?child_process$/"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $VCP from "=~/^(?:node:)?child_process$/"
+
+              ...
+
+              '
+      - patterns:
+        - pattern: $VRUN($CMD, ...)
+        - pattern-not: $VRUN("...", ...)
+        - pattern-either:
+          - pattern-inside: 'const {..., $VF: $VRUN, ...} = require("=~/^(?:node:)?child_process$/")
+
+              ...
+
+              '
+          - pattern-inside: 'import {$VF as $VRUN} from "=~/^(?:node:)?child_process$/"
+
+              ...
+
+              '
+          - patterns:
+            - pattern-either:
+              - pattern-inside: '$VRUN = promisify($VF)
+
+                  ...
+
+                  '
+              - pattern-inside: '$VRUN = $VU.promisify($VF)
+
+                  ...
+
+                  '
+            - pattern-either:
+              - pattern-inside: 'const {..., $VF, ...} = require("=~/^(?:node:)?child_process$/")
+
+                  ...
+
+                  '
+              - pattern-inside: 'import {$VF} from "=~/^(?:node:)?child_process$/"
+
+                  ...
+
+                  '
+        - metavariable-regex:
+            metavariable: $VF
+            regex: ^(?:exec|execSync)$
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: execSync("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

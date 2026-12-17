@@ -1,0 +1,113 @@
+rules:
+  - id: vygl.scala.scala-stdlib.ssrf-sttp
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into an sttp client request URI
+      (basicRequest.get/post/..., quickRequest, Uri.parse, or .send on a request
+      built from tainted input). An attacker can point the request at internal
+      services, cloud metadata endpoints (169.254.169.254), or arbitrary hosts
+      (Server-Side Request Forgery). Build the Uri from a fixed base and validate
+      any user-supplied component against a strict allow-list of hosts and
+      schemes before sending.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, jvm, sttp]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://sttp.softwaremill.com/en/latest/"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getParameter|getParameterValues|getQueryString)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # building the request URI from a tainted value
+              # get / put / delete / ... are also Map, Option and cache methods: the receiver
+              # must be an sttp request builder (basicRequest, quickRequest, emptyRequest, or a
+              # value named for a request).
+              - patterns:
+                  - pattern-either:
+                      - pattern: $REQB.get(...)
+                      - pattern: $REQB.post(...)
+                      - pattern: $REQB.put(...)
+                      - pattern: $REQB.delete(...)
+                      - pattern: $REQB.head(...)
+                      - pattern: $REQB.patch(...)
+                      - pattern: $REQB.options(...)
+                  - metavariable-regex:
+                      metavariable: $REQB
+                      regex: .*(basic|quick|empty)Request.*|^(.*\.)?((?i:\w*(request|sttp)\w*)|req|\w*Req)(\(.*\))?$
+              # ... or a value derived from one of the sttp base requests, whatever it is called.
+              - patterns:
+                  - pattern: $REQB.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(get|post|put|delete|head|patch|options)$
+                  - pattern-inside: |
+                      val $REQB = $INIT
+                      ...
+                  - metavariable-regex:
+                      metavariable: $INIT
+                      regex: ^(sttp\.client\d?\.)?(basic|quick|empty)Request\b
+              # explicit Uri construction
+              # ... or any receiver when the argument is an sttp uri"..." interpolation: only the
+              # sttp request verbs take one (var / typed / derived request values).
+              - patterns:
+                  - pattern: $REQB.$VERB(uri"...", ...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(get|post|put|delete|head|patch|options)$
+              - pattern: sttp.model.Uri.parse(...)
+              - pattern: Uri.parse(...)
+              - pattern: sttp.model.Uri.unsafeParse(...)
+              - pattern: Uri.unsafeParse(...)
+              - pattern: sttp.model.Uri(...)
+          # `.get` on a request map (headers/session/cookies/flash/query) is a
+          # map lookup, not an sttp HTTP verb — exclude to avoid self-matches
+          # where a request accessor is both source and (spuriously) sink.
+          - pattern-not: $X.headers.get(...)
+          - pattern-not: $X.session.get(...)
+          - pattern-not: $X.cookies.get(...)
+          - pattern-not: $X.flash.get(...)
+          - pattern-not: $X.queryString.get(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

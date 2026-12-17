@@ -1,0 +1,441 @@
+rules:
+- id: vygl.java.file.tainted-file-path
+  languages:
+  - java
+  severity: ERROR
+  message: >
+    Relative Path Traversal: a filesystem path is built by concatenating or
+    resolving a non-constant value into a file sink (new File, new
+    FileInputStream, new FileReader, new FileOutputStream, new FileWriter, new
+    RandomAccessFile, new PrintStream/PrintWriter, java.nio.file.Paths.get, or
+    Path.of). In web handlers the trailing component is almost always
+    request-controlled (a Spring @PathVariable / @RequestParam, a JAX-RS
+    @QueryParam / @PathParam, or a servlet getParameter/getHeader value). An
+    attacker can supply "../" sequences or an absolute path to read or write
+    files outside the intended base directory (CWE-23 / CWE-22), disclosing
+    secrets or overwriting application files. Reduce the value to its basename
+    (org.apache.commons.io.FilenameUtils.getName(name) or
+    Paths.get(name).getFileName()), then canonicalize the resolved file and
+    verify file.getCanonicalPath().startsWith(baseDir.getCanonicalPath() +
+    File.separator) before opening it. Reject input containing "..", null bytes,
+    or absolute-path markers, or map an opaque validated id to a fixed
+    server-side path. Never concatenate request input straight into a path.
+  pattern-either:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.FileInputStream($A + $B)
+      - pattern: new java.io.FileReader($A + $B)
+      - pattern: new java.io.FileOutputStream($A + $B)
+      - pattern: new java.io.FileWriter($A + $B)
+      - pattern: new java.io.RandomAccessFile($A + $B, ...)
+      - pattern: new java.io.File($A + $B)
+      - pattern: new java.io.PrintStream($A + $B)
+      - pattern: new java.io.PrintWriter($A + $B)
+    - pattern-not: new $CLS($A + "...")
+    - pattern-not: new $CLS("...")
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getName(...);
+        ...
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getBaseName(...);
+        ...
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File($DIR, $CHILD)
+      - pattern: java.nio.file.Paths.get($DIR, $CHILD)
+      - pattern: java.nio.file.Path.of($DIR, $CHILD)
+    - pattern-not: new java.io.File($DIR, "...")
+    - pattern-not: java.nio.file.Paths.get($DIR, "...")
+    - pattern-not: java.nio.file.Path.of($DIR, "...")
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getName(...);
+        ...
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getBaseName(...);
+        ...
+    # Containment check after construction: the File just built is canonicalised and compared
+    # with its base directory, and the failing branch exits. A String prefix test must end the
+    # base with a separator (/data/app also prefixes /data/app-evil); a Path test is
+    # component-wise. Also accepted: a statement-level call of a containment validator (below).
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().normalize().startsWith(...) ...>) { ... throw $EX; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalFile().toPath().startsWith(...) ...>) { ... throw $EX; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().toRealPath(...).startsWith(...) ...>) { ... throw $EX; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        $CANON = $F.getCanonicalPath();
+        ...
+        if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        try {
+          ...
+          $CANON = $F.getCanonicalPath();
+          ...
+          if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+          ...
+        } catch ($EXC $E) { ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalPath().startsWith($BASE + $SEP) ...>) throw $EX;
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().normalize().startsWith(...) ...>) throw $EX;
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalFile().toPath().startsWith(...) ...>) throw $EX;
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().toRealPath(...).startsWith(...) ...>) throw $EX;
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        $CANON = $F.getCanonicalPath();
+        ...
+        if (<... !$CANON.startsWith($BASE + $SEP) ...>) throw $EX;
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        try {
+          ...
+          $CANON = $F.getCanonicalPath();
+          ...
+          if (<... !$CANON.startsWith($BASE + $SEP) ...>) throw $EX;
+          ...
+        } catch ($EXC $E) { ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().normalize().startsWith(...) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalFile().toPath().startsWith(...) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().toRealPath(...).startsWith(...) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        $CANON = $F.getCanonicalPath();
+        ...
+        if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        try {
+          ...
+          $CANON = $F.getCanonicalPath();
+          ...
+          if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... return ...; ... }
+          ...
+        } catch ($EXC $E) { ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().normalize().startsWith(...) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalFile().toPath().startsWith(...) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().toRealPath(...).startsWith(...) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        $CANON = $F.getCanonicalPath();
+        ...
+        if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        try {
+          ...
+          $CANON = $F.getCanonicalPath();
+          ...
+          if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... return; ... }
+          ...
+        } catch ($EXC $E) { ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... continue; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().normalize().startsWith(...) ...>) { ... continue; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.getCanonicalFile().toPath().startsWith(...) ...>) { ... continue; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        if (<... !$F.toPath().toRealPath(...).startsWith(...) ...>) { ... continue; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        $CANON = $F.getCanonicalPath();
+        ...
+        if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... continue; ... }
+    - pattern-not-inside: |
+        $F = new java.io.File($DIR, $CHILD);
+        ...
+        try {
+          ...
+          $CANON = $F.getCanonicalPath();
+          ...
+          if (<... !$CANON.startsWith($BASE + $SEP) ...>) { ... continue; ... }
+          ...
+        } catch ($EXC $E) { ... }
+    # Validator defined elsewhere: accepted only when its name states the containment property.
+    # A bare checkPath / validateFileName / checkAllowed says nothing about '..'.
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: |
+              $F = new java.io.File($DIR, $CHILD);
+              ...
+              $VALIDATE(..., $F, ...);
+          - pattern: |
+              $F = new java.io.File($DIR, $CHILD);
+              ...
+              $O.$VALIDATE(..., $F, ...);
+        - metavariable-regex:
+            metavariable: $VALIDATE
+            regex: ^(?!\w*(Exist|Readable|Writable|Null|Empty|Blank|Length|Permission|Argument|State))(validate|check|verify|ensure|assert|require|prevent|reject|guard)\w*(Traversal|ZipSlip|Slip|Within|Inside|Contained|Containment|Sandbox|(Safe|Secure)\w*(Path|File|Entry)|(Path|File|Entry)\w*(Safe|Secure))\w*$
+    # Validator defined in the same file: accepted on what its body does - the value it tests
+    # with startsWith is itself the canonicalised value, and the failing branch throws -
+    # whatever it is called. A raw-string prefix test next to an unrelated normalize() is not.
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: |
+              $F = new java.io.File($DIR, $CHILD);
+              ...
+              $VALIDATE(..., $F, ...);
+          - pattern: |
+              $F = new java.io.File($DIR, $CHILD);
+              ...
+              this.$VALIDATE(..., $F, ...);
+          - pattern: |
+              $F = new java.io.File($DIR, $CHILD);
+              ...
+              $CLS.$VALIDATE(..., $F, ...);
+        - pattern-either:
+          # the value tested is a canonicalised Path held in a variable
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    $V = $DEF;
+                    ...
+                    if (<... !$V.startsWith(...) ...>) { ... throw $EX; ... }
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $DEF
+                regex: (?s)^[^?]*(\.normalize\(\)(\.toAbsolutePath\(\))?|\.toRealPath\([^()]*\)|\.getCanonicalFile\(\)\.toPath\(\))$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    $V = $DEF;
+                    ...
+                    if (<... !$V.startsWith(...) ...>) throw $EX;
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $DEF
+                regex: (?s)^[^?]*(\.normalize\(\)(\.toAbsolutePath\(\))?|\.toRealPath\([^()]*\)|\.getCanonicalFile\(\)\.toPath\(\))$
+          # ... or a canonical path String, compared with a separator-terminated base
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    $V = $DEF;
+                    ...
+                    if (<... !$V.startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $DEF
+                regex: (?s)^(new\s+(java\.io\.)?File\(.*\)|[^+?]*)\.getCanonicalPath\(\)$
+            - metavariable-regex:
+                metavariable: $SEP
+                regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    $V = $DEF;
+                    ...
+                    if (<... !$V.startsWith($BASE + $SEP) ...>) throw $EX;
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $DEF
+                regex: (?s)^(new\s+(java\.io\.)?File\(.*\)|[^+?]*)\.getCanonicalPath\(\)$
+            - metavariable-regex:
+                metavariable: $SEP
+                regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+          # ... or canonicalised inline in the test
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.$CANON(...).startsWith(...) ...>) { ... throw $EX; ... }
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $CANON
+                regex: ^(normalize|toRealPath)$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.$CANON(...).startsWith(...) ...>) throw $EX;
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $CANON
+                regex: ^(normalize|toRealPath)$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.$CANON(...).$M1(...).startsWith(...) ...>) { ... throw $EX; ... }
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $CANON
+                regex: ^(normalize|toRealPath|getCanonicalFile)$
+            - metavariable-regex:
+                metavariable: $M1
+                regex: ^(toPath|toAbsolutePath|toRealPath)$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.$CANON(...).$M1(...).startsWith(...) ...>) throw $EX;
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $CANON
+                regex: ^(normalize|toRealPath|getCanonicalFile)$
+            - metavariable-regex:
+                metavariable: $M1
+                regex: ^(toPath|toAbsolutePath|toRealPath)$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $SEP
+                regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+          - patterns:
+            - pattern-inside: |
+                class $CLS {
+                  ...
+                  $RT $VALIDATE(...) {
+                    ...
+                    if (<... !$O.getCanonicalPath().startsWith($BASE + $SEP) ...>) throw $EX;
+                    ...
+                  }
+                  ...
+                }
+            - metavariable-regex:
+                metavariable: $SEP
+                regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+  metadata:
+    shortDescription: Non-constant value used to construct a filesystem path (Relative Path Traversal)
+    category: security
+    subcategory:
+    - file
+    - audit
+    technology:
+    - java
+    - spring
+    - jax-rs
+    - servlet
+    security-severity: High
+    cwe:
+    - 'CWE-23: Relative Path Traversal'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)'
+    owasp:
+    - 'A01:2021 - Broken Access Control'
+    - A5:2017-Broken Access Control
+    confidence: LOW
+    references:
+    - 'https://cwe.mitre.org/data/definitions/23.html'
+    - 'https://owasp.org/www-community/attacks/Path_Traversal'
+    - 'https://cheatsheetseries.owasp.org/cheatsheets/File_System_Cheat_Sheet.html'
+    vygl_provenance: net-new

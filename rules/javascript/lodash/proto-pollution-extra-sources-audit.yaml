@@ -1,0 +1,119 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-extra-sources-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Request cookies, headers, or parsed querystrings flow into a
+    lodash deep-write helper (_.merge / _.mergeWith / _.defaultsDeep / _.set / _.setWith). These channels
+    are equally attacker-controlled and can carry a "__proto__" key (object value) or path, polluting
+    Object.prototype via the recursive copy (CWE-1321). Validate and whitelist keys/paths, or build the
+    destination explicitly from validated scalar values instead of deep-merging raw header/cookie data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.lodash.proto-pollution-extra-sources
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - lodash
+    vygl_audit_sink_refinements:
+      receiver-binding: 5
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:lodash|lodash[./-][^'"]+|underscore)['"]|\b(?:_|lodash)\.(?:template|merge|mergeWith|defaultsDeep|defaults|set|setWith|zipObjectDeep)\s*\().*\z
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $L.merge($DST, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: ^(?:_|lodash|fp|ld)$
+    - patterns:
+      - pattern: $L.mergeWith($DST, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: ^(?:_|lodash|fp|ld)$
+    - patterns:
+      - pattern: $L.defaultsDeep($DST, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: ^(?:_|lodash|fp|ld)$
+    - patterns:
+      - pattern: $L.set($DST, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: ^(?:_|lodash|fp|ld)$
+    - patterns:
+      - pattern: $L.setWith($DST, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: ^(?:_|lodash|fp|ld)$
+    - pattern: merge($DST, ...)
+    - pattern: defaultsDeep($DST, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

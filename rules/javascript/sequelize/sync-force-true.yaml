@@ -1,0 +1,48 @@
+rules:
+- id: vygl.javascript.sequelize.sync-force-true
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'sequelize.sync({ force: true }) (or Model.sync with force: true) drops every matching table and recreates it on each call. If this runs against a production database it causes irreversible data loss, and shipping it in request handlers or startup code is a common foot-gun. Use migrations (umzug / sequelize-cli) to evolve the schema, gate force behind a non-production environment check, or use { alter: true } during local development only.'
+  metadata:
+    cwe:
+    - 'CWE-1188: Initialization of a Resource with an Insecure Default'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://sequelize.org/docs/v6/core-concepts/model-basics/#model-synchronization
+    - https://cwe.mitre.org/data/definitions/1188.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''sequelize'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$S.sync({ ..., force: true })'
+    - pattern: '$S.sync({ ..., force: true, ... })'

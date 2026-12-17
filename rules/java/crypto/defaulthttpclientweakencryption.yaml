@@ -1,0 +1,52 @@
+rules:
+- id: vygl.java.crypto.defaulthttpclientweakencryption
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    The application instantiates Apache HttpComponents'
+    `org.apache.http.impl.client.DefaultHttpClient`. This class is deprecated
+    and ships with an obsolete TLS/SSL configuration: by default it negotiates
+    legacy protocol versions (e.g. SSLv3 / TLS 1.0) and weak cipher suites, and
+    it does not enforce strong, modern encryption. Connections established this
+    way may be downgraded to inadequate-strength encryption, exposing
+    transmitted data to interception or tampering (CWE-326).
+
+    Replace `DefaultHttpClient` with a modern, securely configured client.
+    Either use `java.net.http.HttpClient` (Java 11+):
+
+      HttpClient client = HttpClient.newHttpClient();
+
+    or, if you must stay on Apache HttpComponents, build the client explicitly
+    with a hardened TLS context that pins TLS 1.2+ and strong cipher suites:
+
+      CloseableHttpClient client = HttpClients.custom()
+          .setSSLContext(SSLContexts.custom()
+              .setProtocol("TLSv1.2")
+              .build())
+          .build();
+  patterns:
+  - pattern-either:
+    - pattern: new org.apache.http.impl.client.DefaultHttpClient(...)
+    - pattern: new DefaultHttpClient(...)
+  - pattern-not: new SystemDefaultHttpClient(...)
+  metadata:
+    shortDescription: Deprecated DefaultHttpClient uses inadequate encryption strength
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - 'A02:2021 - Cryptographic Failures'
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - java
+    - apache-httpcomponents
+    references:
+    - https://cwe.mitre.org/data/definitions/326.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://hc.apache.org/httpcomponents-client-4.5.x/index.html
+    - https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpClient.html
+    vygl_provenance: net-new

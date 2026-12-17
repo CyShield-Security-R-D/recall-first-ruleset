@@ -1,0 +1,145 @@
+rules:
+- id: vygl.javascript.trustbound.jwt-sign-tainted-claims-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data (req.body / req.query / req.params /
+    req.headers / req.cookies) is spread or passed directly into jwt.sign() as the payload, meaning attacker-controlled
+    fields (role, isAdmin, permissions, sub) become cryptographically signed trusted claims. The JWT will
+    be accepted by any verifier and the poisoned claims used for authorization decisions (CWE-501 Trust
+    Boundary Violation). Build JWT payloads exclusively from authenticated principal data retrieved from
+    your database or identity provider — never include unvalidated request fields.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - jsonwebtoken
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/auth0/node-jsonwebtoken
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.jwt-sign-tainted-claims
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - jsonwebtoken
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:jsonwebtoken|jose|@nestjs/jwt|jwt-simple|express-jwt|koa-jwt|fast-jwt|@fastify/jwt)['"]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $JWT.sign($PAYLOAD, ...)
+      - pattern: $JWT.sign($VCLAIMS, $VKEY, $PAYLOAD, ...)
+    - pattern-either:
+      - patterns:
+        - pattern: $JWT.sign(...)
+        - metavariable-regex:
+            metavariable: $JWT
+            regex: (?i).*(?:jwt|jsonwebtoken|token).*
+      - pattern-inside: '$JWT = require(''jsonwebtoken'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $JWT from ''jsonwebtoken''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $JWT from ''jsonwebtoken''
+
+          ...
+
+          '
+    - pattern-not-inside: 'require("=~/^@nestjs\/.+$/")
+
+        ...
+
+        '
+    - pattern-not-inside: 'import $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+
+        ...
+
+        '
+    - pattern-not-inside: 'import {$VYGLIMPORT} from "=~/^@nestjs\/.+$/"
+
+        ...
+
+        '
+    - pattern-not-inside: 'import * as $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+
+        ...
+
+        '
+    - pattern-not-inside: 'import "=~/^@nestjs\/.+$/"
+
+        ...
+
+        '
+    - focus-metavariable: $PAYLOAD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

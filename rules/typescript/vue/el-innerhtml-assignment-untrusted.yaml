@@ -1,0 +1,144 @@
+rules:
+- id: vygl.typescript.vue.el-innerhtml-assignment-untrusted
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted data is assigned to `innerHTML` / `outerHTML` on a Vue component DOM reference (`this.$el`,
+    `this.$refs.*`, or a `ref()` `.value` element). Writing raw markup to the live DOM bypasses Vue's
+    template escaping and parses attacker-controlled HTML, enabling Cross-Site Scripting (XSS). Set `textContent`
+    instead of `innerHTML`, render the value through the template with text interpolation, or sanitize
+    with DOMPurify (`DOMPurify.sanitize(value)`) before assigning.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/guide/best-practices/security.html#potential-dangers
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue/server-renderer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''@vue/runtime-core'')
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.$route.query[...]
+        - pattern: this.$route.params[...]
+        - pattern: this.$route.query
+        - pattern: this.$route.params
+        - pattern: this.$props
+        - pattern: props.$PROP
+        - pattern: (await $RESP).data
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: window.location.hash
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: this.$el.innerHTML = $X
+    - pattern: this.$el.outerHTML = $X
+    - pattern: this.$refs.$R.innerHTML = $X
+    - pattern: this.$refs.$R.outerHTML = $X
+    - pattern: this.$refs[$R].innerHTML = $X
+    - pattern: $REF.value.innerHTML = $X
+    - pattern: $REF.value.outerHTML = $X
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: $S.sanitize(...)
+    - pattern: sanitizeHtml(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

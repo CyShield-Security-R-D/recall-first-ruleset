@@ -1,0 +1,78 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.ssrf-okhttp
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into the URL of an OkHttp request
+      (Request.Builder().url(...) / HttpUrl parsing executed via newCall()).
+      An attacker can coerce the server into requesting arbitrary internal or
+      external hosts (Server-Side Request Forgery), reaching cloud metadata
+      endpoints (169.254.169.254), loopback, or internal services. Validate the
+      target against a strict allow-list of hosts and schemes, and reject
+      private / link-local addresses, before building the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [kotlin, jvm, okhttp, http-client]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://square.github.io/okhttp/recipes/"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / generic HTTP request getters, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          # Simple type names: a package-qualified name in metavariable-type does not parse for
+          # Kotlin in the production engine (the rule is then skipped at load).
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getHeader|getQueryString|getInputStream|getReader)$
+      # Ktor request accessors (receiver is the ApplicationCall named `call`)
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.receiveText(...)
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>(...)
+      # Android Intent extras, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getData(...)
+          - metavariable-type:
+              metavariable: $INTENT
+              types: [Intent]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: Request.Builder().url(...)
+              - pattern: $B.url(...)
+              - pattern: Request.Builder().url(...).build()
+              - pattern: HttpUrl.parse(...)
+              - pattern: HttpUrl.get(...)
+              - pattern: $X.toHttpUrl(...)
+              - pattern: $X.toHttpUrlOrNull(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: isAllowedHost(...)
+              - pattern: isAllowedUrl(...)
+              - pattern: validateUrl(...)

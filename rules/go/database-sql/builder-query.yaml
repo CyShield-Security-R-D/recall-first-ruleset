@@ -1,0 +1,96 @@
+rules:
+- id: vygl.go.database-sql.builder-query
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: 'Heuristic: dynamic SQL string construction. A SQL string assembled with strings.Join or a
+    strings.Builder / bytes.Buffer is passed to a database/sql execution method. Building SQL by joining
+    or appending values produces a query whose structure depends on the input and can be manipulated for
+    SQL injection if any joined value is attacker-influenced. Construct a fixed query with placeholders
+    and pass the dynamic values as arguments, e.g. db.Query("... WHERE id = $1", id), rather than assembling
+    the SQL text.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - database-sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://go.dev/doc/database/sql-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "database/sql"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern: strings.Join(...)
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'var $SB strings.Builder
+
+              ...
+
+              '
+          - pattern-inside: '$SB := strings.Builder{}
+
+              ...
+
+              '
+          - pattern-inside: '$SB := &strings.Builder{}
+
+              ...
+
+              '
+          - pattern-inside: 'var $SB bytes.Buffer
+
+              ...
+
+              '
+          - pattern-inside: '$SB := &bytes.Buffer{}
+
+              ...
+
+              '
+        - pattern: $SB.String()
+  pattern-sanitizers:
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.FormatInt(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.QueryContext($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($Q, ...)
+      - pattern: $DB.QueryRowContext($CTX, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

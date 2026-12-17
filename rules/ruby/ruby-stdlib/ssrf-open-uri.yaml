@@ -1,0 +1,76 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.ssrf-open-uri
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into Kernel#open / URI.open / Net::HTTP (or another HTTP client) with
+    an attacker-controlled URL. Kernel#open additionally treats a leading "|" as a shell command and any
+    value as a local path, so this is both SSRF and a potential command/file-read primitive. An attacker
+    can reach internal services, the loopback interface, or cloud metadata (169.254.169.254). Validate
+    the URL against an allow-list of hosts, reject internal/link-local addresses, restrict the scheme
+    to http/https, and use a dedicated HTTP client (never Kernel#open) for remote fetches.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - ruby
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request.body.read
+    - pattern: cookies[...]
+    - pattern: ENV[...]
+    - pattern: gets
+    - pattern: $stdin.gets
+    - pattern: STDIN.gets
+    - pattern: ARGV[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: open(...)
+    - pattern: Kernel.open(...)
+    - pattern: URI.open(...)
+    - pattern: URI.parse(...).open(...)
+    - pattern: URI.parse(...).open
+    - pattern: URI(...).open(...)
+    - pattern: URI(...).open
+    - pattern: Net::HTTP.get(...)
+    - pattern: Net::HTTP.get_response(...)
+    - pattern: Net::HTTP.post(...)
+    - pattern: Net::HTTP.post_form(...)
+    - pattern: Net::HTTP.start(...)
+    - pattern: Net::HTTP.new(...)
+    - pattern: HTTParty.get(...)
+    - pattern: HTTParty.post(...)
+    - pattern: RestClient.get(...)
+    - pattern: RestClient.post(...)
+    - pattern: Faraday.get(...)
+    - pattern: Faraday.new(...)
+    - pattern: Typhoeus.get(...)
+    - pattern: Excon.get(...)
+    - pattern: HTTP.get(...)
+    - pattern: Down.download(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

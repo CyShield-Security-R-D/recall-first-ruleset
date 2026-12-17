@@ -1,0 +1,123 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-http-proxy-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted user input flows into the target of an http-proxy or
+    http-proxy-middleware configuration, allowing an attacker to route requests to arbitrary internal
+    hosts (Server-Side Request Forgery). Validate the proxy target against an allowlist of permitted hosts
+    before creating the proxy.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    - express
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://github.com/http-party/node-http-proxy
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.ssrf-http-proxy
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: rule
+      keys:
+      - http-proxy
+      - express
+    vygl_audit_sink_refinements:
+      builtin-shape: 3
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:http-proxy|http-proxy-middleware|express-http-proxy|@fastify/http-proxy|koa-proxies|express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: '$PROXY.web($REQ, $RES, {target: $URL}, ...)'
+        - pattern-not: $PROXY.$VYGLM((...) => ..., ...)
+        - pattern-not: $PROXY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PROXY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PROXY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: '$PROXY.web($REQ, $RES, {target: $URL})'
+        - pattern-not: $PROXY.$VYGLM((...) => ..., ...)
+        - pattern-not: $PROXY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PROXY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PROXY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: 'httpProxy.createProxy({target: $URL})'
+      - pattern: 'httpProxy.createProxyServer({target: $URL})'
+      - patterns:
+        - pattern: $PROXY.web($REQ, $RES, $OPTS)
+        - pattern-not: $PROXY.$VYGLM((...) => ..., ...)
+        - pattern-not: $PROXY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $PROXY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $PROXY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: 'createProxyMiddleware({target: $URL, ...})'
+      - pattern: 'createProxyMiddleware({target: $URL})'
+      - pattern: 'createProxyMiddleware($PATH, {target: $URL, ...})'
+    - pattern-not: 'createProxyMiddleware({target: "...", ...})'
+    - pattern-not: 'httpProxy.createProxy({target: "..."})'
+    - pattern-not: 'httpProxy.createProxyServer({target: "..."})'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

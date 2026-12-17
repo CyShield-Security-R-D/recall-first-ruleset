@@ -1,0 +1,130 @@
+corpus: cve-ruby
+generated: 2026-09-17
+# Ground truth taken from each project's own fixing commit. `vuln_commit` is the FIRST
+# PARENT of `fix_commit` (resolved with `git rev-list --parents`, never an atom feed);
+# every path/line below was verified against the file as it exists at `vuln_commit`.
+# See SCHEMA.md for the method.
+entries:
+  - id: CVE-2026-53510
+    repo: https://github.com/savonrb/savon
+    vuln_commit: 3309d9acad1a670a571c49068a30f1a83ae71a3c
+    fix_commit: 8f22eb543e7436f6247172c9be47e22792d375e9
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: lib/savon/model.rb
+        lines: [31, 32, 40, 41]
+    sink_note: "WSDL operation name interpolated into Ruby source"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the module_eval'd source string with define_method, so operation names are never parsed as Ruby"
+    source: "https://github.com/savonrb/savon/commit/8f22eb543e7436f6247172c9be47e22792d375e9"
+
+  - id: CVE-2026-42087
+    repo: https://github.com/OpenC3/cosmos
+    vuln_commit: 0ce3c12bda9662502ccb2ceb0ccddd45d6abba91
+    fix_commit: 9ba60c09c8836a37a2e4ea67ab35fe403e041415
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: openc3/lib/openc3/models/cvt_model.rb
+        lines: [274, 276, 294]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the QuestDB time-range predicate to $1/$2 placeholders and @@conn.exec_params"
+    source: "https://github.com/OpenC3/cosmos/commit/9ba60c09c8836a37a2e4ea67ab35fe403e041415"
+
+  - id: CVE-2026-23885
+    repo: https://github.com/AlchemyCMS/alchemy_cms
+    vuln_commit: 9b66e3832d68160ad82c0b169c0b28e5d939bee6
+    fix_commit: 55d03ec600fd9e07faae1138b923790028917d26
+    cwe: 95
+    class: code-injection
+    severity: moderate
+    files:
+      - path: lib/alchemy/resources_helper.rb
+        lines: [26]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced eval() with public_send() so the engine name can only resolve to an existing method"
+    source: "https://github.com/AlchemyCMS/alchemy_cms/commit/55d03ec600fd9e07faae1138b923790028917d26"
+
+  - id: CVE-2026-49342
+    repo: https://github.com/lsegal/yard
+    vuln_commit: d29a77cd5fe7ea2be352e4079c93c5dc216ccefe
+    fix_commit: f78c19f0dd33a407085b4ed181bb60c0aa0078b4
+    cwe: 22
+    class: path-traversal
+    severity: moderate
+    files:
+      - path: lib/yard/server/commands/base.rb
+        lines: [167, 171]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "moved static-cache writes into StaticCaching, which sanitises the request path before joining it to the document root"
+    source: "https://github.com/lsegal/yard/commit/f78c19f0dd33a407085b4ed181bb60c0aa0078b4"
+
+  - id: CVE-2026-0980
+    repo: https://github.com/logicminds/rubyipmi
+    vuln_commit: 9f73f5adad55ebd1c78fae91fa8d11da75c46e34
+    fix_commit: 252503a7b4dca68388165883b0322024e344a215
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: lib/rubyipmi.rb
+        lines: [150]
+      - path: lib/rubyipmi/ipmitool/commands/basecommand.rb
+        lines: [24, 28, 30]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "makecommand now returns an argv array and Open3.capture3(*cmd) is splatted, so no shell parses the username"
+    source: "https://github.com/logicminds/rubyipmi/commit/252503a7b4dca68388165883b0322024e344a215"
+
+  - id: CVE-2025-53623
+    repo: https://github.com/Shopify/job-iteration
+    vuln_commit: 66472d252570931f0b4c09a25c65c6dd96d277f1
+    fix_commit: 1a7adfdd041105a5e45e774cadc6b973a292ba55
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: lib/job-iteration/csv_enumerator.rb
+        lines: [62]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "counted rows with File.foreach(filepath).count instead of shelling out to wc"
+    source: "https://github.com/Shopify/job-iteration/commit/1a7adfdd041105a5e45e774cadc6b973a292ba55"
+
+  - id: CVE-2024-27281
+    repo: https://github.com/ruby/rdoc
+    vuln_commit: 35b409b55a61af0308fc6937837177af8a070232
+    fix_commit: 1254b0066f312ddbf7fae7a195e66ce5b3bc6656
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: lib/rdoc/store.rb
+        lines: [560, 619, 634, 654]
+    sink_note: ".ri cache files loaded without a permitted-class filter"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed every cache read through marshal_load(), which passes a permitted-class filter proc to Marshal.load"
+    source: "https://github.com/ruby/rdoc/commit/1254b0066f312ddbf7fae7a195e66ce5b3bc6656"
+
+  - id: CVE-2025-27610
+    repo: https://github.com/rack/rack
+    vuln_commit: 2db5cfb37479af9d503ee85500e5bfb1f3f3ddd4
+    fix_commit: 50caab74fa01ee8f5dbdee7bb2782126d20c6583
+    cwe: 23
+    class: path-traversal
+    severity: high
+    files:
+      - path: lib/rack/static.rb
+        lines: [128]
+    sast_detectable: false
+    reason_if_not: "guard-input fix: the allow-check itself was fine, it was simply handed the raw PATH_INFO, so '%2e%2e/' slipped past it. The annotated line is a predicate call, not an injectable expression, and the file-read sink is Rack::Files in a different file."
+    fix_summary: "normalised the path with Utils.clean_path_info(Utils.unescape_path(path)) before asking can_serve?"
+    source: "https://github.com/rack/rack/commit/50caab74fa01ee8f5dbdee7bb2782126d20c6583"

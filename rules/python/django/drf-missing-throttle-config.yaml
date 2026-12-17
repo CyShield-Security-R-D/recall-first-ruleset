@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.python.django.drf-missing-throttle-config
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The Django REST Framework REST_FRAMEWORK settings dictionary does not
+      configure request throttling (no DEFAULT_THROTTLE_RATES /
+      DEFAULT_THROTTLE_CLASSES). Without a global throttle, API endpoints accept
+      unlimited requests, allowing brute-force, scraping, and denial-of-service
+      via resource exhaustion. Add DEFAULT_THROTTLE_CLASSES and
+      DEFAULT_THROTTLE_RATES (e.g. AnonRateThrottle / UserRateThrottle with
+      per-anon and per-user rates).
+    metadata:
+      cwe:
+        - "CWE-770: Allocation of Resources Without Limits or Throttling"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [python, django, django-rest-framework]
+      references:
+        - "https://www.django-rest-framework.org/api-guide/throttling/"
+        - "https://cwe.mitre.org/data/definitions/770.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: REST_FRAMEWORK = {...}
+      - pattern-not: 'REST_FRAMEWORK = {..., "DEFAULT_THROTTLE_RATES": ..., ...}'
+      - pattern-not: "REST_FRAMEWORK = {..., 'DEFAULT_THROTTLE_RATES': ..., ...}"
+      - pattern-not: 'REST_FRAMEWORK = {..., "DEFAULT_THROTTLE_CLASSES": ..., ...}'
+      - pattern-not: "REST_FRAMEWORK = {..., 'DEFAULT_THROTTLE_CLASSES': ..., ...}"

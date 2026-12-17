@@ -1,0 +1,56 @@
+rules:
+- id: vygl.python.jinja2.safe-filter-on-untrusted
+  languages:
+  - python
+  severity: INFO
+  message: A Jinja2 template literal in this file applies the |safe filter or opens an {% autoescape false %} block. The |safe filter and disabled autoescaping tell Jinja2 to emit the value without HTML-escaping it; if the value carries attacker-influenced data this reintroduces cross-site scripting (XSS). Only mark output safe when it is a trusted constant or has been sanitized with a vetted HTML sanitizer (e.g. bleach). Prefer leaving autoescaping on and never applying |safe to user-controlled context variables.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://jinja.palletsprojects.com/en/stable/templates/#working-with-automatic-escaping
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.sandbox import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from markupsafe import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'import markupsafe
+
+        ...
+
+        '
+  - pattern-regex: \{\{[^}]*\|\s*safe[^}]*\}\}|\{%-?\s*autoescape\s+false\s*-?%\}
+  - pattern-not-regex: \{\{[^}]*\|\s*(e|escape|forceescape|striptags|tojson|urlencode)\s*\|\s*safe[^}]*\}\}

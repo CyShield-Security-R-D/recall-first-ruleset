@@ -1,0 +1,41 @@
+rules:
+- id: vygl.go.net-http.insecure-cookie
+  languages:
+  - go
+  severity: WARNING
+  message: 'An http.Cookie is created without Secure and/or HttpOnly set to true. Without HttpOnly, client-side JavaScript can read the cookie, exposing session tokens to XSS; without Secure, the cookie is transmitted over plaintext HTTP and can be intercepted. For any session or authentication cookie, set HttpOnly: true, Secure: true, and an appropriate SameSite mode.'
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie-security
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/1004.html
+    - https://pkg.go.dev/net/http#Cookie
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern: http.Cookie{...}
+  - pattern-not: 'http.Cookie{..., Secure: true, ..., HttpOnly: true, ...}'
+  - pattern-not: 'http.Cookie{..., HttpOnly: true, ..., Secure: true, ...}'
+  - pattern-not-inside: $REQ.AddCookie(...)
+  - pattern-not-inside: '$CK := &http.Cookie{...}
+
+      ...
+
+      $REQ.AddCookie($CK)
+
+      '

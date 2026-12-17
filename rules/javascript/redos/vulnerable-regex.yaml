@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.javascript.redos.vulnerable-regex
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      This regular expression contains nested or overlapping quantifiers — a
+      quantifier (+ or *) applied to a group that already ends in a quantifier
+      (e.g. (a+)+, (.*)*, ([0-9]+)+, (\d+)*). On a non-matching input this causes
+      catastrophic backtracking, letting an attacker who controls the tested
+      string hang the Node.js event loop (Regular Expression Denial of Service,
+      ReDoS). Remove the redundant outer quantifier, make the inner sub-pattern
+      non-overlapping, or enforce a strict input-length limit before matching.
+    metadata:
+      cwe:
+        - "CWE-1333: Inefficient Regular Expression Complexity"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [dos]
+      technology: [javascript, typescript, regex]
+      references:
+        - "https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS"
+        - "https://cwe.mitre.org/data/definitions/1333.html"
+      vygl_provenance: net-new
+    # A quantified group whose body contains a quantifier: `(a+)+`, `(\d+)*`.
+    # Scope: regular-expression syntax only, i.e. text inside a regex literal, a
+    # string literal or a template literal (regex source handed to
+    # `new RegExp(...)` or assembled by a builder). Arithmetic such as
+    # `(x + 1) * 2` and prose in comments have the same character shape and are
+    # not regular expressions.
+    # One provably unambiguous (linear) shape is skipped by the leading negative
+    # lookahead: a single mandatory literal separator followed by a repeated
+    # alphanumeric class that cannot match it: `(?:-[a-z0-9]+)*`,
+    # `([ '-][a-zA-Z]+)*`, `(\.\d+)*`. Every input position then has exactly one
+    # way to match. An unescaped `.` is a wildcard, not a separator, and is
+    # deliberately not in that list: `(.[a-z]+)*` stays reported.
+    # Constant propagation is off so that a concatenation of literals is not
+    # folded into one string (its `+` operators are not quantifiers).
+    options:
+      constant_propagation: false
+      symbolic_propagation: false
+    patterns:
+      - pattern-either:
+          - pattern-inside: /$RE/
+          - pattern-inside: '"$RE"'
+          - pattern-inside: '`...`'
+      - pattern-regex: '(?!\((?:\?:)?(?:\\[.\-_/,nrt ]|[-_,/:'' ]|\[[-_,/:.'' ]+\])(?:\[[a-zA-Z0-9]+(?:-[a-zA-Z0-9])*\]|\[(?:[a-zA-Z0-9]-[a-zA-Z0-9])+\]|\\d)[+*]\)[+*])\([^()\n]*[+*][^()\n]*\)[+*]'

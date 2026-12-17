@@ -1,0 +1,82 @@
+rules:
+- id: vygl.java.spring.spel-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a Spring Expression Language
+    (SpEL) `ExpressionParser.parseExpression(...)` call. SpEL is Turing-complete and can invoke arbitrary
+    Java (`T(java.lang.Runtime).getRuntime().exec(...)`), so this is a remote code execution primitive.
+    Never parse attacker-supplied expressions; if dynamic evaluation is unavoidable, use a `SimpleEvaluationContext`
+    and an allow-list of pre-compiled expressions.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\borg\.springframework\b).*\z
+  pattern-sinks:
+  - pattern: (org.springframework.expression.ExpressionParser $PARSER).parseExpression($X, ...)
+  - pattern: (org.springframework.expression.spel.standard.SpelExpressionParser $PARSER).parseExpression($X,
+      ...)
+  metadata:
+    cwe:
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - spel
+    references:
+    - https://docs.spring.io/spring-framework/reference/core/expressions.html
+    - https://cwe.mitre.org/data/definitions/917.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.spring.spel-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - spring
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

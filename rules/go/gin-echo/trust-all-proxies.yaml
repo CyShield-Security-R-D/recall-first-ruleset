@@ -1,0 +1,43 @@
+rules:
+- id: vygl.go.gin-echo.trust-all-proxies
+  languages:
+  - go
+  severity: WARNING
+  message: The Gin engine is configured to trust all proxies, either by passing "0.0.0.0/0" / "::/0" to SetTrustedProxies or by leaving the default trusted-proxy list in place. When all proxies are trusted, Gin derives c.ClientIP() from the attacker-controllable X-Forwarded-For / X-Real-IP headers, letting a client spoof its source IP to bypass rate limiting, IP allow-lists, and audit logging. Restrict SetTrustedProxies to the actual CIDR of your load balancer / reverse proxy.
+  metadata:
+    cwe:
+    - 'CWE-348: Use of Less Trusted Source'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - go
+    - gin
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/348.html
+    - https://gin-gonic.com/docs/deployment/#dont-trust-all-proxies
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $E.SetTrustedProxies([]string{..., "0.0.0.0/0", ...})
+    - pattern: $E.SetTrustedProxies([]string{..., "::/0", ...})

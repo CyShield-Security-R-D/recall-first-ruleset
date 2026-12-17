@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.javascript.postmessage.missing-origin-validation
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      A window "message" event handler is registered via addEventListener
+      without validating the event's origin. Cross-document messaging
+      (window.postMessage) delivers messages from ANY origin; a handler that
+      processes event.data without first checking event.origin (or
+      event.source) trusts data from arbitrary, potentially malicious frames
+      or windows. This is Insufficient Verification of Data Authenticity and
+      can lead to DOM XSS, CSRF-like state changes, or token theft. Validate
+      the sender before acting on the message, e.g.
+      if (event.origin !== "https://trusted.example.com") return;
+    metadata:
+      cwe:
+        - "CWE-345: Insufficient Verification of Data Authenticity"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [postmessage]
+      technology: [javascript, browser]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/345.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Window/message_event"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $W.addEventListener("message", function ($EVT) { ... }, ...)
+          - pattern: $W.addEventListener("message", function ($EVT) { ... })
+          - pattern: $W.addEventListener("message", ($EVT) => { ... }, ...)
+          - pattern: $W.addEventListener("message", ($EVT) => { ... })
+          - pattern: $W.addEventListener("message", $EVT => { ... }, ...)
+          - pattern: $W.addEventListener("message", $EVT => { ... })
+      # Flag only when the handler never inspects the sender's identity.
+      # A safe handler validates event.origin (or, less commonly, event.source)
+      # before trusting event.data.
+      - pattern-not-regex: \.origin\b
+      - pattern-not-regex: \.source\b

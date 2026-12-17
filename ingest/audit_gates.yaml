@@ -1,0 +1,828 @@
+# Framework gates, sink ownership and sink refinements for the generated audit tier.
+# Read by ingest/gen_audit_tier.py (generation) and ingest/lint.py (contract check).
+#
+# WHY. An audit companion keeps its parent's sinks and replaces the parent's
+# framework-anchored source with "any parameter of the enclosing function". The
+# anchored source was the only thing tying most parents to their framework, so an
+# ungated companion fires in every file of the language. Each companion therefore
+# carries a FILE-LEVEL gate: the file must import the framework/library, or show its
+# unmistakable usage shape, before a bare parameter is treated as a source.
+#
+# RESOLUTION ORDER (first hit wins)
+#   1. pack       the rule lives in a framework/library pack (`framework_packs`)
+#   2. parent     explicit `metadata.vygl_audit_gate: [tag, ...]` on the parent rule
+#   3. rule       `rule_tags` below: the same statement kept here for parents that
+#                 do not carry the metadata key yet
+#   4. technology the union of the parent's `metadata.technology` tags that name a
+#                 library in `tags` (language/runtime tags in `ignore_tags` are skipped)
+#   5. exempt     `exempt_packs` / `exempt_rules`: the sinks are self-anchored (typed
+#                 receivers, static APIs, import-bound names). A reason is mandatory.
+# A rule that resolves to nothing is a generation error, never a silent pass.
+#
+# GATE FORMS
+#   kind: import-or-usage   (?ms)\A.*(<import of one of `modules`>|<usage>).*\z
+#   kind: mention           (?ms)\A.*(<one of `mention`>).*\z   (package prefix or type
+#                           name; used where imports are unreliable: Java FQNs and
+#                           wildcard imports, C# global/implicit usings)
+#   scope: source               the gate is a clause of the parameter source
+#   scope: free-receiver-sinks  the gate wraps only sink leaves whose receiver is an
+#                               unconstrained metavariable; typed/static/constructor
+#                               leaves of the same rule stay ungated
+#
+# `sample` is a line the fixture generator can put at the top of a fixture to satisfy
+# the gate; the generator verifies the rule fires with it and is silent without it.
+#
+# `gate_examples` (end of file) is the gate table's own test: for each tag, lines of
+# ordinary framework code the gate must accept (every import spelling, the handler
+# signature with and without type annotations, the library's call shapes) and
+# look-alikes it must reject. The generator and the linter both run it.
+
+version: 1
+
+# Callback parameters of these helpers are elements of a collection (or a promise
+# value) already in scope, not values handed in by an unseen caller.
+iteration_helpers:
+  - map
+  - forEach
+  - filter
+  - find
+  - findIndex
+  - findLast
+  - findLastIndex
+  - some
+  - every
+  - reduce
+  - reduceRight
+  - flatMap
+  - sort
+  - then
+  - catch
+  - finally
+  - replace
+  - replaceAll
+
+languages:
+  javascript: &jsts
+    kind: import-or-usage
+    scope: source
+    ignore_tags: [javascript, typescript, node, nodejs]
+    aliases:
+      mongodb: mongoose
+      postgresql: pg
+      mysql2: mysql
+      tedious: mssql
+      sqlserver: mssql
+      playwright: puppeteer
+      jose: jsonwebtoken
+      jwt: jsonwebtoken
+      next-auth: nextjs
+      iron-session: nextjs
+    groups:
+      sql: [pg-promise, slonik, objection, pg, knex, sequelize, typeorm, prisma, drizzle, mssql, mysql]
+    framework_packs: [express, koa, fastify, nestjs, nextjs, vue, angular, graphql, lodash, mongoose]
+    tags:
+      express:
+        modules: express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers
+        usage: \(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]
+        sample: express
+      koa:
+        modules: koa|@koa/[^'"]+|koa-[^'"]+
+        usage: \(\s*ctx\s*(?::[^,()=]{1,80})?[,)]|\bctx\s*=>
+        sample: koa
+      fastify:
+        modules: fastify|@fastify/[^'"]+|fastify-[^'"]+
+        usage: \(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b
+        sample: fastify
+      hapi:
+        modules: '@hapi/[^''"]+|hapi|hapi-[^''"]+|yar'
+        usage: \(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*h\s*[:,)]
+        sample: '@hapi/hapi'
+      nestjs:
+        modules: '@nestjs/[^''"]+|nestjs-[^''"]+|nest-[^''"]+'
+        sample: '@nestjs/common'
+      nextjs:
+        modules: next|next/[^'"]+|@next/[^'"]+|next-[^'"]+|iron-session|@auth/[^'"]+
+        usage: export\s+(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|getInitialProps|middleware|handler)\b|export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|middleware)\b|^\s*['"]use server['"]|export\s+default\s+(?:async\s+)?(?:function\s*\w*\s*)?\(\s*_?req(?:uest)?\b|\bfunction\s+handler\s*\(\s*_?req(?:uest)?\b|\bNext(?:Api)?(?:Request|Response)\b|\bGetServerSideProps(?:Context)?\b|export\s+(?:default\s+)?(?:async\s+)?function\s+\w+\s*\(\s*\{[^(){}]*\b(?:params|searchParams)\b
+        sample: next/server
+      vue:
+        modules: 'vue|vue-[^''"]+|@vue/[^''"]+|vuex|pinia|nuxt|nuxt/[^''"]+|@nuxt/[^''"]+|#app|#imports'
+        # Nuxt auto-imports the composition API, and an options-API component in a
+        # plain .js/.ts module needs no import at all
+        usage: \bdefine(?:Component|AsyncComponent|NuxtPlugin|NuxtRouteMiddleware|NuxtComponent|Store)\s*\(|\buseNuxtApp\s*\(|\buseRoute\s*\(|\bthis\.\$(?:router|route|refs|emit|nextTick|store)\b
+        sample: vue
+      angular:
+        modules: '@angular/[^''"]+'
+        sample: '@angular/core'
+      graphql:
+        modules: graphql|graphql-[^'"]+|graphql/[^'"]+|@graphql-[^'"]+|apollo-server[^'"]*|@apollo/[^'"]+|type-graphql|@nestjs/graphql|mercurius
+        # a resolver map is a plain object of `(parent, args, context, info)` functions
+        # and usually imports nothing from graphql
+        usage: \(\s*(?:_{1,2}|_?parent|_?root|_?obj|_?source)\s*(?::[^,()=]{1,40})?,\s*(?:_?args\b|\{[^(){}]*\}\s*(?::[^,()=]{1,80})?,\s*(?:_?ctx\b|_?context\b|\{))
+        sample: graphql
+      lodash:
+        modules: lodash|lodash[./-][^'"]+|underscore
+        # lodash / underscore as a script-tag global: the sink methods on the
+        # conventional global names
+        usage: \b(?:_|lodash)\.(?:template|merge|mergeWith|defaultsDeep|defaults|set|setWith|zipObjectDeep)\s*\(
+        sample: lodash
+      mongoose:
+        modules: mongoose|mongodb|@nestjs/mongoose|@typegoose/[^'"]+|monk|mongojs|mongoist
+        # models are defined in one module and queried from others, which import the
+        # model and not the driver: the Mongo-only method names and query operators
+        usage: '\bmongoose\.(?:model|Schema|connect|connection|createConnection|Types|models|startSession|isValidObjectId)\b|\.(?:findById(?:And\w+)?|findOneAnd(?:Update|Delete|Replace|Remove)|countDocuments|estimatedDocumentCount|insertMany|bulkWrite|lean|populate)\s*\(|[''"]?\$(?:where|regex|ne|gt|gte|lt|lte|in|nin|or|and|expr|set|push|pull|inc|elemMatch)[''"]?\s*:'
+        sample: mongoose
+      pg-promise: {modules: pg-promise, sample: pg-promise}
+      slonik: {modules: slonik, sample: slonik}
+      objection: {modules: objection, sample: objection}
+      pg:
+        modules: pg|pg-[^'"]+|postgres|@vercel/postgres|@neondatabase/serverless
+        sample: pg
+      # The ORM / query-builder handle is normally created in one module and imported
+      # from a local path everywhere else, so each of these tags also accepts the
+      # library's own unmistakable call shapes.
+      knex:
+        modules: knex
+        usage: \bknex\s*\(|\bknex\.(?:raw|select|from|schema|transaction|table|queryBuilder|with|insert|update|del)\s*\(|\.(?:whereRaw|orWhereRaw|havingRaw|orderByRaw|groupByRaw|joinRaw|fromRaw)\s*\(
+        sample: knex
+      sequelize:
+        modules: sequelize|sequelize-typescript|@nestjs/sequelize
+        usage: \bsequelize\.(?:query|literal|fn|col|where|transaction|define)\s*\(|\bSequelize\.(?:literal|fn|col)\s*\(|\bSequelize\.(?:Op|QueryTypes)\b|\bQueryTypes\.[A-Z]+\b
+        sample: sequelize
+      typeorm:
+        modules: typeorm|@nestjs/typeorm
+        usage: \.createQueryBuilder\s*\(|\bget(?:Repository|Manager|Connection)\s*\(|\b(?:DataSource|EntityManager|QueryRunner)\b|\bRepository\s*<
+        sample: typeorm
+      prisma:
+        modules: '@prisma/client[^''"]*|[^''"]*\.prisma/client[^''"]*|prisma'
+        usage: '\.\$(?:queryRaw|executeRaw)(?:Unsafe)?\b|\bPrisma\.(?:raw|sql|join)\b|\bPrismaClient\b'
+        sample: '@prisma/client'
+      drizzle:
+        modules: drizzle-orm|drizzle-orm/[^'"]+
+        usage: \bsql\.raw\s*\(|\bdrizzle\s*\(
+        sample: drizzle-orm
+      mssql:
+        modules: mssql|mssql/[^'"]+|tedious
+        sample: mssql
+      mysql:
+        modules: mysql|mysql2|mysql2/promise|promise-mysql|mariadb
+        sample: mysql2
+      # SQL clients that have no pack (and so no companion) of their own. The drivers
+      # with a pack keep their own tag; this list must stay disjoint from them, or a
+      # site in such a file would be reported by two companions.
+      sql-driver:
+        modules: sqlite3?|better-sqlite3|@libsql/client|sql\.js|oracledb|duckdb|@duckdb/[^'"]+|@clickhouse/[^'"]+|clickhouse|snowflake-sdk|@tdengine/[^'"]+|td2\.0-connector|ibm_db|odbc|node-firebird|hdb|@sap/hana-client|@planetscale/database|@databricks/sql|trino-client|presto-client|node-adodb
+        # ... or the handle comes from a local module (`require("../db")`) and the file
+        # itself spells out a SQL statement: upper-case keywords anywhere, or a
+        # statement that opens a string literal
+        usage: '\bSELECT\b[^;]{1,300}?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\s+[\w."`\[\]]+\s+SET\b|\bDELETE\s+FROM\b|[''"`]\s*(?:select\b[^;''"`]{1,300}?\bfrom\b|insert\s+into\b|update\s+[\w.]+\s+set\b|delete\s+from\b)'
+        sample: better-sqlite3
+      # shelljs exports `exec`, which runs its argument through the shell exactly as
+      # child_process.exec does
+      shelljs: {modules: shelljs|shelljs/global|shelljs-exec-proxy|shelljs\.exec, sample: shelljs}
+      multer: {modules: multer|@nestjs/platform-express, sample: multer}
+      puppeteer:
+        modules: puppeteer|puppeteer-[^'"]+|playwright|playwright-[^'"]+|@playwright/[^'"]+
+        sample: puppeteer
+      phantom:
+        modules: phantom|phantomjs|phantomjs-prebuilt|node-phantom[^'"]*|slimerjs
+        sample: phantom
+      wkhtmltoimage:
+        modules: wkhtmltoimage|wkhtmltopdf|node-wkhtmlto[^'"]+
+        sample: wkhtmltoimage
+      express-session:
+        modules: express-session|cookie-session
+        sample: express-session
+      fastify-session:
+        modules: '@fastify/session|@fastify/secure-session|fastify-session|fastify-secure-session'
+        sample: '@fastify/session'
+      koa-session:
+        modules: koa-session|koa-generic-session|koa-session2
+        sample: koa-session
+      koa-views:
+        modules: koa-views|@ladjs/koa-views
+        sample: koa-views
+      jsonwebtoken:
+        modules: jsonwebtoken|jose|@nestjs/jwt|jwt-simple|express-jwt|koa-jwt|fast-jwt|@fastify/jwt
+        sample: jsonwebtoken
+      passport:
+        modules: passport|passport-[^'"]+|@nestjs/passport|koa-passport|@fastify/passport
+        sample: passport
+      node-expat:
+        modules: node-expat|libxmljs2?|xml2js|sax|fast-xml-parser|xmldom|@xmldom/xmldom
+        sample: node-expat
+      xml2json:
+        modules: xml2json|xml-js|xml2js
+        sample: xml2json
+      websocket:
+        modules: ws|socket\.io-client|websocket|isomorphic-ws
+        # the global WebSocket constructor (browsers, Node >= 22) needs no import
+        usage: \bnew\s+WebSocket\s*\(
+        sample: ws
+      http-proxy:
+        modules: http-proxy|http-proxy-middleware|express-http-proxy|@fastify/http-proxy|koa-proxies
+        sample: http-proxy
+      ejs: {modules: ejs, sample: ejs}
+      handlebars:
+        modules: handlebars|hbs|express-handlebars
+        sample: handlebars
+      pug: {modules: pug, sample: pug}
+      nunjucks: {modules: nunjucks, sample: nunjucks}
+    # Stand-in for parent `metadata.vygl_audit_gate` (resolution step 3).
+    rule_tags:
+      # the sinks are the http-proxy family; an Express tag alone would let the rule
+      # run in every Express file and miss proxies mounted on a bare http server
+      vygl.javascript.node-stdlib.ssrf-http-proxy-audit: [http-proxy, express]
+    # Tags added to whatever the resolution found, for sinks a second framework shares.
+    also_tags:
+      # `$RES.sendFile(...)` / `$RES.download(...)` are Express response methods too,
+      # and the javascript/express pack has no companion that owns them
+      vygl.javascript.fastify.sendfile-path-traversal-audit: [express]
+      # The Koa SQL companion carries the driver-generic leaves (`$DB.query(...)`,
+      # `.execute(...)`, `.prepare(...)` on a database-named receiver; its message names
+      # pg, mysql, sqlite, mssql and oracledb). Every other SQL companion is bound to one
+      # library, so without this a query built from a parameter in a file that uses
+      # any other SQL client (sqlite, oracledb, TDengine, ClickHouse, ...) has no
+      # audit coverage at all.
+      #
+      # pg and mysql are here too: their own companions are TypeScript rules, which do
+      # not run on .js files, so a plain-JavaScript service that imports `pg` or
+      # `mysql2` would otherwise have no SQL audit coverage. In a TypeScript file the
+      # leaf is reported once: this gate is a superset of the pg / mysql gates, so sink
+      # ownership hands the shared leaves to this companion.
+      #
+      # express and fastify: their SQL companions carry the same driver-generic leaves
+      # under their own gates, so a file that satisfies two of these gates (an Express
+      # app that imports sqlite3, or one that spells out its SQL) was reported twice.
+      # With the union here this companion is the one owner of the shared leaves (see
+      # `owners`) and the Express / Fastify companions keep only what is theirs.
+      vygl.javascript.koa.sql-injection-audit: [sql-driver, pg, mysql, express, fastify]
+      # `exec(...)` / `$SH.exec(...)` is shelljs's shell call as much as
+      # child_process's. The child_process owner is bound to its own import and the
+      # shelljs parent only knows the default-import spelling (`shell.exec`), so a
+      # destructured `const { exec } = require("shelljs")` is covered here.
+      vygl.javascript.koa.command-injection-audit: [shelljs]
+    # Namespaces whose methods are never a database, parser, shell or session handle.
+    # A free-receiver call leaf does not match a call on one of these, on a regex
+    # literal, or a call whose first argument is a function literal.
+    builtin_receivers: JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history
+    # Receiver-name constraints for companions whose parent sink is `$ANY.<common
+    # method>(...)` (the parent stays quiet only through its anchored source). A name
+    # constraint misses a handle kept in an unconventionally named variable; each
+    # regex therefore accepts the conventional names as a suffix of any member path.
+    receiver_bindings:
+      vygl.typescript.trustbound.nextjs-session-trust-boundary-audit:
+        $SESSION: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+      vygl.typescript.trustbound.global-cache-trust-boundary-audit:
+        $STORE: (?i)^(?:.*\.)?\w*(?:cache|redis|memo|store|registry|app)\w*$
+      vygl.typescript.typeorm.querybuilder-orderby-injection-audit:
+        $QB: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      vygl.javascript.lodash.proto-pollution-extra-sources-audit:
+        $L: ^(?:_|lodash|fp|ld)$
+      vygl.typescript.pg-promise.query-injection-audit:
+        $DB: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+    exempt_rules:
+      vygl.typescript.angular.open-redirect-location-assign-audit: >-
+        canonical ungated owner of the browser navigation sinks (window.location.*,
+        window.open); every leaf is a global name, so no framework is involved
+      vygl.javascript.injection.unsafe-format-string-audit: >-
+        sinks are the global console.* and util.format APIs; no framework is involved
+      vygl.javascript.node-stdlib.child-process-command-injection-audit: >-
+        canonical ungated owner of the child_process sinks; every leaf is bound to the
+        child_process import
+      vygl.javascript.node-stdlib.execa-command-injection-audit: >-
+        every sink leaf is bound to the execa import
+      vygl.javascript.node-stdlib.fs-path-traversal-audit: >-
+        canonical ungated owner of the fs sinks; every leaf is bound to the fs module
+      vygl.javascript.node-stdlib.glob-path-traversal-audit: >-
+        every sink leaf is bound to the glob/fast-glob import
+      vygl.javascript.node-stdlib.http-ssrf-audit: >-
+        canonical ungated owner of the outbound-request sinks (global fetch and the
+        import-bound http/https/axios/got/undici clients)
+      vygl.javascript.node-stdlib.node-serialize-rce-audit: >-
+        every sink leaf is bound to the node-serialize/serialize-to-js import
+      vygl.javascript.node-stdlib.ssrf-net-connect-audit: >-
+        every sink leaf is bound to the net/tls/dgram module
+      vygl.javascript.node-stdlib.vm-code-injection-audit: >-
+        canonical ungated owner of the dynamic-code sinks (global eval/Function and
+        the import-bound vm module)
+      vygl.javascript.node-stdlib.zip-slip-path-traversal-audit: >-
+        the fs write leaves are owned by fs-path-traversal-audit; what remains are the
+        archive-library extraction methods (extractEntryTo / extractAllTo), whose names
+        are specific to those libraries
+      vygl.typescript.pathtraversal.dynamic-require-path-traversal-audit: >-
+        sinks are the global require()/import() forms; no framework is involved
+      vygl.typescript.pathtraversal.glob-path-traversal-audit: >-
+        every sink leaf is bound to the glob/fast-glob import
+  typescript: *jsts
+
+  java:
+    kind: mention
+    scope: source
+    ignore_tags: [java]
+    framework_packs: [hibernate, spring, struts, thymeleaf, jooq]
+    tags:
+      struts:
+        mention: \b(?:org\.apache\.struts2?|com\.opensymphony\.xwork2)\b
+        sample: import com.opensymphony.xwork2.ActionSupport;
+      spring:
+        mention: \borg\.springframework\b
+        sample: import org.springframework.stereotype.Component;
+      hibernate:
+        mention: \b(?:org\.hibernate|jakarta\.persistence|javax\.persistence)\b
+        sample: import org.hibernate.Session;
+      # view-name and forward-prefix rules fire in Spring MVC controllers that
+      # return a Thymeleaf view name without importing org.thymeleaf
+      thymeleaf:
+        mention: \b(?:org\.thymeleaf|org\.springframework)\b
+        sample: import org.thymeleaf.TemplateEngine;
+      jooq:
+        mention: \borg\.jooq\b
+        sample: import org.jooq.DSLContext;
+    exempt_packs:
+      inject: sinks are fully-qualified or typed JDK APIs (java.io, java.nio, Runtime, ProcessBuilder, javax.naming, OGNL)
+      jdbc: sinks are typed java.sql / JdbcTemplate receivers; canonical ungated owner of the JDBC statement sinks
+      ldap: sinks are typed LDAP SDK receivers
+      script: sinks are typed javax.script / expression-language receivers
+      ssrf: sinks are typed HTTP-client receivers (Apache HttpClient, OkHttp)
+      xss: sinks are typed servlet-writer / GWT receivers
+      code-injection: sinks are typed Bean Validation context receivers
+      trustbound: sinks are typed servlet session / context receivers
+
+  csharp:
+    kind: mention
+    scope: free-receiver-sinks
+    ignore_tags: [csharp, dotnet, aspnetcore, aspnet, mvc, linq, minimal-api]
+    aliases:
+      ado.net: ado
+      medallion: cliwrap
+    framework_packs: [dapper, entityframework, wcf]
+    # Fallback for rules whose free-receiver leaves are web-response / web-context
+    # methods (Write, Redirect, Headers.Add ...): any mention of the ASP.NET surface.
+    default_tag: aspnet-web
+    tags:
+      aspnet-web:
+        mention: \bMicrosoft\.AspNetCore\b|\bSystem\.Web\b|\bHttp(?:Context|Request|Response)(?:Base)?\b|\bI?ActionResult\b|\bControllerBase\b|:\s*(?:Api)?Controller\b|\bPageModel\b|\bIHttpContextAccessor\b|\[\s*(?:Http(?:Get|Post|Put|Delete|Patch)|Route|ApiController)\b|\bIResult\b|\bResults\.\w+\(|\bRequest\.(?:Query|Form|Headers|Cookies|QueryString|Params)\b|\bResponse\.(?:Redirect|Write|Headers|Cookies|AddHeader|AppendHeader)\b
+        sample: using Microsoft.AspNetCore.Mvc;
+      razor:
+        mention: \bMicrosoft\.AspNetCore\b|\bSystem\.Web\b|\bI?HtmlHelper\b|\bTagBuilder\b|\bHtmlContentBuilder\b|\bIHtmlContent\b|\bHtmlString\b|\bMarkupString\b|\bIJSRuntime\b|\bRazorPage\b|\bWebViewPage\b|\bTagHelper\b|\bViewBag\b|\bViewData\b
+        sample: using Microsoft.AspNetCore.Mvc.Rendering;
+      blazor:
+        mention: \bMicrosoft\.AspNetCore\.Components\b|\bMicrosoft\.JSInterop\b|\bIJSRuntime\b|\bMarkupString\b|\bComponentBase\b
+        sample: using Microsoft.JSInterop;
+      webforms:
+        mention: \bSystem\.Web\b|\bScriptManager\b|\bClientScriptManager\b|\bHtmlGenericControl\b|\bLiteral(?:Control)?\b|:\s*(?:System\.Web\.UI\.)?(?:Page|UserControl|MasterPage)\b
+        sample: using System.Web.UI;
+      session-systemweb:
+        mention: \bSystem\.Web\b|\bHttpSessionState(?:Base)?\b|\bHttpContext\.Current\b|\bISession\b|\bSession\s*\[
+        sample: using System.Web.SessionState;
+      session-aspnetcore:
+        mention: \bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b
+        sample: using Microsoft.AspNetCore.Http;
+      trusted-store:
+        mention: \bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttpContext\b|\bI(?:Memory|Distributed)Cache\b|\bMemoryCache\b|\bTempData\b|\bClaimsIdentity\b|\bSystem\.Security\.Claims\b
+        sample: using System.Security.Claims;
+      process:
+        mention: \bSystem\.Diagnostics\b|\bProcessStartInfo\b|\bProcess\.Start\b
+        sample: using System.Diagnostics;
+      ado:
+        mention: \bSystem\.Data\b|\bMicrosoft\.Data\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle|OleDb|Odbc)(?:Command|Connection|DataAdapter)\w*|\bEntityFramework(?:Core)?\b|\bDbContext\b|\bDbSet\b
+        sample: using System.Data.SqlClient;
+      dapper:
+        mention: \bDapper\b|\bCommandDefinition\b|\bDynamicParameters\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*
+        sample: using Dapper;
+      entityframework:
+        mention: \bEntityFramework(?:Core)?\b|\bSystem\.Data\.Entity\b|\bDbContext\b|\bDbSet\b|\bDatabaseFacade\b|\bDapper\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)(?:Command|Connection)\w*
+        sample: using Microsoft.EntityFrameworkCore;
+      wcf:
+        mention: \bSystem\.ServiceModel\b|\[\s*(?:OperationContract|ServiceContract|ServiceBehavior)\b|\bSystem\.Diagnostics\b|\bProcessStartInfo\b
+        sample: using System.ServiceModel;
+      httpclient:
+        mention: \bSystem\.Net\.Http\b|\bHttpClient\b|\bIHttpClientFactory\b|\bHttpRequestMessage\b|\bHttpMessageInvoker\b
+        sample: using System.Net.Http;
+      flurl:
+        mention: \bFlurl\b
+        sample: using Flurl.Http;
+      restsharp:
+        mention: \bRestSharp\b|\bI?RestClient\b|\bRestRequest\b
+        sample: using RestSharp;
+      ftp:
+        mention: \bFtpWebRequest\b|\bWebRequest\b|\bFtpClient\b|\bFluentFTP\b
+        sample: using FluentFTP;
+      smtp:
+        mention: \bSmtpClient\b|\bSystem\.Net\.Mail\b|\bMailKit\b
+        sample: using System.Net.Mail;
+      webclient:
+        mention: \bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b
+        sample: using WebClient = System.Net.WebClient;
+      websocket:
+        mention: \bClientWebSocket\b|\bSystem\.Net\.WebSockets\b
+        sample: using System.Net.WebSockets;
+      zip:
+        mention: \bSystem\.IO\.Compression\b|\bZipArchive(?:Entry)?\b|\bZipFile\b|\bSharpZipLib\b|\bIonic\.Zip\b|\bSharpCompress\b
+        sample: using System.IO.Compression;
+      fileprovider:
+        mention: \bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b
+        sample: using Microsoft.Extensions.FileProviders;
+      cliwrap:
+        mention: \bCliWrap\b|\bMedallion\b
+        sample: using CliWrap;
+      powershell:
+        mention: \bSystem\.Management\.Automation\b|\bPowerShell\b|\bRunspace\b
+        sample: using System.Management.Automation;
+      linq2db:
+        mention: \bLinqToDB\b|\bDataConnection\b|\bDataContext\b
+        sample: using LinqToDB.Data;
+      nhibernate:
+        mention: \bNHibernate\b|\bI(?:Stateless)?Session\b|\bISessionFactory\b
+        sample: using NHibernate;
+      petapoco:
+        mention: \bPetaPoco\b|\bNPoco\b
+        sample: using PetaPoco;
+      repodb:
+        mention: \bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*
+        sample: using RepoDb;
+      servicestack:
+        mention: \bServiceStack\b|\bOrmLite\b|\bIDbConnectionFactory\b
+        sample: using ServiceStack.OrmLite;
+      ormlite:
+        mention: \bServiceStack\b|\bOrmLite\b|\bIDbConnectionFactory\b
+        sample: using ServiceStack.OrmLite;
+      sqlkata:
+        mention: \bSqlKata\b|\bQueryFactory\b
+        sample: using SqlKata;
+    rule_tags:
+      vygl.csharp.aspnetcore.command-injection-process-start-audit: [process]
+      vygl.csharp.aspnetcore.sql-injection-string-concat-audit: [ado]
+      vygl.csharp.aspnetcore.sqldataadapter-taint-audit: [ado]
+      vygl.csharp.aspnetcore.ssrf-httpclient-audit: [httpclient]
+      vygl.csharp.aspnetcore.ssrf-webclient-webrequest-audit: [webclient]
+      vygl.csharp.aspnetcore.path-traversal-zip-slip-audit: [zip]
+      vygl.csharp.aspnetcore.path-traversal-directory-ops-audit: [fileprovider]
+      vygl.csharp.aspnetcore.path-traversal-file-result-audit: [fileprovider]
+      vygl.csharp.trustbound.session-trustboundary-aspnetcore-audit: [session-aspnetcore]
+      vygl.csharp.trustbound.trusted-store-trustboundary-audit: [trusted-store]
+      vygl.csharp.xss.webforms-literal-innerhtml-xss-audit: [webforms]
+      vygl.csharp.xss.scriptxss-audit: [webforms]
+
+    exempt_rules:
+      # the generator's own check refuses a gate here: with the gate evidence removed
+      # the rule still fires, because the name-bound leaf covers the gated ones
+      vygl.csharp.trustbound.session-trustboundary-systemweb-audit: >-
+        every sink names the session: the literal Session / HttpContext.Current.Session
+        forms, typed HttpSessionState(Base) receivers, and a receiver whose own name
+        ends in session (which also covers the $PAGE.Session.* leaves), so a
+        file-level gate would add nothing
+
+  ruby:
+    kind: mention
+    scope: source
+    ignore_tags: [ruby]
+    framework_packs: []
+    tags:
+      rails:
+        mention: \b(?:Application(?:Controller|Record|Job|Mailer|Helper)?|ActionController|ActionMailer|ActiveRecord|ActiveSupport|ActionView|ActiveModel|ActiveJob)\b|\bRails\.|\bparams\s*[\[.(]|\bbefore_action\b
+        sample: class VyglGateController < ActionController::Base; end
+      rubyzip:
+        mention: \bZip::|\brequire\s+['"](?:zip|zip/zip|rubyzip)['"]
+        sample: require "zip"
+    exempt_rules: {}
+
+# Sink ownership: within one (language family, primary CWE) group a sink leaf is
+# reported by exactly one companion. Rules listed here are the owners, in order;
+# after them come ungated companions, then the rest by descending number of leaves.
+# A JavaScript rule also runs on TypeScript files, so a JavaScript owner covers the
+# TypeScript companions; the reverse does not hold.
+owners:
+  - vygl.javascript.node-stdlib.fs-path-traversal-audit
+  - vygl.javascript.node-stdlib.child-process-command-injection-audit
+  - vygl.javascript.node-stdlib.http-ssrf-audit
+  - vygl.javascript.node-stdlib.vm-code-injection-audit
+  - vygl.javascript.koa.sql-injection-audit
+  - vygl.typescript.angular.open-redirect-location-assign-audit
+  - vygl.java.inject.spotbugspathtraversalabsolute-audit
+  - vygl.java.jdbc.statement-sqli-audit
+  - vygl.java.inject.commandinjection-audit
+  - vygl.java.inject.ldapinjection-audit
+  - vygl.csharp.path.pathtraversal-audit
+  - vygl.csharp.aspnetcore.ssrf-httpclient-audit
+  - vygl.csharp.aspnetcore.sql-injection-string-concat-audit
+  - vygl.csharp.aspnetcore.command-injection-process-start-audit
+
+# Self-anchored leaves an ungated owner takes over from its gated siblings. Each
+# pattern must be an unconstrained top-level sink leaf of at least one sibling in the
+# owner's (language family, primary CWE) group: the leaf is inherited, never invented
+# here. Use it only for global names that no framework gate can make more precise.
+owner_adopts:
+  vygl.javascript.node-stdlib.vm-code-injection-audit:
+    - new Function(...)
+    - Function(...)
+
+# CWE numbers that name the same sink class for ownership purposes. A companion
+# takes part in ownership under every CWE it lists, mapped through this table.
+cwe_families:
+  code-injection: [94, 95]
+  sql-injection: [89, 564]
+  path-traversal: [22, 23, 36, 73]
+
+# Leaves an ungated owner reports under a different spelling. Each entry is a regex
+# over a sibling's sink pattern; a matching leaf of a sibling that shares a CWE family
+# with the owner is dropped as owned. Only state what the owner's own leaves cover.
+owner_covers:
+  # the owner lists one leaf per fs method (sync, callback and promises forms); the
+  # framework siblings write the same calls as `fs.$FN(...)` plus a method-name list
+  # that is a subset of the owner's methods
+  vygl.javascript.node-stdlib.fs-path-traversal-audit:
+    - ^fs(?:\.promises)?\.\$[A-Z_]+\(
+
+# Companions that are NOT emitted: after sink ownership every leaf they would carry is
+# reported by the named sibling in the same files, so a file of their own would only
+# report the same sites a second time. Keyed by parent rule path. The generator keeps
+# them in the tier when it computes ownership (their global leaves are what
+# `owner_adopts` inherits) and fails if a companion comes out empty without being
+# listed here; a listed companion whose parent gains an unowned sink is emitted again.
+retired:
+  rules/csharp/razor/html-raw-xss.yaml: >-
+    all 4 leaves (Html.Raw / HtmlString forms) are owned by
+    aspnetcore/razor-html-raw-xss-audit
+  rules/csharp/razor/raw-json-script-xss.yaml: >-
+    pattern-sinks byte-identical to razor/viewbag-html-raw-xss once the sources are
+    equalised; both leaves are owned by razor/model-property-html-raw-xss-audit
+  rules/csharp/razor/viewbag-html-raw-xss.yaml: >-
+    pattern-sinks byte-identical to razor/raw-json-script-xss once the sources are
+    equalised; both leaves are owned by razor/model-property-html-raw-xss-audit
+  rules/javascript/express/eval-on-request.yaml: >-
+    eval / new Function / vm leaves are owned by the ungated
+    node-stdlib/vm-code-injection-audit, which reports them in every file
+  rules/javascript/lodash/template-injection.yaml: >-
+    pattern-sinks byte-identical to lodash/template-from-external-source, which keeps
+    the leaves
+  rules/typescript/nestjs/eval-on-request-input.yaml: >-
+    eval / new Function / vm leaves are owned by the ungated
+    node-stdlib/vm-code-injection-audit (a JavaScript rule also runs on TypeScript)
+  rules/typescript/trustbound/passport-login-unvalidated-user.yaml: >-
+    both leaves are owned by javascript/trustbound/passport-session-taint-audit
+    under the same passport gate (a JavaScript rule also runs on TypeScript)
+
+# Gate self-test. `accept`: each entry, alone in a file, must satisfy the tag's gate.
+# `reject`: each entry must not. Checked by ingest/gen_audit_tier.py (every run) and by
+# ingest/lint.py.
+gate_examples:
+  javascript:
+    express:
+      accept:
+        - 'import express from "express";'
+        - 'import { Router } from "express";'
+        - 'import * as express from "express";'
+        - 'const express = require(''express'');'
+        - 'const { Router } = require(''express'');'
+        - 'import type { Request, Response } from "express";'
+        - 'const express = await import("express");'
+        - 'import express = require("express");'
+        - 'const app = require(''express'')();'
+        - 'exports.show = function (req, res, next) {'
+        - 'module.exports = (request, response) => {'
+        - 'export async function show(req: Request, res: Response) {'
+        - 'const show = (req: AuthedRequest, res: Response, next: NextFunction) => {'
+        - 'async function health(_req, res) {'
+      reject:
+        - 'import React from "react";'
+        - 'const expressive = require("./express");'
+        - 'function add(request) { return request + 1; }'
+        - 'items.reduce((req, item) => req + item, 0);'
+    koa:
+      accept:
+        - 'import Koa from ''koa'';'
+        - 'const Router = require(''@koa/router'');'
+        - 'import type { Context } from ''koa'';'
+        - 'export async function show(ctx) {'
+        - 'router.get("/", async ctx => {'
+        - 'router.get("/", async (ctx: Context, next: Next) => {'
+      reject:
+        - 'const koala = require("koala");'
+        - 'function draw(canvas, ctx2d) {}'
+    fastify:
+      accept:
+        - 'import Fastify from ''fastify'''
+        - 'import type { FastifyRequest } from ''fastify'''
+        - 'import cors from ''@fastify/cors'''
+        - 'const fp = require(''fastify-plugin'')'
+        - 'app.get(''/'', async (request, reply) => {'
+        - 'app.get("/", async (request: FastifyRequest, reply: FastifyReply) => {'
+        - 'module.exports = async function (fastify, opts) {'
+      reject:
+        - 'app.get(''/'', (req, res) => {'
+        - 'function send(request) {}'
+    hapi:
+      accept:
+        - 'const Hapi = require(''@hapi/hapi'')'
+        - 'handler: (request, h) => {'
+        - 'handler: async (request: Request, h: ResponseToolkit) => {'
+      reject:
+        - 'const h = require(''./h'')'
+    nestjs:
+      accept:
+        - 'import { Injectable } from ''@nestjs/common'';'
+        - 'import type { INestApplication } from ''@nestjs/common'';'
+        - 'const { Injectable } = require(''@nestjs/common'');'
+      reject:
+        - 'import { Injectable } from ''@angular/core'';'
+    nextjs:
+      accept:
+        - 'import { NextResponse } from ''next/server'''
+        - 'import type { NextApiRequest } from ''next'''
+        - 'export async function GET(request) {'
+        - 'export default async function handler(req, res) {'
+        - 'export default async (req, res) => {'
+        - 'export default async function (req, res) {'
+        - 'const handler = async (req: NextApiRequest, res: NextApiResponse) => {'
+        - 'export default withAuth(async function handler(req, res) {'
+        - 'export default async function Page({ params, searchParams }) {'
+        - '"use server";'
+      reject:
+        - 'import next from ''./next'''
+        - 'export function helper(value) {}'
+    vue:
+      accept:
+        - 'import { ref } from ''vue'''
+        - 'import { defineStore } from ''pinia'''
+        - 'import { useRouter } from ''vue-router'''
+        - 'export default defineComponent({'
+        - 'const route = useRoute()'
+        - 'this.$router.push(target)'
+      reject:
+        - 'import React from ''react'''
+        - 'const router = useRouter()'
+    angular:
+      accept:
+        - 'import { Component } from ''@angular/core'''
+        - 'import type { OnInit } from ''@angular/core'''
+      reject:
+        - 'import { Injectable } from ''@nestjs/common'''
+    graphql:
+      accept:
+        - 'import { gql } from ''graphql-tag'''
+        - 'const { ApolloServer } = require(''apollo-server-express'')'
+        - 'user: (parent, args, context, info) => {'
+        - 'user: async (_, { id }, ctx) => {'
+        - 'user: async (_root: unknown, args: UserArgs, { dataSources }: Ctx) => {'
+      reject:
+        - 'async (_, { rejectWithValue }) => {'
+        - 'xs.map((_, i) => i)'
+    lodash:
+      accept:
+        - 'import _ from ''lodash'''
+        - 'import merge from ''lodash/merge'''
+        - 'import { merge } from ''lodash-es'''
+        - 'const merge = require(''lodash.merge'')'
+        - 'const { defaultsDeep } = require(''lodash'')'
+        - '_.merge(target, source)'
+      reject:
+        - 'import merge from ''./merge'''
+    mongoose:
+      accept:
+        - 'const mongoose = require(''mongoose'')'
+        - 'import type { FilterQuery } from ''mongoose'''
+        - 'import { MongoClient } from ''mongodb'''
+        - 'return User.findById(id)'
+        - 'return User.find({ $where: expr })'
+        - 'return User.findOne(filter).lean()'
+        - 'const total = await Order.countDocuments(filter)'
+      reject:
+        - 'const user = users.find((u) => u.id === id)'
+        - 'return prisma.user.findFirst(args)'
+    sequelize:
+      accept:
+        - 'const { Sequelize } = require(''sequelize'')'
+        - 'import { QueryTypes } from ''sequelize'''
+        - 'return sequelize.query(sql)'
+        - 'order: Sequelize.literal(expr)'
+      reject:
+        - 'return db.query(sql)'
+    typeorm:
+      accept:
+        - 'import { Repository } from ''typeorm'''
+        - 'import { InjectRepository } from ''@nestjs/typeorm'''
+        - 'return this.repo.createQueryBuilder("u")'
+        - 'constructor(private readonly dataSource: DataSource) {}'
+      reject:
+        - 'return db.query(sql)'
+    knex:
+      accept:
+        - 'const knex = require(''knex'')(config)'
+        - 'import type { Knex } from ''knex'''
+        - 'return knex.raw(sql)'
+        - 'return db(''users'').whereRaw(clause)'
+      reject:
+        - 'return db.query(sql)'
+    prisma:
+      accept:
+        - 'import { PrismaClient } from ''@prisma/client'''
+        - 'const { PrismaClient } = require(''@prisma/client'')'
+        - 'import { PrismaClient } from ''../generated/prisma/client'''
+        - 'return prisma.$queryRawUnsafe(sql)'
+        - 'return db.$executeRaw(Prisma.raw(sql))'
+      reject:
+        - 'return db.query(sql)'
+    drizzle:
+      accept:
+        - 'import { sql } from ''drizzle-orm'''
+        - 'import { drizzle } from ''drizzle-orm/node-postgres'''
+        - 'return db.execute(sql.raw(text))'
+      reject:
+        - 'return db.query(text)'
+    pg:
+      accept:
+        - 'const { Pool } = require(''pg'')'
+        - 'import pg from ''pg'''
+        - 'import type { PoolClient } from ''pg'''
+        - 'const { Client } = await import(''pg'')'
+      reject:
+        - 'const pool = require(''../db'')'
+    mysql:
+      accept:
+        - 'const mysql = require(''mysql'')'
+        - 'import mysql from ''mysql2/promise'''
+      reject:
+        - 'const db = require(''./db'')'
+    sql-driver:
+      accept:
+        - 'const Database = require(''better-sqlite3'')'
+        - 'import sqlite3 from ''sqlite3'''
+        - 'return db.query("SELECT id FROM users WHERE name = ''" + name + "''")'
+        - 'return db.query(`select * from users where name = ''${name}''`)'
+        - 'await db.run("DELETE FROM sessions WHERE id = " + id)'
+      reject:
+        - 'import { select } from ''d3'''
+        - 'const selected = options.select || from'
+        - 'return cache.query(key)'
+    websocket:
+      accept:
+        - 'import WebSocket from ''ws'''
+        - 'const ws = new WebSocket(url)'
+      reject:
+        - 'const s = new Socket(url)'
+    jsonwebtoken:
+      accept:
+        - 'const jwt = require(''jsonwebtoken'')'
+        - 'import { SignJWT } from ''jose'''
+        - 'import { JwtService } from ''@nestjs/jwt'''
+      reject:
+        - 'const jwt = require(''./jwt'')'
+  java:
+    spring:
+      accept:
+        - 'import org.springframework.jdbc.core.JdbcTemplate;'
+        - 'import org.springframework.web.bind.annotation.*;'
+        - 'private org.springframework.jdbc.core.JdbcTemplate jdbc;'
+      reject:
+        - 'import java.sql.Connection;'
+    hibernate:
+      accept:
+        - 'import org.hibernate.Session;'
+        - 'import jakarta.persistence.EntityManager;'
+        - 'import javax.persistence.*;'
+      reject:
+        - 'import java.sql.Connection;'
+    struts:
+      accept:
+        - 'import com.opensymphony.xwork2.ActionSupport;'
+        - 'import org.apache.struts2.ServletActionContext;'
+      reject:
+        - 'import javax.servlet.http.HttpServletRequest;'
+  csharp:
+    dapper:
+      accept:
+        - 'using Dapper;'
+        - 'private readonly IDbConnection _db;'
+        - 'private readonly IDbConnectionFactory _factory;'
+        - 'using var conn = new SqlConnection(cs);'
+      reject:
+        - 'using System.Linq;'
+    process:
+      accept:
+        - 'using System.Diagnostics;'
+        - 'var psi = new ProcessStartInfo("git");'
+        - 'Process.Start("git", args);'
+      reject:
+        - 'using System.Linq;'
+    httpclient:
+      accept:
+        - 'using System.Net.Http;'
+        - 'private readonly HttpClient _http;'
+        - 'public Fetcher(IHttpClientFactory factory) {}'
+      reject:
+        - 'using System.Linq;'
+  ruby:
+    rails:
+      accept:
+        - 'class UsersController < ApplicationController'
+        - 'name = params[:name]'
+        - 'User.where("name = #{name}")  # ActiveRecord'
+      reject:
+        - 'require "json"'
+    rubyzip:
+      accept:
+        - 'require "zip"'
+        - 'Zip::File.open(path) do |zip|'
+      reject:
+        - 'require "zlib"'

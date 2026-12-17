@@ -1,0 +1,250 @@
+rules:
+- id: vygl.typescript.nestjs.child-process-command-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Request data (controller `@Body`/`@Query`/`@Param`/`@Headers`/`@Ip`/`@Req`)
+    flows into a shell-executing `child_process` sink (`exec`, `execSync`, `execFile`, `execFileSync`,
+    `spawnSync`, `spawn`, or `fork`). Building a shell command from untrusted input allows OS command
+    injection. Use `execFile`/`spawn` with a fixed binary and an argument array (no `shell: true`), and
+    strictly validate any user-supplied argument against an allowlist.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nestjs.child-process-command-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - nestjs
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:@nestjs/[^'"]+|nestjs-[^'"]+|nest-[^'"]+)['"]).*\z
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.execSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: spawn($CMD, ...)
+      - pattern: spawnSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.spawn($CMD, ...)
+      - pattern: $CP.spawnSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: execFile($CMD, ...)
+      - pattern: execFileSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.execFile($CMD, ...)
+      - pattern: $CP.execFileSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: fork($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: $CP.fork($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

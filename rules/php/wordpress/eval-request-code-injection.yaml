@@ -1,0 +1,50 @@
+rules:
+- id: vygl.php.wordpress.eval-request-code-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a dynamic-code execution sink (eval / assert with a
+    string / create_function / preg_replace with the /e modifier). This is direct PHP code injection and
+    grants remote code execution on the WordPress host. Remove the dynamic-code construct entirely; there
+    is no safe way to evaluate request data as code.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://www.php.net/manual/en/function.eval.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval($CODE);
+    - pattern: assert($CODE)
+    - pattern: create_function(..., $CODE)
+    - pattern: preg_replace($PAT, $CODE, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

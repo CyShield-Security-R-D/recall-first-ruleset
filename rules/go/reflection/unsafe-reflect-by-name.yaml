@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.go.reflection.unsafe-reflect-by-name
+    languages: [go]
+    severity: ERROR
+    message: >-
+      A reflect.Value method/field is selected by a name that is not a constant
+      string literal. reflect.Value.MethodByName and reflect.Value.FieldByName
+      resolve and expose a method or struct field whose identity is chosen at
+      runtime from the supplied string. When that string is derived from
+      externally controlled input — an HTTP form value, query parameter, header,
+      path segment, JSON/RPC field, or any non-constant variable threaded down
+      from such a source — an attacker can pick which method gets invoked or which
+      (possibly unexported-adjacent / sensitive) field gets read or written. With
+      MethodByName the resulting reflect.Value can be Call()'d, turning an
+      attacker-chosen string into arbitrary method dispatch on the target object;
+      with FieldByName it discloses or mutates internal state the caller never
+      intended to expose. This unsafe reflection (CWE-470) can lead to logic
+      bypass, information disclosure, state tampering, and in the MethodByName +
+      Call case, attacker-directed code execution. Never select reflective
+      methods or fields by an externally influenced name. Resolve the target
+      against a fixed allow-list of constant names, or dispatch with an explicit
+      switch/map keyed by validated input instead of passing the raw string to
+      MethodByName / FieldByName.
+    metadata:
+      cwe:
+        - "CWE-470: Use of Externally-Controlled Input to Select Classes or Code ('Unsafe Reflection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [reflection]
+      technology: [go, reflect]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/470.html"
+        - "https://pkg.go.dev/reflect#Value.MethodByName"
+        - "https://pkg.go.dev/reflect#Value.FieldByName"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $V.MethodByName($NAME)
+          - pattern: $V.FieldByName($NAME)
+      # Safe usage selects by a constant, developer-authored name.
+      - pattern-not: $V.MethodByName("...")
+      - pattern-not: $V.FieldByName("...")

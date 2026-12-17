@@ -1,0 +1,49 @@
+rules:
+- id: vygl.typescript.nestjs.insecure-token-randomness
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`Math.random()` is used to build a string token/identifier. `Math.random()` is not a cryptographically secure PRNG; its output is predictable and unsafe for security tokens, password-reset codes, session identifiers, or API keys. Generate such values with `crypto.randomBytes(...)` or `crypto.randomUUID()`.'
+  metadata:
+    cwe:
+    - 'CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/338.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: Math.random().toString(...)
+    - pattern: (Math.random() + $X).toString(...)
+    - pattern: Math.random().toString(...).$M(...)

@@ -1,0 +1,41 @@
+rules:
+- id: vygl.python.stdlib.http-server-header-injection
+  languages:
+  - python
+  severity: ERROR
+  message: A response header value passed to BaseHTTPRequestHandler.send_header() is built by string interpolation (%, .format(), f-string, or concatenation). If any interpolated value is attacker-controlled and contains CR/LF (%0d%0a), the attacker can inject additional response headers or split the response body (HTTP response splitting / header injection), enabling cache poisoning, header-based XSS, or session fixation. Validate / strip CR and LF from any input placed in a header, or restrict the value to a fixed allow-list.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    - 'CWE-93: Improper Neutralization of CRLF Sequences (''CRLF Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - header-injection
+    technology:
+    - python
+    - http.server
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://docs.python.org/3/library/http.server.html#http.server.BaseHTTPRequestHandler.send_header
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import http
+
+        ...
+
+        '
+    - pattern-inside: 'from http import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: self.send_header($K, "..." % ...)
+    - pattern: self.send_header($K, "...".format(...))
+    - pattern: self.send_header($K, f"...")
+    - pattern: self.send_header($K, $A + $B)

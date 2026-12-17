@@ -1,0 +1,242 @@
+schema: vygl.spec/1
+id: vygl.python.flask.sql-injection
+rule: rules/python/flask/sql-injection.yaml
+class: sql-injection
+revision: 1
+applicability:
+  summary: >-
+    Python files that import Flask and execute SQL through a DB-API driver (sqlite3,
+    psycopg2/psycopg, PyMySQL, mysqlclient) or SQLAlchemy's raw-text constructs.
+  languages: [python]
+  frameworks:
+    - name: flask
+      detect:
+        imports: ['^\s*(from\s+flask(\.\w+)*\s+import\b|import\s+flask\b)']
+        manifests: {pip: [flask, Flask, flask-sqlalchemy, Flask-SQLAlchemy]}
+      versions:
+        tested: ["3.1.3"]
+        notes:
+          - >-
+            The request accessors the rule reads (args, form, values, json, get_json,
+            data, get_data, stream, cookies, headers, view_args, path, full_path, url,
+            query_string) exist with the same meaning in Flask 3.1.3; other versions
+            were not checked.
+    - name: sqlalchemy
+      role: library
+      detect:
+        imports: ['^\s*(from\s+sqlalchemy(\.\w+)*\s+import\b|import\s+sqlalchemy\b)']
+        manifests: {pip: [sqlalchemy, SQLAlchemy]}
+      versions:
+        tested: ["2.0.52"]
+        notes:
+          - >-
+            SQLAlchemy 2.0 removed Engine.execute and rejects a plain string in
+            Connection.execute (ObjectNotExecutableError, checked on 2.0.52), so in 2.x
+            raw SQL text enters through text(), literal_column() and exec_driver_sql(),
+            all of which are sinks. In 1.x, Session.execute and Connection.execute also
+            accepted plain strings; those calls are not sinks of this rule.
+  libraries: [sqlite3, psycopg2, psycopg, pymysql, MySQLdb, sqlalchemy]
+observation:
+  statement: >-
+    In a file that imports Flask, a value read from a Flask request accessor (query
+    arguments, form, values, JSON body, raw data, cookies, headers, view_args, path,
+    URL or query string) flows through assignments, string building and the rule's
+    container propagators into an argument of execute(), executemany(),
+    executescript(), callproc(), exec_driver_sql(), SQLAlchemy text() or
+    literal_column(), or Query.from_statement(), in a call whose statement argument
+    is not a string literal. The value may be in the statement argument or in the
+    parameters argument: the whole call is the sink.
+  location: The sink call expression (for text()/literal_column(), the constructor call).
+  bindings:
+    $Q: The statement argument (or the text()/literal_column() argument).
+    $CUR: The receiver of execute()/executemany()/executescript()/callproc(); its type is not checked.
+    $CONN: The receiver of exec_driver_sql(); its type is not checked.
+  engine_scope: >-
+    Intra-file taint. With opengrep --taint-intrafile, calls to functions defined in
+    the same file are followed (a request value passed to a same-file helper that
+    builds SQL is reported in the helper); semgrep OSS does not follow them. Neither
+    engine sees other files: routing, helpers, validation layers and database
+    wrappers defined elsewhere are invisible.
+conditions:
+  - ref: sql-injection#attacker-control
+    on_match: partially-established
+    note: >-
+      The source is a Flask request accessor, which is attacker-controlled whenever
+      the code runs while serving a request. The rule does not check that the
+      enclosing function is a reachable route (it may be a CLI command or a test),
+      nor whether validation elsewhere constrains the value.
+    resolved_by: [handler-routing, value-origin]
+  - ref: sql-injection#enters-sql-text
+    on_match: partially-established
+    note: >-
+      The value reaches the sink call, but because the whole call is the sink it may
+      sit only in the bound-parameters argument (safe). The statement argument has
+      to be inspected.
+    resolved_by: [statement-construction]
+  - ref: sql-injection#no-effective-neutralization
+    on_match: not-established
+    note: >-
+      The rule has no sanitizers: int() casts, allow-list checks and SQL composition
+      helpers are not recognised, so they must be looked for.
+    resolved_by: [value-origin, statement-construction]
+  - ref: sql-injection#executed-as-sql
+    on_match: partially-established
+    note: >-
+      text(), literal_column() and from_statement() are SQLAlchemy constructs, but
+      for execute()-style calls any receiver with that method name matches.
+    resolved_by: [receiver-type]
+context:
+  - id: handler-routing
+    question: Is the function containing the flow a Flask route (or reached from one) that untrusted clients can call?
+    why: >-
+      A request accessor read inside a routed view is attacker-controlled; the same
+      read in a CLI command or test helper is not reachable by a remote attacker.
+    retrieve:
+      - {kind: decorators}
+      - {kind: route-registration}
+      - {kind: callers, max_results: 10}
+    checks:
+      - id: flask-route-decorator
+        kind: regex-present
+        item_kinds: [decorators]
+        pattern: '^\s*@\s*[\w.]+\.(route|get|post|put|patch|delete)\s*\('
+        effect: {condition: sql-injection#attacker-control, status: established}
+        note: A route decorator on the enclosing function makes the request accessor attacker-controlled.
+      - id: flask-url-rule
+        kind: regex-present
+        item_kinds: [route-registration]
+        pattern: 'add_url_rule\([^)]*view_func\s*=\s*{function}\b'
+        effect: {condition: sql-injection#attacker-control, status: established}
+        note: The enclosing function is registered as a view with add_url_rule.
+  - id: statement-construction
+    question: Does the untrusted value become part of the SQL statement text, or is it only passed as a bound parameter?
+    why: >-
+      The rule reports the whole call; only a value inside the statement text is
+      injectable.
+    retrieve:
+      - {kind: window, lines: 8}
+      - {kind: binding-definition, binding: $Q}
+      - {kind: flow-steps}
+  - id: value-origin
+    question: Between the request accessor and the sink, is the value cast to a number, checked against an allow-list, or otherwise neutralised for its SQL position?
+    why: >-
+      int() and allow-lists are effective neutralisation for numeric and identifier
+      positions but are invisible to the rule.
+    retrieve:
+      - {kind: enclosing-function}
+      - {kind: flow-steps}
+  - id: receiver-type
+    question: Is the receiver a DB-API cursor/connection or a SQLAlchemy connection/session?
+    why: Other libraries also have execute() methods; they are not SQL sinks.
+    retrieve:
+      - {kind: binding-definition, binding: $CUR}
+      - {kind: imports}
+  - id: dependency-versions
+    question: Which Flask and SQLAlchemy versions does the project declare?
+    why: SQLAlchemy 1.x accepts raw strings in more places than 2.x; the rule's sinks follow 2.x.
+    retrieve:
+      - {kind: manifest}
+mitigations:
+  - ref: sql-injection#parameterized-query
+    rule_handling: partially-recognized
+    idioms:
+      - 'cursor.execute("SELECT ... WHERE id = ?", (value,))'
+      - 'conn.execute(text("SELECT ... WHERE id = :id"), {"id": value})'
+    note: >-
+      Calls whose statement argument is a string literal, or a variable the engine
+      resolves to a constant string, are excluded. A parameterised call whose
+      statement is any other expression -- notably text("...") stored in a variable --
+      is still reported when the parameters are tainted.
+  - ref: sql-injection#orm-query-builder
+    rule_handling: recognized
+    idioms: ['session.query(User).filter(User.id == value)', 'select(User).where(User.name == value)']
+    note: Builder calls are not sinks, so bound ORM queries are never reported.
+  - ref: sql-injection#numeric-coercion
+    rule_handling: not-recognized
+    idioms: ['int(request.args["id"])', 'request.args.get("id", type=int)']
+    note: Taint survives int(); a coerced value concatenated into a numeric position is still reported.
+  - ref: sql-injection#identifier-allowlist
+    rule_handling: partially-recognized
+    idioms: ['SORT_COLUMNS.get(request.args["sort"], "id")', 'if col not in ("name", "id"): col = "id"']
+    note: >-
+      On opengrep --taint-intrafile a lookup in a constant mapping stops taint, so that
+      form is not reported; semgrep 1.177 still reports it. A membership test followed
+      by reassignment is not recognised on either engine.
+  - ref: sql-injection#safe-composition-api
+    rule_handling: not-recognized
+    idioms: ['psycopg2.sql.SQL("... {}").format(sql.Identifier(col))']
+    note: psycopg2.sql composition objects are not sinks, but a value passed through them into execute() is still reported if the composed object is tainted.
+  - ref: sql-injection#manual-escaping
+    rule_handling: not-recognized
+    note: Correctly still reported; manual escaping is insufficient.
+limitations:
+  - kind: false-positive
+    statement: A tainted value passed only as a bound parameter is reported when the statement is a non-literal expression such as a text() object held in a variable.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (text_bindparams)
+  - kind: false-positive
+    statement: Integer-coerced values and identifiers allow-listed by a membership test are reported.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (int_coerced, allowlisted_sort)
+  - kind: false-negative
+    statement: Flask route parameters received as view-function arguments (@app.route("/u/<name>") def view(name)) are not sources.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (route_param)
+  - kind: false-negative
+    statement: Whole accessor objects stored in a variable (params = request.args), request.args.getlist() and to_dict() are not sources.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (args_object, getlist)
+  - kind: false-negative
+    statement: pandas.read_sql and other SQL-executing helpers outside DB-API/SQLAlchemy are not sinks.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (pandas_read_sql)
+  - kind: scope
+    statement: Flows through functions or modules in other files are invisible (routing, repositories, query helpers).
+  - kind: engine
+    statement: Same-file helper calls are followed by opengrep --taint-intrafile but not by semgrep; results differ between the two engines on such code.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (run_lookup)
+  - kind: engine
+    statement: A constant-mapping lookup stops taint on opengrep but not on semgrep 1.177, so allow-list mappings are reported only on semgrep.
+    test: knowledge/tests/vygl.python.flask.sql-injection/shapes.py (mapped_sort)
+repair:
+  strategies: [sql-injection#bind-parameters, sql-injection#allowlist-identifier]
+  examples:
+    - id: python-flask-sql-injection
+      dir: examples/repairs/python-flask-sql-injection
+      strategy: sql-injection#bind-parameters
+      vulnerable: vulnerable.py
+      repaired: repaired.py
+      entrypoint: app.py
+      runtime: python
+      security_tests: test_security.py
+      behavior_tests: test_behavior.py
+      requires: [flask]
+      note: A user lookup and an allow-listed sort order, repaired with sqlite3 placeholders and an identifier mapping.
+engine:
+  modes:
+    - engine: opengrep
+      version: 1.25.0
+      flags: [--taint-intrafile]
+      notes: Production mode (the Vygl worker's invocation).
+    - engine: semgrep
+      version: 1.177.0
+      flags: []
+      notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false
+tests:
+  fixture: rules/python/flask/sql-injection.py
+  semantic:
+    - knowledge/tests/vygl.python.flask.sql-injection/shapes.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-22
+  sources:
+    - knowledge/classes/sql-injection.yaml
+    - https://flask.palletsprojects.com/en/stable/api/#incoming-request-data
+    - https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.text
+  research:
+    - docs/research/python.yaml (CWE-89)
+review:
+  - date: "2026-09-22"
+    reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+    reviewer_kind: author-self
+    scope: >-
+      Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0
+      against the fixture and the shapes file; framework semantics checked against
+      installed Flask 3.1.3 and SQLAlchemy 2.0.52.
+    outcome: accepted-with-limitations
+    notes: Self-review by the author. Not independent human validation.

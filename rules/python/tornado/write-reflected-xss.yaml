@@ -1,0 +1,136 @@
+rules:
+- id: vygl.python.tornado.write-reflected-xss
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into self.write() / self.finish()
+    / self.render_string(). Unlike a template render, self.write() emits its argument verbatim into the
+    response body with a default text/html content type and does NOT auto-escape, so reflected user input
+    becomes a cross-site scripting (XSS) vector. Escape the value with tornado.escape.xhtml_escape() before
+    writing it, or return JSON via a typed API response.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.path_args[...]
+        - pattern: self.path_kwargs[...]
+        - pattern: self.get_cookies(...)
+        - pattern: self.get_secure_cookie(...)
+        - pattern: self.path_args[...]
+        - pattern: self.path_kwargs[...]
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.body_arguments[...]
+        - pattern: self.request.query_arguments[...]
+        - pattern: self.request.headers.get(...)
+        - pattern: self.request.headers[...]
+        - pattern: self.request.body
+        - pattern: self.request.uri
+        - pattern: self.request.path
+        - pattern: self.request.query
+        - pattern: self.request.full_url()
+        - pattern: self.request.cookies[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import tornado
+          ...
+      - pattern-inside: |
+          import tornado.$ANY
+          ...
+      - pattern-inside: |
+          from tornado import $ANY
+          ...
+      - pattern-inside: |
+          from tornado.$MOD import $ANY
+          ...
+    - pattern-inside: |
+        class $CLS(..., $BASE, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $BASE
+        regex: ^(\w+\.)*\w*Handler$
+    - pattern-inside: |
+        def $VERB(self, ..., $PARAM, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $VERB
+        regex: ^(get|post|put|delete|patch|head|options)$
+    - focus-metavariable: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: self.write($X)
+    - pattern: self.finish($X)
+    - pattern: self.write_error(..., $X)
+    - pattern: self.render_string(..., $K=$X)
+    - pattern: self.render_string($T, $X)
+    - pattern: self.send_error(..., reason=$X)
+  pattern-sanitizers:
+  - pattern: open(...)
+  - pattern: tornado.escape.xhtml_escape(...)
+  - pattern: escape.xhtml_escape(...)
+  - pattern: xhtml_escape(...)
+  - pattern: tornado.escape.json_encode(...)
+  - pattern: escape.json_encode(...)
+  - pattern: json_encode(...)
+  - pattern: tornado.escape.url_escape(...)
+  - pattern: escape.url_escape(...)
+  - pattern: url_escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,95 @@
+rules:
+- id: vygl.java.spring.ldap-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted Spring MVC request data (@RequestParam / @PathVariable / @RequestBody / @RequestHeader
+    / @CookieValue / @ModelAttribute argument) flows into an LDAP search filter, base DN, or lookup/bind
+    operation (JNDI DirContext / LdapContext or Spring LdapTemplate / LdapQueryBuilder). Concatenating
+    request input into an LDAP filter or DN allows LDAP injection — authentication bypass and directory
+    data disclosure. Both the filter AND the base DN are injectable. Use Spring LdapQueryBuilder bound
+    parameters, org.springframework.ldap.support.LdapEncoder.filterEncode / nameEncode, or the parameterized
+    search(name, filterExpr, Object[] filterArgs, ...) overload with {0}-style placeholders.
+  metadata:
+    cwe:
+    - 'CWE-90: Improper Neutralization of Special Elements used in an LDAP Query (''LDAP Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - spring
+    - spring-mvc
+    - spring-ldap
+    - ldap
+    - jndi
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    - https://docs.spring.io/spring-ldap/docs/current/reference/
+    - https://cwe.mitre.org/data/definitions/90.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute|org\.springframework\.web\.bind\.annotation\.\w+)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.naming.directory.DirContext $D).search(...)
+      - pattern: (javax.naming.directory.InitialDirContext $D).search(...)
+      - pattern: (javax.naming.ldap.LdapContext $D).search(...)
+      - pattern: (javax.naming.ldap.InitialLdapContext $D).search(...)
+      - pattern: (javax.naming.directory.DirContext $D).lookup(...)
+      - pattern: (javax.naming.Context $D).lookup(...)
+      - pattern: (org.springframework.ldap.core.LdapTemplate $LT).search(...)
+      - pattern: (org.springframework.ldap.core.LdapTemplate $LT).lookup(...)
+      - pattern: (org.springframework.ldap.core.LdapTemplate $LT).find(...)
+      - pattern: (org.springframework.ldap.core.LdapTemplate $LT).findOne(...)
+      - pattern: (org.springframework.ldap.core.LdapTemplate $LT).list(...)
+      - pattern: (org.springframework.ldap.core.LdapOperations $LO).search(...)
+      - pattern: (org.springframework.ldap.core.LdapOperations $LO).lookup(...)
+      - pattern: (org.springframework.ldap.query.LdapQueryBuilder $Q).filter($F)
+  pattern-sanitizers:
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForLDAP(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForDN(...)
+  - pattern: $ENC.encodeForLDAP(...)
+  - pattern: $ENC.encodeForDN(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.filterEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.nameEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.encode(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,128 @@
+rules:
+- id: vygl.ruby.sinatra.path-traversal
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data flows into a filesystem path passed to send_file / File.* /
+    IO.* / Kernel#open / Dir.* / FileUtils.* without canonicalisation. An attacker can use "../" sequences
+    or absolute paths to read, serve, overwrite, or delete files outside the intended directory (path
+    traversal). Restrict to a known base directory and reject paths whose expanded form escapes it (File.expand_path
+    + start_with? check), or use File.basename.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A05:2017 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://sinatrarb.com/intro.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.path_info
+    - pattern: request.path
+    - pattern: request.env[...]
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: send_file(...)
+    - pattern: $X.send_file(...)
+    - pattern: File.read(...)
+    - pattern: File.open(...)
+    - pattern: File.new(...)
+    - pattern: File.readlines(...)
+    - pattern: File.foreach(...)
+    - pattern: File.binread(...)
+    - pattern: File.write(...)
+    - pattern: File.delete(...)
+    - pattern: File.unlink(...)
+    - pattern: open(...)
+    - pattern: IO.read(...)
+    - pattern: IO.binread(...)
+    - pattern: IO.readlines(...)
+    - pattern: IO.foreach(...)
+    - pattern: IO.write(...)
+    - pattern: Dir.glob(...)
+    - pattern: Dir[...]
+    - pattern: Dir.entries(...)
+    - pattern: FileUtils.rm(...)
+    - pattern: FileUtils.cp(...)
+    - pattern: FileUtils.mv(...)
+  pattern-sanitizers:
+  - pattern: File.basename(...)
+  # Path containment: the value is canonicalised (File.expand_path / File.realpath /
+  # Pathname#expand_path / #realpath), tested with start_with? against a base directory,
+  # and the failing branch exits (raise / return / halt / next). Only the variable that
+  # was checked is cleared, from the guard onwards. A prefix test on a path that was
+  # not canonicalised does not stop '..' and is not accepted.
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: raise(...) unless $P.start_with?(...)
+      - pattern: return $R unless $P.start_with?(...)
+      - pattern: return unless $P.start_with?(...)
+      - pattern: halt(...) unless $P.start_with?(...)
+      - pattern: next unless $P.start_with?(...)
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            raise(...)
+            ...
+          end
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            return $R
+            ...
+          end
+      - pattern: |
+          unless $P.start_with?(...)
+            ...
+            halt(...)
+            ...
+          end
+      - pattern: raise(...) if !$P.start_with?(...)
+      - pattern: return $R if !$P.start_with?(...)
+      - pattern: halt(...) if !$P.start_with?(...)
+    - pattern-either:
+      - pattern-inside: |
+          $P = File.expand_path(...)
+          ...
+      - pattern-inside: |
+          $P = File.realpath(...)
+          ...
+      - pattern-inside: |
+          $P = $X.realpath
+          ...
+      - pattern-inside: |
+          $P = $X.expand_path
+          ...
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

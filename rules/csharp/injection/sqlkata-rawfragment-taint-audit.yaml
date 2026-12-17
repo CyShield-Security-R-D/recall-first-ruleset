@@ -1,0 +1,101 @@
+rules:
+- id: vygl.csharp.injection.sqlkata-rawfragment-taint-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a SqlKata raw fragment
+    method (WhereRaw / SelectRaw / OrderByRaw / HavingRaw / FromRaw / GroupByRaw) or the Query.Raw constructor.
+    Raw methods inject the string directly into the generated SQL without parameterization, enabling SQL
+    injection. Replace raw fragments with SqlKata typed clauses (Where / Select / OrderBy) that use bindings
+    for values, or pass values as bindings in the raw overload, e.g. query.WhereRaw("Status = ?", [status]).
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - sqlkata
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://sqlkata.com/docs/raw
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.sqlkata-rawfragment-taint
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - sqlkata
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $Q.WhereRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.OrWhereRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.SelectRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.OrderByRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.GroupByRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.HavingRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - patterns:
+        - pattern: $Q.FromRaw($S, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSqlKata\b|\bQueryFactory\b).*\z
+      - pattern: new Query($S)
+    - pattern-not: $Q.$M("...")
+    - pattern-not: $Q.$M("...", ...)
+    - pattern-not: new Query("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

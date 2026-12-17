@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.scala.scala-stdlib.scalikejdbc-sql-injection
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A ScalikeJDBC SQLSyntax is built from a raw string via
+      SQLSyntax.createUnsafely(...) (or the equivalent SQLSyntax.apply / sqls
+      literal-splice path). The ScalikeJDBC docs warn that createUnsafely
+      bypasses bind-parameter handling and embeds its argument directly into the
+      query text; if the argument is attacker-controlled this is SQL injection.
+      Use the sql"..." / sqls"..." interpolators with bound parameters, or
+      validate the spliced fragment against a fixed allow-list before calling
+      createUnsafely.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, scalikejdbc, jdbc]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/scalikejdbc/scalikejdbc/issues/116"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: SQLSyntax.createUnsafely(...)
+          - pattern: scalikejdbc.SQLSyntax.createUnsafely(...)
+          - pattern: SQLSyntax.apply(...)
+          - pattern: scalikejdbc.interpolation.SQLSyntax.createUnsafely(...)
+      - pattern-not: SQLSyntax.createUnsafely("...")
+      - pattern-not: SQLSyntax.apply("...")

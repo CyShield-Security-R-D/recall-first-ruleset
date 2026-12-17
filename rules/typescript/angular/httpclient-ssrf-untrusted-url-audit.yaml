@@ -1,0 +1,171 @@
+rules:
+- id: vygl.typescript.angular.httpclient-ssrf-untrusted-url-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted value (route param, query string, DOM input, or
+    location data) is used as the target URL of an Angular `HttpClient` request. When the request runs
+    server-side (Angular Universal / SSR) or is proxied, an attacker can steer it to internal endpoints,
+    causing Server-Side Request Forgery (SSRF); on the client it enables open-redirect-style data exfiltration.
+    Validate the destination against an allow-list of known hosts and reject attacker-supplied absolute
+    URLs before passing them to `HttpClient`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://angular.io/api/common/http/HttpClient
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.angular.httpclient-ssrf-untrusted-url
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - angular
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:@angular/[^'"]+)['"]).*\z
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-type:
+        metavariable: $RECV
+        types:
+        - HttpClient
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $RECV
+        pattern: this.$HTTP
+    - pattern-either:
+      - pattern-inside: 'class $CLS { ... constructor(..., $HTTP: HttpClient, ...) { ... } ... }
+
+          '
+      - pattern-inside: 'class $CLS { ... $HTTP = inject(HttpClient); ... }
+
+          '
+      - pattern-inside: '@$DEC(...)
+
+          class $CLS { ... $HTTP = inject(HttpClient); ... }
+
+          '
+      - pattern-inside: 'export class $CLS { ... $HTTP = inject(HttpClient); ... }
+
+          '
+      - pattern-inside: '@$DEC(...)
+
+          export class $CLS { ... $HTTP = inject(HttpClient); ... }
+
+          '
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $RECV.get($URL, ...)
+      - pattern: $RECV.post($URL, ...)
+      - pattern: $RECV.put($URL, ...)
+      - pattern: $RECV.patch($URL, ...)
+      - pattern: $RECV.delete($URL, ...)
+      - pattern: $RECV.head($URL, ...)
+      - pattern: $RECV.options($URL, ...)
+      - pattern: $RECV.jsonp($URL, ...)
+      - pattern: $RECV.request($M, $URL, ...)
+      - pattern: '$RECV.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $RECV
+        pattern: this.$HTTP
+    - metavariable-regex:
+        metavariable: $HTTP
+        regex: (?i)^\w*http\w*$
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: this.$HTTP.post($URL, ...)
+      - pattern: this.$HTTP.put($URL, ...)
+      - pattern: this.$HTTP.patch($URL, ...)
+      - pattern: this.$HTTP.jsonp($URL, ...)
+      - pattern: this.$HTTP.request($M, $URL, ...)
+      - pattern: 'this.$HTTP.request({ url: $URL, ... })'
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

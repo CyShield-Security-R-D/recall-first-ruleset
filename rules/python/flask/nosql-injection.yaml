@@ -1,0 +1,100 @@
+rules:
+- id: vygl.python.flask.nosql-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a MongoDB query (PyMongo find/update/delete/ aggregate or
+    a MongoEngine objects() filter) without being coerced to a scalar. When a JSON request body is passed
+    straight into a query dict, an attacker can supply operator objects such as {"$ne": null}, {"$gt":
+    ""} or {"$where": "..."} to bypass authentication or run server-side JavaScript (NoSQL injection).
+    Coerce each user value to its expected scalar type (str(), int(), bson.ObjectId()) and build the query
+    dict yourself instead of passing request JSON verbatim.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - flask
+    - pymongo
+    - mongoengine
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COLL.find(...)
+    - pattern: $COLL.find_one(...)
+    - pattern: $COLL.find_one_and_update(...)
+    - pattern: $COLL.update_one(...)
+    - pattern: $COLL.update_many(...)
+    - pattern: $COLL.delete_one(...)
+    - pattern: $COLL.delete_many(...)
+    - pattern: $COLL.aggregate(...)
+    - pattern: $COLL.count_documents(...)
+    - pattern: $DOC.objects(...)
+  pattern-sanitizers:
+  - pattern: str(...)
+  - pattern: int(...)
+  - pattern: float(...)
+  - pattern: bool(...)
+  - pattern: bson.ObjectId(...)
+  - pattern: ObjectId(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

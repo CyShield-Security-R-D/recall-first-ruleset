@@ -1,0 +1,80 @@
+rules:
+- id: vygl.java.struts.ognl-gettext-message-injection
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a Struts localization lookup (`getText(...)` / `findText(...)`
+    / `LocalizedTextUtil.findText(...)`). The resolved message is run through `TextParseUtil` and any
+    `%{...}` / `${...}` markers — including those an attacker smuggles in via the key or default argument
+    — are evaluated as OGNL (the S2-027 / S2-035 class). Only pass static, trusted message keys to these
+    methods.
+  metadata:
+    cwe:
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - struts
+    - struts2
+    - ognl
+    references:
+    - https://cwiki.apache.org/confluence/display/WW/S2-035
+    - https://cwe.mitre.org/data/definitions/917.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: com.opensymphony.xwork2.ActionContext.getContext().getParameters().get(...)
+  - patterns:
+    - pattern: org.apache.struts2.ServletActionContext.getRequest().$M(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: getText($K, ...)
+      - pattern: getText($K)
+      - pattern: this.getText($K, ...)
+      - pattern: this.getText($K)
+      - pattern: $TP.findText($CLS, $K, ...)
+      - pattern: com.opensymphony.xwork2.util.LocalizedTextUtil.findText(...)
+      - pattern: com.opensymphony.xwork2.LocaleProvider.findText(...)
+    - pattern-not: getText("...")
+    - pattern-not: this.getText("...")

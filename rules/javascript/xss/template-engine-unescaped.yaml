@@ -1,0 +1,109 @@
+rules:
+- id: vygl.javascript.xss.template-engine-unescaped
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'A server-side template is rendered with unescaped output syntax: EJS <%- %>, Handlebars {{{ }}} triple-stache, or Nunjucks |safe filter. If the interpolated value contains user-supplied data, this produces stored or reflected Cross-Site Scripting (XSS). Switch to the auto-escaping syntax (<%= %>, {{ }}, and remove |safe) for any value derived from user input.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - ejs
+    - handlebars
+    - nunjucks
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://ejs.co/
+    - https://handlebarsjs.com/guide/expressions.html#html-escaping
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''ejs'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''ejs''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''ejs''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''ejs''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''handlebars'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''handlebars''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''handlebars''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''handlebars''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''nunjucks'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''nunjucks''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''nunjucks''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''nunjucks''
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: ejs.render($TMPL, ...)
+        - pattern: ejs.renderFile($FILE, ...)
+        - pattern: $EJS.render($TMPL, ...)
+      - metavariable-regex:
+          metavariable: $TMPL
+          regex: .*<%-.*
+    - patterns:
+      - pattern: '$HBS.compile($TMPL, {noEscape: true, ...})'
+    - patterns:
+      - pattern: new Handlebars.SafeString($X)
+      - pattern-not: new Handlebars.SafeString("...")
+    - patterns:
+      - pattern: 'nunjucks.configure($DIR, {autoescape: false, ...})'
+    - patterns:
+      - pattern: $ENV.addFilter($NAME, $FN, ...)
+      - pattern-inside: 'nunjucks.configure($DIR, {autoescape: false, ...})
+
+          ...'

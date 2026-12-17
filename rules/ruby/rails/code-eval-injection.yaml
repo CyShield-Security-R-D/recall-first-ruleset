@@ -1,0 +1,46 @@
+rules:
+- id: vygl.ruby.rails.code-eval-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Ruby code-evaluation sink (eval / instance_eval / class_eval
+    / module_eval). Any attacker-controlled string is executed as Ruby, giving full remote code execution.
+    Never eval request data; use a lookup table or a safe parser instead.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://docs.ruby-lang.org/en/master/Kernel.html#method-i-eval
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: $O.instance_eval(...)
+    - pattern: $O.class_eval(...)
+    - pattern: $O.module_eval(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

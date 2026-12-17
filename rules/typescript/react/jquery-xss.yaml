@@ -1,0 +1,117 @@
+rules:
+- id: vygl.typescript.react.jquery-xss
+  languages:
+  - typescript
+  severity: ERROR
+  message: A non-constant value is passed to a jQuery HTML-injection method — `$()`, `.html()`, `.append()`, `.prepend()`, `.before()`, `.after()`, `.wrap()`, `.replaceWith()`, `$.parseHTML()`, or `$.globalEval()`. These methods parse their argument as raw HTML and execute embedded scripts, so any attacker-controlled value (props, URL fragment, fetched data) leads to DOM-based Cross-Site Scripting (XSS). Use `.text()` for plain-text content, or sanitize the HTML with DOMPurify (`DOMPurify.sanitize(value)`) before passing it to jQuery.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - react
+    - typescript
+    - jquery
+    references:
+    - https://owasp.org/www-community/attacks/DOM_Based_XSS
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html
+    - https://api.jquery.com/html/
+    vygl_provenance: net-new
+  patterns:
+  # No file-level import gate: every sink below is bound to a jQuery object (`$(...)`,
+  # `jQuery(...)`, a variable assigned from one, or the `$.`/`jQuery.` statics), which
+  # also covers pages that load jQuery as a global script. (The previous gate accepted
+  # any CommonJS file and any React/Lit file, and rejected global-jQuery files.)
+  # cheerio's `$` manipulates a detached server-side document, not the live DOM.
+  - pattern-not-inside: |
+      $ = $CHEERIO.load(...)
+      ...
+  - pattern-not-inside: |
+      $ = load(...)
+      ...
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $EL.html($HTML)
+        - pattern: $EL.append($HTML)
+        - pattern: $EL.prepend($HTML)
+        - pattern: $EL.before($HTML)
+        - pattern: $EL.after($HTML)
+        - pattern: $EL.wrap($HTML)
+        - pattern: $EL.wrapAll($HTML)
+        - pattern: $EL.wrapInner($HTML)
+        - pattern: $EL.replaceWith($HTML)
+        - pattern: $EL.add($HTML)
+      - metavariable-pattern:
+          metavariable: $EL
+          patterns:
+          - pattern-either:
+            - pattern: $(...)
+            - pattern: jQuery(...)
+            - pattern: $(...).$C1(...)
+            - pattern: jQuery(...).$C1(...)
+            - pattern: $(...).$C1(...).$C2(...)
+            - pattern: jQuery(...).$C1(...).$C2(...)
+      - metavariable-pattern:
+          metavariable: $HTML
+          patterns:
+          - pattern-not: '"..."'
+          - pattern-not: '`...`'
+          - pattern-not: DOMPurify.sanitize(...)
+          - pattern-not: $S.sanitize(...)
+          - pattern-not: sanitizeHtml(...)
+    - patterns:
+      - pattern-either:
+        - pattern: $EL.html($HTML)
+        - pattern: $EL.append($HTML)
+        - pattern: $EL.prepend($HTML)
+        - pattern: $EL.before($HTML)
+        - pattern: $EL.after($HTML)
+        - pattern: $EL.wrap($HTML)
+        - pattern: $EL.wrapAll($HTML)
+        - pattern: $EL.wrapInner($HTML)
+        - pattern: $EL.replaceWith($HTML)
+        - pattern: $EL.add($HTML)
+      - pattern-either:
+        - pattern-inside: '$EL = $(...)
+
+            ...
+
+            '
+        - pattern-inside: '$EL = jQuery(...)
+
+            ...
+
+            '
+      - metavariable-pattern:
+          metavariable: $HTML
+          patterns:
+          - pattern-not: '"..."'
+          - pattern-not: '`...`'
+          - pattern-not: DOMPurify.sanitize(...)
+          - pattern-not: $S.sanitize(...)
+          - pattern-not: sanitizeHtml(...)
+    - patterns:
+      - pattern-either:
+        - pattern: $.parseHTML($HTML, ...)
+        - pattern: jQuery.parseHTML($HTML, ...)
+      - metavariable-pattern:
+          metavariable: $HTML
+          patterns:
+          - pattern-not: '"..."'
+          - pattern-not: DOMPurify.sanitize(...)
+          - pattern-not: $S.sanitize(...)
+    - patterns:
+      - pattern-either:
+        - pattern: $.globalEval($HTML)
+        - pattern: jQuery.globalEval($HTML)
+      - metavariable-pattern:
+          metavariable: $HTML
+          patterns:
+          - pattern-not: '"..."'

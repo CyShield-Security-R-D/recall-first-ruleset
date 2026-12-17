@@ -1,0 +1,93 @@
+rules:
+- id: vygl.python.stdlib.smtp-starttls-unchecked
+  languages:
+  - python
+  severity: WARNING
+  message: An smtplib.SMTP or imaplib.IMAP4 connection authenticates or sends mail (.login / .sendmail) without first upgrading the plaintext connection to TLS via .starttls(). On such a connection credentials and message bodies are sent in cleartext, and an active machine-in-the-middle can strip the STARTTLS offer (STARTTLS stripping) so the upgrade never happens. Call .starttls() and verify it succeeded before authenticating, or use the implicit-TLS variants smtplib.SMTP_SSL / imaplib.IMAP4_SSL.
+  metadata:
+    cwe:
+    - 'CWE-757: Selection of Less-Secure Algorithm During Negotiation (''Algorithm Downgrade'')'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/757.html
+    - https://docs.python.org/3/library/smtplib.html#smtplib.SMTP.starttls
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import smtplib
+
+        ...
+
+        '
+    - pattern-inside: 'from smtplib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import imaplib
+
+        ...
+
+        '
+    - pattern-inside: 'from imaplib import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$S = smtplib.SMTP(...)
+
+        ...
+
+        $S.login(...)
+
+        '
+    - pattern: '$S = smtplib.SMTP(...)
+
+        ...
+
+        $S.sendmail(...)
+
+        '
+    - pattern: '$S = imaplib.IMAP4(...)
+
+        ...
+
+        $S.login(...)
+
+        '
+  - pattern-not: '$S = smtplib.SMTP(...)
+
+      ...
+
+      $S.starttls(...)
+
+      ...
+
+      '
+  - pattern-not: '$S = imaplib.IMAP4(...)
+
+      ...
+
+      $S.starttls(...)
+
+      ...
+
+      '
+  - pattern-not-inside: '$S = smtplib.SMTP_SSL(...)
+
+      ...
+
+      '
+  - pattern-not-inside: '$S = imaplib.IMAP4_SSL(...)
+
+      ...
+
+      '

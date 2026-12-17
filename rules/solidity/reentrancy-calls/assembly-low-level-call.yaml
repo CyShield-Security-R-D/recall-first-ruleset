@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.assembly-low-level-call
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      Inline assembly performs a raw external operation (call / delegatecall /
+      callcode / selfdestruct). Assembly bypasses Solidity's type checks and
+      return-value handling, so reentrancy, unchecked failures, and
+      attacker-controlled targets are easy to introduce and hard to audit.
+      Review the target, gas forwarding, and return-status handling; prefer
+      high-level calls unless assembly is strictly required.
+    metadata:
+      cwe:
+        - "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://swcregistry.io/docs/SWC-112"
+        - "https://docs.soliditylang.org/en/latest/assembly.html"
+      vygl_provenance: net-new
+    pattern-regex: '(?m)^\s*(let\s+\w+\s*:=\s*)?(delegatecall|callcode)\s*\(\s*gas\s*\(\s*\)|^\s*selfdestruct\s*\(\s*\w+\s*\)\s*$'

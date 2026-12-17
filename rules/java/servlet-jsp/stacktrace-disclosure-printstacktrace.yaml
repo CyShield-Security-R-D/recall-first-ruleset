@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.java.servlet-jsp.stacktrace-disclosure-printstacktrace
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A caught exception's stack trace is written into the servlet response (via
+      Throwable.printStackTrace(response.getWriter()) or by writing
+      getMessage()/toString() to the writer). This leaks internal class names,
+      file paths, and SQL fragments that help an attacker (information exposure
+      through an error message). Log the exception server-side and return a
+      generic error page to the client.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [information-disclosure]
+      technology: [java, servlet, jsp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/209.html"
+        - "https://owasp.org/www-community/Improper_Error_Handling"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $E.printStackTrace($RESP.getWriter())
+      - patterns:
+          - pattern-either:
+              - pattern: $W.$M($E.getMessage())
+              - pattern: $W.$M(... + $E.getMessage())
+              - pattern: $W.$M(... + $E.toString())
+          - pattern-inside: |
+              $W = $RESP.getWriter();
+              ...

@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.x509-subject-name-comparison
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          # String.Equals(cert...SubjectName.Name, "CN=...") in either arg order
+          - pattern: String.Equals($CERT.SubjectName.Name, "...")
+          - pattern: String.Equals("...", $CERT.SubjectName.Name)
+          # instance .Equals on the SubjectName.Name
+          - pattern: $CERT.SubjectName.Name.Equals("...")
+          # equality operator in either order
+          - pattern: $CERT.SubjectName.Name == "..."
+          - pattern: "\"...\" == $CERT.SubjectName.Name"
+          # GetNameInfo(SimpleName) compared to a constant
+          - pattern: String.Equals($CERT.GetNameInfo(X509NameType.SimpleName, ...), "...")
+          - pattern: String.Equals("...", $CERT.GetNameInfo(X509NameType.SimpleName, ...))
+          - pattern: $CERT.GetNameInfo(X509NameType.SimpleName, ...).Equals("...")
+          - pattern: $CERT.GetNameInfo(X509NameType.SimpleName, ...) == "..."
+          - pattern: "\"...\" == $CERT.GetNameInfo(X509NameType.SimpleName, ...)"
+    message: >-
+      An X.509 certificate is being authenticated by comparing its
+      SubjectName.Name (or GetNameInfo SimpleName) against a hardcoded string
+      such as "CN=localhost". Treating a match on the subject/common name as
+      proof of identity is improper certificate validation: the subject name is
+      attacker-controllable in any certificate and provides no cryptographic
+      assurance that the certificate was issued by a trusted CA or that it
+      chains to a trusted root. An attacker can present a self-signed (or
+      otherwise untrusted) certificate carrying the expected subject name and
+      pass this check. Validate the certificate chain against a trusted issuer
+      (verify the issuer/thumbprint or use X509Chain.Build with appropriate
+      policy) instead of relying on the subject name string.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.x509certificates.x509certificate2.getnameinfo"
+      vygl_provenance: net-new

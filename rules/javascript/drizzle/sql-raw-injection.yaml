@@ -1,0 +1,268 @@
+rules:
+- id: vygl.javascript.drizzle.sql-raw-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Drizzle ORM raw-SQL escape hatch (sql.raw(...), or db.execute()/db.run()/db.all()/db.get()
+    fed a concatenated/template-literal string). sql.raw() injects its argument into the query verbatim
+    with no parameterization, so attacker input becomes executable SQL (SQL injection). Use the sql``
+    tagged template with ${interpolation} (which parameterizes values) or sql.placeholder() instead of
+    sql.raw() on request data.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - drizzle
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://orm.drizzle.team/docs/sql
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # inline route registration: the callback is a handler whatever its parameters are called
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+      # application-level middleware registration
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+  - patterns:
+    # GraphQL resolver signature (parent, args, context, info): the client-supplied
+    # arguments are the SECOND positional parameter. A local variable that merely
+    # happens to be called `args` or `input` is not resolver input.
+    - pattern-either:
+      - patterns:
+        # (parent, args, ...): first parameter named like a resolver parent
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # (x, args, context): third parameter named like a resolver context; `(cmd, args, options)` is not a resolver
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS) { ... }
+          - pattern-inside: function ($PARENT, $ARGS) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # destructured arguments with a context-like third parameter:
+        # posts: (user, { orderBy }, { db }) => ...
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # resolver map: { Query: { field(parent, args) {...} }, User: { posts: (user, args) => ... } }.
+        # Inside a map keyed by a GraphQL type name the second parameter is the
+        # client-supplied arguments whatever the parameters are called.
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, $ARGS, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, $ARGS, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, $ARGS, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, {..., $FLD, ...}, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # destructured arguments: (parent, { input }, ctx)
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => ...
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => { ... }
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SQL.raw($X, ...)
+      - pattern: sql.raw($X, ...)
+    - pattern-not: $SQL.raw("...", ...)
+    - pattern-not: sql.raw("...", ...)
+    - pattern-not: 'String.raw(...)'
+    - focus-metavariable: $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

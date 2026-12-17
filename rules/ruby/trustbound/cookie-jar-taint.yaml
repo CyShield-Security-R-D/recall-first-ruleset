@@ -1,0 +1,83 @@
+rules:
+- id: vygl.ruby.trustbound.cookie-jar-taint
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is written into a Rails response cookie (cookies[], cookies.signed[],
+    cookies.encrypted[], cookies.permanent[]).  Although response cookies are set by the server, writing
+    raw user input into them without sanitisation violates the trust boundary: the value will be reflected
+    to the client and read back as "server-set" on future requests, enabling cookie-stuffing, session-data
+    poisoning, or XSS via unescaped values.  Validate or canonicalise the value before storing it, and
+    prefer server-generated identifiers rather than echoing client-supplied data.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    - 'CWE-565: Reliance on Cookies without Validation and Integrity Checking'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - cookie
+    technology:
+    - ruby
+    - rails
+    - rack
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://cwe.mitre.org/data/definitions/565.html
+    - https://guides.rubyonrails.org/security.html#sessions
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: params.require(...).permit(...)
+    - pattern: params.to_unsafe_h
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: cookies[...] = ...
+    - pattern: cookies.signed[...] = ...
+    - pattern: cookies.encrypted[...] = ...
+    - pattern: cookies.permanent[...] = ...
+    - pattern: cookies.signed.permanent[...] = ...
+    - pattern: cookies.encrypted.permanent[...] = ...
+    - pattern: cookies.permanent.signed[...] = ...
+    - pattern: cookies.permanent.encrypted[...] = ...
+    - pattern: response.set_cookie(...)
+    - pattern: response.cookies[...] = ...
+    - pattern: cookies[...]= ...
+    - pattern: cookies.signed[...]= ...
+    - pattern: cookies.encrypted[...]= ...
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

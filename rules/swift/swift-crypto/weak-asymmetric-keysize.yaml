@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-asymmetric-keysize
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      An asymmetric key pair is generated with an insufficient key size. RSA keys
+      smaller than 2048 bits (kSecAttrKeySizeInBits of 512/1024) are factorable and
+      no longer provide adequate strength. Generate RSA keys of at least 2048 bits
+      (3072+ preferred) or use an elliptic-curve key (kSecAttrKeyTypeECSECPrimeRandom,
+      256-bit).
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [swift, security-framework]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/326.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern-regex: 'kSecAttrKeySizeInBits[^,\n]*:\s*(512|768|1024)\b'
+      - pattern-regex: 'kSecAttrKeySizeInBits[^,\n]*:\s*NSNumber\(value:\s*(512|1024)\)'

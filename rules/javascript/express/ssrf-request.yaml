@@ -1,0 +1,234 @@
+rules:
+- id: vygl.javascript.express.ssrf-request
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Express request data flows into an outbound HTTP request URL. An attacker can point
+    the server at internal services or the cloud metadata endpoint (169.254.169.254), causing Server-Side
+    Request Forgery (SSRF). Validate the URL against an allowlist of hosts, resolve and block private/link-local
+    IP ranges, and disable redirects to untrusted hosts.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/javascript/express/ssrf-request.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^express(-.+)?$/")
+
+          ...
+
+          '
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '^_?req(uest)?$'
+        - metavariable-regex:
+            metavariable: $RES
+            regex: '^_?res(ponse)?$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # an inline route registration is framework evidence by itself
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: function $H($ERR, $REQ, $RES, $NEXT) { ... }
+              - pattern-inside: ($ERR, $REQ, $RES, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            # router.route(path).get(h).post(h): the handler is the only argument
+            - pattern-either:
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+            - metavariable-regex:
+                metavariable: $RM
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES) => { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+              # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+          - pattern: $REQ.get($H)
+          - pattern: $REQ.header($H)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: axios($URL, ...)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.head($URL, ...)
+      - pattern: axios.options($URL, ...)
+      - pattern: axios.request($CFG)
+      - pattern: fetch($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.stream($URL, ...)
+      - pattern: undici.pipeline($URL, ...)
+      - pattern: got($URL, ...)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: got.stream($URL, ...)
+      - pattern: http.get($URL, ...)
+      - pattern: http.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: request($URL, ...)
+      - pattern: superagent.get($URL, ...)
+      - pattern: superagent.post($URL, ...)
+      - pattern: superagent.put($URL, ...)
+      - pattern: superagent.delete($URL, ...)
+      - pattern: needle($M, $URL, ...)
+      - pattern: needle.get($URL, ...)
+      - pattern: needle.post($URL, ...)
+      - pattern: needle.put($URL, ...)
+      - pattern: needle.delete($URL, ...)
+      - pattern: needle.head($URL, ...)
+      - pattern: needle.patch($URL, ...)
+      - pattern: needle.request($M, $URL, ...)
+      - pattern: phin($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: wreck.get($URL, ...)
+      - pattern: wreck.request($M, $URL, ...)
+    - pattern-not: axios.get("...", ...)
+    - pattern-not: axios.post("...", ...)
+    - pattern-not: axios.put("...", ...)
+    - pattern-not: axios.delete("...", ...)
+    - pattern-not: axios.patch("...", ...)
+    - pattern-not: axios.request("...")
+    - pattern-not: fetch("...", ...)
+    - pattern-not: fetch("...")
+    - pattern-not: http.get("...", ...)
+    - pattern-not: https.get("...", ...)
+    - pattern-not: http.request("...", ...)
+    - pattern-not: https.request("...", ...)
+    - pattern-not: got("...")
+    - pattern-not: got.get("...")
+    - pattern-not: got.post("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

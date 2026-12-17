@@ -1,0 +1,59 @@
+rules:
+- id: vygl.python.django.weak-hasher-and-signing
+  languages:
+  - python
+  severity: WARNING
+  message: 'A weak password hasher or signing configuration is in use: PASSWORD_HASHERS led by an MD5/SHA1/Unsalted/Crypt hasher, make_password() with hasher=''md5'', or a django.core.signing Signer/TimestampSigner constructed with a hardcoded key. Broken hashes are trivially cracked and hardcoded signing keys can be forged. Lead PASSWORD_HASHERS with Argon2/PBKDF2/BCrypt and load signing keys from configuration, never a literal.'
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/topics/auth/passwords/#how-django-stores-passwords
+    - https://cwe.mitre.org/data/definitions/327.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import django
+
+        ...
+
+        '
+    - pattern-inside: 'from django import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher", ...]
+
+        '
+    - pattern: 'PASSWORD_HASHERS = [''django.contrib.auth.hashers.MD5PasswordHasher'', ...]
+
+        '
+    - pattern: 'PASSWORD_HASHERS = ["django.contrib.auth.hashers.SHA1PasswordHasher", ...]
+
+        '
+    - pattern: 'PASSWORD_HASHERS = ["django.contrib.auth.hashers.UnsaltedMD5PasswordHasher", ...]
+
+        '
+    - pattern: 'PASSWORD_HASHERS = ["django.contrib.auth.hashers.CryptPasswordHasher", ...]
+
+        '
+    - pattern: make_password(..., hasher="md5", ...)
+    - pattern: make_password(..., hasher='md5', ...)
+    - pattern: make_password(..., hasher="sha1", ...)
+    - pattern: Signer(key="...", ...)
+    - pattern: Signer(key='...', ...)
+    - pattern: Signer("...", ...)
+    - pattern: TimestampSigner(key="...", ...)
+    - pattern: signing.Signer(key="...", ...)
+    - pattern: signing.TimestampSigner(key="...", ...)

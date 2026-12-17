@@ -1,0 +1,144 @@
+rules:
+- id: vygl.csharp.razor.writeliteral-output-xss-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is written directly to the response/output
+    writer via WriteLiteral / TextWriter.Write / Response.Write / Response.WriteAsync / Response.Output.Write.
+    Unlike Razor''s @value expression, these emit the value verbatim without HTML encoding, producing
+    a cross-site scripting (XSS) sink (often used to build inline <script> blocks). Use @value so Razor
+    encodes the output, or apply a context-appropriate encoder (HtmlEncoder / JavaScriptEncoder) first.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - razor
+    - mvc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://learn.microsoft.com/en-us/aspnet/core/security/cross-site-scripting
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.razor.writeliteral-output-xss
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - razor
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: $SAN.Sanitize(...)
+  - pattern: $ENC.Encode(...)
+  - pattern: $ENC.HtmlEncode(...)
+  - pattern: HtmlEncoder.Default.Encode(...)
+  - pattern: JavaScriptEncoder.Default.Encode(...)
+  - pattern: System.Net.WebUtility.HtmlEncode(...)
+  - pattern: WebUtility.HtmlEncode(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $W.WriteLiteral(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bSystem\.Web\b|\bI?HtmlHelper\b|\bTagBuilder\b|\bHtmlContentBuilder\b|\bIHtmlContent\b|\bHtmlString\b|\bMarkupString\b|\bIJSRuntime\b|\bRazorPage\b|\bWebViewPage\b|\bTagHelper\b|\bViewBag\b|\bViewData\b).*\z
+      - pattern: WriteLiteral(...)
+    - pattern-not: $W.WriteLiteral("...")
+    - pattern-not: WriteLiteral("...")
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.Write(...)
+      - pattern: $RESP.WriteAsync(...)
+      - pattern: $RESP.Output.Write(...)
+    - metavariable-regex:
+        metavariable: $RESP
+        regex: (?i)^(.*[._])?(\w*(response|resp)|res)(\.(Body|BodyWriter|OutputStream|Output))?$
+    - pattern-not: $RESP.Write("...")
+    - pattern-not: $RESP.WriteAsync("...")
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.Write(...)
+      - pattern: $RESP.WriteAsync(...)
+    - metavariable-pattern:
+        metavariable: $RESP
+        pattern-either:
+        - pattern: (HttpResponse $X)
+        - pattern: (HttpResponse $X).Body
+        - pattern: (HttpResponse $X).BodyWriter
+        - pattern: (HttpResponse $X).OutputStream
+        - pattern: (HttpResponse $X).Output
+        - pattern: (HttpResponseBase $X)
+        - pattern: (HttpResponseBase $X).Body
+        - pattern: (HttpResponseBase $X).BodyWriter
+        - pattern: (HttpResponseBase $X).OutputStream
+        - pattern: (HttpResponseBase $X).Output
+    - pattern-not: $RESP.Write("...")
+    - pattern-not: $RESP.WriteAsync("...")
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.Write(...)
+      - pattern: $RESP.WriteAsync(...)
+      - pattern: $RESP.Body.WriteAsync(...)
+      - pattern: $RESP.Output.Write(...)
+    - pattern-either:
+      - pattern-inside: 'var $RESP = $CTX.Response;
+
+          ...
+
+          '
+      - pattern-inside: '$T $RESP = $CTX.Response;
+
+          ...
+
+          '
+    - pattern-not: $RESP.Write("...")
+    - pattern-not: $RESP.WriteAsync("...")
+  - patterns:
+    - pattern-either:
+      - pattern: (HtmlTextWriter $W).Write(...)
+      - pattern: (TextWriter $W).Write(...)
+      - patterns:
+        - pattern: $W.Write(...)
+        - metavariable-regex:
+            metavariable: $W
+            regex: (?i)^(.*\.)?(output|viewcontext\.writer)$
+    - pattern-not: $W.Write("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

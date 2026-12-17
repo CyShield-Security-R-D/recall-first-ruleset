@@ -1,0 +1,135 @@
+rules:
+- id: vygl.python.requests.ssrf-redirect-to-user-host
+  languages:
+  - python
+  severity: WARNING
+  message: An outbound HTTP call to a dynamic (non-literal) URL follows redirects (the default, allow_redirects is not set to False) with no redirect cap. Even when the initial URL passes an SSRF allowlist, the destination can return a 302 to an internal host (the r3dir technique), letting an attacker reach the metadata service or internal services anyway. Set allow_redirects=False and re-validate the Location target before following it, or cap session.max_redirects and pin the resolved IP against private ranges.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - requests
+    - httpx
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: requests.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: requests.request($M, $URL, ...)
+    - patterns:
+      - pattern: $SESSION.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options)$
+      - pattern-either:
+        - pattern-inside: '$SESSION = requests.Session()
+
+            ...
+
+            '
+        - pattern-inside: '$SESSION = requests.sessions.Session()
+
+            ...
+
+            '
+        - pattern-inside: '$SESSION = httpx.Client()
+
+            ...
+
+            '
+  - metavariable-regex:
+      metavariable: $URL
+      regex: ^(?!["'])(?!f["']https?://).+$
+  - pattern-not: requests.$METHOD($URL, ..., allow_redirects=False, ...)
+  - pattern-not: $SESSION.$METHOD($URL, ..., allow_redirects=False, ...)
+  - pattern-not: requests.request($M, $URL, ..., allow_redirects=False, ...)
+  - pattern-not-inside: "def $F(...):\n    ...\n    $URL = \"...\"\n    ...\n"

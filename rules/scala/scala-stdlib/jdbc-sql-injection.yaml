@@ -1,0 +1,125 @@
+rules:
+  - id: vygl.scala.scala-stdlib.jdbc-sql-injection
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a JDBC / JPA / Hibernate SQL string that is
+      executed via Statement.executeQuery / executeUpdate / execute /
+      executeLargeUpdate / addBatch, a PreparedStatement / CallableStatement
+      built from a dynamic string (Connection.prepareStatement / prepareCall),
+      or a native query (EntityManager.createNativeQuery / createQuery,
+      Session.createSQLQuery / createQuery). Splicing the value into the query
+      text allows SQL injection. Use a PreparedStatement with bound `?`
+      parameters (or named JPA parameters) and never interpolate request data
+      into the query text.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, jdbc, jpa, hibernate, jvm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getHeaders|getInputStream|getParameter|getParameterMap|getParameterValues|getPathInfo|getQueryString|getReader|getRequestURI)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.cookies.get(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $ST.executeQuery(...)
+              - pattern: $ST.executeUpdate(...)
+              - pattern: $ST.executeLargeUpdate(...)
+              # execute / addBatch are also executor, command and HTTP-client methods: an untyped
+              # receiver must be named for a JDBC statement / connection.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $ST.execute(...)
+                      - pattern: $ST.addBatch(...)
+                  - metavariable-regex:
+                      metavariable: $ST
+                      regex: ^(.*\.)?((?i:\w*(stmt|statement|conn|connection|jdbc|sql)\w*)|st|ps|db|\w*(Db|DB))(\(.*\))?$
+              # ... or a statement obtained from a connection, whatever it is called.
+              - patterns:
+                  - pattern: $ST.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(execute|addBatch)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $ST = $C.createStatement(...)
+                          ...
+                      - pattern-inside: |
+                          val $ST = $C.prepareStatement(...)
+                          ...
+                      - pattern-inside: |
+                          val $ST = $C.createStatement
+                          ...
+                      - pattern-inside: |
+                          var $ST = $C.createStatement(...)
+                          ...
+                      - pattern-inside: |
+                          var $ST = $C.prepareStatement(...)
+                          ...
+                      - pattern-inside: |
+                          var $ST = $C.createStatement
+                          ...
+              # ... or a JDBC statement by declared type (a parameter s: Statement).
+              - patterns:
+                  - pattern: $ST.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(execute|addBatch)$
+                  - metavariable-type:
+                      metavariable: $ST
+                      types: [Statement, PreparedStatement, CallableStatement, java.sql.Statement, java.sql.PreparedStatement, java.sql.CallableStatement]
+              - pattern: $CONN.prepareStatement(...)
+              - pattern: $CONN.prepareCall(...)
+              - pattern: $EM.createNativeQuery(...)
+              - pattern: $EM.createQuery(...)
+              - pattern: $SES.createSQLQuery(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: $X.toDouble
+              - pattern: $X.toFloat
+              - pattern: $X.toShort
+              - pattern: $X.toByte
+              - pattern: $X.toBoolean
+              - pattern: $X.toInt(...)
+              - pattern: $X.toLong(...)
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

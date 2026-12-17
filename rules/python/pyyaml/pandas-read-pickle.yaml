@@ -1,0 +1,38 @@
+rules:
+- id: vygl.python.pyyaml.pandas-read-pickle
+  languages:
+  - python
+  severity: WARNING
+  message: pandas.read_pickle() loads a pickled object and is therefore subject to the same arbitrary-code-execution risk as pickle.load. The pandas docs warn that loading pickled data from untrusted sources can be unsafe. Only read pickles you produced yourself from trusted storage; prefer read_parquet / read_csv / read_json for data crossing a trust boundary.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - pandas
+    references:
+    - https://pandas.pydata.org/docs/reference/api/pandas.read_pickle.html
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import pandas
+
+        ...
+
+        '
+    - pattern-inside: 'from pandas import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: pandas.read_pickle(...)
+    - pattern: pd.read_pickle(...)

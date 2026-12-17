@@ -1,0 +1,195 @@
+schema: vygl.knowledge.class/1
+id: sql-injection
+title: SQL injection
+cwe: [89]
+related_cwe: [564, 943]
+summary: >-
+  An attacker-influenced value becomes part of the text of a SQL statement that a
+  database executes, so the attacker can change the statement's structure rather
+  than only supply a value. The defect is the construction of SQL text from
+  untrusted data; bound parameters keep data out of the statement text and remove it.
+conditions:
+  - id: attacker-control
+    statement: >-
+      The value that ends up in the statement is controlled, directly or through
+      intermediate processing, by someone who should not be able to alter the query.
+    why: >-
+      Values that only come from server-side constants or trusted configuration
+      cannot inject. Authentication does not remove this condition: an
+      authenticated user who can alter SQL still exceeds their intended access.
+    contradicted_by:
+      - the value is a server-side constant or is chosen from a server-side allow-list
+      - the code path is unreachable from any untrusted input (not merely authenticated)
+  - id: enters-sql-text
+    statement: >-
+      The value becomes part of the SQL statement text (string concatenation,
+      interpolation, formatting, or a raw-SQL API) instead of being sent as a bound
+      parameter value.
+    why: >-
+      Parameter values are transmitted separately from the statement text (or
+      escaped by the driver for their literal position), so they cannot change the
+      statement's structure.
+    contradicted_by:
+      - the statement text is constant and the value is passed only in the driver's parameters argument
+      - the value is passed to an ORM/query-builder API that binds it
+  - id: no-effective-neutralization
+    contradiction_requires_mitigation: true
+    statement: >-
+      On every path from source to statement, nothing neutralises the value for the
+      SQL position it lands in (string literal, numeric literal, identifier, keyword
+      or clause).
+    why: >-
+      Neutralisation is position-specific: quoting protects a string literal but not
+      an identifier; an integer cast protects a numeric position.
+    contradicted_by:
+      - an integer/float coercion whose result (not the original) is used in a numeric position
+      - a driver-provided composition API used for the matching position (e.g. psycopg2.sql.Identifier)
+  - id: executed-as-sql
+    statement: >-
+      The constructed text is executed or compiled by a SQL engine: the receiver is a
+      database cursor, connection, session, or a SQL construct that is later executed.
+    why: >-
+      Many unrelated APIs share method names such as execute() or query(); a match on
+      a non-SQL receiver is not SQL injection.
+    contradicted_by:
+      - the receiver is demonstrably not a SQL executor (e.g. a task queue's execute())
+    applicability: true
+mitigations:
+  - id: parameterized-query
+    kind: valid
+    addresses: [enters-sql-text]
+    statement: >-
+      The SQL text is a constant (or assembled only from constants) with placeholders,
+      and every untrusted value is passed through the driver's parameters argument.
+    limitations:
+      - Placeholders bind values only; they cannot bind identifiers, keywords, sort directions or (in several drivers) LIMIT/OFFSET.
+      - Formatting a value into the text with the language's own operator (Python "%" or f-strings, JS template literals) next to placeholders is still interpolation.
+      - Placeholder style is driver-specific (?, %s, :name, $1); using the wrong style can silently disable binding.
+    evidence: >-
+      The first (statement) argument is a literal or a variable assigned only from
+      literals, and the untrusted value appears only in the parameters argument.
+  - id: orm-query-builder
+    kind: valid
+    addresses: [enters-sql-text]
+    statement: >-
+      Values are passed to ORM or query-builder constructs that bind them (e.g.
+      SQLAlchemy select().where(column == value), Model.objects.filter(field=value)).
+    limitations:
+      - Raw fragments (text(), literal_column(), raw(), extra(), whereRaw, $queryRawUnsafe) reintroduce text construction.
+      - Dynamic column or relation names still need an allow-list.
+    evidence: >-
+      The value is an argument of a binding builder method, not of a raw-text fragment.
+  - id: identifier-allowlist
+    kind: valid
+    addresses: [attacker-control]
+    statement: >-
+      Identifiers, keywords and sort directions are selected from a fixed server-side
+      allow-list (mapping or membership test) and the allow-listed constant is used.
+    limitations:
+      - A membership test must guard every use; using the original string after the test is still safe only if the test rejects on failure.
+    evidence: >-
+      A dict/switch lookup or `in (...)` test on the value with rejection or a default,
+      dominating the construction of the SQL text.
+  - id: numeric-coercion
+    kind: conditional
+    addresses: [no-effective-neutralization]
+    statement: >-
+      The value is converted to a number (Python int()/float(), JS Number()/parseInt())
+      and the converted value is what lands in a numeric position of the statement.
+    preconditions:
+      - The value lands in a numeric position, not inside quotes or an identifier.
+      - The converted value, not the original string, is used.
+      - "JavaScript: NaN/Infinity are rejected or cannot change structure (NaN becomes the bare token NaN)."
+    limitations:
+      - Python float() accepts 'nan' and 'inf', which become identifiers in SQL text.
+    evidence: >-
+      A conversion call whose result variable (not the input) is concatenated into a
+      numeric position.
+  - id: safe-composition-api
+    kind: conditional
+    addresses: [no-effective-neutralization]
+    statement: >-
+      A driver-provided composition helper made for the position is used
+      (psycopg2/psycopg sql.Identifier/sql.Literal, mysql escapeId/format with ??,
+      pg-format %I/%L).
+    preconditions:
+      - The helper matches the position (identifier helper for identifiers, literal helper for values).
+    limitations:
+      - Misusing a literal helper for an identifier position (or the reverse) is not safe.
+    evidence: The value passes through the helper before joining the statement text.
+  - id: manual-escaping
+    kind: insufficient
+    addresses: [no-effective-neutralization]
+    statement: Hand-written quoting or escaping (replace("'", "''"), regex stripping, custom escape functions).
+    limitations:
+      - Misses numeric and identifier positions, backslash-escape modes, and character-set tricks.
+    evidence: A replace/regex/escape call on the value before concatenation.
+  - id: input-denylist
+    kind: invalid
+    statement: Rejecting or stripping keywords or characters (DROP, --, ;, quotes) from the value.
+    limitations:
+      - Bypassable through encodings, comments, case variation and positions that need no quotes.
+    evidence: A check for forbidden substrings or characters.
+  - id: least-privilege-account
+    kind: insufficient
+    statement: The database account used has restricted privileges.
+    limitations:
+      - Limits impact; reading or modifying data within the account's rights remains possible.
+    evidence: Not code-visible; configuration only.
+repairs:
+  - id: bind-parameters
+    strategy: >-
+      Keep the SQL text constant with the driver's placeholders and pass every
+      untrusted value in the parameters argument.
+    applies_when: The untrusted value lands in a value (literal) position.
+    preconditions:
+      - Know the driver's placeholder style (sqlite3 '?', psycopg '%s', SQLAlchemy text() ':name', node-postgres '$1').
+    preserve:
+      - The same rows, columns and ordering for benign inputs.
+      - NULL/empty input handling and error signalling (e.g. not-found responses).
+      - Transaction and commit behaviour.
+    verify:
+      - The statement text sent to the driver is identical for different inputs.
+      - An injection payload (e.g. "' OR '1'='1") is received by the driver only as a parameter and returns no extra rows.
+      - Benign inputs return the same results as before the repair.
+    pitfalls:
+      - cursor.execute("... %s" % value) is interpolation even though it looks like a placeholder.
+      - LIKE patterns need wildcard escaping if the old behaviour matched literally.
+  - id: allowlist-identifier
+    strategy: >-
+      Map the untrusted value to a constant identifier/keyword through a server-side
+      mapping; reject or default unknown values.
+    applies_when: The value selects a column, table, sort direction or other non-value position.
+    preserve:
+      - Every previously valid choice still works; the documented default is kept.
+    verify:
+      - Unknown values are rejected or defaulted and never appear in the statement text.
+  - id: use-query-builder
+    strategy: Replace raw SQL text with ORM or query-builder constructs that bind values.
+    applies_when: The code already uses an ORM/query builder that can express the query.
+    preserve:
+      - The generated query returns the same rows for benign inputs.
+    verify:
+      - No raw-text fragment receives the untrusted value.
+references:
+  - url: https://cwe.mitre.org/data/definitions/89.html
+    title: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+    supports: [attacker-control, enters-sql-text, no-effective-neutralization]
+  - url: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    title: OWASP SQL Injection Prevention Cheat Sheet
+    supports: [parameterized-query, identifier-allowlist, input-denylist, manual-escaping, least-privilege-account, bind-parameters, allowlist-identifier]
+  - url: https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html
+    title: OWASP Query Parameterization Cheat Sheet
+    supports: [parameterized-query, bind-parameters]
+  - url: https://peps.python.org/pep-0249/
+    title: "PEP 249: Python Database API Specification v2.0 (paramstyle)"
+    supports: [parameterized-query]
+  - url: https://www.psycopg.org/docs/sql.html
+    title: "psycopg2.sql: SQL string composition"
+    supports: [safe-composition-api]
+provenance:
+  authored_by: vygl-rules maintainers (drafted by an AI agent, Claude Opus 5.5, 2026-09-22)
+  license: MIT (project-original; see LICENSE)
+  derived_from:
+    - docs/research/python.yaml (CWE-89 section)
+    - docs/research/javascript.yaml (CWE-89 section)

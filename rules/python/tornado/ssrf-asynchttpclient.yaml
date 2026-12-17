@@ -1,0 +1,125 @@
+rules:
+- id: vygl.python.tornado.ssrf-asynchttpclient
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into an outbound HTTP fetch as the
+    target URL (AsyncHTTPClient / HTTPClient .fetch(), tornado.httpclient.HTTPRequest(), or a mixed-in
+    requests / urllib / httpx client). A user-controlled URL lets an attacker make the server request
+    internal services, cloud metadata endpoints (169.254.169.254), or arbitrary hosts (server-side request
+    forgery). Validate the URL against an allowlist of schemes and hosts, and reject internal / link-local
+    addresses before fetching.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.path_args[...]
+        - pattern: self.path_kwargs[...]
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.headers.get(...)
+        - pattern: self.request.body
+        - pattern: self.request.uri
+        - pattern: self.request.full_url()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $C.fetch($URL, ...)
+    - pattern: $C.fetch($URL)
+    - pattern: tornado.httpclient.HTTPRequest($URL, ...)
+    - pattern: tornado.httpclient.HTTPRequest($URL)
+    - pattern: HTTPRequest($URL, ...)
+    - pattern: HTTPRequest($URL)
+    - pattern: requests.$M($URL, ...)
+    - pattern: requests.$M($URL)
+    - pattern: requests.request($M, $URL, ...)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.urlopen($URL)
+    - pattern: urllib.request.Request($URL, ...)
+    - pattern: urllib.request.urlretrieve($URL, ...)
+    - pattern: urllib3.request($M, $URL, ...)
+    - pattern: httpx.$M($URL, ...)
+    - pattern: httpx.$M($URL)
+    - pattern: httpx.stream($M, $URL, ...)
+    - patterns:
+      - pattern: $CLIENT.$METH($URL, ...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|request|ws_connect)$
+    - pattern: aiohttp.ClientSession(...).get($URL, ...)
+    - pattern: treq.$M($URL, ...)
+    - pattern: feedparser.parse($URL, ...)
+  pattern-sanitizers:
+  # A request value passed as query parameters, body, headers, cookies, credentials or a
+  # timeout of an outbound call does not choose where the request goes.
+  - patterns:
+    - pattern: $HTTPOBJ.$HTTPM(..., $HTTPKW=$HTTPV, ...)
+    - metavariable-regex:
+        metavariable: $HTTPM
+        regex: ^(get|post|put|delete|head|patch|options|request|stream|fetch|urlopen)$
+    - metavariable-regex:
+        metavariable: $HTTPKW
+        regex: ^(params|data|json|body|headers|cookies|files|auth|timeout|connect_timeout|request_timeout)$
+    - focus-metavariable: $HTTPV
+  - patterns:
+    - pattern: $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(validate_url|validate_target_url|validate_fetch_url|validated_url|check_url|ensure_allowed_url|assert_allowed_url|is_allowed_url|sanitize_url|safe_url|resolve_allowed_url|allowlist_url)$
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,126 @@
+rules:
+  - id: vygl.scala.scala-stdlib.command-injection
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a Scala OS process-execution sink. This covers
+      every scala.sys.process execution method (`.!`, `.!!`, `.!<`, `.!!<`,
+      `.run`, `.lazyLines`, `.lazyLines_!`, `.lineStream`, `.lineStream_!`) on a
+      string or sequence built from user input, the implicit conversions
+      (`stringToProcess`, `stringSeqToProcess`), the `Process(...)` factory, the
+      JDK `Runtime.exec(...)` / `ProcessBuilder` APIs, and the os-lib
+      `os.proc(...).call/spawn/text/lines/pipeTo` subprocess interface. When the
+      command string is concatenated from request input it allows arbitrary OS
+      command execution. Pass a fixed argument vector that never invokes a shell
+      (`sh -c`, `cmd /c`) with untrusted data, or strictly validate the input
+      against an allowlist.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://www.scala-lang.org/api/current/scala/sys/process/index.html"
+        - "https://github.com/com-lihaoyi/os-lib"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getHeaders|getInputStream|getParameter|getParameterValues|getPathInfo|getQueryString|getReader|getRequestURI)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+      - pattern: scala.io.Source.fromInputStream(...)
+      - pattern: System.getenv(...)
+      - pattern: sys.env(...)
+      - pattern: scala.util.Properties.envOrElse(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # scala.sys.process execution methods (postfix/operator) — all overloads
+              - pattern: "($CMD).!"
+              - pattern: "($CMD).!(...)"
+              - pattern: "($CMD).!!"
+              - pattern: "($CMD).!!(...)"
+              - pattern: "($CMD).!<"
+              - pattern: "($CMD).!<(...)"
+              - pattern: "($CMD).!!<"
+              - pattern: "($CMD).!!<(...)"
+              - pattern: "($CMD).run"
+              - pattern: "($CMD).run(...)"
+              - pattern: "($CMD).lazyLines"
+              - pattern: "($CMD).lazyLines(...)"
+              - pattern: "($CMD).lazyLines_!"
+              - pattern: "($CMD).lazyLines_!(...)"
+              - pattern: "($CMD).lineStream"
+              - pattern: "($CMD).lineStream(...)"
+              - pattern: "($CMD).lineStream_!"
+              - pattern: "($CMD).lineStream_!(...)"
+              # Process factory + implicit conversions
+              - pattern: Process(...)
+              - pattern: scala.sys.process.Process(...)
+              - pattern: "stringToProcess(...)"
+              - pattern: "stringSeqToProcess(...)"
+              # JDK process APIs reachable from Scala
+              - pattern: Runtime.getRuntime.exec(...)
+              - pattern: $RT.exec(...)
+              - pattern: new ProcessBuilder(...)
+              - pattern: new java.lang.ProcessBuilder(...)
+              - pattern: ProcessBuilder(...).command(...)
+              # os-lib (com-lihaoyi) subprocess interface
+              - pattern: os.proc(...).call(...)
+              - pattern: os.proc(...).spawn(...)
+              - pattern: os.proc(...).text(...)
+              - pattern: os.proc(...).lines(...)
+              - pattern: os.proc(...).pipeTo(...)
+              - pattern: os.proc(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: $X.toDouble
+              - pattern: $X.toBoolean
+              - pattern: $X.toIntOption
+              - pattern: java.util.UUID.fromString(...)
+              # Explicit argument vector with a string-literal command is
+              # shell-free: a tainted element is a single non-shell argument and
+              # cannot express an injection (those need a shell invocation such
+              # as Seq("sh","-c",x) or a concatenated command string).
+              - patterns:
+                  - pattern: 'Seq("...", ...)'
+                  - pattern-not: 'Seq("sh", ...)'
+                  - pattern-not: 'Seq("bash", ...)'
+                  - pattern-not: 'Seq("/bin/sh", ...)'
+                  - pattern-not: 'Seq("/bin/bash", ...)'
+                  - pattern-not: 'Seq("zsh", ...)'
+                  - pattern-not: 'Seq("cmd", ...)'
+                  - pattern-not: 'Seq("cmd.exe", ...)'
+                  - pattern-not: 'Seq("powershell", ...)'

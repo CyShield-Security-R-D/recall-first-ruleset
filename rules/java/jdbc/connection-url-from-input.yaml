@@ -1,0 +1,86 @@
+rules:
+- id: vygl.java.jdbc.connection-url-from-input
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into the URL passed to DriverManager.getConnection. A caller-controlled
+    JDBC URL is a serious risk: an attacker can redirect the connection to an arbitrary host (SSRF), and
+    several drivers expose dangerous URL properties that lead to file read or remote code execution (for
+    example MySQL `allowLoadLocalInfile` / `autoDeserialize`, or H2 `INIT=RUNSCRIPT`). Build the connection
+    URL from trusted configuration, never from request input.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    - injection
+    technology:
+    - java
+    - jdbc
+    references:
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: $REQ.$M(...)
+    - metavariable-regex:
+        metavariable: $M
+        regex: (getParameter|getParameterValues|getParameterMap|getHeader|getHeaders|getQueryString|getPathInfo|getRequestURI|getRequestURL|getInputStream|getReader|getCookies|getPart|getParts)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|QueryParam|PathParam|FormParam|HeaderParam)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: java.sql.DriverManager.getConnection($URL, ...)
+      - pattern: java.sql.DriverManager.getConnection($URL)
+      - pattern: DriverManager.getConnection($URL, ...)
+      - pattern: DriverManager.getConnection($URL)
+    - focus-metavariable: $URL
+    - pattern-not: DriverManager.getConnection("...", ...)
+    - pattern-not: DriverManager.getConnection("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,37 @@
+rules:
+- id: vygl.go.grpc.grpc-perrpc-creds-insecure
+  languages:
+  - go
+  severity: ERROR
+  message: Per-RPC call credentials (grpc.WithPerRPCCredentials, e.g. an OAuth/bearer token) are attached to a connection that also uses insecure transport (grpc.WithInsecure or insecure.NewCredentials). The bearer token is sent in cleartext on every call and can be captured by a network attacker. Per-RPC credentials must only be used over a TLS-secured channel; combine them with grpc.WithTransportCredentials(credentials.NewTLS(...)).
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - grpc
+    references:
+    - https://grpc.io/docs/guides/auth/
+    - https://pkg.go.dev/google.golang.org/grpc#WithPerRPCCredentials
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: grpc.Dial(..., grpc.WithPerRPCCredentials(...), ..., grpc.WithInsecure(), ...)
+    - pattern: grpc.Dial(..., grpc.WithInsecure(), ..., grpc.WithPerRPCCredentials(...), ...)
+    - pattern: grpc.Dial(..., grpc.WithPerRPCCredentials(...), ..., grpc.WithTransportCredentials(insecure.NewCredentials()), ...)
+    - pattern: grpc.Dial(..., grpc.WithTransportCredentials(insecure.NewCredentials()), ..., grpc.WithPerRPCCredentials(...), ...)
+    - pattern: grpc.NewClient(..., grpc.WithPerRPCCredentials(...), ..., grpc.WithTransportCredentials(insecure.NewCredentials()), ...)
+    - pattern: grpc.NewClient(..., grpc.WithTransportCredentials(insecure.NewCredentials()), ..., grpc.WithPerRPCCredentials(...), ...)

@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.ruby.code-injection.dangerous-subshell-interpolation
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      A backtick subshell (`...`) or %x{...} / %x(...) literal is built with
+      string interpolation (#{...}). Ruby spawns a shell for these forms, so any
+      interpolated value that is not a hardcoded constant lets an attacker inject
+      arbitrary shell commands (e.g. `; rm -rf /`). This fires regardless of
+      whether the engine can trace the interpolated value back to a known request
+      source, so untrusted data reaching the subshell through helpers or instance
+      state is still caught. Do not interpolate dynamic data into a subshell:
+      pass arguments as a separate array to system("cmd", arg1, arg2) or
+      Open3.capture2("cmd", arg) so no shell is invoked, or strictly validate the
+      value against an allowlist / Shellwords.escape it.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [code-injection]
+      technology: [ruby]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.ruby-lang.org/en/master/Kernel.html#method-i-60"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "`...`"
+          - pattern: "%x(...)"
+          - pattern: "%x{...}"
+      # Require an interpolation segment: a pure-literal subshell (no #{...})
+      # cannot carry attacker data, so those "ok" cases must not match.
+      - pattern-regex: '#\{'
+      # A subshell whose only interpolation is a hardcoded CONSTANT (uppercase
+      # Ruby constant, e.g. #{ROOT_DIR}) is not attacker-controllable; exclude
+      # that common safe case so it does not produce noise.
+      - pattern-not-regex: '#\{[A-Z][A-Za-z0-9_]*\}'

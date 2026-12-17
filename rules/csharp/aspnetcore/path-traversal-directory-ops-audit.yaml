@@ -1,0 +1,272 @@
+rules:
+- id: vygl.csharp.aspnetcore.path-traversal-directory-ops-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a Directory or DirectoryInfo
+    operation, enabling path traversal attacks. An attacker can supply "../" sequences or absolute paths
+    to enumerate, create, move, or delete directories outside the intended scope. Canonicalize the path
+    with Path.GetFullPath and verify it starts with the expected root directory (including a trailing
+    separator) before performing any directory operation, or use an allowlist to map user input to known
+    paths.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - dotnet
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.io.directory
+    - https://learn.microsoft.com/en-us/dotnet/api/system.io.directoryinfo
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.aspnetcore.path-traversal-directory-ops
+    vygl_audit_gate:
+      kind: none
+      reason: 'no sink leaf has an unconstrained receiver: every sink is a typed, static, constructor
+        or name-bound form'
+    vygl_audit_sinks_owned_by:
+      vygl.csharp.aspnetcore.path-traversal-file-result-audit: 1
+      vygl.csharp.path.pathtraversal-audit: 13
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Path.GetFileName(...)
+  - pattern: System.IO.Path.GetFileName(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: '$T $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: 'var $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: '$D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-inside: 'if ($COND) throw $EX;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) break;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; break; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; break; }
+
+          ...
+
+          '
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$D.StartsWith(...)'
+          - pattern: $D.StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern: $P
+    - pattern-either:
+      - pattern-inside: 'if ($COND) throw $EX;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) break;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; break; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; break; }
+
+          ...
+
+          '
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$IO.GetFullPath($P).StartsWith(...)'
+          - pattern: $IO.GetFullPath($P).StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: '$T $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: 'var $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: '$D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+    - pattern-inside:
+        patterns:
+        - pattern-either:
+          - pattern: if ($D.StartsWith(...)) $THEN
+          - pattern: if ($D.StartsWith(...)) $THEN; else $ELSE;
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN; else $ELSE;
+        - focus-metavariable: $THEN
+  pattern-sinks:
+  - pattern-either:
+    - pattern: System.IO.Directory.GetFileSystemEntries(...)
+    - pattern: System.IO.Directory.EnumerateFileSystemEntries(...)
+    - pattern: System.IO.Directory.Exists(...)
+    - pattern: Directory.GetDirectories(...)
+    - pattern: Directory.GetFileSystemEntries(...)
+    - pattern: Directory.EnumerateDirectories(...)
+    - pattern: new DirectoryInfo(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,127 @@
+rules:
+- id: vygl.csharp.trustbound.session-trustboundary-aspnetcore-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data flows directly into an ASP.NET Core
+    session write (ISession.SetString / SetInt32 / Set). This crosses the trust boundary: the session
+    is later consumed as if its contents were server-trusted, giving an attacker control over that trusted
+    store. Validate or canonicalize the value (TryParse, enum check, allow-list) before storing it in
+    the session, or store a server-derived value (e.g. the authenticated user''s own principal claim)
+    rather than the raw request value.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://cheatsheetseries.owasp.org/cheatsheets/DotNet_Security_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.trustbound.session-trustboundary-aspnetcore
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: rule
+      keys:
+      - session-aspnetcore
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $SESSION.SetString(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b).*\z
+      - patterns:
+        - pattern: $SESSION.SetInt32(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b).*\z
+      - pattern: (ISession $S).Set(...)
+      - patterns:
+        - pattern: $SESSION.Set(...)
+        - metavariable-regex:
+            metavariable: $SESSION
+            regex: (?i)^(.*[._])?\w*session$
+      - patterns:
+        - pattern: $SESSION.Set(...)
+        - pattern-either:
+          - pattern-inside: 'var $SESSION = $CTX.Session;
+
+              ...
+
+              '
+          - pattern-inside: '$T $SESSION = $CTX.Session;
+
+              ...
+
+              '
+      - patterns:
+        - pattern: $CTX.Session.SetString(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b).*\z
+      - patterns:
+        - pattern: $CTX.Session.SetInt32(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b).*\z
+      - patterns:
+        - pattern: $CTX.Session.Set(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bMicrosoft\.AspNetCore\b|\bISession\b|\bHttpContext\b|\bIHttpContextAccessor\b).*\z
+      - pattern: context.Session.SetString(...)
+      - pattern: context.Session.SetInt32(...)
+      - pattern: context.Session.Set(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: int.TryParse(...)
+      - pattern: long.TryParse(...)
+      - pattern: double.TryParse(...)
+      - pattern: decimal.TryParse(...)
+      - pattern: Guid.TryParse(...)
+      - pattern: bool.TryParse(...)
+      - pattern: Enum.TryParse(...)
+      - pattern: Guid.Parse(...)
+      - pattern: User.FindFirst(...)
+      - pattern: User.FindFirstValue(...)
+      - pattern: $PRINCIPAL.FindFirst(...)
+      - pattern: $PRINCIPAL.Claims
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

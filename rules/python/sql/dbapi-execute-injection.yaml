@@ -1,0 +1,145 @@
+rules:
+- id: vygl.python.sql.dbapi-execute-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted data flows into a DB-API 2.0 (PEP 249) execution sink (cursor.execute / executemany
+    / executescript / callproc, or a sqlite3 Connection shortcut) where the SQL string is built by concatenation,
+    %-formatting, .format(), or an f-string. Every driver (sqlite3, psycopg2 / psycopg, mysqlclient, PyMySQL,
+    mysql-connector, oracledb / cx_Oracle, pyodbc, pymssql, pg8000, and the async asyncpg / aiomysql /
+    aiosqlite / databases wrappers) exposes this sink, and a tainted query string is SQL injection even
+    when a params tuple is supplied. This rule covers non-web entry points (CLI args, environment variables,
+    stdin, file/network reads, message-queue task payloads) in addition to web sources. Pass user values
+    as bound parameters (placeholder ?, %s, :name, or $1) with a constant query string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - sqlite3
+    - psycopg2
+    - pymysql
+    - pyodbc
+    - asyncpg
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://peps.python.org/pep-0249/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: input(...)
+    - pattern: sys.argv[...]
+    - pattern: sys.stdin.read(...)
+    - pattern: sys.stdin.readline(...)
+    - pattern: os.environ[...]
+    - pattern: os.environ.get(...)
+    - pattern: os.getenv(...)
+    - patterns:
+      - pattern-either:
+        - pattern: $MSG.body
+        - pattern: $MSG.payload
+      - metavariable-regex:
+          metavariable: $MSG
+          regex: ^(msg|message|task|event|record|delivery|frame|job|packet|m|notification)$
+    - pattern: request.args.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form.get(...)
+    - pattern: request.form[...]
+    - pattern: request.values.get(...)
+    - pattern: request.get_json(...)
+    - pattern: request.json
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.path_params[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.cookies.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CUR.execute($SQL)
+      - pattern: $CUR.execute($SQL, ...)
+      - pattern: $CUR.executemany($SQL)
+      - pattern: $CUR.executemany($SQL, ...)
+      - pattern: $CUR.executescript($SQL)
+      - pattern: $CUR.callproc($SQL)
+      - pattern: $CUR.callproc($SQL, ...)
+      - pattern: $CUR.fetch($SQL)
+      - pattern: $CUR.fetch($SQL, ...)
+      - pattern: $CUR.fetchrow($SQL)
+      - pattern: $CUR.fetchrow($SQL, ...)
+      - pattern: $CUR.fetchval($SQL)
+      - pattern: $CUR.fetchval($SQL, ...)
+      - pattern: $CUR.fetchmany($SQL)
+      - pattern: $CUR.fetchmany($SQL, ...)
+    - pattern-not: $CUR.execute("...")
+    - pattern-not: $CUR.execute("...", ...)
+    - pattern-not: $CUR.executemany("...")
+    - pattern-not: $CUR.executemany("...", ...)
+    - pattern-not: $CUR.executescript("...")
+    - pattern-not: $CUR.callproc("...")
+    - pattern-not: $CUR.callproc("...", ...)
+    - pattern-not: $CUR.fetch("...")
+    - pattern-not: $CUR.fetch("...", ...)
+    - pattern-not: $CUR.fetchrow("...")
+    - pattern-not: $CUR.fetchrow("...", ...)
+    - pattern-not: $CUR.fetchval("...")
+    - pattern-not: $CUR.fetchval("...", ...)
+    - pattern-not: $CUR.fetchmany("...")
+    - pattern-not: $CUR.fetchmany("...", ...)
+    - pattern-either:
+      - pattern-inside: '$CUR = $CONN.cursor(...)
+
+          ...
+
+          '
+      - pattern-inside: "with $CONN.cursor(...) as $CUR:\n    ...\n"
+      - pattern-inside: "async with $CONN.cursor(...) as $CUR:\n    ...\n"
+      - patterns:
+        - pattern: $CUR.$ANYMETH(...)
+        - metavariable-regex:
+            metavariable: $CUR
+            regex: ^(self\.)?(cur|cursor|crs|csr|dbcur|db_cursor|cur1|cur2|conn|connection|con|cnx|cnxn|db|dbconn|database|pool|sqlite_conn|pg_conn|mysql_conn)$
+  pattern-sanitizers:
+  # Arguments after the statement are bound parameters: the driver sends them as data
+  # and never parses them as SQL.
+  - patterns:
+    - pattern: $SQLOBJ.$SQLM($STMT, ..., $BOUND, ...)
+    - metavariable-regex:
+        metavariable: $SQLM
+        regex: ^(execute|executemany|callproc|fetch|fetchrow|fetchval|fetchmany)$
+    - focus-metavariable: $BOUND
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

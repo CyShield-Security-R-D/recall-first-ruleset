@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.spring.security-csrf-disabled
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Spring Security CSRF protection is explicitly disabled in the security
+      filter chain (`csrf().disable()` / `csrf(csrf -> csrf.disable())`).
+      For browser-facing applications that use cookie-based sessions this
+      exposes every state-changing endpoint to Cross-Site Request Forgery. Keep
+      CSRF protection enabled and use `CookieCsrfTokenRepository` for SPAs;
+      disable it only for stateless APIs authenticated purely by bearer tokens.
+    pattern-either:
+      - pattern: $HTTP.csrf().disable()
+      - pattern: $HTTP.csrf($C -> $C.disable())
+      - pattern: $HTTP.csrf(org.springframework.security.config.Customizer.withDefaults().disable())
+      - patterns:
+          - pattern: $C.disable()
+          - pattern-inside: $HTTP.csrf($C -> { ... })
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [java, spring, spring-security]
+      references:
+        - "https://docs.spring.io/spring-security/reference/features/exploits/csrf.html"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+      vygl_provenance: net-new

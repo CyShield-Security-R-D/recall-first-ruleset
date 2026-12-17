@@ -1,0 +1,47 @@
+rules:
+- id: vygl.javascript.sequelize.ssl-reject-unauthorized-false
+  languages:
+  - javascript
+  severity: ERROR
+  message: The Sequelize connection sets dialectOptions.ssl.rejectUnauthorized to false, which disables TLS certificate verification for the database connection. An attacker positioned on the network can present any certificate and man-in-the-middle the connection, capturing credentials and query data. Keep rejectUnauthorized at its secure default (true) and supply the database server's CA certificate via the ssl.ca option instead of disabling verification.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://sequelize.org/docs/v6/other-topics/dialect-specific-things/
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''sequelize'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+  - pattern: 'rejectUnauthorized: false'
+  - pattern-inside: 'ssl: { ... }'

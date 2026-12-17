@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.javascript.crypto.hardcoded-hmac-key
+    languages: [javascript]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: crypto.createHmac($ALGO, "...")
+          - pattern: $CRYPTO.createHmac($ALGO, "...")
+          - patterns:
+              - pattern: $CRYPTO.createHmac($ALGO, $KEY)
+              - pattern-not: $CRYPTO.createHmac($ALGO, "...")
+              - metavariable-pattern:
+                  metavariable: $KEY
+                  patterns:
+                    - pattern: $KEYVAL
+                    - pattern-not-regex: \(
+              - pattern-inside: |
+                  $KEY = "...";
+                  ...
+    message: >-
+      crypto.createHmac() is called with a hard-coded key. The HMAC secret is
+      either a string literal passed directly or a variable initialized from a
+      string literal (including PEM key material baked into the source). A
+      hard-coded HMAC key cannot be rotated, is exposed to anyone who can read
+      the source or compiled bundle, and lets an attacker who recovers it forge
+      valid signatures/tokens. Load the HMAC secret from an environment variable,
+      a secrets manager, or another runtime-provided configuration source, and
+      keep it out of version control.
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [javascript, nodejs]
+      references:
+        - "https://cwe.mitre.org/data/definitions/798.html"
+        - "https://nodejs.org/api/crypto.html#cryptocreatehmacalgorithm-key-options"
+      vygl_provenance: net-new

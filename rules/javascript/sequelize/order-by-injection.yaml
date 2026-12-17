@@ -1,0 +1,107 @@
+rules:
+- id: vygl.javascript.sequelize.order-by-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the order / group option of a Sequelize finder (findAll /
+    findOne / findAndCountAll) as a raw string. When order is a plain string Sequelize treats it as raw
+    SQL, so attacker input controls the ORDER BY / GROUP BY clause and can be abused for blind SQL injection
+    (e.g. ORDER BY (CASE WHEN ... )). Validate the column and direction against a fixed allow-list and
+    pass order as the tuple form [['column', 'ASC']], never as a request-derived string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://sequelize.org/docs/v6/core-concepts/model-querying-basics/#ordering-and-grouping
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            # a Koa context is a request object too: ctx.query / ctx.params / ctx.headers
+            regex: ^_?(?:req|request|\w*Req|\w*Request|ctx|context|\w*Ctx|\w*Context)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.body
+      - pattern: $REQ.query
+      - pattern: $REQ.params
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+  pattern-sanitizers:
+  - pattern: $ALLOW[$REQ.query.$F]
+  - pattern: $ALLOW[$REQ.body.$F]
+  - pattern: $ALLOW[$REQ.params.$F]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '{ ..., order: $ORD, ... }'
+      - pattern: '{ ..., group: $ORD, ... }'
+    - focus-metavariable: $ORD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

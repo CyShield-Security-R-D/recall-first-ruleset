@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.csharp.entityframework.dapper-execute-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper write method (Execute / ExecuteAsync / ExecuteScalar* /
+      ExecuteReader*) is invoked with a SQL string built by concatenation or
+      interpolation. The command runs verbatim, so user input embedded in the
+      string can change or destroy data via SQL injection. Keep the SQL static
+      and bind values with Dapper parameters, e.g.
+      conn.Execute("UPDATE ... WHERE Id = @id", new { id }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Execute($A + $B, ...)
+          - pattern: $CONN.ExecuteAsync($A + $B, ...)
+          - pattern: $CONN.ExecuteScalar($A + $B, ...)
+          - pattern: $CONN.ExecuteScalar<$T>($A + $B, ...)
+          - pattern: $CONN.ExecuteScalarAsync<$T>($A + $B, ...)
+          - pattern: $CONN.ExecuteReader($A + $B, ...)
+          - pattern: $CONN.Execute($"...", ...)
+          - pattern: $CONN.ExecuteAsync($"...", ...)
+          - pattern: $CONN.ExecuteScalar<$T>($"...", ...)
+      - pattern-not: $CONN.Execute("..." + "...", ...)
+      - pattern-not: $CONN.ExecuteAsync("..." + "...", ...)

@@ -1,0 +1,111 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.command-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a shell command execution sink (system / exec / spawn / fork / Kernel#`
+    / %x / IO.popen / Open3.* / Process.exec|spawn|fork / PTY.spawn|getpty / open / URI.open / IO.* or
+    File.* read/write with a "|" pipe prefix). When the command is built from request, CLI, or environment
+    data the attacker can inject arbitrary shell commands. Pass arguments as an array (e.g. system("cmd",
+    arg)) so no shell is spawned, or strictly validate the input against an allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    - https://docs.ruby-lang.org/en/master/command_injection_rdoc.html
+    - https://semgrep.dev/docs/cheat-sheets/ruby-command-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.env[...]
+    - pattern: ENV[...]
+    - pattern: ENV.fetch(...)
+    - pattern: gets
+    - pattern: $stdin.gets
+    - pattern: $stdin.read
+    - pattern: STDIN.gets
+    - pattern: STDIN.read
+    - pattern: ARGV[...]
+    - pattern: ARGF.read
+    - pattern: ARGF.gets
+    - pattern: JSON.parse(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-not: system("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: spawn("...", ...)
+    - pattern-not: Kernel.system("...", ...)
+    - pattern-not: Kernel.exec("...", ...)
+    - pattern-not: Kernel.spawn("...", ...)
+    - pattern-not: Process.exec("...", ...)
+    - pattern-not: Process.spawn("...", ...)
+    - pattern-either:
+      - pattern: system(...)
+      - pattern: exec(...)
+      - pattern: spawn(...)
+      - pattern: fork(...)
+      - pattern: Kernel.system(...)
+      - pattern: Kernel.exec(...)
+      - pattern: Kernel.spawn(...)
+      - pattern: Kernel.fork(...)
+      - pattern: Process.exec(...)
+      - pattern: Process.spawn(...)
+      - pattern: Process.fork(...)
+      - pattern: Process.detach(...)
+      - pattern: '`...`'
+      - pattern: '%x(...)'
+      - pattern: IO.popen(...)
+      - pattern: Open3.popen2(...)
+      - pattern: Open3.popen2e(...)
+      - pattern: Open3.popen3(...)
+      - pattern: Open3.capture2(...)
+      - pattern: Open3.capture2e(...)
+      - pattern: Open3.capture3(...)
+      - pattern: Open3.pipeline(...)
+      - pattern: Open3.pipeline_r(...)
+      - pattern: Open3.pipeline_w(...)
+      - pattern: Open3.pipeline_rw(...)
+      - pattern: Open3.pipeline_start(...)
+      - pattern: PTY.spawn(...)
+      - pattern: PTY.getpty(...)
+      - pattern: open(...)
+      - pattern: Kernel.open(...)
+      - pattern: URI.open(...)
+      - pattern: IO.read(...)
+      - pattern: IO.readlines(...)
+      - pattern: IO.foreach(...)
+      - pattern: IO.binread(...)
+      - pattern: IO.write(...)
+      - pattern: IO.binwrite(...)
+      - pattern: File.read(...)
+      - pattern: File.readlines(...)
+      - pattern: File.foreach(...)
+      - pattern: File.binread(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

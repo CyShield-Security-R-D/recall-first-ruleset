@@ -1,0 +1,55 @@
+rules:
+- id: vygl.javascript.mongoose.mapreduce-user-code
+  languages:
+  - javascript
+  severity: ERROR
+  message: Untrusted request data flows into the map, reduce, or finalize function of a Mongoose/MongoDB mapReduce() call. mapReduce executes these functions as server-side JavaScript in the database engine, so a user-controlled function body (built by string concatenation or template literal) is arbitrary code execution inside MongoDB. Do not derive mapReduce code from input — use a fixed aggregation pipeline ($group / $sum / $match) and pass user values only as data through the query/scope, type-checked first.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://www.mongodb.com/docs/manual/core/map-reduce/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $M.mapReduce(...)
+    - pattern: $M.collection.mapReduce(...)
+  - pattern-either:
+    - pattern: $M.$METH(<... $REQ.body ...>, ...)
+    - pattern: $M.$METH(<... $REQ.body.$F ...>, ...)
+    - pattern: $M.$METH(<... $REQ.query ...>, ...)
+    - pattern: $M.$METH(<... $REQ.query.$F ...>, ...)
+    - pattern: $M.$METH(<... $REQ.params.$F ...>, ...)

@@ -1,0 +1,133 @@
+rules:
+- id: vygl.javascript.sequelize.typeorm-raw-query-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a TypeORM raw execution method (manager.query() / connection.query()
+    / dataSource.query()) as a concatenated or template-literal SQL string. TypeORM runs the string as-is,
+    so attacker input is injected into the query (SQL injection). Pass values as the parameters array
+    with positional placeholders: manager.query(''SELECT * FROM users WHERE id = $1'', [id]), or use the
+    query builder with :named parameters and setParameter().'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://typeorm.io/#using-parameters-to-escape-data
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''typeorm'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from ''typeorm''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from ''typeorm''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from ''typeorm''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.headers[$K]
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.cookies[$K]
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $MGR.query($SQL, ...)
+      - pattern: $MGR.query($SQL)
+    - pattern-not: $MGR.query("...", ...)
+    - pattern-not: $MGR.query("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

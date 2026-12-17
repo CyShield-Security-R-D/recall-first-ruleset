@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.python.xxe.expat-direct
+    languages: [python]
+    severity: WARNING
+    message: >-
+      XML is parsed with the low-level xml.parsers.expat parser
+      (expat.ParserCreate(...)), whether referenced fully-dotted, aliased, or
+      from-imported. The raw expat parser honors DTD declarations and entity
+      handlers by default and provides no protection against external entities
+      or billion-laughs entity-expansion denial of service. Prefer a hardened
+      parser from defusedxml, or install DefaultHandler /
+      ExternalEntityRefHandler callbacks that reject external entities.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [xxe]
+      technology: [python]
+      references:
+        - "https://docs.python.org/3/library/pyexpat.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#python"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: xml.parsers.expat.ParserCreate(...)
+          - pattern: expat.ParserCreate(...)
+          - pattern: ParserCreate(...)

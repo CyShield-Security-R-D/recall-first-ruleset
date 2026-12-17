@@ -1,0 +1,78 @@
+rules:
+  - id: vygl.scala.trustbound.session-trust-boundary
+    languages: [scala]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Unvalidated request data is written into the Play session or flash scope
+      (withSession / flashing / Session(...) / Flash(...)). The session is a
+      trust boundary: code elsewhere reads these values back assuming they are
+      trustworthy (e.g. an identity, role, or redirect target), so persisting raw
+      attacker input there lets the attacker smuggle untrusted data across the
+      boundary (CWE-501). Validate or canonicalize the value against a strict
+      allow-list before storing it, and never place an unverified identity or
+      authorization claim into the session.
+    metadata:
+      cwe:
+        - "CWE-501: Trust Boundary Violation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [trust-boundary]
+      technology: [scala, play]
+      references:
+        - "https://cwe.mitre.org/data/definitions/501.html"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://www.playframework.com/documentation/3.0.x/ScalaSessionFlash"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.body.asFormUrlEncoded
+              - pattern: $REQ.body.asText
+              - pattern: $REQ.body.asJson
+              - pattern: $REQ.getHeader(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.headers(...)
+              - pattern: $REQ.cookies.get(...)
+              - pattern: $REQ.cookies(...)
+              - pattern: $REQ.rawQueryString
+              - pattern: $REQ.path
+              - pattern: $REQ.uri
+      # Play form binding, type-anchored to the Play Form type
+      - patterns:
+          - pattern-either:
+              - pattern: "$FORM.bindFromRequest()"
+              - pattern: "$FORM.bindFromRequest(...)"
+          - metavariable-type:
+              metavariable: $FORM
+              types: [play.api.data.Form]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: "$RESULT.withSession(...)"
+              - pattern: "$RESULT.addingToSession(...)"
+              - pattern: "$RESULT.flashing(...)"
+              - pattern: "$RESULT.withFlash(...)"
+              - pattern: "$REQ.session + (...)"
+              - pattern: "$REQ.session.+(...)"
+              - pattern: "Session(...)"
+              - pattern: "Flash(...)"
+              - pattern: "play.api.mvc.Session(...)"
+              - pattern: "play.api.mvc.Flash(...)"

@@ -1,0 +1,84 @@
+rules:
+- id: vygl.go.ssrf.reverseproxy-director
+  languages:
+  - go
+  severity: WARNING
+  message: A custom Director function is set on a net/http/httputil.ReverseProxy. The Director rewrites the outbound request (scheme, host, path) before it is forwarded. If any part of the target URL is derived from attacker-controlled input, or if the Director fails to pin the upstream to a fixed, trusted host, an attacker can coerce the proxy into making requests to internal services or cloud metadata endpoints (Server-Side Request Forgery). Pin the upstream host/scheme to a constant, validate against an allow-list, and never forward the inbound Host or path verbatim. Prefer the Rewrite hook (Go 1.20+) which clears sensitive headers by default.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - go
+    - net-http
+    references:
+    - https://pkg.go.dev/net/http/httputil#ReverseProxy
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://owasp.org/www-community/attacks/Server_Side_Request_Forgery
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http/httputil"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'httputil.ReverseProxy{..., Director: func($REQ *http.Request) {...}, ...}
+
+        '
+    - patterns:
+      - pattern: $PROXY.Director = func($REQ *http.Request) {...}
+      - pattern-either:
+        - pattern-inside: '$PROXY := httputil.NewSingleHostReverseProxy(...)
+
+            ...
+
+            '
+        - pattern-inside: '$PROXY := &httputil.ReverseProxy{...}
+
+            ...
+
+            '
+        - pattern-inside: '$PROXY := httputil.ReverseProxy{...}
+
+            ...
+
+            '
+        - pattern-inside: 'var $PROXY *httputil.ReverseProxy
+
+            ...
+
+            '
+        - pattern-inside: 'var $PROXY httputil.ReverseProxy
+
+            ...
+
+            '
+  - pattern-not:
+      patterns:
+      - pattern: "httputil.ReverseProxy{..., Director: func($REQ *http.Request) {\n  ...\n  $REQ.URL.Host = \"...\"\n  ...\n}, ...}"
+      - pattern-not:
+          patterns:
+          - pattern: "httputil.ReverseProxy{..., Director: func($REQ *http.Request) {\n  ...\n  $REQ.URL.Host = $H\n  ...\n}, ...}"
+          - metavariable-pattern:
+              metavariable: $H
+              patterns:
+              - pattern: $X
+              - pattern-not: '"..."'
+  - pattern-not:
+      patterns:
+      - pattern: "$PROXY.Director = func($REQ *http.Request) {\n  ...\n  $REQ.URL.Host = \"...\"\n  ...\n}"
+      - pattern-not:
+          patterns:
+          - pattern: "$PROXY.Director = func($REQ *http.Request) {\n  ...\n  $REQ.URL.Host = $H\n  ...\n}"
+          - metavariable-pattern:
+              metavariable: $H
+              patterns:
+              - pattern: $X
+              - pattern-not: '"..."'

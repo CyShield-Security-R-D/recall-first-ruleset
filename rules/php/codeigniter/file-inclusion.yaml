@@ -1,0 +1,101 @@
+rules:
+- id: vygl.php.codeigniter.file-inclusion
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted CodeIgniter request data flows into a PHP file-inclusion statement (include / include_once
+    / require / require_once). An attacker can traverse directories or supply a remote/uploaded path to
+    execute arbitrary PHP (local/remote file inclusion). Do not build include paths from request input;
+    map the requested name to a fixed allowlist of files.
+  metadata:
+    cwe:
+    - 'CWE-98: Improper Control of Filename for Include/Require Statement in PHP Program (''PHP Remote
+      File Inclusion'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/98.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $this->uri->segment(...)
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getGet(...)
+        - pattern: $REQ->getVar(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sanitizers:
+  - pattern: $MAP[$this->input->get(...)]
+  - pattern: $MAP[$this->input->post(...)]
+  - pattern: $MAP[$this->uri->segment(...)]
+  - pattern: basename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: include $SINK;
+    - pattern: include($SINK);
+    - pattern: include_once $SINK;
+    - pattern: include_once($SINK);
+    - pattern: require $SINK;
+    - pattern: require($SINK);
+    - pattern: require_once $SINK;
+    - pattern: require_once($SINK);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

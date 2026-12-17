@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.javascript.postmessage.wildcard-target-origin
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      window.postMessage() is called with a wildcard targetOrigin of "*". The
+      targetOrigin argument restricts which origin may receive the message; "*"
+      means the message will be delivered to ANY origin currently occupying the
+      target window or frame. If the target navigates to (or is replaced by) an
+      attacker-controlled document, the attacker receives the message data,
+      which may contain secrets, tokens, or sensitive state. This is
+      Insufficient Verification of Data Authenticity on the sending side.
+      Always specify the exact expected origin, e.g.
+      win.postMessage(data, "https://trusted.example.com").
+    metadata:
+      cwe:
+        - "CWE-345: Insufficient Verification of Data Authenticity"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [postmessage]
+      technology: [javascript, browser]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/345.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $W.postMessage($MSG, "*")
+          - pattern: $W.postMessage($MSG, "*", $TRANSFER)
+          - pattern: $W.postMessage($MSG, '*')
+          - pattern: $W.postMessage($MSG, '*', $TRANSFER)

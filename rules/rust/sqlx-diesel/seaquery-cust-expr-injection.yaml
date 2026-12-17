@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.seaquery-cust-expr-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted/concatenated string flows into a SeaQuery custom-expression
+      escape hatch (Expr::cust / cust_with_values / cust_with_exprs, or the
+      legacy Expr::cust). The SQL template passed to cust* is emitted verbatim
+      with no parameterization, so interpolating values into it is SQL injection
+      (CWE-89). Keep the cust* template a static string and pass user values via
+      cust_with_values placeholders ($1 / ?), or build the query with SeaQuery's
+      typed expression API.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, sea-query, sea-orm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.rs/sea-query/latest/sea_query/expr/struct.Expr.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: Expr::cust(...)
+          - pattern: sea_query::Expr::cust(...)
+          - pattern: Expr::cust_with_values(...)
+          - pattern: sea_query::Expr::cust_with_values(...)
+          - pattern: Expr::cust_with_exprs(...)
+          - pattern: sea_query::Expr::cust_with_exprs(...)

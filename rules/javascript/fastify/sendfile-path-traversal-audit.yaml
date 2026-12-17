@@ -1,0 +1,356 @@
+rules:
+- id: vygl.javascript.fastify.sendfile-path-traversal-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data flows into reply.sendFile() /
+    reply.download() (@fastify/static) or into a filesystem read/write/delete API. An attacker can use
+    ''../'' sequences or an absolute path to read or write arbitrary files outside the intended directory
+    (path traversal). Resolve and confine the path with path.basename / path.resolve and verify it stays
+    within the allowed root, or use the { root } option of @fastify/static.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://nodejs.org/api/fs.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.sendfile-path-traversal
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - fastify
+      - express
+    vygl_audit_sinks_owned_by:
+      vygl.javascript.node-stdlib.fs-path-traversal-audit: 4
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:fastify|@fastify/[^'"]+|fastify-[^'"]+|express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: '$GP = $GPMOD.$GRES(...);
+
+              ...
+
+              '
+          - pattern-inside: '$GP = await $GPMOD.$GRES(...);
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $GRES
+            regex: ^(resolve|join|normalize|realpath|realpathSync)$
+        - metavariable-regex:
+            metavariable: $GBASE
+            regex: (?s)^(?![`'"][./\\]{0,4}[`'"]$).+
+        - pattern-either:
+          - pattern-inside: 'if (<... !$GP.startsWith($GBASE, ...) ...>) { ... return ...; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$GP.startsWith($GBASE, ...) ...>) { ... throw $GE; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$GP.startsWith($GBASE, ...) ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !$GP.startsWith($GBASE, ...) ...>) throw $GE;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+
+              ...
+
+              '
+          - patterns:
+            - pattern-inside: 'if (<... $GP.startsWith($GBASE, ...) ...>) { ... }
+
+                '
+            - pattern-not-inside: 'if (<... !$GP.startsWith($GBASE, ...) ...>) { ... }
+
+                '
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) return ...;
+
+              ...
+
+              '
+          - pattern-inside: 'if (<... !/$GRE/.test($GP) ...>) throw $GE;
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: ^\^(?!.*((?<!\\)\.[*+{?]|\\[SDW]|\[\^|\\\\))[^/]*\$$
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: '$GREL = path.relative($GBASE, $GP);
+
+          ...
+
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+
+          ...
+
+          '
+    - pattern: $GP
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.includes("..") ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+
+          ...
+
+          '
+    - pattern: $GPMOD.join($GBASE, ..., $GP, ...)
+  - patterns:
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: (?i)^(?!.*(unsafe|insecure|unsanitiz|not_?safe|unsecure))(.*(safe|secure|sanitiz).*(path|file|dir|join|name|resolve).*|.*(path|file|dir|join|name|resolve).*(safe|secure|sanitiz).*|(resolve|join|ensure|assert)\w*(within|inside|under)\w*|secure_?filename|sanitize)$
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - patterns:
+          - pattern: $REPLY.sendFile($SPATH, ...)
+          - pattern-not: $REPLY.$VYGLM((...) => ..., ...)
+          - pattern-not: $REPLY.$VYGLM(function (...) { ... }, ...)
+          - pattern-not: $REPLY.$VYGLM(function $VYGLF(...) { ... }, ...)
+          - metavariable-regex:
+              metavariable: $REPLY
+              regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+        - patterns:
+          - pattern: $REPLY.download($SPATH, ...)
+          - pattern-not: $REPLY.$VYGLM((...) => ..., ...)
+          - pattern-not: $REPLY.$VYGLM(function (...) { ... }, ...)
+          - pattern-not: $REPLY.$VYGLM(function $VYGLF(...) { ... }, ...)
+          - metavariable-regex:
+              metavariable: $REPLY
+              regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - focus-metavariable: $SPATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

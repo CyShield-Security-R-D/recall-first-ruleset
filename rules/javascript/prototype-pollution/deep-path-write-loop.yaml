@@ -1,0 +1,203 @@
+rules:
+  - id: vygl.javascript.prototype-pollution.deep-path-write-loop
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      This loop walks an object along a sequence of property keys (typically
+      derived from a "a.b.c" path via split) and, for each segment, auto-creates
+      a missing intermediate object and then descends into it
+      (e.g. `obj[key] = {}; obj = obj[key]` or `obj = obj[key] || (obj[key] = {})`).
+      When the key segments are attacker-controllable, a segment equal to
+      `__proto__`, `constructor`, or `prototype` causes the traversal to descend
+      into `Object.prototype` and the final assignment pollutes every object in
+      the runtime (prototype pollution, CWE-1321). Hand-rolled deep-set loops are
+      a classic gadget for DoS, auth bypass, and RCE. Reject path segments equal
+      to __proto__/constructor/prototype before descending, build maps with
+      Object.create(null) or Map, or use a vetted deep-set helper with a path
+      allowlist.
+    metadata:
+      cwe:
+        - "CWE-1321: Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [javascript, node]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1321.html"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://learn.snyk.io/lesson/prototype-pollution/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # explicit "create-if-missing then descend" in a forEach/for/while body
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $OBJ[$KEY] = {};
+                      ...
+                      $OBJ = $OBJ[$KEY];
+                  - pattern: |
+                      $OBJ[$KEY] = {};
+                      ...
+                      $CUR = $OBJ[$KEY];
+          # inline auto-vivify + descend:  obj = obj[key] || (obj[key] = {})
+          - pattern: "$OBJ = $OBJ[$KEY] || ($OBJ[$KEY] = {})"
+          - pattern: "$OBJ = $OBJ[$KEY] ? $OBJ[$KEY] : ($OBJ[$KEY] = {})"
+          - pattern: "$OBJ = $OBJ[$KEY] || ($OBJ[$KEY] = [])"
+      # The fix this rule recommends: the key is compared with BOTH `__proto__` and
+      # `constructor` (or looked up in a deny-list) and the iteration is abandoned
+      # before the write. A check for `__proto__` alone still leaves the
+      # `constructor.prototype` route open and is not accepted. The comparison must
+      # decide the exit on its own: a test that sits under `&&`, `!` or a ternary
+      # (`isBad(key) && opts.strict`, `!DENY.includes(key)`) does not always stop
+      # the traversal and is not accepted either.
+      - pattern-not-inside:
+          patterns:
+            - pattern-inside: |
+                if (<... $KEY ...>) ...
+                ...
+            - pattern-either:
+                - pattern-inside: |
+                    if ($VCOND) continue;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return ...;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) throw $VERR;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... continue; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return ...; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... throw $VERR; }
+                    ...
+            - metavariable-pattern:
+                metavariable: $VCOND
+                patterns:
+                  - pattern-either:
+                      - pattern: $KEY === "__proto__"
+                      - pattern: $KEY == "__proto__"
+                      - pattern: '"__proto__" === $KEY'
+                  - pattern-not-inside: $VA && $VB
+                  - pattern-not-inside: "!$VA"
+                  - pattern-not-inside: "$VA ? $VB : $VC"
+            - metavariable-pattern:
+                metavariable: $VCOND
+                patterns:
+                  - pattern-either:
+                      - pattern: $KEY === "constructor"
+                      - pattern: $KEY == "constructor"
+                      - pattern: '"constructor" === $KEY'
+                  - pattern-not-inside: $VA && $VB
+                  - pattern-not-inside: "!$VA"
+                  - pattern-not-inside: "$VA ? $VB : $VC"
+      - pattern-not-inside:
+          patterns:
+            - pattern-inside: |
+                if (<... $KEY ...>) ...
+                ...
+            - pattern-either:
+                - pattern-inside: |
+                    if ($VCOND) continue;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return ...;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) throw $VERR;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... continue; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return ...; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... throw $VERR; }
+                    ...
+            - metavariable-pattern:
+                metavariable: $VCOND
+                patterns:
+                  - pattern-either:
+                      - pattern: '["__proto__", "constructor", ...].includes($KEY)'
+                      - pattern: '["__proto__", "constructor", ...].indexOf($KEY) !== -1'
+                      - pattern: '["__proto__", "constructor", ...].indexOf($KEY) != -1'
+                      - pattern: '["__proto__", "constructor", ...].indexOf($KEY) >= 0'
+                      - pattern: '["__proto__", "constructor", ...].indexOf($KEY) > -1'
+                      - pattern: '[..., "__proto__", ..., "constructor", ...].includes($KEY)'
+                      - pattern: '[..., "__proto__", ..., "constructor", ...].indexOf($KEY) !== -1'
+                      - pattern: '[..., "__proto__", ..., "constructor", ...].indexOf($KEY) != -1'
+                      - pattern: '[..., "__proto__", ..., "constructor", ...].indexOf($KEY) >= 0'
+                      - pattern: '[..., "__proto__", ..., "constructor", ...].indexOf($KEY) > -1'
+                      - pattern: '[..., "constructor", ..., "__proto__", ...].includes($KEY)'
+                      - pattern: '[..., "constructor", ..., "__proto__", ...].indexOf($KEY) !== -1'
+                      - pattern: '[..., "constructor", ..., "__proto__", ...].indexOf($KEY) != -1'
+                      - pattern: '[..., "constructor", ..., "__proto__", ...].indexOf($KEY) >= 0'
+                      - pattern: '[..., "constructor", ..., "__proto__", ...].indexOf($KEY) > -1'
+                  - pattern-not-inside: $VA && $VB
+                  - pattern-not-inside: "!$VA"
+                  - pattern-not-inside: "$VA ? $VB : $VC"
+      - pattern-not-inside:
+          patterns:
+            - pattern-inside: |
+                if (<... $KEY ...>) ...
+                ...
+            - pattern-either:
+                - pattern-inside: |
+                    if ($VCOND) continue;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return ...;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) return;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) throw $VERR;
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... continue; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return ...; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... return; }
+                    ...
+                - pattern-inside: |
+                    if ($VCOND) { ... throw $VERR; }
+                    ...
+            - metavariable-pattern:
+                metavariable: $VCOND
+                patterns:
+                  - pattern-either:
+                      - pattern: $VDENY.includes($KEY)
+                      - pattern: $VDENY.has($KEY)
+                      - pattern: $VDENY.indexOf($KEY) !== -1
+                      - pattern: $VDENY.indexOf($KEY) != -1
+                      - pattern: $VDENY.indexOf($KEY) >= 0
+                      - pattern: $VDENY.indexOf($KEY) > -1
+                  - pattern-not-inside: $VA && $VB
+                  - pattern-not-inside: "!$VA"
+                  - pattern-not-inside: "$VA ? $VB : $VC"
+                  - metavariable-regex:
+                      metavariable: $VDENY
+                      regex: (?i).*(?:proto|forbid|unsafe|danger|deny|block|black|reserved|illegal|invalid|banned|disallow).*

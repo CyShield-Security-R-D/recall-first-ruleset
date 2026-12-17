@@ -1,0 +1,34 @@
+rules:
+- id: vygl.go.grpc.grpc-server-no-interceptor
+  languages:
+  - go
+  severity: WARNING
+  message: gRPC server is created without any unary or stream interceptor (grpc.UnaryInterceptor / grpc.StreamInterceptor / grpc.ChainUnaryInterceptor / grpc.ChainStreamInterceptor). Interceptors are the standard place to enforce authentication, authorization, rate limiting and request logging for every RPC. A server with no interceptor likely performs no centralized authn/authz, leaving all registered methods reachable by any client. Add an auth interceptor, e.g. grpc.NewServer(grpc.ChainUnaryInterceptor(authUnary)).
+  metadata:
+    cwe:
+    - 'CWE-306: Missing Authentication for Critical Function'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - go
+    - grpc
+    references:
+    - https://github.com/grpc/grpc-go/tree/master/examples/features/interceptor
+    - https://cwe.mitre.org/data/definitions/306.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern: grpc.NewServer(...)
+  - pattern-not: grpc.NewServer(..., grpc.UnaryInterceptor(...), ...)
+  - pattern-not: grpc.NewServer(..., grpc.StreamInterceptor(...), ...)
+  - pattern-not: grpc.NewServer(..., grpc.ChainUnaryInterceptor(...), ...)
+  - pattern-not: grpc.NewServer(..., grpc.ChainStreamInterceptor(...), ...)

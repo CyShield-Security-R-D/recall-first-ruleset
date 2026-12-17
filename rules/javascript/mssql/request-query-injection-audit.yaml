@@ -1,0 +1,146 @@
+rules:
+- id: vygl.javascript.mssql.request-query-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a node-mssql / tedious Request
+    command built by string concatenation or a template literal and reaches Request.query() or Request.batch().
+    The command string is sent to SQL Server verbatim, so attacker input becomes executable SQL (SQL injection).
+    Keep the command a fixed string and bind every dynamic value with request.input(): request.input(''id'',
+    sql.Int, id); request.query(''SELECT * FROM users WHERE id = @id'').
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mssql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://github.com/tediousjs/node-mssql#queries
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mssql.request-query-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - mssql
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:mssql|mssql/[^'"]+|tedious)['"]).*\z
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RQ.query($SQL, ...)
+      - pattern: $RQ.batch($SQL, ...)
+    - pattern-not: $RQ.query("...", ...)
+    - pattern-not: $RQ.batch("...", ...)
+    - pattern-not: $RQ.$M((...) => ..., ...)
+    - pattern-not: $RQ.$M(function (...) { ... }, ...)
+    - pattern-either:
+      - pattern-inside: 'require("=~/^(mssql|mssql\/msnodesqlv8|tedious)$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import "=~/^(mssql|mssql\/msnodesqlv8|tedious)$/"
+
+          ...
+
+          '
+      - pattern-inside: '$RQ = $VPOOL.request(...)
+
+          ...
+
+          '
+      - pattern-inside: '$RQ = new $VSQL.Request(...)
+
+          ...
+
+          '
+      - patterns:
+        - pattern: $RQ.$VMETH(...)
+        - metavariable-pattern:
+            metavariable: $RQ
+            pattern-either:
+            - pattern: $VPOOL.request(...)
+            - pattern: $VPOOL.request(...).$VIN(...)
+            - pattern: $VPOOL.request(...).$VIN(...).$VIN2(...)
+            - pattern: $VPOOL.request(...).$VIN(...).$VIN2(...).$VIN3(...)
+            - pattern: new $VSQL.Request(...)
+            - pattern: new $VSQL.Request(...).$VIN(...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

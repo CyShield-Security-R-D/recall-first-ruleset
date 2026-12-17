@@ -1,0 +1,47 @@
+rules:
+- id: vygl.php.php-stdlib.code-injection-eval
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamic-code evaluation construct (eval / assert with a
+    string / create_function). The attacker's input is executed as PHP, giving full remote code execution.
+    There is no safe way to eval request data — remove the dynamic evaluation entirely and replace it
+    with explicit logic (e.g. a whitelist switch / lookup table) over the expected set of operations.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://www.php.net/manual/en/function.eval.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval($CODE);
+    - pattern: assert($CODE);
+    - pattern: create_function($ARGS, $CODE)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

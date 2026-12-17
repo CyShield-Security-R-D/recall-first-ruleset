@@ -1,0 +1,62 @@
+rules:
+  - id: vygl.ruby.crypto.hardcoded-rsa-passphrase
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Hardcoded passphrase used to encrypt or decrypt an RSA private key via
+      OpenSSL::PKey::RSA.new / export / to_pem. A passphrase baked into source is
+      visible to anyone with repository access, cannot be rotated, and defeats the
+      purpose of encrypting the key at rest. Load the passphrase from an environment
+      variable, Rails credentials, or a secrets manager instead.
+    patterns:
+      - pattern-either:
+          # passphrase passed as a bare string literal
+          - pattern: OpenSSL::PKey::RSA.new($KEY, "...")
+          - pattern: $RSA.export($CIPHER, "...")
+          - pattern: $RSA.to_pem($CIPHER, "...")
+          # passphrase passed via a local variable bound to a string literal
+          - patterns:
+              - pattern-either:
+                  - pattern: OpenSSL::PKey::RSA.new($KEY, $PASS)
+                  - pattern: $RSA.export($CIPHER, $PASS)
+                  - pattern: $RSA.to_pem($CIPHER, $PASS)
+              - pattern-inside: |
+                  $PASS = "..."
+                  ...
+              - metavariable-pattern:
+                  metavariable: $PASS
+                  patterns:
+                    - pattern-not: ENV[...]
+                    - pattern-not: ENV.fetch(...)
+          # passphrase via an instance/class/global variable bound to a literal
+          # anywhere in the enclosing class (e.g. assigned in initialize)
+          - patterns:
+              - pattern-either:
+                  - pattern: OpenSSL::PKey::RSA.new($KEY, $PASS)
+                  - pattern: $RSA.export($CIPHER, $PASS)
+                  - pattern: $RSA.to_pem($CIPHER, $PASS)
+              - pattern-inside: |
+                  class $C
+                    ...
+                    $PASS = "..."
+                    ...
+                  end
+              - metavariable-pattern:
+                  metavariable: $PASS
+                  patterns:
+                    - pattern-not: ENV[...]
+                    - pattern-not: ENV.fetch(...)
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [ruby, openssl]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/798.html"
+        - "https://ruby-doc.org/stdlib/libdoc/openssl/rdoc/OpenSSL/PKey/RSA.html"
+      vygl_provenance: net-new

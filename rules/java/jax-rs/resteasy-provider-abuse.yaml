@@ -1,0 +1,67 @@
+rules:
+  - id: vygl.java.jax-rs.resteasy-provider-abuse
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A JAX-RS resource method that consumes a request body declares a
+      wildcard "@Consumes" media type (e.g. "*/*"). With RESTEasy and similar
+      providers, a wildcard (or absent) content type lets the framework pick
+      the message-body reader from the attacker-supplied Content-Type header.
+      An attacker can select a dangerous provider (Java serialization, XML, or
+      YAML) and have the request body deserialized into a gadget chain,
+      leading to remote code execution. Pin the endpoint to a single safe,
+      data-only media type with "@Consumes(MediaType.APPLICATION_JSON)" (or
+      another explicit, non-wildcard type) instead of "*/*".
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+        - "A8:2017-Insecure Deserialization"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [java, jax-rs, resteasy, jersey]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @Consumes({ "*/*" })
+              @$HTTP
+              public $RT $M(...) { ... }
+          - pattern: |
+              @$HTTP
+              @Consumes({ "*/*" })
+              public $RT $M(...) { ... }
+          - pattern: |
+              @Consumes("*/*")
+              @$HTTP
+              public $RT $M(...) { ... }
+          - pattern: |
+              @$HTTP
+              @Consumes("*/*")
+              public $RT $M(...) { ... }
+          - pattern: |
+              @Consumes(MediaType.WILDCARD)
+              @$HTTP
+              public $RT $M(...) { ... }
+          - pattern: |
+              @$HTTP
+              @Consumes(MediaType.WILDCARD)
+              public $RT $M(...) { ... }
+      - metavariable-pattern:
+          metavariable: $HTTP
+          pattern-either:
+            - pattern: POST
+            - pattern: PUT
+            - pattern: PATCH
+            - pattern: javax.ws.rs.POST
+            - pattern: javax.ws.rs.PUT
+            - pattern: javax.ws.rs.PATCH
+            - pattern: jakarta.ws.rs.POST
+            - pattern: jakarta.ws.rs.PUT
+            - pattern: jakarta.ws.rs.PATCH

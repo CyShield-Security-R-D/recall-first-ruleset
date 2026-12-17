@@ -1,0 +1,320 @@
+rules:
+- id: vygl.python.orm.raw-query-builder-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted data flows into a raw-SQL escape hatch of a Python ORM / query-builder / data library
+    where the SQL string is built dynamically (concatenation, %-format, .format(), f-string). Covered
+    sinks: Peewee (SQL(), RawQuery(), Model.raw(), Database.execute_sql()), Tortoise ORM (Model.raw(),
+    connection.execute_query()), Pony ORM (db.execute(), db.select()), SQLModel (session.exec(text(...))),
+    encode/databases (Database.execute / fetch_all / fetch_one with a raw string), pandas (read_sql /
+    read_sql_query / read_sql_table), and the dataset / records libraries (db.query()). None of these
+    neutralize a dynamically built query string. Use the library''s parameter binding (named/positional
+    placeholders with a constant SQL string) instead of interpolating input into the SQL.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - peewee
+    - tortoise
+    - pony
+    - sqlmodel
+    - pandas
+    - dataset
+    - records
+    - databases
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://docs.peewee-orm.com/en/latest/peewee/querying.html#sql-functions-and-raw-expressions
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from databases import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from pandas import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from peewee import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from pony import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlmodel import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tortoise import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import databases
+
+          ...
+
+          '
+      - pattern-inside: 'import dataset
+
+          ...
+
+          '
+      - pattern-inside: 'import pandas
+
+          ...
+
+          '
+      - pattern-inside: 'import peewee
+
+          ...
+
+          '
+      - pattern-inside: 'import pony
+
+          ...
+
+          '
+      - pattern-inside: 'import records
+
+          ...
+
+          '
+      - pattern-inside: 'import sqlmodel
+
+          ...
+
+          '
+      - pattern-inside: 'import tortoise
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: input(...)
+        - pattern: sys.argv[...]
+        - pattern: sys.stdin.read(...)
+        - pattern: sys.stdin.readline(...)
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: os.getenv(...)
+        - patterns:
+          - pattern-either:
+            - pattern: $MSG.body
+            - pattern: $MSG.payload
+          - metavariable-regex:
+              metavariable: $MSG
+              regex: ^(msg|message|task|event|record|delivery|frame|job|packet|m|notification)$
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.values[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.COOKIES[...]
+        - pattern: request.META[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.path_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.view_args[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: peewee.SQL($SQL, ...)
+      - pattern: peewee.SQL($SQL)
+      - pattern: SQL($SQL)
+      - pattern: peewee.RawQuery($SQL, ...)
+      - pattern: peewee.RawQuery($SQL)
+      - pattern: RawQuery($SQL, ...)
+      - pattern: RawQuery($SQL)
+      - pattern: $M.raw($SQL, ...)
+      - pattern: $M.raw($SQL)
+      - pattern: $DB.execute_sql($SQL, ...)
+      - pattern: $DB.execute_sql($SQL)
+      - pattern: $CONN.execute_query($SQL, ...)
+      - pattern: $CONN.execute_query($SQL)
+      - pattern: $CONN.execute_query_dict($SQL, ...)
+      - pattern: $CONN.execute_query_dict($SQL)
+      - pattern: $DB.execute(query=$SQL, ...)
+      - pattern: $DB.fetch_all(query=$SQL, ...)
+      - pattern: $DB.fetch_one(query=$SQL, ...)
+      - pattern: $DB.fetch_val(query=$SQL, ...)
+      - pattern: $DB.iterate(query=$SQL, ...)
+      - pattern: $DB.fetch_all($SQL, ...)
+      - pattern: $DB.fetch_all($SQL)
+      - pattern: $DB.fetch_one($SQL, ...)
+      - pattern: $DB.fetch_one($SQL)
+      - pattern: $DB.fetch_val($SQL, ...)
+      - pattern: $DB.fetch_val($SQL)
+      - pattern: pandas.read_sql($SQL, ...)
+      - pattern: pd.read_sql($SQL, ...)
+      - pattern: pandas.read_sql_query($SQL, ...)
+      - pattern: pd.read_sql_query($SQL, ...)
+      - pattern: pandas.read_sql_table($SQL, ...)
+      - pattern: pd.read_sql_table($SQL, ...)
+    - pattern-not: peewee.SQL("...")
+    - pattern-not: SQL("...")
+    - pattern-not: peewee.RawQuery("...", ...)
+    - pattern-not: peewee.RawQuery("...")
+    - pattern-not: RawQuery("...", ...)
+    - pattern-not: RawQuery("...")
+    - pattern-not: $M.raw("...", ...)
+    - pattern-not: $M.raw("...")
+    - pattern-not: $DB.execute_sql("...", ...)
+    - pattern-not: $DB.execute_sql("...")
+    - pattern-not: $CONN.execute_query("...", ...)
+    - pattern-not: $CONN.execute_query("...")
+    - pattern-not: $CONN.execute_query_dict("...", ...)
+    - pattern-not: $CONN.execute_query_dict("...")
+    - pattern-not: $DB.select("...")
+    - pattern-not: $DB.get("...")
+    - pattern-not: $DB.execute("...")
+    - pattern-not: $DB.execute("...", ...)
+    - pattern-not: $DB.execute(query="...", ...)
+    - pattern-not: $DB.fetch_all(query="...", ...)
+    - pattern-not: $DB.fetch_one(query="...", ...)
+    - pattern-not: $DB.fetch_val(query="...", ...)
+    - pattern-not: $DB.iterate(query="...", ...)
+    - pattern-not: $DB.fetch_all("...", ...)
+    - pattern-not: $DB.fetch_all("...")
+    - pattern-not: $DB.fetch_one("...", ...)
+    - pattern-not: $DB.fetch_one("...")
+    - pattern-not: $DB.fetch_val("...", ...)
+    - pattern-not: $DB.fetch_val("...")
+    - pattern-not: pandas.read_sql("...", ...)
+    - pattern-not: pd.read_sql("...", ...)
+    - pattern-not: pandas.read_sql_query("...", ...)
+    - pattern-not: pd.read_sql_query("...", ...)
+    - pattern-not: pandas.read_sql_table("...", ...)
+    - pattern-not: pd.read_sql_table("...", ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.query("...")
+    - focus-metavariable: $SQL
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $DB.select($SQL)
+          - pattern: $DB.get($SQL)
+          - pattern: $DB.execute($SQL)
+          - pattern: $DB.execute($SQL, ...)
+          - pattern: $DB.query($SQL, ...)
+          - pattern: $DB.query($SQL)
+        - pattern-either:
+          - patterns:
+            - pattern: $DB.$METH(...)
+            - metavariable-regex:
+                metavariable: $DB
+                regex: ^(self\.|cls\.)?_?(db|DB|database|Database|db2|conn|connection|conn2|cursor|engine|dbase|pony_db|db_conn|dbconn|dataset_db|records_db)$
+          - pattern-inside: |
+              $DB = Database(...)
+              ...
+          - pattern-inside: |
+              $DB = $MOD.Database(...)
+              ...
+          - pattern-inside: |
+              $DB = $MOD.connect(...)
+              ...
+          - pattern-inside: |
+              $DB = connect(...)
+              ...
+          - pattern-inside: |
+              async with $MOD.connect(...) as $DB:
+                ...
+          - pattern-inside: |
+              with $MOD.connect(...) as $DB:
+                ...
+    - pattern-not: peewee.SQL("...")
+    - pattern-not: SQL("...")
+    - pattern-not: peewee.RawQuery("...", ...)
+    - pattern-not: peewee.RawQuery("...")
+    - pattern-not: RawQuery("...", ...)
+    - pattern-not: RawQuery("...")
+    - pattern-not: $M.raw("...", ...)
+    - pattern-not: $M.raw("...")
+    - pattern-not: $DB.execute_sql("...", ...)
+    - pattern-not: $DB.execute_sql("...")
+    - pattern-not: $CONN.execute_query("...", ...)
+    - pattern-not: $CONN.execute_query("...")
+    - pattern-not: $CONN.execute_query_dict("...", ...)
+    - pattern-not: $CONN.execute_query_dict("...")
+    - pattern-not: $DB.select("...")
+    - pattern-not: $DB.get("...")
+    - pattern-not: $DB.execute("...")
+    - pattern-not: $DB.execute("...", ...)
+    - pattern-not: $DB.execute(query="...", ...)
+    - pattern-not: $DB.fetch_all(query="...", ...)
+    - pattern-not: $DB.fetch_one(query="...", ...)
+    - pattern-not: $DB.fetch_val(query="...", ...)
+    - pattern-not: $DB.iterate(query="...", ...)
+    - pattern-not: $DB.fetch_all("...", ...)
+    - pattern-not: $DB.fetch_all("...")
+    - pattern-not: $DB.fetch_one("...", ...)
+    - pattern-not: $DB.fetch_one("...")
+    - pattern-not: $DB.fetch_val("...", ...)
+    - pattern-not: $DB.fetch_val("...")
+    - pattern-not: pandas.read_sql("...", ...)
+    - pattern-not: pd.read_sql("...", ...)
+    - pattern-not: pandas.read_sql_query("...", ...)
+    - pattern-not: pd.read_sql_query("...", ...)
+    - pattern-not: pandas.read_sql_table("...", ...)
+    - pattern-not: pd.read_sql_table("...", ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.query("...")
+  pattern-sanitizers:
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

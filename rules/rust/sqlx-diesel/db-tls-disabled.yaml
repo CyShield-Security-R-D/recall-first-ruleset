@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.db-tls-disabled
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      The database connection explicitly disables TLS (sslmode=disable /
+      ssl-mode=DISABLED, or PgSslMode::Disable / PgSslMode::Prefer /
+      .ssl_mode(...Disable)). Cleartext database traffic exposes credentials and
+      query data to network attackers (CWE-319). Require TLS with
+      sslmode=verify-full / PgSslMode::VerifyFull.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [rust, sqlx, postgres]
+      references:
+        - "https://cwe.mitre.org/data/definitions/319.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern-regex: '(?i)sslmode=disable'
+      - pattern-regex: '(?i)ssl-mode=disabled'
+      - pattern: PgSslMode::Disable
+      - pattern: $X.ssl_mode(PgSslMode::Disable)
+      - pattern: $X.ssl_mode(sqlx::postgres::PgSslMode::Disable)

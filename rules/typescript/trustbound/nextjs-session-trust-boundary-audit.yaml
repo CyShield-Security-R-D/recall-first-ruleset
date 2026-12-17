@@ -1,0 +1,128 @@
+rules:
+- id: vygl.typescript.trustbound.nextjs-session-trust-boundary-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data (`req.body`, `req.query`, `request.json()`,
+    `request.nextUrl.searchParams`) is stored directly into a Next.js session store (`iron-session` `session.<key>`,
+    `next-auth` session user object, or `cookies().set` with sensitive identity data). Writing attacker-controlled
+    values into a trusted session violates the trust boundary and can allow identity spoofing or privilege
+    escalation. Validate all inputs before storing; derive identity from a DB lookup or verified OAuth
+    claims, not raw request fields.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - iron-session
+    - next-auth
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/vvo/iron-session
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.trustbound.nextjs-session-trust-boundary
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - nextjs
+    vygl_audit_sink_refinements:
+      receiver-binding: 5
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:next|next/[^'"]+|@next/[^'"]+|next-[^'"]+|iron-session|@auth/[^'"]+)['"]|export\s+(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|getInitialProps|middleware|handler)\b|export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|middleware)\b|^\s*['"]use
+          server['"]|export\s+default\s+(?:async\s+)?(?:function\s*\w*\s*)?\(\s*_?req(?:uest)?\b|\bfunction\s+handler\s*\(\s*_?req(?:uest)?\b|\bNext(?:Api)?(?:Request|Response)\b|\bGetServerSideProps(?:Context)?\b|export\s+(?:default\s+)?(?:async\s+)?function\s+\w+\s*\(\s*\{[^(){}]*\b(?:params|searchParams)\b).*\z
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $SESSION.$KEY = ...
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+    - patterns:
+      - pattern: $SESSION[...] = ...
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+    - patterns:
+      - pattern: $SESSION.user = ...
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+    - patterns:
+      - pattern: $SESSION.user.$F = ...
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+    - patterns:
+      - pattern: Object.assign($SESSION, ...)
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(?:.*\.)?\w*(?:sess(?:ion)?s?|token)$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

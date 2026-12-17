@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.trustbound.koa-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated Koa request data (ctx.request.body / ctx.query / ctx.params / ctx.headers / ctx.cookies.get(...))
+    is written directly into the Koa server-side session (ctx.session). The session is treated as authoritative
+    for authentication and authorization, so storing unvalidated input there allows privilege escalation
+    or identity hijacking (CWE-501 Trust Boundary Violation). Validate input with a schema (Zod/Joi/Ajv)
+    and copy only allowlisted, type-checked fields into the session.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    technology:
+    - javascript
+    - koa
+    - koa-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/koajs/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: ^_?(?:ctx|context|\w*Ctx|\w*Context)\d*$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $ROUTER.$VERB(..., ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$VERB(..., ($CTX, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        # a route callback whose first parameter is named like an Express/Fastify
+        # request (`(req, res) => ...`) is not a Koa context: those handlers are
+        # owned by express-session-taint / fastify-session-taint
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: ^(?!_?(?:req|request|\w*Req|\w*Request)\d*$).*
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$FIELD
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$FIELD
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$FIELD
+      - pattern: $CTX.headers
+      - pattern: $CTX.headers[$KEY]
+      - pattern: $CTX.headers.$FIELD
+      - pattern: $CTX.cookies.get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $CTX.session.$PROP = $TAINT
+    - pattern: $CTX.session[$KEY] = $TAINT
+    - pattern: Object.assign($CTX.session, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

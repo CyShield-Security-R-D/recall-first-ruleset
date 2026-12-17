@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-pbkdf2
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      Key derivation is weak: CCKeyDerivationPBKDF is called with an MD5/SHA1-based
+      PRF (kCCPRFHmacAlgMD5 / kCCPRFHmacAlgSHA1) or with a very low, hardcoded
+      iteration count. Low iteration counts make offline brute-force of the password
+      cheap, and MD5/SHA1 PRFs are deprecated. Use kCCPRFHmacAlgSHA256 with a high,
+      benchmark-calibrated iteration count (>= 100000) or migrate to a memory-hard
+      KDF.
+    metadata:
+      cwe:
+        - "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto, kdf]
+      technology: [swift, commoncrypto]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/916.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: kCCPRFHmacAlgMD5
+      - pattern: kCCPRFHmacAlgSHA1
+      - pattern-regex: '\b(rounds|iterations|iters|pbkdf\w*)\b\s*(:\s*\w+)?\s*=\s*[1-9][0-9]{0,3}\b'

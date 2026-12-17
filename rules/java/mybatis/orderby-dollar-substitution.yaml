@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.java.mybatis.orderby-dollar-substitution
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MyBatis SQL annotation uses `${...}` inside an ORDER BY / GROUP BY clause.
+      Because sort columns and directions cannot be bound as `#{...}` placeholders,
+      developers frequently substitute them with `${...}`; this concatenates the
+      caller-supplied value straight into the SQL and is a classic ORDER BY SQL
+      injection (often reachable even when the rest of the query is parameterized).
+      Map the requested column/direction onto a server-side allow-list of literal,
+      validated identifiers instead of passing the raw value through `${...}`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/sqlmap-xml.html#String_Substitution"
+        - "https://owasp.org/www-community/attacks/SQL_Injection"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '@Select($X)'
+          - pattern: '@org.apache.ibatis.annotations.Select($X)'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?is).*(order|group)\s+by[^)]*\$\{.*'

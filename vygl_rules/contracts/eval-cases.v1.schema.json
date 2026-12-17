@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl-rules/contracts/eval-cases.v1.schema.json",
+  "title": "vygl.eval-cases/1 -- a frozen set of investigation cases",
+  "description": "One case is one finding on one tree with its ground truth. Nothing in a case record is shown to a model: the runner re-scans the tree and passes only the reproduced finding, the rule and knowledge, and evidence read from the tree. See docs/eval/PROTOCOL.md section 2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "purpose", "created", "description", "cases"],
+  "properties": {
+    "schema": {"const": "vygl.eval-cases/1"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "purpose": {
+      "description": "development: built from material that shaped the rules (exploratory evidence only). held-out: frozen before any arm ran on it. demonstration: outcomes known to the authors; plumbing only, never evaluation evidence.",
+      "enum": ["development", "held-out", "demonstration"]
+    },
+    "created": {"type": "string"},
+    "description": {"type": "string"},
+    "generator": {"type": ["string", "null"]},
+    "cases": {"type": "array", "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "project", "source", "locator", "truth", "adjudication", "exposure"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+        "project": {"type": "string", "minLength": 1,
+                    "description": "cluster unit for the bootstrap (a repository)"},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "commit", "side", "tree", "tree_kind"],
+          "properties": {
+            "repo": {"type": ["string", "null"]},
+            "commit": {"type": ["string", "null"]},
+            "side": {"enum": ["vulnerable", "fixed", "none"]},
+            "tree": {"type": ["string", "null"],
+                     "description": "directory (repo-relative or absolute) holding the checkout; null means it must be materialised into --trees"},
+            "tree_kind": {"enum": ["full", "sparse", "fixture"],
+                          "description": "sparse: only annotated files were checked out, so evidence beyond them is unavailable"}
+          }
+        },
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "path", "line"],
+          "properties": {
+            "rule": {"type": "string", "pattern": "^vygl\\."},
+            "path": {"type": "string"},
+            "line": {"type": "integer", "minimum": 1}
+          }
+        },
+        "truth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "basis", "resolvable", "expected_verdict"],
+          "properties": {
+            "status": {"enum": ["vulnerable", "not_vulnerable", "not_applicable"]},
+            "basis": {"type": "string", "minLength": 1},
+            "resolvable": {"type": ["boolean", "null"],
+                           "description": "is the allowed evidence enough to establish the status? null = not adjudicated"},
+            "expected_verdict": {"enum": ["vulnerable", "not_vulnerable", "not_applicable", "unresolved", null]}
+          }
+        },
+        "adjudication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "by", "date", "disputed"],
+          "properties": {
+            "kind": {"enum": ["none", "derived", "author-designed", "human"],
+                     "description": "derived: status taken mechanically from a fixing commit; author-designed: a fixture whose outcome its author chose; human: an independent human adjudicator. A model is never an adjudicator."},
+            "by": {"type": ["string", "null"]},
+            "date": {"type": ["string", "null"]},
+            "disputed": {"type": "boolean"},
+            "notes": {"type": "string"}
+          }
+        },
+        "exposure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["collected", "public", "labels_seen_by", "note"],
+          "properties": {
+            "collected": {"type": "string"},
+            "public": {"type": "boolean", "description": "is the defect and its fix publicly documented?"},
+            "labels_seen_by": {"type": "array", "items": {"type": "string"}},
+            "note": {"type": "string"}
+          }
+        },
+        "refs": {
+          "type": "object",
+          "description": "identifiers kept for audit (CVE id, fix commit); never model-visible",
+          "additionalProperties": {"type": ["string", "null"]}
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"truth": {"properties": {"resolvable": {"const": true}}}}},
+         "then": {"properties": {"truth": {"properties": {"expected_verdict": {"enum": ["vulnerable", "not_vulnerable", "not_applicable"]}}}}}},
+        {"if": {"properties": {"truth": {"properties": {"resolvable": {"const": false}}}}},
+         "then": {"properties": {"truth": {"properties": {"expected_verdict": {"const": "unresolved"}}}}}},
+        {"if": {"properties": {"truth": {"properties": {"resolvable": {"const": null}}}}},
+         "then": {"properties": {"truth": {"properties": {"expected_verdict": {"const": null}}}}}}
+      ]
+    }
+  }
+}

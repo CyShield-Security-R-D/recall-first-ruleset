@@ -1,0 +1,46 @@
+rules:
+- id: vygl.javascript.xss.mustache-escape
+  languages:
+  - javascript
+  - typescript
+  patterns:
+  - pattern-inside: '$OBJ = require(''mustache'')
+
+      ...
+
+      '
+  - pattern-either:
+    - pattern: "$OBJ.escape = function($TEXT) {\n  ...\n  return $TEXT;\n}\n"
+    - patterns:
+      - metavariable-regex:
+          metavariable: $X
+          regex: '"\{\{\{(.+?)\}\}\}"'
+      - pattern: $OBJ.render($X, ... )
+    - patterns:
+      - metavariable-regex:
+          metavariable: $Y
+          regex: '"\{\{\&(.+?)\}\}"'
+      - pattern: $OBJ.render($Y, ... )
+  severity: WARNING
+  message: 'Markup escaping disabled. This can be used with some template engines
+    to escape
+
+    disabling of HTML entities, which can lead to XSS attacks.
+
+    '
+  metadata:
+    category: security
+    shortDescription: Improper neutralization of input during web page generation
+      (XSS)
+    security-severity: Medium
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site
+      Scripting'')'
+    owasp:
+    - A7:2017-Cross-Site Scripting (XSS)
+    - A03:2021-Injection
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: javascript_xss_rule-mustache-escape
+    vygl_license: MIT

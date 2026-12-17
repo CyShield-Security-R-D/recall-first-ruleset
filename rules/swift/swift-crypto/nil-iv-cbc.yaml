@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.swift.swift-crypto.nil-iv-cbc
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      CCCrypt is called in CBC mode with a nil IV. Passing nil as the IV makes
+      CommonCrypto default to an all-zero IV, so the same key always produces the
+      same first ciphertext block for identical plaintext, leaking equality of
+      messages. Generate a fresh random IV per encryption with SecRandomCopyBytes
+      and pass it explicitly.
+    metadata:
+      cwe:
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: LOW
+      category: security
+      subcategory: [crypto]
+      technology: [swift, commoncrypto]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/329.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: CCCrypt($OP, CCAlgorithm(kCCAlgorithmAES), $OPT, $K, $KL, nil, $IN, $INL, $OUT, $OUTL, $N)
+      - pattern-not: CCCrypt($OP, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode), $K, $KL, nil, $IN, $INL, $OUT, $OUTL, $N)
+      - pattern-not: CCCrypt($OP, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode | $X), $K, $KL, nil, $IN, $INL, $OUT, $OUTL, $N)

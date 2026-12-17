@@ -1,0 +1,83 @@
+rules:
+- id: vygl.ruby.trustbound.warden-set-user-taint
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into warden.set_user / env["warden"].set_user. Warden is the
+    authentication middleware used by Devise and other Rails auth stacks; calling set_user with an attacker-controlled
+    value effectively logs the application in as an arbitrary user and destroys the authentication trust
+    boundary.  Always resolve the user from a server-side lookup (e.g. User.find_by(token: ...) with a
+    cryptographic token you generated) rather than passing raw request data to set_user.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    - 'CWE-287: Improper Authentication'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    - authentication
+    technology:
+    - ruby
+    - rails
+    - warden
+    - devise
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://cwe.mitre.org/data/definitions/287.html
+    - https://github.com/wardencommunity/warden
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: params.require(...).permit(...)
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: warden.set_user(...)
+    - pattern: env["warden"].set_user(...)
+    - pattern: env['warden'].set_user(...)
+    - pattern: request.env["warden"].set_user(...)
+    - pattern: request.env['warden'].set_user(...)
+    - pattern: warden.authenticate!(...)
+    - pattern: warden.authenticate(...)
+    - pattern: warden.session[...] = ...
+    - pattern: sign_in(...)
+    - pattern: bypass_sign_in(...)
+    - pattern: sign_in_and_redirect(...)
+    - pattern: auto_sign_in_and_redirect(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

@@ -1,0 +1,66 @@
+rules:
+  - id: vygl.php.wordpress.missing-capability-check
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A WordPress AJAX / admin action handler performs a privileged operation
+      (update_option / delete_post / wp_delete_post / wp_insert_user /
+      wp_delete_user / $wpdb->query) but never checks the caller's capability
+      with current_user_can() (or map_meta_cap). wp_ajax_* and admin_post_*
+      hooks are reachable by any authenticated user, so without a capability
+      check a low-privileged subscriber can invoke admin functionality
+      (broken access control / privilege escalation). Gate the handler with
+      current_user_can('manage_options') (or the appropriate capability).
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+        - "CWE-285: Improper Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [php, wordpress]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+        - "https://developer.wordpress.org/reference/functions/current_user_can/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                update_option(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_delete_post(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_delete_user(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_insert_user(...);
+                ...
+              }
+      - pattern-not: |
+          function $HANDLER(...) {
+            ...
+            current_user_can(...);
+            ...
+          }
+      - pattern-not: |
+          function $HANDLER(...) {
+            ...
+            if (!current_user_can(...)) { ... }
+            ...
+          }

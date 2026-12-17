@@ -1,0 +1,56 @@
+rules:
+- id: vygl.c.dangerous-api.insecure-use-memset
+  metadata:
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Compiler Removal of Code to Clear Buffers
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://cwe.mitre.org/data/definitions/14.html
+    - https://wiki.sei.cmu.edu/confluence/display/c/MSC06-C.+Beware+of+compiler+optimizations
+    cwe:
+    - 'CWE-14: Compiler Removal of Code to Clear Buffers'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    vygl_provenance: net-new
+  message: |
+    Calling memset() to scrub a buffer that holds sensitive data (passwords,
+    keys, tokens) before it goes out of scope is unreliable. Compilers may
+    treat the write as a dead store and optimize it away, leaving the secret
+    in memory. Use a guaranteed-erasure routine such as memset_s(),
+    explicit_bzero(), or SecureZeroMemory() instead.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  # A fill of a buffer whose name says it holds a secret ...
+  # (any fill value: overwriting with 0xff is removed by the optimiser just the same)
+  - pattern-either:
+    - pattern: memset($BUF, $FILL, $N)
+    - pattern: std::memset($BUF, $FILL, $N)
+  - metavariable-regex:
+      metavariable: $BUF
+      regex: (?i).*(passw|passphrase|passcode|pwd|secret|token|credential|private|priv_?key|secret_?key|session_?key|master_?key|api_?key|key_?(buf|data|material|bytes)|_key\b|\bkey\b|nonce|seed|hmac|plaintext|cleartext).*
+  # ... that is not read again afterwards (initialisation before use is not a scrub;
+  # handing the buffer to a release function is still the scrub-then-free shape).
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            memset($BUF, ...);
+            ...
+            $USE(..., $BUF, ...);
+        - pattern: |
+            std::memset($BUF, ...);
+            ...
+            $USE(..., $BUF, ...);
+      - metavariable-regex:
+          metavariable: $USE
+          regex: (?i)^(?!.*(free|release|destroy|dealloc|delete|unlock|unmap|close|memset|bzero)).*$

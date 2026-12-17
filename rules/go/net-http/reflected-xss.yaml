@@ -1,0 +1,100 @@
+rules:
+- id: vygl.go.net-http.reflected-xss
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data is written directly into the HTTP response body via w.Write, io.WriteString,
+    or fmt.Fprintf/Fprint on the ResponseWriter. Because net/http does not escape output, an attacker
+    can inject HTML/JavaScript that executes in the victim's browser (reflected XSS). Render untrusted
+    data through html/template (which auto-escapes) or explicitly escape it with html.EscapeString before
+    writing.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.URL.Query()[...]
+          - pattern: $R.URL.RawQuery
+          - pattern: $R.URL.Path
+          - pattern: $R.URL.RawPath
+          - pattern: $R.PathValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.Header[...]
+          - pattern: $R.UserAgent()
+          - pattern: $R.Referer()
+          - pattern: $R.Cookie(...)
+          - pattern: $R.Cookies()
+      - pattern-either:
+        - pattern: chi.URLParam(...)
+        - pattern: chi.URLParamFromCtx(...)
+        - pattern: mux.Vars(...)[...]
+  pattern-sanitizers:
+  - pattern: html.EscapeString(...)
+  - pattern: template.HTMLEscapeString(...)
+  - pattern: $P.Sanitize(...)
+  - pattern: $P.SanitizeBytes(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $W.Write(...)
+      - pattern: io.WriteString($W, ...)
+      - pattern: fmt.Fprintf($W, ...)
+      - pattern: fmt.Fprint($W, ...)
+      - pattern: fmt.Fprintln($W, ...)
+    - pattern-not: $W.Write($X, $Y)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

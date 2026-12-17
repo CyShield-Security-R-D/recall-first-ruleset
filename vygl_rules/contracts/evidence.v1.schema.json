@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/evidence.v1.schema.json",
+  "title": "Evidence bundle (v1)",
+  "description": "Context collected for one finding by bounded, read-only source navigation. Every item carries its source reference and content digest. Source text and comments are untrusted data. Requests that returned nothing, were truncated, or fell outside the permitted scope are recorded as such: missing context is unknown, not safe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "finding", "strategy", "scope", "items", "requests", "limitations", "digest"],
+  "properties": {
+    "schema": {"const": "vygl.evidence/1"},
+    "finding": {"type": "string"},
+    "strategy": {"enum": ["rule-directed", "generic", "fixed-local"],
+      "description": "rule-directed: the spec's context list; generic: the same fixed retrievals for every rule; fixed-local: only the match window."},
+    "scope": {"type": "object", "additionalProperties": false,
+      "required": ["root", "operations", "max_files", "max_bytes"],
+      "properties": {"root": {"type": "string"},
+        "operations": {"type": "array", "items": {"enum": ["read-file", "list-files", "search-text"]}},
+        "max_files": {"type": "integer"}, "max_bytes": {"type": "integer"},
+        "files_read": {"type": "integer"}, "bytes_read": {"type": "integer"}}},
+    "items": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "path", "start", "end", "sha256", "text"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ev-[0-9]+$"},
+        "kind": {"type": "string"},
+        "request": {"type": ["string", "null"], "description": "Context id this item answers."},
+        "path": {"type": "string"},
+        "start": {"type": "integer", "minimum": 1},
+        "end": {"type": "integer", "minimum": 1},
+        "sha256": {"type": "string", "description": "Digest of the whole file the text came from."},
+        "text": {"type": "string"},
+        "note": {"type": "string"}}}},
+    "requests": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "kind", "status"],
+      "properties": {
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "status": {"enum": ["found", "not-found", "truncated", "out-of-scope", "unsupported", "error"]},
+        "items": {"type": "array", "items": {"type": "string"}},
+        "detail": {"type": "string"}}}},
+    "checks": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "condition", "status", "evidence"],
+      "properties": {"id": {"type": "string"}, "condition": {"type": "string"},
+        "status": {"enum": ["established", "contradicted"]},
+        "evidence": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "digest": {"type": "string"}
+  }
+}

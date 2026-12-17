@@ -1,0 +1,87 @@
+rules:
+- id: vygl.python.flask.render-template-string-built-by-format
+  languages:
+  - python
+  severity: ERROR
+  message: 'A Jinja2 template body is being assembled by interpolating values into a string literal -- via str.format(), %-formatting, an f-string, or += concatenation -- and the result is handed to flask.render_template_string(). Because the interpolated text becomes part of the *template source* before it is compiled, any template-control characters in the injected value (e.g. {{...}}, {%...%}) are evaluated as code rather than rendered as data. This is static code injection (Server-Side Template Injection): an attacker who controls the interpolated value can reach config secrets or achieve remote code execution, even if the format/concat operand merely looks like a URL or message. Never build the template source dynamically. Keep the template string a constant and pass dynamic values as context arguments to render_template_string(template, name=value), where they are escaped and treated as data, or use render_template() with a file-based template.'
+  metadata:
+    cwe:
+    - 'CWE-96: Improper Neutralization of Directives in Statically Saved Code (''Static Code Injection'')'
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    - flask
+    - jinja2
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server_Side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/96.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: '$T = $SRC
+
+          ...
+
+          $RENDER($T, ...)
+
+          '
+      - metavariable-pattern:
+          metavariable: $SRC
+          patterns:
+          - pattern-either:
+            - pattern: '"...".format(...)'
+            - pattern: '"..." % $X'
+            - pattern: f"...{$X}..."
+      - metavariable-pattern:
+          metavariable: $RENDER
+          patterns:
+          - pattern-either:
+            - pattern: flask.render_template_string
+            - pattern: render_template_string
+    - patterns:
+      - pattern: '$T += $X
+
+          ...
+
+          $RENDER($T, ...)
+
+          '
+      - pattern-not: '$T += "..."
+
+          ...
+
+          $RENDER($T, ...)
+
+          '
+      - metavariable-pattern:
+          metavariable: $RENDER
+          patterns:
+          - pattern-either:
+            - pattern: flask.render_template_string
+            - pattern: render_template_string
+    - patterns:
+      - pattern-either:
+        - pattern: flask.render_template_string("...".format(...), ...)
+        - pattern: render_template_string("...".format(...), ...)
+        - pattern: flask.render_template_string("..." % $X, ...)
+        - pattern: render_template_string("..." % $X, ...)
+        - pattern: flask.render_template_string(f"...{$X}...", ...)
+        - pattern: render_template_string(f"...{$X}...", ...)

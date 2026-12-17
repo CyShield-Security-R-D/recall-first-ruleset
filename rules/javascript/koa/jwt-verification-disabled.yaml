@@ -1,0 +1,84 @@
+rules:
+- id: vygl.javascript.koa.jwt-verification-disabled
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''koa''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/cors''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-send''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-bodyparser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-static''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-session''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-views''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwt({..., passthrough: true, ...})'
+    - pattern: 'koaJwt({..., passthrough: true, ...})'
+    - pattern: jsonwebtoken.decode(...)
+    - pattern: $JWT.decode(...)
+  - pattern-not: jsonwebtoken.decode("...")
+  message: 'JWT signature verification is effectively disabled. koa-jwt { passthrough: true } continues the request chain even when the token is missing or invalid (downstream code must then re-check ctx.state.user), and jsonwebtoken.decode() reads claims WITHOUT verifying the signature at all. An attacker can supply a forged or unsigned token. Use jsonwebtoken.verify() with the secret/public key and an algorithms allowlist, and never trust claims from decode(). If passthrough is required, explicitly reject unauthenticated requests in the protected route.'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - jwt
+    - auth
+    technology:
+    - javascript
+    - koa
+    - koa-jwt
+    - jsonwebtoken
+    references:
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    - https://cwe.mitre.org/data/definitions/347.html
+    - https://github.com/koajs/jwt
+    vygl_provenance: net-new

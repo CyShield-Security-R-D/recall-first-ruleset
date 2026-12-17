@@ -1,0 +1,48 @@
+rules:
+- id: vygl.java.crypto.jwtnonealgorithm
+  languages:
+  - java
+  severity: ERROR
+  message: |
+    The application creates a JSON Web Token (JWT) signed with the "none"
+    algorithm via com.auth0.jwt's Algorithm.none(). A token signed with "none"
+    carries no cryptographic signature, so any party can forge or tamper with
+    its claims without detection. This effectively disables JWT integrity and
+    authenticity guarantees and is a well-known authentication bypass
+    (CWE-327 / CWE-347).
+
+    Sign tokens with a strong, secret-keyed algorithm instead, for example:
+
+      Algorithm algorithm = Algorithm.HMAC256(secretKey);
+      String token = JWT.create()
+          .withIssuer("auth0")
+          .sign(algorithm);
+
+    or use an asymmetric algorithm such as Algorithm.RSA256(...) /
+    Algorithm.ECDSA256(...) with a properly protected private key. On the
+    verification side, never accept "none" and always pin the expected algorithm.
+  patterns:
+  - pattern-either:
+    - pattern: com.auth0.jwt.algorithms.Algorithm.none()
+    - pattern: Algorithm.none()
+  metadata:
+    shortDescription: JWT signed with the insecure "none" algorithm (no signature)
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - 'A02:2021 - Cryptographic Failures'
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - java
+    - jwt
+    - auth0
+    references:
+    - https://cwe.mitre.org/data/definitions/327.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://github.com/auth0/java-jwt
+    - https://auth0.com/blog/critical-vulnerabilities-in-json-web-token-libraries/
+    vygl_provenance: net-new

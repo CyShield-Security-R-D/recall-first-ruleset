@@ -1,0 +1,107 @@
+rules:
+- id: vygl.java.xss.gwt-unsafe-html-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data is placed into a GWT widget as raw HTML (Element.setInnerHTML
+    / new HTML(...) / new HTMLPanel(...) / Label.setHTML / SafeHtmlUtils.fromTrustedString) without escaping.
+    GWT does NOT escape these HTML sinks, so attacker-controlled input renders as live markup/script in
+    the victim''s browser, causing DOM-based Cross-Site Scripting (XSS). Escape the value with `SafeHtmlUtils.htmlEscape(...)`
+    / `SafeHtmlBuilder.appendEscaped(...)`, or build markup with the `SafeHtmlTemplates` API instead of
+    string concatenation.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (com.google.gwt.dom.client.Element $E).setInnerHTML(...)
+      - pattern: $E.setInnerHTML(...)
+      - pattern: new com.google.gwt.user.client.ui.HTML(...)
+      - pattern: new HTML(...)
+      - pattern: new com.google.gwt.user.client.ui.HTMLPanel(...)
+      - pattern: new HTMLPanel(...)
+      - pattern: $W.setHTML(...)
+      - pattern: $W.addHTML(...)
+      - pattern: com.google.gwt.safehtml.shared.SafeHtmlUtils.fromTrustedString(...)
+      - pattern: SafeHtmlUtils.fromTrustedString(...)
+    - pattern-not: new HTML("...")
+    - pattern-not: $W.setHTML("...")
+    - pattern-not: $E.setInnerHTML("...")
+  pattern-sanitizers:
+  - pattern: com.google.gwt.safehtml.shared.SafeHtmlUtils.htmlEscape(...)
+  - pattern: SafeHtmlUtils.htmlEscape(...)
+  - pattern: SafeHtmlUtils.htmlEscapeAllowEntities(...)
+  - pattern: $B.appendEscaped(...)
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - gwt
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://www.gwtproject.org/doc/latest/DevGuideSecuritySafeHtml.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.xss.gwt-unsafe-html
+    vygl_audit_gate:
+      kind: none
+      reason: sinks are typed servlet-writer / GWT receivers

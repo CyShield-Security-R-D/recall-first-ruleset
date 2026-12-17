@@ -1,0 +1,118 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.orm-raw-sql-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a raw/native SQL string passed to an ORM or query
+      builder that bypasses parameter binding — Kotlin Exposed
+      Transaction.exec / execAndMap, Spring JdbcTemplate /
+      NamedParameterJdbcTemplate query*/update/batchUpdate/execute, jOOQ plain
+      SQL (DSL.sql / field / condition, DSLContext.fetch / resultQuery / query),
+      Hibernate/JPA createQuery / createNativeQuery / createSQLQuery, or Android
+      Room SimpleSQLiteQuery / @RawQuery. Concatenating attacker input into the
+      SQL text reintroduces SQL injection even inside an ORM. Use bound
+      parameters / placeholders, never string interpolation, for dynamic values.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [kotlin, jvm, exposed, jooq, spring, hibernate, jpa, room]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://www.jetbrains.com/help/exposed/working-with-sql-strings.html"
+        - "https://www.jooq.org/doc/latest/manual/sql-building/plain-sql/sql-injection/"
+        - "https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / generic HTTP request getters, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          # Simple type names: a package-qualified name in metavariable-type does not parse for
+          # Kotlin in the production engine (the rule is then skipped at load).
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getParameterValues|getHeader|getQueryString|getRequestURI|getPathInfo|getCookies)$
+      # Ktor request accessors (receiver is the ApplicationCall named `call`)
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.receiveText()
+              - pattern: $CALL.receive<$T>()
+      # Android Intent extras, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getData()
+          - metavariable-type:
+              metavariable: $INTENT
+              types: [Intent]
+      # ... and the same with the parameter type written fully qualified in the signature
+      - patterns:
+          - pattern-inside: |
+              fun $F(..., $INTENT: android.content.Intent, ...) { ... }
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getData()
+      - patterns:
+          - pattern: $BUNDLE.getString(...)
+          - metavariable-type:
+              metavariable: $BUNDLE
+              types: [Bundle]
+      # Interactive / environment entry points (concrete)
+      - pattern: readLine()
+      - pattern: System.getenv(...)
+      - pattern: System.getProperty(...)
+    pattern-sinks:
+      - pattern-either:
+          # Kotlin Exposed
+          - pattern: exec(...)
+          - pattern: $TX.exec(...)
+          - pattern: $S.execAndMap(...)
+          # Spring JdbcTemplate / NamedParameterJdbcTemplate
+          - pattern: $JT.query(...)
+          - pattern: $JT.queryForObject(...)
+          - pattern: $JT.queryForList(...)
+          - pattern: $JT.queryForMap(...)
+          - pattern: $JT.queryForRowSet(...)
+          - pattern: $JT.queryForStream(...)
+          - pattern: $JT.update(...)
+          - pattern: $JT.batchUpdate(...)
+          - pattern: $JT.execute(...)
+          # jOOQ plain SQL
+          - pattern: DSL.sql(...)
+          - pattern: DSL.field(...)
+          - pattern: DSL.condition(...)
+          - pattern: DSL.table(...)
+          - pattern: $DSL.fetch(...)
+          - pattern: $DSL.resultQuery(...)
+          - pattern: $DSL.query(...)
+          - pattern: $DSL.execute(...)
+          # Hibernate / JPA
+          - pattern: $EM.createQuery(...)
+          - pattern: $EM.createNativeQuery(...)
+          - pattern: $SESSION.createSQLQuery(...)
+          - pattern: $SESSION.createNativeQuery(...)
+          # Android Room raw query
+          - pattern: SimpleSQLiteQuery(...)
+          - pattern: $DAO.rawQuery(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()
+          - pattern: $X.toDouble()

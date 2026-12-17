@@ -1,0 +1,159 @@
+schema: vygl.spec/1
+id: vygl.javascript.express.ssrf-request
+rule: rules/javascript/express/ssrf-request.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: >-
+    JavaScript files (the rule declares `javascript` only; TypeScript files are not
+    scanned by it) whose Express-style handlers make outbound HTTP requests with fetch,
+    axios, got, undici, http/https, request, superagent, needle, phin, ky or wreck.
+  languages: [javascript]
+  frameworks:
+    - name: express
+      detect:
+        imports: ['require\(\s*["'']express["'']\s*\)', 'from\s+["'']express["'']']
+        manifests: {npm: [express]}
+      versions:
+        tested: ["5.2.1"]
+        notes:
+          - Handler shape and req.query/body/params/headers/cookies/get()/header() checked on Express 5.2.1.
+    - name: axios
+      role: library
+      detect:
+        imports: ['require\(\s*["'']axios["'']\s*\)', 'from\s+["'']axios["'']']
+        manifests: {npm: [axios]}
+      versions:
+        tested: ["1.20.0"]
+        notes:
+          - axios follows redirects in Node by default (maxRedirects 5); fetch follows unless redirect is "manual" or "error".
+  libraries: [fetch, axios, got, undici, http, https, request, superagent, needle, phin, ky, wreck]
+observation:
+  statement: >-
+    Inside a function or arrow function with (req, res[, ...]) parameters -- including
+    handlers passed inline to <app>.<method>(path, handler) and error handlers
+    (err, req, res, next) -- a value read from req.query/body/params/headers/cookies or
+    req.get()/req.header() flows into the URL argument of fetch, axios(.get/.post/...),
+    axios.request, got, undici, http(s).get/request, request, superagent, needle,
+    phin, ky or wreck, when that argument is not a string literal.
+  location: The outbound request call expression.
+  bindings:
+    $URL: The URL argument that received the tainted value.
+  engine_scope: >-
+    Intra-file taint. Route registration and URL validation in other files, and
+    requests made through client instances created elsewhere, are invisible.
+conditions:
+  - ref: ssrf#attacker-control
+    on_match: partially-established
+    note: The (req, res) shape is not checked to be a registered route.
+    resolved_by: [handler-routing]
+  - ref: ssrf#destination-control
+    on_match: not-established
+    note: The rule does not look at which part of the URL is tainted or at allow-list checks.
+    resolved_by: [destination-construction, validation]
+  - ref: ssrf#reaches-network-request
+    on_match: established
+    note: Every sink is an outbound HTTP call and the value reached its URL argument.
+    resolved_by: [client-config]
+context:
+  - id: handler-routing
+    question: Is the function registered as an Express route that clients can reach?
+    why: The source pattern matches any (req, res) function.
+    retrieve:
+      - {kind: enclosing-function}
+      - {kind: route-registration}
+    checks:
+      - id: inline-route-handler
+        kind: regex-present
+        item_kinds: [enclosing-function]
+        pattern: '^\s*(?:app|router|api|server|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*["''`]'
+        effect: {condition: ssrf#attacker-control, status: established}
+        note: The function is defined inline in a route registration.
+      - id: route-by-reference
+        kind: regex-present
+        item_kinds: [route-registration]
+        pattern: '\.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]'
+        effect: {condition: ssrf#attacker-control, status: established}
+        note: The enclosing function is passed by reference to a route registration.
+  - id: destination-construction
+    question: Which part of the URL does the untrusted value control?
+    why: Only control of scheme, host or port makes this SSRF.
+    retrieve:
+      - {kind: window, lines: 8}
+      - {kind: binding-definition, binding: $URL}
+      - {kind: flow-steps}
+  - id: validation
+    question: Is the URL parsed with new URL() and its hostname compared exactly against an allow-list before the call?
+    why: Exact parsed-host allow-lists are effective; startsWith/includes checks are not.
+    retrieve:
+      - {kind: enclosing-function}
+  - id: client-config
+    question: Does the call follow redirects (fetch/axios default) or are they disabled?
+    why: Allowed hosts that redirect re-open the issue.
+    retrieve:
+      - {kind: window, lines: 3}
+  - id: dependency-versions
+    question: Which HTTP client versions does the project declare?
+    why: Redirect defaults differ between clients.
+    retrieve:
+      - {kind: manifest}
+mitigations:
+  - ref: ssrf#host-allowlist
+    rule_handling: not-recognized
+    idioms: ['const u = new URL(raw); if (!ALLOWED.has(u.hostname)) return res.sendStatus(400)']
+    note: Allow-list checks do not stop taint; allow-listed calls are still reported.
+  - ref: ssrf#server-side-mapping
+    rule_handling: not-recognized
+    idioms: ['SERVICES[req.query.name]']
+    note: Taint flows through object lookups; mapped URLs are still reported.
+  - ref: ssrf#prefix-string-check
+    rule_handling: not-recognized
+    note: Correctly still reported.
+  - ref: ssrf#scheme-check-only
+    rule_handling: not-recognized
+    note: Correctly still reported.
+limitations:
+  - kind: false-positive
+    statement: Destinations validated against an exact parsed-host allow-list, or selected from a server-side mapping, are reported.
+    test: knowledge/tests/vygl.javascript.express.ssrf-request/shapes.js (allowlisted, service)
+  - kind: false-negative
+    statement: Requests made through a client instance (axios.create(), got.extend(), new undici.Client()) are not sinks.
+    test: knowledge/tests/vygl.javascript.express.ssrf-request/shapes.js (client)
+  - kind: scope
+    statement: The rule declares `javascript` only; TypeScript Express handlers are not covered by it.
+repair:
+  strategies: [ssrf#allowlist-destination, ssrf#map-identifier-to-url]
+  examples:
+    - id: javascript-express-ssrf
+      dir: examples/repairs/javascript-express-ssrf
+      strategy: ssrf#allowlist-destination
+      vulnerable: vulnerable.js
+      repaired: repaired.js
+      entrypoint: app.js
+      runtime: node
+      security_tests: security.test.js
+      behavior_tests: behavior.test.js
+      note: A link-preview handler; global fetch is replaced by a recorder so tests never use the network.
+engine:
+  modes:
+    - {engine: opengrep, version: 1.25.0, flags: [--taint-intrafile], notes: Production mode.}
+    - {engine: semgrep, version: 1.177.0, flags: [], notes: "Reference engine for `make test`; CI pins 1.165.0."}
+  interfile: false
+tests:
+  fixture: rules/javascript/express/ssrf-request.js
+  semantic:
+    - knowledge/tests/vygl.javascript.express.ssrf-request/shapes.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-22
+  sources:
+    - knowledge/classes/ssrf.yaml
+    - https://expressjs.com/en/api.html#req
+  research:
+    - docs/research/javascript.yaml (CWE-918)
+review:
+  - date: "2026-09-22"
+    reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+    reviewer_kind: author-self
+    scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0.
+    outcome: accepted-with-limitations
+    notes: Self-review by the author. Not independent human validation.

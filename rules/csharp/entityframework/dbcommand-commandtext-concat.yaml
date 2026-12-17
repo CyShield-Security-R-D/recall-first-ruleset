@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.csharp.entityframework.dbcommand-commandtext-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A raw ADO.NET command (obtained from the EF context connection via
+      CreateCommand / GetDbConnection) has its CommandText assigned from a
+      concatenated or interpolated SQL string. The value is executed without
+      parameterization, allowing SQL injection. Assign a static CommandText with
+      @-named placeholders and add the values through command.Parameters before
+      executing.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.data.common.dbcommand.commandtext"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CMD.CommandText = $A + $B;
+          - pattern: $CMD.CommandText = $"...";
+      - pattern-not: $CMD.CommandText = "..." + "...";
+      - pattern-not: $CMD.CommandText = "...";

@@ -1,0 +1,43 @@
+rules:
+- id: vygl.python.flask.url-for-external-true
+  languages:
+  - python
+  severity: WARNING
+  message: flask.url_for(...) is called with _external=True (or a variable that may be truthy), which builds an absolute URL using the host/scheme of the incoming request (SERVER_NAME / Host header / X-Forwarded-* headers). If those values are not pinned to a trusted SERVER_NAME, an attacker can spoof the Host header so the generated absolute URL points at an attacker-controlled domain. When such URLs are embedded in password-reset / confirmation emails, redirects, or OAuth callbacks this enables host-header poisoning and phishing. Pin SERVER_NAME / PREFERRED_URL_SCHEME in app config and avoid generating external URLs from request-derived host data.
+  metadata:
+    cwe:
+    - 'CWE-673: External Influence of Sphere Definition'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    - open-redirect
+    technology:
+    - python
+    - flask
+    references:
+    - https://flask.palletsprojects.com/en/stable/api/#flask.url_for
+    - https://cwe.mitre.org/data/definitions/673.html
+    - https://owasp.org/www-community/attacks/Cache_Poisoning
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: flask.url_for(..., _external=True, ...)
+    - pattern: url_for(..., _external=True, ...)
+    - pattern: flask.url_for(..., _external=$VAR, ...)
+    - pattern: url_for(..., _external=$VAR, ...)
+  - pattern-not: flask.url_for(..., _external=False, ...)
+  - pattern-not: url_for(..., _external=False, ...)

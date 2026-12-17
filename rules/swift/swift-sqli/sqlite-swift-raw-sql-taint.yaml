@@ -1,0 +1,88 @@
+rules:
+  - id: vygl.swift.swift-sqli.sqlite-swift-raw-sql-taint
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a SQLite.swift (stephencelis) raw-SQL sink
+      (Connection.execute, prepare, run, scalar, prepareRowIterator) where the
+      SQL text is built by Swift string concatenation/interpolation. SQLite.swift
+      only treats values as data when they are passed as bindings (varargs or an
+      array second argument); a string-interpolated query opens SQL injection
+      (CWE-89), letting an attacker read or modify arbitrary rows or bypass
+      authorization. Use the type-safe query builder (Table/Expression) or pass
+      values as bound parameters — `db.run("... WHERE id = ?", id)` — never
+      `db.run("... WHERE id = \(id)")`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, sqlite-swift, sqlite, ios, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://github.com/stephencelis/SQLite.swift/blob/master/Documentation/Index.md"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.username/.userInput/.userId/
+      # .searchTerm/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted DB-row columns. The
+      # remaining sources are canonical iOS/Foundation input APIs rooted at free
+      # instances with no uniform lexical wrapper, and Swift has no Semgrep
+      # metavariable-type support to constrain the receiver.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField/NSTextField .text/.stringValue,
+        UISearchBar.searchText, UserDefaults.string(forKey:)) have no lexical wrapper to
+        anchor and Swift lacks metavariable-type; precision comes from the SQLite.swift
+        raw-SQL sinks, the bound-parameter overload pattern-nots, and sanitizers.
+        Naming-convention pseudo-sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              - pattern: '$COMP.queryItems?.first(where: ...)?.value'
+              # UI text input
+              - pattern: $TF.text
+              - pattern: $TF.stringValue
+              - pattern: $SC.searchText
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$DB.execute($SQL)'
+              - pattern: '$DB.prepare($SQL)'
+              - pattern: '$DB.prepareRowIterator($SQL)'
+              - pattern: '$DB.run($SQL)'
+              - pattern: '$DB.scalar($SQL)'
+          # Bound-parameter overloads (varargs / bindings array) treat values as data.
+          - pattern-not: '$DB.execute($SQL, $B)'
+          - pattern-not: '$DB.prepare($SQL, $B)'
+          - pattern-not: '$DB.prepareRowIterator($SQL, $B)'
+          - pattern-not: '$DB.run($SQL, $B)'
+          - pattern-not: '$DB.scalar($SQL, $B)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Int(...)
+          - pattern: Int64(...)
+          - pattern: 'UUID(uuidString: ...)'
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

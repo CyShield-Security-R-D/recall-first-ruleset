@@ -1,0 +1,365 @@
+# Real-CVE ground-truth corpus — JavaScript / TypeScript (npm ecosystem), part 2
+#
+# Method (see SCHEMA.md): every entry pins the maintainers' fixing commit and its
+# FIRST parent (`git rev-parse <fix>^`, i.e. the GitHub API `parents[0]` — never the
+# atom feed's date-ordered parent, which for a merge is the already-patched branch).
+# `path` and `lines` are as they exist AT vuln_commit and were read out of the fix
+# diff, then re-read out of the file at vuln_commit to confirm the annotated line
+# really carries the pre-fix expression. Entries whose defect a pattern/intrafile-taint
+# scanner cannot see are kept with `sast_detectable: false` and a reason, and are
+# excluded from the scored denominator.
+#
+# No entry here repeats a CVE id from javascript.yaml, and no package is reused.
+corpus: cve-javascript-2
+generated: 2026-09-17
+entries:
+
+  # ---------------------------------------------------------------- prototype pollution
+  - id: CVE-2022-46175
+    repo: https://github.com/json5/json5
+    vuln_commit: edde30abd8b22facf2c06c72586b9f6edf12700d
+    fix_commit: 7774c1097993bc3ce9f0ac4b722a32bf7d6871c8
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: lib/parse.js
+        lines: [50, 976]
+    sink_note: "key comes from the parsed JSON5 text"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "push() and internalize() write parsed members with Object.defineProperty instead of plain assignment, so a `__proto__` key in the document creates an own property rather than replacing the object's prototype"
+    source: "https://github.com/json5/json5/commit/7774c1097993bc3ce9f0ac4b722a32bf7d6871c8"
+
+  - id: CVE-2023-0842
+    repo: https://github.com/Leonidas-from-XIV/node-xml2js
+    vuln_commit: 1832e0b6b2de30a5e326d1cf21708cd32305a538
+    fix_commit: 581b19a62d88f8a3c068b5a45f4542c2d6a495a5
+    cwe: 1321
+    class: prototype-pollution
+    severity: medium
+    files:
+      - path: lib/parser.js
+        lines: [144, 151, 229, 244, 261]
+    sink_note: "every parsed XML node/attribute bag is a plain object, then written with element and attribute names"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "every accumulator the SAX handlers build (node object, attribute bag, explicitChildren node, objClone, explicitRoot wrapper) is created with Object.create(null), so an XML element or attribute literally named __proto__ can no longer reach Object.prototype"
+    source: "https://github.com/Leonidas-from-XIV/node-xml2js/commit/581b19a62d88f8a3c068b5a45f4542c2d6a495a5"
+
+  - id: CVE-2023-36665
+    repo: https://github.com/protobufjs/protobuf.js
+    vuln_commit: 56b1e64979dae757b67a21d326e16acee39f2267
+    fix_commit: e66379f451b0393c27d87b37fa7d271619e16b0d
+    cwe: 1321
+    class: prototype-pollution
+    severity: critical
+    files:
+      - path: src/util.js
+        lines: [179]
+    sast_detectable: false
+    reason_if_not: "a blocklist-completeness fix, not a sink change: util.setProperty already refused a path segment named `__proto__`, and the patch only adds `|| part === \"prototype\"`. The write `dst[part] = value` is byte-identical before and after, so any rule that fires on it fires on both trees and earns no credit; deciding the entry needs to know that `constructor.prototype` is a second route to Object.prototype."
+    fix_summary: "the guard in setProp() rejects a path segment named `prototype` as well as `__proto__`"
+    source: "https://github.com/protobufjs/protobuf.js/commit/e66379f451b0393c27d87b37fa7d271619e16b0d"
+
+  # ---------------------------------------------------------------- code injection
+  - id: CVE-2022-29078
+    repo: https://github.com/mde/ejs
+    vuln_commit: c120527315e159ee48570f73936691f33113ec25
+    fix_commit: 15ee698583c98dadc456639d6245580d17a24baf
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: lib/ejs.js
+        lines: [590]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "outputFunctionName, localsName and every destructuredLocals entry must now match /^[a-zA-Z_$][0-9a-zA-Z_$]*$/ before being pasted into the compiled template source, so a request-controlled `settings['view options']` can no longer close the var statement and append arbitrary JS"
+    source: "https://github.com/mde/ejs/commit/15ee698583c98dadc456639d6245580d17a24baf"
+
+  - id: CVE-2021-23337
+    repo: https://github.com/lodash/lodash
+    vuln_commit: ded9bc66583ed0b4e3b7dc906206d40757b4a90a
+    fix_commit: 3469357cff396a26c363f8c1b5a91dde28ba4b1c
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: lodash.js
+        lines: [14866, 14875, 14894]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "_.template() rejects a `variable` option containing any of ()=,{}[]/ or whitespace, so the option can no longer close the generated function's parameter list and inject statements into the body compiled by Function()"
+    source: "https://github.com/lodash/lodash/commit/3469357cff396a26c363f8c1b5a91dde28ba4b1c"
+
+  - id: CVE-2019-10758
+    repo: https://github.com/mongo-express/mongo-express
+    vuln_commit: ea02b364d43f179f191fc91fb9962efdb0843a8d
+    fix_commit: d8c9bda46a204ecba1d35558452685cd0674e6f2
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: lib/bson.js
+        lines: [60]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "toBSON() no longer evaluates the submitted document text in a vm sandbox; parsing is delegated to mongodb-query-parser, so a document/query field can no longer reach eval"
+    source: "https://github.com/mongo-express/mongo-express/commit/d8c9bda46a204ecba1d35558452685cd0674e6f2"
+
+  # ---------------------------------------------------------------- insecure deserialization
+  - id: CVE-2017-5954
+    repo: https://github.com/commenthol/serialize-to-js
+    vuln_commit: a1e8140ed1a07013f644b5b76025f4eaab7fb9d8
+    fix_commit: 1cd433960e5b9db4c0b537afb28366198a319429
+    cwe: 502
+    class: insecure-deserialization
+    severity: critical
+    files:
+      - path: lib/deserialize.js
+        lines: [28]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deserialize() now runs the serialized string through an internal sanitize() pass that rejects `new Function`, `function` and `eval` unless the caller explicitly opts into the unsafe mode"
+    source: "https://github.com/commenthol/serialize-to-js/commit/1cd433960e5b9db4c0b537afb28366198a319429"
+
+  # ---------------------------------------------------------------- path traversal
+  - id: CVE-2024-29180
+    repo: https://github.com/webpack/webpack-dev-middleware
+    vuln_commit: f3c62b817614e95fd8caa6227ce0fbba8d8eaab3
+    fix_commit: 189c4ac7d2344ec132a4689e74dc837ec5be0132
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/utils/getFilenameFromUrl.js
+        lines: [89, 94]
+    sink_note: "pathname is the request URL minus the publicPath prefix"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the request pathname is percent-decoded once up front, rejected outright when it contains a NUL byte, and tested against /(?:^|[\\\\/])\\.\\.(?:[\\\\/]|$)/ after path.normalize before it is joined onto outputPath"
+    source: "https://github.com/webpack/webpack-dev-middleware/commit/189c4ac7d2344ec132a4689e74dc837ec5be0132"
+
+  - id: CVE-2026-63667
+    repo: https://github.com/apostrophecms/apostrophe
+    vuln_commit: d50c6ad61b9c1788958752358f1fca714cc8368c
+    fix_commit: 87cccf44a23d09420875ca8a3765eb3db843836a
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: packages/import-export/lib/formats/gzip.js
+        lines: [46]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the import archive's attachment _id/name/extension must be plain strings, and the reconstructed source path is resolved and required to stay under the extraction's attachments directory before the file is read and copied into public uploads"
+    source: "https://github.com/apostrophecms/apostrophe/commit/87cccf44a23d09420875ca8a3765eb3db843836a"
+
+  - id: CVE-2026-54732
+    repo: https://github.com/elwerene/libreoffice-convert
+    vuln_commit: b358581adf6310b519841b275559b201bd4009f1
+    fix_commit: b78f17df9b9183bd503fc4635fc8b3df6705047b
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: index.js
+        lines: [14, 52, 64, 77]
+    sink_note: "fileName straight off the caller-supplied options"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "options.fileName is reduced to path.basename() before it is joined onto the temp directory, so a `../` name can no longer make the converter write (and then read back) outside the temp directory"
+    source: "https://github.com/elwerene/libreoffice-convert/commit/b78f17df9b9183bd503fc4635fc8b3df6705047b"
+
+  - id: CVE-2021-32804
+    repo: https://github.com/npm/node-tar
+    vuln_commit: 1b94260e87b3eacad801314ce4d5759716c46058
+    fix_commit: 1f036ca23f64a547bdd6c79c1a44bc62e8115da4
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: lib/unpack.js
+        lines: [227, 229]
+    sink_note: "single-pass absolute-root strip on a tar entry name"
+    sast_detectable: false
+    reason_if_not: "an incomplete-sanitizer fix: the annotated lines already strip the path root, they just do it once, so `//home/x` or `/////etc/passwd` survives as an absolute path. Nothing at the site looks like a traversal sink (the fs write is several stages downstream through the entry pipeline), and seeing the bug means reasoning that path.win32.parse().root can leave another root behind."
+    fix_summary: "extracted the strip into lib/strip-absolute-path.js, which loops until the path is no longer absolute and handles the `//x/y` UNC-style root, and uses it for both unpack and write-entry"
+    source: "https://github.com/npm/node-tar/commit/1f036ca23f64a547bdd6c79c1a44bc62e8115da4"
+
+  # ---------------------------------------------------------------- XXE
+  - id: CVE-2024-34345
+    repo: https://github.com/CycloneDX/cyclonedx-javascript-library
+    vuln_commit: 974c5585dac0428f2863459b215a3dc2951421a6
+    fix_commit: 5e5e1e0b9422f47d2de81c7c4064b803a01e7203
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: src/validation/xmlValidator.node.ts
+        lines: [52]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped `noent: true` from the libxmljs parser options, so external/internal entity references in a validated SBOM are no longer substituted"
+    source: "https://github.com/CycloneDX/cyclonedx-javascript-library/commit/5e5e1e0b9422f47d2de81c7c4064b803a01e7203"
+
+  # ---------------------------------------------------------------- command injection
+  - id: CVE-2026-41501
+    repo: https://github.com/electerm/electerm
+    vuln_commit: 9590d7933c4021bbc006c3a0ccd366091b008e09
+    fix_commit: 59708b38c8a52f5db59d7d4eff98e31d573128ee
+    cwe: 77
+    class: command-injection
+    severity: critical
+    files:
+      - path: npm/install.js
+        lines: [130, 136, 150, 162]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the postinstall script no longer builds shell command lines out of the remotely fetched version string and release asset name; the file operations were rewritten against fs/path helpers in npm/utils.js with argv-array spawning"
+    source: "https://github.com/electerm/electerm/commit/59708b38c8a52f5db59d7d4eff98e31d573128ee"
+
+  - id: CVE-2021-42740
+    repo: https://github.com/ljharb/shell-quote
+    vuln_commit: c7de931fa4ed0975ea9756983c88334fe4b8cde5
+    fix_commit: 5799416ed454aa4ec9afafc895b4e31760ea1abe
+    cwe: 77
+    class: command-injection
+    severity: critical
+    files:
+      - path: index.js
+        lines: [13]
+    sast_detectable: false
+    reason_if_not: "the defect is an over-broad character range inside the escaping helper itself: `[A-z]` also matches [ \\ ] ^ _ and backtick, so those characters are captured as a Windows drive-letter prefix and emitted unescaped. quote() is a sanitizer, not a sink — there is no exec/eval at the annotated line, and catching it needs ASCII-range semantics rather than a taint path."
+    fix_summary: "narrowed the drive-letter group from [A-z] to [A-Za-z] so the punctuation between `Z` and `a` is escaped normally"
+    source: "https://github.com/ljharb/shell-quote/commit/5799416ed454aa4ec9afafc895b4e31760ea1abe"
+
+  # ---------------------------------------------------------------- XSS
+  - id: CVE-2026-61824
+    repo: https://github.com/kepano/defuddle
+    vuln_commit: 19520add09282abdfadbc6d23eb6bf8393af2bf8
+    fix_commit: baf2eaef61d334ef595b28c89e5c5e89e52daf7f
+    cwe: 79
+    class: xss
+    severity: high
+    files:
+      - path: src/extractors/substack.ts
+        lines: [181, 186]
+      - path: src/extractors/x-article.ts
+        lines: [114]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the confirmed sinks interpolate through escapeHtml(), and buildExtractorResponse() now routes all extractor output through _sanitizeExtractorHtml(), which re-parses the HTML and runs the same _stripUnsafeElements() pass as the main pipeline"
+    source: "https://github.com/kepano/defuddle/commit/baf2eaef61d334ef595b28c89e5c5e89e52daf7f"
+
+  - id: CVE-2026-68921
+    repo: https://github.com/dicebear/dicebear
+    vuln_commit: efe62f2700e9e45b60e40b0e92a22e93d07e237d
+    fix_commit: 922946d738c4e77ab6c412e27ede75941fec4b59
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: packages/@dicebear/core/src/utils/svg.ts
+        lines: [79]
+      - path: packages/@dicebear/initials/src/index.ts
+        lines: [38]
+    sink_note: "rotate/fontSize/fontWeight options pasted into SVG attributes unescaped"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "addRotate() and the initials <text> template escape the rotate, fontSize and fontWeight option values with escape.xml/escapeXml, matching the escaping already applied to the other attribute values"
+    source: "https://github.com/dicebear/dicebear/commit/922946d738c4e77ab6c412e27ede75941fec4b59"
+
+  - id: CVE-2026-55090
+    repo: https://github.com/ether/etherpad
+    vuln_commit: e417bc1047cf9dd1cb90c256c24f12f33a4feb15
+    fix_commit: 86c56cf827dd6e5ff1b6cd3760f87adc47f58bb1
+    cwe: 79
+    class: xss
+    severity: high
+    files:
+      - path: src/node/utils/ExportHtml.ts
+        lines: [66]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the exported data-* attribute name is reduced to [A-Za-z0-9_-] and the value is run through Security.escapeHTMLAttribute() before the tag string is built, matching the escaping already applied to exported URLs and text"
+    source: "https://github.com/ether/etherpad/commit/86c56cf827dd6e5ff1b6cd3760f87adc47f58bb1"
+
+  # ---------------------------------------------------------------- SQL injection
+  - id: CVE-2018-25066
+    repo: https://github.com/PeterMu/nodebatis
+    vuln_commit: 1e3328af31056540cde8c3cdcbd5a37ac42b5c5f
+    fix_commit: 6629ff5b7e3d62ad8319007a54589ec1f62c7c35
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: src/lib/sqlBuilder.js
+        lines: [8, 14, 23, 32, 37]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "getInsertSql/getUpdateSql/getDelSql pass tableName, idKey and every column key through sqlstring's escapeId() before concatenating them into the statement"
+    source: "https://github.com/PeterMu/nodebatis/commit/6629ff5b7e3d62ad8319007a54589ec1f62c7c35"
+
+  - id: CVE-2025-29189
+    repo: https://github.com/FlowiseAI/Flowise
+    vuln_commit: 22801591dae59418050055d4ca5799c8ccb65b58
+    fix_commit: 9a417bdc95f58d6dd92cbf60dad42414aba34754
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: packages/components/nodes/recordmanager/PostgresRecordManager/PostgresRecordManager.ts
+        lines: [209, 217, 218, 219, 220]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added sanitizeTableName(), which normalises the node-configured table name and rejects anything outside /^[a-zA-Z0-9_]+$/, and every DDL/DML template literal in the record managers and agent-memory savers now interpolates the sanitised value"
+    source: "https://github.com/FlowiseAI/Flowise/commit/9a417bdc95f58d6dd92cbf60dad42414aba34754"
+
+  # ---------------------------------------------------------------- SSRF
+  - id: CVE-2026-54663
+    repo: https://github.com/acacode/swagger-typescript-api
+    vuln_commit: de76b586072c1723c6749b177d648e11363ef19a
+    fix_commit: 306d59acb8ffbb00f953f807b97234b21f51d9de
+    cwe: 918
+    class: ssrf
+    severity: medium
+    files:
+      - path: src/resolved-swagger-schema.ts
+        lines: [374]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "remote $ref resolution goes through a new fetchRemoteSchemaResponse()/isRemoteSchemaFetchAllowed() pair that refuses loopback and private addresses, validates redirect targets itself, and only attaches the Authorization token when the target shares the spec URL's origin"
+    source: "https://github.com/acacode/swagger-typescript-api/commit/306d59acb8ffbb00f953f807b97234b21f51d9de"
+
+  # ---------------------------------------------------------------- open redirect
+  - id: CVE-2026-25651
+    repo: https://github.com/tgies/client-certificate-auth
+    vuln_commit: 5de6e601939cd1646f1a2a5adeb111533ee69f12
+    fix_commit: 8fc995e953db483495be46862965e50fe9e1cc52
+    cwe: 601
+    class: open-redirect
+    severity: medium
+    files:
+      - path: lib/clientCertificateAuth.js
+        lines: [80]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the redirectInsecure option was removed outright — the middleware no longer builds a Location header out of the client-supplied Host header — and an opt-in verifyHeader/verifyValue check was added in its place"
+    source: "https://github.com/tgies/client-certificate-auth/commit/8fc995e953db483495be46862965e50fe9e1cc52"
+
+  - id: CVE-2023-26159
+    repo: https://github.com/follow-redirects/follow-redirects
+    vuln_commit: 05629af696588b90d64e738bc2e809a97a5f92fc
+    fix_commit: 7a6567e16dfa9ad18a70bfe91784c28653fbf19d
+    cwe: 601
+    class: open-redirect
+    severity: medium
+    files:
+      - path: index.js
+        lines: [500, 504]
+    sast_detectable: false
+    reason_if_not: "a parser-disagreement bug: when WHATWG `new URL()` throws, the code silently falls back to the legacy `url.parse()`, which accepts a bracketed hostname such as `http://[evil.com]` that the eventual request resolves to a different host. The annotated lines are a try/catch around two URL parsers — there is no redirect or request sink here, and recognising the defect needs a model of how the two parsers differ."
+    fix_summary: "the legacy fallback is only used when `new URL()` is genuinely unavailable, and both parse paths run through a new validateUrl() that rejects a hostname/host starting with `[` unless it is a well-formed IPv6 literal"
+    source: "https://github.com/follow-redirects/follow-redirects/commit/7a6567e16dfa9ad18a70bfe91784c28653fbf19d"

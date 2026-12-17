@@ -1,0 +1,87 @@
+rules:
+  - id: vygl.kotlin.ktor.sql-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Ktor request data (call.parameters, queryParameters,
+      receive<>(), receiveText, receiveParameters) flows into a raw SQL
+      statement — a JDBC Statement / PreparedStatement, an Exposed
+      Transaction.exec, a Spring JdbcTemplate query/update, or jOOQ plain SQL.
+      Concatenating request input into SQL allows SQL injection. Use
+      parameterized queries / prepared statements with bound parameters, or an
+      ORM DSL with bound parameters, instead of string building.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [kotlin, ktor, sql, exposed, jooq, spring]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://ktor.io/docs/server-requests.html"
+        - "https://www.jetbrains.com/help/exposed/working-with-sql-strings.html"
+        - "https://www.jooq.org/doc/latest/manual/sql-building/plain-sql/"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getOrFail(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getOrFail(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.cookies[...]
+              - pattern: $CALL.receiveParameters()[...]
+              - pattern: $CALL.receiveParameters().get(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText()
+              - pattern: $CALL.receiveNullable<$T>()
+      - pattern: readLine()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $STMT.executeQuery(...)
+          - pattern: $STMT.executeUpdate(...)
+          - pattern: $STMT.execute(...)
+          - pattern: $STMT.executeLargeUpdate(...)
+          - pattern: $STMT.addBatch(...)
+          - pattern: $C.prepareStatement(...)
+          - pattern: $C.prepareCall(...)
+          - pattern: $C.createStatement().executeQuery(...)
+          - pattern: $C.createStatement().executeUpdate(...)
+          - pattern: $C.createStatement().execute(...)
+          - pattern: exec(...)
+          - pattern: $TX.exec(...)
+          - pattern: $S.execAndMap(...)
+          - pattern: $JT.query(...)
+          - pattern: $JT.queryForObject(...)
+          - pattern: $JT.queryForList(...)
+          - pattern: $JT.queryForMap(...)
+          - pattern: $JT.queryForRowSet(...)
+          - pattern: $JT.update(...)
+          - pattern: $JT.batchUpdate(...)
+          - pattern: $JT.execute(...)
+          - pattern: DSL.sql(...)
+          - pattern: DSL.field(...)
+          - pattern: DSL.condition(...)
+          - pattern: $DSL.fetch(...)
+          - pattern: $DSL.resultQuery(...)
+          - pattern: $DSL.query(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()
+          - pattern: $X.toDouble()

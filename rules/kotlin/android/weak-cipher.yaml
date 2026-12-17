@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.kotlin.android.weak-cipher
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      Cipher.getInstance is called with a broken or risky transformation: a
+      weak algorithm (DES, DESede/3DES, RC2, RC4, Blowfish) or ECB mode. DES/RC4
+      are cryptographically broken, and ECB leaks plaintext structure because
+      identical blocks map to identical ciphertext. Use AES in an authenticated
+      mode such as "AES/GCM/NoPadding" (or "AES/CBC/PKCS5Padding" with a separate
+      MAC and a random IV).
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+        - "M10: Insufficient Cryptography"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [kotlin, android]
+      references:
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: Cipher.getInstance("$ALG")
+          - pattern: Cipher.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^(des|desede|3des|rc2|rc4|arcfour|blowfish)(/.*)?$|^.+/ecb/.*$

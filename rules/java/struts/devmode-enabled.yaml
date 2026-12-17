@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.java.struts.devmode-enabled
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Struts development mode is being enabled programmatically
+      (`struts.devMode` = true / `setDevMode(true)`). devMode activates verbose
+      error pages, resource reloading, and — critically — the `debug=command`
+      OGNL console, which evaluates attacker-supplied OGNL and exposes internal
+      state. Never enable devMode in production; gate it behind a build profile.
+    metadata:
+      cwe:
+        - "CWE-489: Active Debug Code"
+        - "CWE-215: Insertion of Sensitive Information Into Debugging Code"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, struts, struts2]
+      references:
+        - "https://struts.apache.org/security/"
+        - "https://cwe.mitre.org/data/definitions/489.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $X.setDevMode(true)
+      - pattern: $X.setDevMode("true")
+      - patterns:
+          - pattern: $X.setProperty("struts.devMode", $V)
+          - metavariable-regex:
+              metavariable: $V
+              regex: ^"?true"?$
+      - patterns:
+          - pattern: $X.put("struts.devMode", $V)
+          - metavariable-regex:
+              metavariable: $V
+              regex: ^"?true"?$

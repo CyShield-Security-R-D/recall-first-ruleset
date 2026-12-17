@@ -1,0 +1,36 @@
+rules:
+- id: vygl.go.database-sql.hardcoded-dsn
+  languages:
+  - go
+  severity: WARNING
+  message: A database connection string (DSN) passed to sql.Open contains a hardcoded password. Embedding credentials in source code exposes them to anyone with repository access and makes rotation difficult. Load the DSN or its password from an environment variable or a secrets manager (e.g. os.Getenv("DATABASE_URL")) instead of hardcoding it.
+  metadata:
+    cwe:
+    - 'CWE-798: Use of Hard-coded Credentials'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - secret
+    technology:
+    - go
+    - database-sql
+    references:
+    - https://cwe.mitre.org/data/definitions/798.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "database/sql"
+
+        ...
+
+        '
+  - pattern: sql.Open($DRIVER, $DSN)
+  - metavariable-regex:
+      metavariable: $DRIVER
+      regex: ^"(postgres|mysql|pgx|sqlserver|mssql)"$
+  - metavariable-regex:
+      metavariable: $DSN
+      regex: '"(.*password=[^"\s]+|[a-z]+://[^:"]+:[^@"]+@).*"'

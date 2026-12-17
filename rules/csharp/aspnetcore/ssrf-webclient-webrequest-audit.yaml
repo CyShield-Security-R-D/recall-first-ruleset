@@ -1,0 +1,178 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-webclient-webrequest-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A URL taken from untrusted HTTP request input flows into a legacy
+    WebClient or WebRequest outbound call, enabling Server-Side Request Forgery (SSRF). An attacker can
+    coerce the server into reaching internal services, cloud metadata endpoints (169.254.169.254), or
+    arbitrary hosts. WebClient and WebRequest are deprecated; migrate to HttpClient and validate all request
+    targets against an allow-list of permitted hosts/schemes before issuing any outbound request.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.net.webclient
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.aspnetcore.ssrf-webclient-webrequest
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: rule
+      keys:
+      - webclient
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: WebRequest.Create(...)
+      - pattern: WebRequest.CreateHttp(...)
+      - pattern: WebRequest.CreateDefault(...)
+      - patterns:
+        - pattern: $WC.DownloadString(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadStringTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadData(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadDataAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadDataTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadFile(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadFileAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.DownloadFileTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.OpenRead(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.OpenReadAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.OpenReadTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadString(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadStringTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadData(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadDataAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadDataTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadFile(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadFileAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadFileTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadValues(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadValuesAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - patterns:
+        - pattern: $WC.UploadValuesTaskAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bWebClient\b|\b(?:Http|Ftp|File)?WebRequest\b).*\z
+      - pattern: new WebClient { ..., BaseAddress = ..., ... }
+    - pattern-not: WebRequest.Create("...")
+    - pattern-not: WebRequest.CreateHttp("...")
+    - pattern-not: $WC.DownloadString("...")
+    - pattern-not: $WC.DownloadData("...")
+    - pattern-not: $WC.DownloadFile("...", ...)
+    - pattern-not: $WC.OpenRead("...")
+    - pattern-not: $WC.UploadString("...", ...)
+    - pattern-not: $WC.UploadData("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.java.jdbc.prepared-statement-concat-any
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A PreparedStatement / CallableStatement is created from a SQL string built
+      by concatenation (`"..." + variable`). Concatenating values into the
+      prepared SQL text defeats the bind-parameter protection, since only values
+      bound with setXxx on a `?` placeholder are escaped. If the concatenated
+      value is request-derived this is SQL injection; even for trusted dynamic
+      identifiers, prefer an allowlist. Use static `?` placeholders.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A1:2017-Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, jdbc]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: (java.sql.Connection $C).prepareStatement($Q + $X, ...)
+          - pattern: (java.sql.Connection $C).prepareStatement($Q + $X)
+          - pattern: (java.sql.Connection $C).prepareCall($Q + $X)
+          - pattern: (java.sql.Connection $C).prepareCall($Q + $X, ...)
+          - pattern: (java.sql.Connection $C).nativeSQL($Q + $X)
+      - pattern-not: $C.$M("..." + "...")
+      - pattern-not: $C.$M("..." + "...", ...)

@@ -1,0 +1,101 @@
+rules:
+- id: vygl.go.grpc.grpc-request-command-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A field read from a gRPC request message flows into an OS command executed via os/exec, syscall,
+    or os.StartProcess. Because the value is attacker-controlled RPC input, using it to build a command
+    (especially through a shell such as sh -c) or as the executable name allows arbitrary command execution.
+    Avoid invoking a shell; pass arguments as discrete exec.Command(name, args...) parameters and validate
+    the input against an allowlist before execution.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - grpc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://pkg.go.dev/os/exec
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - &id001
+          pattern-either:
+          - pattern-inside: 'func ($S *$SRV) $MTH($CT context.Context, $REQ *$T) (*$RT, error) { ... }
+
+              '
+          - pattern-inside: 'func ($S *$SRV) $MTH($REQ *$T, $STREAM $ST) error { ... }
+
+              '
+        - metavariable-regex:
+            metavariable: $T
+            regex: ^((\w+\.)?\w*(Request|Req|Message|Msg|Input|Args|Params)|(\w*pb|pb\w*|\w*proto|\w+v\d+((alpha|beta)\d*)?)\.\w+)$
+      - patterns:
+        - *id001
+        - pattern-either:
+          - pattern-inside: 'import "google.golang.org/grpc"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/status"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/codes"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/metadata"
+
+              ...
+
+              '
+    - pattern-either:
+      - pattern: $REQ.$GETTER()
+      - pattern: $REQ.$FIELD
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(?i)(req|request|in|msg|message|pbreq|rpcreq|grpcreq)$
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: exec.Command(...)
+    - pattern: exec.CommandContext(...)
+    - pattern: exec.Cmd{...}
+    - pattern: syscall.Exec(...)
+    - pattern: syscall.ForkExec(...)
+    - pattern: syscall.StartProcess(...)
+    - pattern: os.StartProcess(...)
+    - pattern: exec.LookPath(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

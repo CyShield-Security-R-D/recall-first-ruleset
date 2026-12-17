@@ -1,0 +1,291 @@
+rules:
+- id: vygl.javascript.express.render-view-traversal
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A user-controlled value is passed as the view name to res.render(), allowing an attacker to
+    select an arbitrary template file (template-path injection / path traversal). Depending on the template
+    engine, this can also lead to Server-Side Template Injection if the engine compiles the resulting
+    file. Always use a constant or an allowlisted template name; never derive the view name from request
+    data.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    - template-injection
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://expressjs.com/en/api.html#res.render
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''express'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: function $H($ERR, $REQ, $RES, $NEXT) { ... }
+              - pattern-inside: ($ERR, $REQ, $RES, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          - patterns:
+            # router.route(path).get(h).post(h): the handler is the only argument
+            - pattern-either:
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+            - metavariable-regex:
+                metavariable: $RM
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES) => { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+              # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.body
+          - pattern: $REQ.headers.$H
+          - pattern: $REQ.headers[$H]
+          - pattern: $REQ.cookies.$C
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - patterns:
+    # the value was checked by a containment / dot-dot / allow-list guard that
+    # leaves the function (or throws) when the check fails
+    - pattern-either:
+      - patterns:
+        # a prefix check is containment only on a path that was resolved or
+        # normalised first: `name.startsWith("report_")` on the raw request value
+        # still lets "report_/../../etc/passwd" through
+        - pattern-either:
+          - pattern-inside: |
+              $GP = $GPMOD.$GRES(...);
+              ...
+          - pattern-inside: |
+              $GP = await $GPMOD.$GRES(...);
+              ...
+        - metavariable-regex:
+            metavariable: $GRES
+            regex: '^(resolve|join|normalize|realpath|realpathSync)$'
+        # the prefix must name a directory: startsWith('/'), startsWith('./') or startsWith('')
+        # hold for every absolute / relative path and contain nothing
+        - metavariable-regex:
+            metavariable: $GBASE
+            regex: '(?s)^(?![`''"][./\\]{0,4}[`''"]$).+'
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) throw $GE;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+              ...
+          - patterns:
+            - pattern-inside: |
+                if (<... $GP.startsWith($GBASE, ...) ...>) { ... }
+            - pattern-not-inside: |
+                if (<... !$GP.startsWith($GBASE, ...) ...>) { ... }
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) throw $GE;
+              ...
+        # an allow-list: fully anchored, no path separator, and built from positive
+        # character classes only (`^.+$`, `^\S+$`, `^[^;]+$` validate nothing); a class
+        # that admits a backslash is not an allow-list on Windows
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: '^\^(?!.*((?<!\\)\.[*+{?]|\\[SDW]|\[\^|\\\\))[^/]*\$$'
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+          ...
+    - pattern: $GP
+  - patterns:
+    # rejecting dot-dot does not stop an ABSOLUTE path (`/etc/passwd` has no `..`), so the
+    # checked value is safe only where it is appended under a base directory with
+    # path.join (which, unlike path.resolve, never lets a later segment replace the base).
+    # The comparison must reject on presence: `indexOf("..") === -1` leaves on the clean value.
+    - pattern-either:
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+          ...
+    - pattern: $GPMOD.join($GBASE, ..., $GP, ...)
+  - patterns:
+    # project-local helpers named for what they do: safeJoin, securePath,
+    # sanitizeFilename, resolveWithin, ...
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: '(?i)^(?!.*(unsafe|insecure|unsanitiz|not_?safe|unsecure))(.*(safe|secure|sanitiz).*(path|file|dir|join|name|resolve).*|.*(path|file|dir|join|name|resolve).*(safe|secure|sanitiz).*|(resolve|join|ensure|assert)\w*(within|inside|under)\w*|secure_?filename|sanitize)$'
+  pattern-sinks:
+  - patterns:
+    # only the view name selects the template file; tainted locals do not
+    - pattern: $RES.render($VIEW, ...)
+    - focus-metavariable: $VIEW
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

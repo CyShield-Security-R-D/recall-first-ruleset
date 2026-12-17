@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.scala.play.json-mass-assignment
+    languages: [scala]
+    severity: WARNING
+    mode: taint
+    message: >-
+      The raw request JSON body is deserialized directly into a domain model via
+      .as[T] / .validate[T] without an intermediate, field-restricted input DTO.
+      An attacker can supply extra fields (e.g. isAdmin, role, id) that the model
+      blindly accepts (mass assignment / over-posting). Bind to a dedicated input
+      type that exposes only the fields the endpoint should accept.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [mass-assignment]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.body
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$X.as[User]'
+              - pattern: '$X.as[Account]'
+              - pattern: '$X.validate[User]'
+              - pattern: '$X.validate[Account]'

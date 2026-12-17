@@ -1,0 +1,174 @@
+rules:
+- id: vygl.javascript.koa.command-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Koa request data flows into a shell command sink, enabling OS command injection.
+    exec/execSync invoke /bin/sh -c on their argument. spawn/execFile with {shell:true} re-introduce the
+    shell. fork() with a tainted module path allows loading arbitrary modules. Use execFile/spawn with
+    shell:false (the default), pass args as an array, keep the command name constant, and strictly validate
+    all user-supplied values.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/cors''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-send''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-bodyparser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-static''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-session''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-views''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $NEXT
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $CTX.request.body
+          - pattern: $CTX.request.body.$F
+          - pattern: $CTX.request.query
+          - pattern: $CTX.request.query.$F
+          - pattern: $CTX.query
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.querystring
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.params.$F
+          - pattern: $CTX.headers.$F
+          - pattern: $CTX.headers[...]
+          - pattern: $CTX.header.$F
+          - pattern: $CTX.header[...]
+          - pattern: $CTX.cookies.get(...)
+          - pattern: $CTX.request.get($H)
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.execSync($CMD, ...)
+      - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: $CP.fork($CMD, ...)
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+    - pattern-not: '/$RX/.exec(...)'
+    - pattern-not: 'new RegExp(...).exec(...)'
+    - pattern-not:
+        patterns:
+        - pattern: $CP.exec(...)
+        - metavariable-regex:
+            metavariable: $CP
+            # a regex by name: re / rx / SLUG_RE / this.pattern / slugRe / nameRegex.
+            # The camelCase suffix is case-sensitive: `core`, `store`, `software`
+            # are not regexes.
+            regex: '^((?i:(.*[._])?(re|rx|regex|regexp|pattern|matcher))|.*[a-z0-9](Re|Rx|Regex|RegExp|Pattern))\d*$'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

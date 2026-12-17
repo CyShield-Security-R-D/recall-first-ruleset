@@ -1,0 +1,91 @@
+rules:
+- id: vygl.java.hibernate.projections-sqlprojection-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data flows into a Hibernate `Projections.sqlProjection(...)`
+    / `Projections.sqlGroupProjection(...)` SQL fragment built by concatenation. The fragment is embedded
+    verbatim into the generated SELECT, so attacker input results in SQL injection even within the Criteria
+    projection API. Keep the SQL fragment a constant referencing fixed columns and never concatenate user-controlled
+    values into it.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - hibernate
+    references:
+    - https://docs.jboss.org/hibernate/orm/5.4/javadocs/org/hibernate/criterion/Projections.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.hibernate.projections-sqlprojection-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - hibernate
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.hibernate|jakarta\.persistence|javax\.persistence)\b).*\z
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.lang.Integer.parseInt(...)
+  - pattern: java.lang.Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: org.hibernate.criterion.Projections.sqlProjection($Q, ...)
+      - pattern: org.hibernate.criterion.Projections.sqlGroupProjection($Q, ...)
+    - focus-metavariable: $Q
+    - pattern-not: org.hibernate.criterion.Projections.sqlProjection("...", ...)
+    - pattern-not: org.hibernate.criterion.Projections.sqlGroupProjection("...", ...)

@@ -1,0 +1,108 @@
+rules:
+- id: vygl.java.jdbc.resultset-to-response-xss
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: A value read from a JDBC ResultSet (getString / getObject) is written directly to the HTTP
+    response (PrintWriter / ServletOutputStream) without HTML encoding. Database-stored data is frequently
+    attacker-controlled (stored XSS), so echoing it into an HTML response unescaped allows script injection
+    in the victim's browser. HTML-encode the value (OWASP Java Encoder `Encode.forHtml`) or render it
+    through a templating engine that auto-escapes.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - jdbc
+    - servlet
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.ResultSet $RS).getString(...)
+      - pattern: (java.sql.ResultSet $RS).getNString(...)
+      - pattern: (java.sql.ResultSet $RS).getObject(...)
+      - pattern: (java.sql.ResultSet $RS).getCharacterStream(...)
+      - pattern: (java.sql.ResultSet $RS).getClob(...)
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlContent(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlAttribute(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.apache.commons.lang.StringEscapeUtils.escapeHtml(...)
+  - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+  - pattern: $POLICY.sanitize(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.io.PrintWriter $W).print(...)
+      - pattern: (java.io.PrintWriter $W).println(...)
+      - pattern: (java.io.PrintWriter $W).printf(...)
+      - pattern: (java.io.PrintWriter $W).format(...)
+      - pattern: (java.io.PrintWriter $W).write(...)
+      - pattern: (java.io.PrintWriter $W).append(...)
+      - pattern: (java.io.Writer $W).write(...)
+      - pattern: (java.io.Writer $W).append(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).print(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).println(...)
+      - pattern: (javax.servlet.ServletOutputStream $O).write(...)
+      - pattern: (jakarta.servlet.ServletOutputStream $O).print(...)
+      - pattern: (jakarta.servlet.ServletOutputStream $O).write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().print(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().println(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getWriter().write(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getWriter().write(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getOutputStream().print(...)
+      - pattern: (javax.servlet.http.HttpServletResponse $R).getOutputStream().write(...)
+      - pattern: (jakarta.servlet.http.HttpServletResponse $R).getOutputStream().write(...)

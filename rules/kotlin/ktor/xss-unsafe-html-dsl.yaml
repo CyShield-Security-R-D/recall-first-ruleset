@@ -1,0 +1,60 @@
+rules:
+  - id: vygl.kotlin.ktor.xss-unsafe-html-dsl
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data flows into a kotlinx.html `unsafe { ... }` block
+      (raw(...) / +rawHtml) or is passed to createHTML().unsafe. The kotlinx.html
+      DSL escapes content rendered with the `+` text operator, but `unsafe`
+      deliberately emits raw, un-escaped markup. Concatenating attacker-controlled
+      data inside `unsafe` produces stored/reflected cross-site scripting (XSS).
+      Render the value with the normal `+text` / attribute helpers so it is
+      HTML-encoded, or sanitize it before emitting raw HTML.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A07:2017 - Cross-Site Scripting (XSS)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [kotlin, ktor, kotlinx-html]
+      references:
+        - "https://github.com/Kotlin/kotlinx.html/wiki/Style-and-script-tags"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.cookies[...]
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText()
+              - pattern: $CALL.receiveParameters()
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $V.escapeHTML()
+          - pattern: $V?.escapeHTML()
+          - pattern: escapeHTML(...)
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $X
+          - pattern-either:
+              - pattern: raw($X)
+              - pattern: $U.raw($X)
+              - patterns:
+                  - pattern-inside: unsafe { ... }
+                  - pattern: +$X

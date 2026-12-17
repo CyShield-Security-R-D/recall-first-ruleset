@@ -1,0 +1,50 @@
+rules:
+  - id: vygl.scala.play.open-redirect
+    languages: [scala]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted request data flows into a Play Redirect(...) / SeeOther(...)
+      location. An attacker can craft a link that bounces the victim to an
+      external phishing or malware site (open redirect). Redirect only to a fixed
+      allow-list of relative paths, or validate that the target is a known local
+      route before redirecting.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [open-redirect]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/601.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString($K)
+              - pattern: $REQ.body.asFormUrlEncoded.get($K)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: 'Redirect($URL)'
+              - pattern: 'Redirect($URL, ...)'
+              - pattern: 'SeeOther($URL)'
+              - pattern: 'Results.Redirect($URL)'
+              - pattern: 'TemporaryRedirect($URL)'
+              - pattern: 'MovedPermanently($URL)'

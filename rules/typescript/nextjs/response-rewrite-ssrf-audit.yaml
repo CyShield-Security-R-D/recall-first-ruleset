@@ -1,0 +1,103 @@
+rules:
+- id: vygl.typescript.nextjs.response-rewrite-ssrf-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted request value (`searchParams`, `req.query`, `request.json()`)
+    flows into the destination of `NextResponse.rewrite(...)`. A rewrite proxies the response from the
+    target URL through the trusted origin; an attacker-controlled destination lets them reach internal
+    services or cloud metadata endpoints (SSRF) and serve attacker content under your domain. Build rewrite
+    targets only from a fixed allowlist of internal paths/hosts, never from request input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - middleware
+    references:
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://nextjs.org/docs/app/api-reference/functions/next-response#rewrite
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nextjs.response-rewrite-ssrf
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - nextjs
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:next|next/[^'"]+|@next/[^'"]+|next-[^'"]+|iron-session|@auth/[^'"]+)['"]|export\s+(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|getInitialProps|middleware|handler)\b|export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|middleware)\b|^\s*['"]use
+          server['"]|export\s+default\s+(?:async\s+)?(?:function\s*\w*\s*)?\(\s*_?req(?:uest)?\b|\bfunction\s+handler\s*\(\s*_?req(?:uest)?\b|\bNext(?:Api)?(?:Request|Response)\b|\bGetServerSideProps(?:Context)?\b|export\s+(?:default\s+)?(?:async\s+)?function\s+\w+\s*\(\s*\{[^(){}]*\b(?:params|searchParams)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: NextResponse.rewrite($URL)
+      - pattern: NextResponse.rewrite($URL, ...)
+      - pattern: NextResponse.rewrite(new URL($URL))
+      - pattern: NextResponse.rewrite(new URL($URL, ...))
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $ALLOWLIST[$KEY]
+    - metavariable-regex:
+        metavariable: $ALLOWLIST
+        regex: ^[A-Z][A-Z0-9_]*$
+  - pattern: '$ALLOWLIST.includes($X) ? $X : $FALLBACK'
+  - pattern: '$ALLOWLIST.indexOf($X) !== -1 ? $X : $FALLBACK'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

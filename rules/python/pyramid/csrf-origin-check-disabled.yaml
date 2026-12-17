@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.python.pyramid.csrf-origin-check-disabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Pyramid's CSRF Origin/Referer check is disabled for this view via
+      check_origin=False (on @view_config / @view_defaults / config.add_view).
+      The Origin (and Referer) header check ensures that state-changing requests
+      originate from a trusted host and is a key layer of CSRF defense. Disabling
+      it for a view weakens its CSRF protection, leaving it reliant on token
+      checks alone and more exposed to cross-site request forgery (e.g. via a
+      subdomain or compromised-content vector). Leave check_origin at its secure
+      default (True) for this view.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [pyramid]
+      technology: [python, pyramid]
+      references:
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://docs.pylonsproject.org/projects/pyramid/en/latest/narr/security.html#checking-csrf-tokens-automatically"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: view_config(..., check_origin=False, ...)
+          - pattern: view_defaults(..., check_origin=False, ...)
+          - pattern: $CONFIG.add_view(..., check_origin=False, ...)

@@ -1,0 +1,534 @@
+# TypeScript / Node.js SAST Detection Knowledge Base (DKB)
+# Single source of truth for TypeScript/JavaScript sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every overload/alias/wrapper).
+#
+# Scope note: TypeScript compiles to JavaScript and runs in two distinct contexts that
+# share most language-level sinks but differ on I/O sinks/sources:
+#   - SERVER (Node.js / Bun / Deno + Express/Fastify/NestJS/Koa/Hapi/Next.js API routes)
+#   - BROWSER (React/Angular/Vue/Svelte/SolidJS SPA + plain DOM)
+# Each class below tags sinks/sources with [server] / [browser] where the distinction
+# matters. Rules should usually be authored per-context to avoid cross-context FPs
+# (e.g. document.* sinks never fire server-side; child_process never fires in browser).
+#
+# Sink notation: "obj.method(...)" means any call of that method regardless of overload.
+# "x = TAINT" denotes an assignment sink (the property/attribute is the sink).
+# Module paths (node:child_process, etc.) noted where they disambiguate the API.
+classes:
+
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Node core / low-level drivers (string SQL is the sink) ---
+      - "[server] mysql Connection.query(<concatenated SQL>, ...) (mysqljs/mysql)"
+      - "[server] mysql Connection.execute(<concatenated SQL>, ...)"
+      - "[server] mysql2 Connection/Pool.query(<concatenated SQL>)"
+      - "[server] mysql2 Connection/Pool.execute(<concatenated SQL>) (binding negated if SQL text concatenated)"
+      - "[server] mysql2 Pool.getConnection(...).query/execute(<concatenated>)"
+      - "[server] pg Client/Pool.query(<concatenated SQL string>) (node-postgres)"
+      - "[server] pg Client.query({ text: <concatenated> }) config-object form"
+      - "[server] pg-promise db.any/one/many/none/result/query(<concatenated>) and pgp.as.format with raw ^/~ modifiers"
+      - "[server] postgres (porsager) sql.unsafe(<concatenated>) — tagged-template is safe, .unsafe() is the sink"
+      - "[server] sqlite3 db.run/get/all/each/exec(<concatenated SQL>)"
+      - "[server] better-sqlite3 db.prepare(<concatenated>).run/get/all, db.exec(<concatenated>)"
+      - "[server] mssql/tedious request.query(<concatenated>), request.batch(<concatenated>)"
+      - "[server] oracledb connection.execute(<concatenated SQL>, ...)"
+      - "[server] cassandra-driver client.execute(<concatenated CQL>) (CQL injection)"
+      # --- Knex query builder (raw escapes) ---
+      - "[server] knex.raw(<concatenated SQL>)"
+      - "[server] knex(...).whereRaw / havingRaw / orderByRaw / groupByRaw / selectRaw / joinRaw / fromRaw / orWhereRaw (<concatenated>)"
+      - "[server] knex.schema.raw(<concatenated>)"
+      # --- Sequelize ---
+      - "[server] sequelize.query(<concatenated SQL>) without { replacements } / { bind }"
+      - "[server] Sequelize.literal(<tainted>) / Sequelize.fn / Sequelize.col / Sequelize.where with literal"
+      - "[server] sequelize.query(sql, { replacements }) where replacements built into the SQL string"
+      - "[server] Model.findAll({ where: sequelize.literal(<tainted>) })"
+      - "[server] Model.findAll({ order: [<tainted column>] }) / group: tainted identifier"
+      # --- TypeORM ---
+      - "[server] queryRunner.query(<concatenated SQL>)"
+      - "[server] dataSource.query(<concatenated>) / connection.query(<concatenated>)"
+      - "[server] entityManager.query(<concatenated>)"
+      - "[server] repository.query(<concatenated>)"
+      - "[server] QueryBuilder.where/andWhere/orWhere/having(<concatenated string>) (use :param binding instead)"
+      - "[server] QueryBuilder.orderBy/addOrderBy(<tainted column>), groupBy(<tainted>)"
+      - "[server] Brackets / new Brackets with concatenated where fragment"
+      # --- Prisma ---
+      - "[server] prisma.$queryRawUnsafe(<concatenated>)"
+      - "[server] prisma.$executeRawUnsafe(<concatenated>)"
+      - "[server] prisma.$queryRaw`...${Prisma.raw(<tainted>)}...` (Prisma.raw / Prisma.sql escape hatch)"
+      - "[server] prisma.$executeRaw with Prisma.raw(<tainted>)"
+      # --- MikroORM / Objection / Drizzle / Kysely raw escapes ---
+      - "[server] MikroORM em.execute(<concatenated>), knex().raw via qb"
+      - "[server] Objection.js knex.raw / .whereRaw / raw(<concatenated>)"
+      - "[server] Drizzle sql.raw(<concatenated>) (sql`` template is safe)"
+      - "[server] Kysely sql.raw(<concatenated>) / db.executeQuery(rawSql)"
+      # --- NoSQL operator/where injection (tracked alongside SQLi family) ---
+      - "[server] MongoDB collection.find/findOne/update/delete(<object built from req.body/req.query>) — operator injection ($gt,$ne,$where,$regex)"
+      - "[server] Mongoose Model.find/findOne/where(<unsanitized query object>)"
+      - "[server] MongoDB $where: <tainted JS string> (server-side JS eval)"
+      - "[server] collection.aggregate([<pipeline with tainted $expr / $function>])"
+      - "[server] mapReduce(<tainted map/reduce JS>)"
+    sources:
+      - "[server] Express req.query / req.params / req.body / req.headers / req.cookies / req.signedCookies"
+      - "[server] Express req.get(name) / req.header(name) / req.param(name)"
+      - "[server] Express req.path / req.originalUrl / req.url / req.hostname"
+      - "[server] Express file upload (multer) req.file / req.files (originalname, etc.)"
+      - "[server] Fastify request.query / request.params / request.body / request.headers / request.cookies"
+      - "[server] Koa ctx.query / ctx.request.body / ctx.params / ctx.headers / ctx.cookies.get()"
+      - "[server] Hapi request.query / request.params / request.payload / request.headers / request.state"
+      - "[server] NestJS @Query() @Param() @Body() @Headers() @Req() @Ip() decorated args"
+      - "[server] Next.js req.query / req.body (API routes), searchParams / params (app router), request.nextUrl.searchParams"
+      - "[server] GraphQL resolver args (apollo-server / type-graphql / nexus)"
+      - "[server] tRPC procedure input"
+      - "[server] WebSocket message payload (ws / socket.io socket.on(event, data))"
+      - "[server] process.argv / process.env (when attacker-influenced)"
+      - "[server] message queue payloads (amqplib msg.content, kafkajs message.value)"
+    sanitizers:
+      - "Parameterized / prepared queries: mysql2 execute(sql, [params]), pg query(text, values) with $1.. placeholders"
+      - "Tagged-template SQL builders used as templates (not .unsafe/.raw): Prisma $queryRaw``, postgres sql``, Drizzle sql``, Kysely sql``"
+      - "Knex query builder methods with bound values (.where('col', val)) — NOT *Raw variants"
+      - "Sequelize { replacements: {...} } / { bind: [...] } with placeholders in CONSTANT SQL"
+      - "TypeORM :param / :...inClause binding in where()"
+      - "ORM standard CRUD APIs (findOne/save/create) without raw escape hatches"
+      - "Allowlist for identifiers (table/column/ORDER BY direction) that cannot be parameterized"
+      - "mongo-sanitize / express-mongo-sanitize stripping $ and . keys (for NoSQL operator injection)"
+      - "Schema validation (zod/joi/yup/class-validator) coercing query objects to typed scalars before query"
+    fp_traps:
+      - "Tagged-template literals (sql``, prisma.$queryRaw``) — these auto-parameterize; only the *Unsafe/.raw/.literal variants are sinks"
+      - "Fully constant SQL strings / concatenation of compile-time string literals only"
+      - "mysql2 .execute with a constant SQL string and an array of params"
+      - "Knex builder chains without *Raw methods"
+      - "ORM entity method calls misread as raw query (repository.findOne vs repository.query)"
+      - "TypeScript type annotations / interface fields named 'query' confused with the DB call"
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Raw DOM write sinks [browser] ---
+      - "[browser] element.innerHTML = TAINT"
+      - "[browser] element.outerHTML = TAINT"
+      - "[browser] element.insertAdjacentHTML(position, TAINT)"
+      - "[browser] document.write(TAINT) / document.writeln(TAINT)"
+      - "[browser] Range.createContextualFragment(TAINT)"
+      - "[browser] DOMParser.parseFromString(TAINT, 'text/html') then injected"
+      - "[browser] element.setHTML(TAINT) (legacy; pre-sanitizer-API)"
+      - "[browser] el.setAttribute('srcdoc'/'src'/'href', TAINT) on iframe/script/a (javascript:/data: URI)"
+      - "[browser] el.src / el.href / iframe.srcdoc = TAINT (javascript: scheme)"
+      - "[browser] element.style = TAINT / style.cssText = TAINT (CSS expression / url())"
+      - "[browser] element.onclick/on*= TAINT (event handler assignment from string)"
+      - "[browser] el.setAttribute('on...', TAINT) inline event handler"
+      # --- DOM-XSS code-exec sinks (also CWE-95) ---
+      - "[browser] eval(TAINT)"
+      - "[browser] new Function(TAINT) / Function(TAINT)"
+      - "[browser] setTimeout(TAINT_string, ...) / setInterval(TAINT_string, ...) with string arg"
+      - "[browser] window.execScript(TAINT) (legacy IE)"
+      - "[browser] location = TAINT / location.href / location.assign / location.replace (javascript: URL)"
+      - "[browser] document.location / window.open(TAINT) javascript: URL"
+      - "[browser] jQuery $(TAINT) / .html(TAINT) / .append/prepend/before/after/wrap(TAINT) / .replaceWith(TAINT)"
+      - "[browser] jQuery $.globalEval(TAINT) / .add(TAINT) / .parseHTML(TAINT)"
+      # --- React ---
+      - "[browser] React dangerouslySetInnerHTML={{ __html: TAINT }}"
+      - "[browser] React ref.current.innerHTML = TAINT"
+      - "[browser] React <a href={TAINT}> with javascript: scheme"
+      - "[browser] React createElement('script'/'iframe', { dangerouslySetInnerHTML })"
+      # --- Angular ---
+      - "[browser] Angular [innerHTML]=\"TAINT\" combined with bypassSecurityTrust*"
+      - "[browser] Angular DomSanitizer.bypassSecurityTrustHtml(TAINT)"
+      - "[browser] DomSanitizer.bypassSecurityTrustScript(TAINT)"
+      - "[browser] DomSanitizer.bypassSecurityTrustStyle(TAINT)"
+      - "[browser] DomSanitizer.bypassSecurityTrustUrl(TAINT)"
+      - "[browser] DomSanitizer.bypassSecurityTrustResourceUrl(TAINT)"
+      - "[browser] Angular Renderer2.setProperty(el, 'innerHTML', TAINT)"
+      - "[browser] Angular ElementRef.nativeElement.innerHTML = TAINT (bypasses sanitizer)"
+      # --- Vue ---
+      - "[browser] Vue v-html=\"TAINT\" directive"
+      - "[browser] Vue render h('div', { innerHTML: TAINT }) / domProps: { innerHTML }"
+      # --- Svelte / SolidJS / others ---
+      - "[browser] Svelte {@html TAINT}"
+      - "[browser] SolidJS innerHTML={TAINT}"
+      - "[browser] lit unsafeHTML(TAINT) directive (lit-html)"
+      - "[browser] Trusted Types policy createHTML/createScript/createScriptURL returning TAINT unsanitized"
+      # --- Server-side / reflected XSS (response body) ---
+      - "[server] Express res.send(TAINT) / res.write(TAINT) / res.end(TAINT) with HTML content-type"
+      - "[server] res.render with template interpolating unescaped TAINT"
+      - "[server] EJS <%- TAINT %> (unescaped) vs <%= %> (escaped)"
+      - "[server] Handlebars {{{TAINT}}} triple-stache (unescaped) / Handlebars.SafeString(TAINT)"
+      - "[server] Pug != operator / unescaped interpolation !{TAINT}"
+      - "[server] Mustache {{{TAINT}}} / {{& TAINT}}"
+      - "[server] Nunjucks {{ TAINT | safe }}, autoescape disabled"
+      - "[server] React server-side renderToString with dangerouslySetInnerHTML"
+      - "[server] Next.js setting raw HTML into response / __html"
+      - "[server] res.json with content sniffed as HTML (older browsers) / wrong content-type"
+    sources:
+      - "[browser] location.* (href, search, hash, pathname), document.URL, document.documentURI, document.baseURI"
+      - "[browser] document.referrer, window.name"
+      - "[browser] URLSearchParams from location.search; new URL(location.href).searchParams"
+      - "[browser] document.cookie"
+      - "[browser] localStorage / sessionStorage getItem"
+      - "[browser] postMessage event.data (message handler)"
+      - "[browser] WebSocket onmessage event.data"
+      - "[browser] fetch/XHR response rendered into DOM (reflected from server)"
+      - "[browser] history.state / popstate event.state"
+      - "[server] (all Express/Fastify/Koa/NestJS/Next request sources from CWE-89)"
+    sanitizers:
+      - "DOMPurify.sanitize(TAINT) (configured without unsafe ALLOW_* relaxations) [browser]"
+      - "textContent / innerText / createTextNode assignment instead of innerHTML"
+      - "Framework default escaping (React {} JSX text, Angular interpolation, Vue {{ }}, Svelte text) — left intact"
+      - "Trusted Types enforced policy with real sanitizer"
+      - "sanitize-html (server) with allowlist config"
+      - "HTML-entity encoders: he.encode, escape-html, lodash.escape (context: HTML body only)"
+      - "EJS <%= %>, Handlebars {{ }}, Pug #{}, Nunjucks autoescape=true (auto-escaped interpolation)"
+      - "URL scheme allowlist (http/https only) before assigning to href/src"
+    fp_traps:
+      - "textContent / innerText / setAttribute('class'|'id', ...) assignment misread as innerHTML"
+      - "React/Vue/Angular default-escaped interpolation ({var}, {{var}}) — safe, not a sink"
+      - "dangerouslySetInnerHTML fed a constant/DOMPurify-sanitized value"
+      - "EJS <%= %> / Handlebars {{ }} double-stache (escaped) confused with raw variants"
+      - "innerHTML assigned a compile-time constant literal"
+      - "setTimeout/setInterval with a function reference (not a string) — safe"
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- node:child_process (shell-interpreting variants are highest risk) ---
+      - "[server] child_process.exec(TAINT, ...) — spawns a shell, tokenizes/interprets metacharacters"
+      - "[server] child_process.execSync(TAINT, ...)"
+      - "[server] child_process.spawn(cmd, args, { shell: true }) with tainted cmd/args"
+      - "[server] child_process.spawnSync(..., { shell: true })"
+      - "[server] child_process.execFile(file, args) where FILE is tainted (path/arg injection)"
+      - "[server] child_process.execFileSync(file, args) with tainted file or { shell: true }"
+      - "[server] child_process.fork(modulePath, args) with tainted modulePath"
+      - "[server] util.promisify(exec)(TAINT) / promisified execFile"
+      # --- Library wrappers ---
+      - "[server] shelljs shell.exec(TAINT) / shell.exec(TAINT, {async})"
+      - "[server] execa(file, args) with { shell: true } or execaCommand(TAINT) / $`...${TAINT}` with shell semantics"
+      - "[server] cross-spawn spawn(cmd, args, { shell: true })"
+      - "[server] node-cmd run(TAINT) / get(TAINT)"
+      - "[server] zx $`...${TAINT}...` (Google zx — interpolation is quoted but raw/$.raw or building command strings is a sink)"
+      - "[server] sudo-prompt exec(TAINT)"
+      - "[server] open(TAINT) (opn/open package) — can pass to shell"
+      - "[server] ssh2 exec(TAINT) (remote command)"
+      # --- Code-execution-as-command (CWE-94/95 overlap, folded for recall) ---
+      - "[server] eval(TAINT) / new Function(TAINT) / vm.runInNewContext(TAINT) / vm.runInThisContext / vm.Script(TAINT).runInContext"
+      - "[server] require(TAINT) with attacker-controlled module path (arbitrary module load)"
+      - "[server] module._compile(TAINT) / process.binding misuse"
+    sources:
+      - "[server] (all Express/Fastify/Koa/Hapi/NestJS/Next request sources from CWE-89)"
+      - "[server] req.body fields used to build a command line"
+      - "[server] filenames / upload metadata (multer originalname)"
+      - "[server] process.argv (CLI tools), process.env"
+      - "[server] webhook / queue / GraphQL / WebSocket payloads"
+    sanitizers:
+      - "execFile / spawn (shell:false, the default) with a fixed binary and argument ARRAY (no shell metachar interpretation)"
+      - "Strict allowlist of permitted command/subcommand names"
+      - "Validate args against /^[A-Za-z0-9_.-]+$/ allowlist (avoid blacklist of metacharacters)"
+      - "shell-quote escaping only as defense-in-depth (not primary)"
+      - "Run with least privilege / no shell"
+    fp_traps:
+      - "spawn/execFile with shell:false (default) and an arg array — safe, NOT a sink"
+      - "exec with a fully constant command string"
+      - "$`` zx/execa tagged template where interpolations are auto-quoted (sink only on .raw or string concat)"
+      - "require() with a static string literal"
+
+  - cwe: "CWE-22"
+    name: "Path Traversal"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      # --- node:fs (read/write/stat all relevant; sync + promise variants) ---
+      - "[server] fs.readFile / readFileSync / fs.promises.readFile(TAINT path)"
+      - "[server] fs.writeFile / writeFileSync / fs.promises.writeFile(TAINT path)"
+      - "[server] fs.appendFile / appendFileSync(TAINT)"
+      - "[server] fs.open / openSync / fs.promises.open(TAINT)"
+      - "[server] fs.createReadStream / createWriteStream(TAINT)"
+      - "[server] fs.readdir / readdirSync(TAINT), fs.opendir(TAINT)"
+      - "[server] fs.stat / lstat / statSync / access / accessSync(TAINT)"
+      - "[server] fs.unlink / unlinkSync / rm / rmSync / rmdir / rmdirSync(TAINT) (arbitrary delete)"
+      - "[server] fs.rename / renameSync(TAINT, TAINT), fs.copyFile / cp(TAINT)"
+      - "[server] fs.mkdir / mkdirSync(TAINT)"
+      - "[server] fs.realpath / readlink / symlink / link(TAINT)"
+      - "[server] fs.truncate / chmod / chown / utimes(TAINT)"
+      # --- Express/Fastify static + sendFile ---
+      - "[server] res.sendFile(TAINT) / res.download(TAINT) (Express) — needs { root } and dotfiles guard"
+      - "[server] res.sendFile(TAINT, { root }) where TAINT contains ../ or absolute path"
+      - "[server] fastify reply.sendFile(TAINT) / @fastify/static with tainted path"
+      - "[server] express.static / serve-static when path derived from user input"
+      - "[server] koa-send send(ctx, TAINT)"
+      # --- path + require + import ---
+      - "[server] path.join(base, TAINT) / path.resolve(base, TAINT) feeding an fs sink (../ escapes base)"
+      - "[server] require(TAINT) / dynamic import(TAINT) with tainted relative path (also code exec)"
+      - "[server] glob / fast-glob / globby pattern from TAINT"
+      # --- Archive extraction (zip slip) ---
+      - "[server] tar.x / tar.extract, adm-zip extractAllTo, unzipper, decompress — entry path from archive (Zip Slip CWE-22)"
+      - "[server] formidable / multer destination/filename callback using tainted originalname"
+    sources:
+      - "[server] (all Express/Fastify/Koa/NestJS/Next request sources from CWE-89)"
+      - "[server] req.params (e.g. /files/:name), req.query.path, req.body.filename"
+      - "[server] uploaded file originalname / archive entry names"
+      - "[server] req.path / req.url segment used as filename"
+    sanitizers:
+      - "path.basename(TAINT) to strip directory components"
+      - "Resolve then verify: const p = path.resolve(BASE, TAINT); if (!p.startsWith(BASE + path.sep)) reject"
+      - "Allowlist of permitted filenames / ids mapped to real paths"
+      - "Reject input containing '..', NUL byte (\\0), or absolute path (path.isAbsolute)"
+      - "res.sendFile with { root } AND default dotfiles:'deny' AND post-resolve containment check"
+      - "Decode (decodeURIComponent) BEFORE validating to defeat %2e%2e/ encoding"
+    fp_traps:
+      - "path.join with only constant literals"
+      - "res.sendFile/static where path is a fixed asset string"
+      - "path.basename-sanitized input misread as raw"
+      - "Containment check present (startsWith(root)) — should suppress"
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - Server-Side Request Forgery"
+    sinks:
+      # --- Node core ---
+      - "[server] http.request(TAINT) / http.get(TAINT) (node:http)"
+      - "[server] https.request(TAINT) / https.get(TAINT) (node:https)"
+      - "[server] fetch(TAINT) (Node 18+ global / undici)"
+      - "[server] undici.request(TAINT) / undici.fetch / new undici.Client(TAINT) / Pool(TAINT)"
+      - "[server] net.connect / net.createConnection(TAINT) (raw socket), tls.connect(TAINT)"
+      - "[server] dgram socket.send(... TAINT host)"
+      # --- HTTP client libraries ---
+      - "[server] axios(TAINT) / axios.get/post/put/delete/request({ url: TAINT })"
+      - "[server] axios.create(...).get(TAINT) instances"
+      - "[server] node-fetch(TAINT)"
+      - "[server] got(TAINT) / got.get/post({ url|prefixUrl: TAINT })"
+      - "[server] request(TAINT) / request-promise (legacy)"
+      - "[server] superagent.get(TAINT) / .post(TAINT)"
+      - "[server] needle.get/post(TAINT)"
+      - "[server] ky(TAINT) / ky.get(TAINT)"
+      - "[server] http-proxy / http-proxy-middleware target from TAINT (proxy SSRF)"
+      - "[server] node-fetch/axios following redirects to internal hosts (follow-redirects)"
+      # --- Higher-level fetchers that wrap HTTP ---
+      - "[server] image/url fetchers: sharp(await fetch(TAINT)), pdf/screenshot (puppeteer page.goto(TAINT))"
+      - "[server] webhook senders, OEmbed/url-preview/metascraper(TAINT), RSS parsers (rss-parser parseURL)"
+      - "[server] S3/cloud SDK fetching a user-supplied URL"
+    sources:
+      - "[server] (all Express/Fastify/Koa/NestJS/Next request sources from CWE-89)"
+      - "[server] req.body.url / req.query.url / req.params webhook/callback/redirect_uri/imageUrl/avatar"
+      - "[server] Open Graph / link-preview / import-from-URL features"
+      - "[server] SSO/OIDC metadata or JWKS URL from config when attacker-influenced"
+    sanitizers:
+      - "Allowlist of permitted hosts/domains (exact match, post-DNS-resolution)"
+      - "Parse with new URL() and validate protocol (http/https only), hostname, port separately"
+      - "Block private/loopback/link-local/metadata ranges (127.0.0.0/8, 10/8, 172.16/12, 192.168/16, 169.254.169.254, ::1, fc00::/7) AFTER DNS resolution"
+      - "ssrf-req-filter / got-ssrf agents passed to httpAgent+httpsAgent (both)"
+      - "Disable / cap redirects (maxRedirects:0) and re-validate each hop"
+      - "Never derive axios socketPath from user input"
+    fp_traps:
+      - "Request URL is a constant / config string not derived from request"
+      - "URL host validated against allowlist before the call"
+      - "prefixUrl/baseURL fixed and only a constant path segment is appended"
+
+  - cwe: "CWE-502"
+    name: "Insecure Deserialization"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      # --- JS object deserialization that can execute / pollute ---
+      - "[server] node-serialize unserialize(TAINT) — known RCE via IIFE _$$ND_FUNC$$_"
+      - "[server] funcster / serialize-to-js deserialize(TAINT)"
+      - "[server] cryo / serialize-javascript round-tripped untrusted then eval'd"
+      - "[server] eval('(' + TAINT + ')') / new Function over a serialized blob"
+      # --- YAML ---
+      - "[server] js-yaml load(TAINT) (legacy <4 default loads custom types) / loadAll with FULL_SCHEMA / DEFAULT_FULL_SCHEMA"
+      - "[server] yaml (eemeli) parse(TAINT) with custom tags / unsafe schema"
+      # --- Other formats with type/code resurrection ---
+      - "[server] xml deserializers building typed objects (xml2js with prototype keys -> pollution)"
+      - "[browser/server] JSON.parse(TAINT) followed by use as code / merge into prototype (pollution gadget)"
+      - "[server] php-unserialize / java-style ports on untrusted data"
+      - "[server] msgpack/cbor/bson decode of untrusted data feeding a polymorphic constructor"
+      - "[server] v8 serialize/deserialize (v8.deserialize) of untrusted buffers"
+      - "[server] flatted / circular-json parse of untrusted with reviver building objects"
+      - "[server] custom reviver in JSON.parse(TAINT, reviver) that instantiates classes"
+    sources:
+      - "[server] req.body (esp. application/json, application/x-www-form-urlencoded, multipart)"
+      - "[server] cookies / signed cookies carrying serialized state"
+      - "[server] uploaded files (yaml/json/xml config import)"
+      - "[server] message-queue / cache (redis) values when attacker-influenced"
+      - "[server] JWT/session payloads decoded without verification"
+    sanitizers:
+      - "JSON.parse with NO custom reviver and result treated as plain data (not merged into prototypes)"
+      - "js-yaml v4 load() (safe schema is now default) / explicit safeLoad / { schema: JSON_SCHEMA }"
+      - "Schema validation (zod/joi/ajv) of the parsed object before use"
+      - "Signed/MAC'd payloads (verify before deserialize)"
+      - "Avoid node-serialize/funcster entirely for untrusted input"
+    fp_traps:
+      - "Plain JSON.parse of trusted/own-generated data with no reviver"
+      - "js-yaml v4+ default load (safe) misflagged as the unsafe legacy load"
+      - "serialize-javascript used only for OUTPUT (serializing), not parsing untrusted input"
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation (unvalidated request data stored into session)"
+    owasp: "A04:2021 - Insecure Design"
+    sinks:
+      # The SINK is assignment of UNVALIDATED request data into a trusted server-side store
+      # (session, server cache, identity context) where it later crosses into a trust boundary.
+      - "[server] req.session.<key> = TAINT (express-session) — storing raw request data in session"
+      - "[server] req.session = Object.assign(req.session, TAINT) / merging req.body into session"
+      - "[server] ctx.session.<key> = TAINT (koa-session / koa-generic-session)"
+      - "[server] request.session.set(key, TAINT) / request.session.<key> = TAINT (@fastify/session, fastify-secure-session)"
+      - "[server] req.session.cookie / req.session.user / req.session.role = TAINT (privilege fields esp. dangerous)"
+      - "[server] Passport req.login(userObjectFromTaint) / serializeUser storing unvalidated fields"
+      - "[server] NestJS @Session() session.<key> = TAINT, session merge of req.body"
+      - "[server] next-auth / iron-session session.user = TAINT (unvalidated profile/claims into session)"
+      - "[server] storing TAINT into a process-wide cache/Map/global used as trusted (node-cache, lru-cache, app.locals, res.locals) "
+      - "[server] writing TAINT into JWT claims that are later trusted server-side without re-validation"
+      - "[server] req.user / res.locals.user = TAINT assigned from request body/header (identity spoof)"
+    sources:
+      - "[server] req.body (esp. role, isAdmin, userId, email, accountId fields)"
+      - "[server] req.query / req.params"
+      - "[server] req.headers / req.get() (X-User-Id, X-Forwarded-*, custom identity headers)"
+      - "[server] req.cookies / req.signedCookies"
+      - "[server] OAuth/OIDC profile or claims object before issuer/signature/allowlist validation"
+      - "[server] uploaded form fields / multipart fields"
+    sanitizers:
+      - "Validate + typecheck request data (zod/joi/yup/class-validator) BEFORE assigning to session"
+      - "Allowlist exactly which fields may enter the session; never spread req.body into req.session"
+      - "Derive trusted identity/role from the authenticated principal (DB lookup by verified userId), not from request fields"
+      - "Re-verify OAuth/OIDC token signature, issuer, audience, and map claims through an allowlist before storing"
+      - "Store only opaque, server-issued identifiers in session; resolve attributes server-side on read"
+    fp_traps:
+      - "Assigning a server-derived / DB-looked-up value (not raw request data) into session"
+      - "Storing the authenticated user id obtained from a verified JWT/session principal"
+      - "Validated-then-stored: a zod/joi parse result assigned to session (taint cleared)"
+      - "Writing constants or framework-managed fields (session.id, csrf token) "
+
+  # ---------------- TypeScript/Node high-value additional classes ----------------
+
+  - cwe: "CWE-1321"
+    name: "Prototype Pollution"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      - "[server/browser] recursive merge of TAINT: lodash/underscore _.merge / _.mergeWith / _.defaultsDeep / _.set / _.setWith / _.zipObjectDeep"
+      - "[server/browser] jQuery $.extend(true, target, TAINT) deep extend"
+      - "[server/browser] deepmerge / deep-extend / merge-deep / defaults-deep / hoek.merge / object-path.set / dot-prop set / set-value / merge-options(TAINT)"
+      - "[server/browser] Object.assign(target, TAINT) / spread {...TAINT} when keys include __proto__ via parsed JSON"
+      - "[server/browser] manual obj[key1][key2] = value where keyN is tainted (__proto__/constructor/prototype)"
+      - "[server] qs.parse / query-string with deep object support, body-parser extended:true, express req.query nesting"
+      - "[server] JSON.parse(TAINT) then merged into a config/options object"
+      - "[server] minimist / yargs arg parsing into nested objects (CVE-2020-7598 minimist)"
+    sources:
+      - "[server] req.body / req.query / req.params (JSON with __proto__ / constructor.prototype keys)"
+      - "[browser] location/postMessage/localStorage parsed into objects"
+      - "[server] config files / YAML / env merged into defaults"
+    sanitizers:
+      - "Object.create(null) maps; freeze Object.prototype; Map instead of plain object"
+      - "Reject keys __proto__, constructor, prototype before merge"
+      - "JSON.parse reviver dropping dangerous keys; secure-json-parse / bourne"
+      - "Use lodash >=4.17.12 patched merges + still avoid deep-merge on untrusted"
+      - "Schema validation (zod/ajv with additionalProperties:false) before merge"
+    fp_traps:
+      - "Shallow Object.assign with statically-keyed object"
+      - "Merge of two trusted constant objects"
+      - "_.set with a constant path literal"
+
+  - cwe: "CWE-943"
+    name: "NoSQL Injection (MongoDB operator / where injection)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "[server] collection.find/findOne({ user: req.body.user }) where value is an object ($ne,$gt,$regex,$where auth bypass)"
+      - "[server] Mongoose Model.find/findOne/findOneAndUpdate/where(<req object>)"
+      - "[server] $where: TAINT (server-side JS), $expr / $function with tainted JS, $accumulator"
+      - "[server] collection.aggregate([...]) with tainted $match/$expr/$function/$lookup"
+      - "[server] mapReduce(map, reduce) with tainted JS strings"
+      - "[server] CouchDB/Cloudant query with tainted selector; Redis EVAL(TAINT) Lua; Elasticsearch query_string from TAINT"
+    sources:
+      - "[server] req.body / req.query passed directly as a Mongo query object (no scalar coercion)"
+      - "[server] login forms (username/password objects), search/filter endpoints"
+    sanitizers:
+      - "express-mongo-sanitize / mongo-sanitize (strip keys starting with $ and containing .)"
+      - "Coerce expected scalars: String(req.body.x), typecheck not-object"
+      - "Schema validation (mongoose schema casting, zod) forcing string/number"
+      - "Disable server-side JS (--noscripting) so $where cannot execute"
+    fp_traps:
+      - "Query value cast to String/Number before use"
+      - "Static query object with literal values"
+      - "Mongoose schema with strict typing already coercing"
+
+  - cwe: "CWE-601"
+    name: "Open Redirect"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      - "[server] Express res.redirect(TAINT) / res.location(TAINT)"
+      - "[server] res.set('Location', TAINT) / res.writeHead(302, { Location: TAINT })"
+      - "[server] Koa ctx.redirect(TAINT), Fastify reply.redirect(TAINT), NestJS @Redirect / res.redirect(TAINT)"
+      - "[server] Next.js redirect(TAINT) / NextResponse.redirect(TAINT) / res.setHeader('Location', TAINT)"
+      - "[browser] location = TAINT / location.href / location.assign / location.replace(TAINT) / window.open(TAINT)"
+      - "[server] OAuth redirect_uri / returnUrl / next / continue param reflected into a redirect"
+    sources:
+      - "[server] req.query.url / returnUrl / next / redirect / continue / req.body / Referer header"
+      - "[browser] location.search / location.hash params"
+    sanitizers:
+      - "Allowlist of permitted relative paths / hosts; only redirect to same-origin paths"
+      - "Reject values starting with // , /\\ , or containing a scheme/host; require leading single '/'"
+      - "Map a token to a known URL server-side rather than redirecting to raw input"
+    fp_traps:
+      - "Redirect target is a constant / fixed route"
+      - "Validated against same-origin allowlist before redirect"
+
+  - cwe: "CWE-1336"
+    name: "Server-Side Template Injection (SSTI)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "[server] template engine compiling TAINT as the TEMPLATE (not the data): Handlebars.compile(TAINT), ejs.render(TAINT) / ejs.compile(TAINT)"
+      - "[server] pug.compile(TAINT) / pug.render(TAINT), nunjucks.renderString(TAINT), Mustache.render(TAINT_template)"
+      - "[server] lodash _.template(TAINT), underscore template, doT, dustjs, eta.render(TAINT_template)"
+      - "[server] vue server renderer / art-template / squirrelly compiling user-supplied template"
+      - "[server] eval-based template helpers; ejs options.compileDebug with tainted filename (CVE-2022-29078 ejs)"
+    sources:
+      - "[server] req.body / req.query supplying a template string (email templates, report builders, themes)"
+      - "[server] user-uploaded template files"
+    sanitizers:
+      - "Never compile user input as a template; pass user data only as the DATA/context object"
+      - "Logic-less engines (Mustache) for user templates; sandboxed/precompiled templates only"
+      - "Allowlist of template names mapped to trusted files"
+    fp_traps:
+      - "User data passed as render CONTEXT (data) with a constant template — safe"
+      - "Template string is a constant literal"
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE) / XML Injection"
+    owasp: "A05:2021 - Security Misconfiguration"
+    sinks:
+      - "[server] libxmljs / libxmljs2 parseXml(TAINT, { noent: true }) / { dtdload, dtdvalid } enabling entity expansion"
+      - "[server] node-libxml / xmldom DOMParser with external entity resolution"
+      - "[server] sax / expat with entity expansion enabled on untrusted XML"
+      - "[server] fast-xml-parser with processEntities/DTD enabled on TAINT"
+      - "[server] SOAP clients (strong-soap / soap) parsing attacker XML; xml2js with entity expansion"
+      - "[server] XPath injection: xpath.select(TAINT_expr, doc) with tainted expression"
+    sources:
+      - "[server] req.body XML payloads (SOAP, SAML, RSS, SVG, DOCX/XLSX innards), file uploads"
+    sanitizers:
+      - "Disable DTD / external entity loading (noent:false default, no dtdload/dtdvalid)"
+      - "Use JSON instead of XML where possible; validate against XSD without entity resolution"
+      - "Parameterize XPath; allowlist XPath expressions"
+    fp_traps:
+      - "Parser with entity expansion disabled (default for most libs)"
+      - "XML is a constant / trusted-internal document"
+
+  - cwe: "CWE-94"
+    name: "Code Injection (dynamic eval / require / vm)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "[server/browser] eval(TAINT), new Function(TAINT) / Function(TAINT)"
+      - "[browser] setTimeout/setInterval(TAINT_string), setImmediate string, execScript"
+      - "[server] vm.runInNewContext / runInThisContext / runInContext / compileFunction(TAINT) (NOT a security boundary)"
+      - "[server] vm2 / isolated-vm misuse, safe-eval / static-eval / safer-eval (all bypassable)"
+      - "[server] require(TAINT) / import(TAINT) dynamic with tainted specifier (also CWE-22 + arbitrary code load)"
+      - "[server] module._compile(TAINT), process.dlopen(TAINT) native addon"
+      - "[server] worker_threads new Worker(TAINT, { eval: true }) with tainted code"
+      - "[server] mathjs evaluate(TAINT) / expr-eval Parser.evaluate(TAINT) (sandbox-escape RCE history)"
+    sources:
+      - "[server] (all Express/Fastify/Koa/NestJS/Next request sources)"
+      - "[browser] location/postMessage/storage"
+    sanitizers:
+      - "Avoid eval/Function/vm on untrusted input entirely"
+      - "Use JSON.parse for data; safe expression libs with no function/member access (mathjs with limited scope still risky)"
+      - "Allowlist of module specifiers for dynamic import"
+    fp_traps:
+      - "eval/Function over a constant literal"
+      - "Dynamic import with a static/allowlisted specifier"
+      - "setTimeout with a function reference (not string)"

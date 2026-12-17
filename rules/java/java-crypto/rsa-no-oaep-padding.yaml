@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.java.java-crypto.rsa-no-oaep-padding
+    languages: [java]
+    severity: ERROR
+    message: >-
+      RSA is used with no padding or with legacy PKCS#1 v1.5 padding
+      (RSA/ECB/NoPadding or RSA/ECB/PKCS1Padding). PKCS#1 v1.5 encryption is
+      vulnerable to Bleichenbacher padding-oracle attacks and NoPadding is
+      textbook RSA (deterministic and malleable). Use RSA/ECB/OAEPWithSHA-256AndMGF1Padding.
+    metadata:
+      cwe:
+        - "CWE-780: Use of RSA Algorithm without OAEP"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/780.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: javax.crypto.Cipher.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: ^RSA(/ECB)?/(NoPadding|PKCS1Padding)$

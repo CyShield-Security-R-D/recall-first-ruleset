@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.php.codeigniter.hardcoded-encryption-key
+    languages: [php]
+    severity: ERROR
+    message: >-
+      A non-empty CodeIgniter encryption key is hardcoded in configuration
+      ($config['encryption_key'] or the CI4 Encryption $key). A key committed to
+      source control is exposed to anyone with repository access and cannot be
+      rotated per environment, undermining the confidentiality and integrity of
+      every value encrypted or signed with it (including session/CSRF cookies).
+      Load the key from an environment variable or a secrets manager instead.
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+        - "CWE-321: Use of Hard-coded Cryptographic Key"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [secret]
+      technology: [php, codeigniter]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/321.html"
+        - "https://codeigniter.com/userguide3/libraries/encryption.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $config['encryption_key'] = $V;
+          - pattern: $config["encryption_key"] = $V;
+          - patterns:
+              - pattern: $key = $V;
+              - pattern-inside: |
+                  class $C extends $BASE {
+                    ...
+                  }
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^['"].+['"]$

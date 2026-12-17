@@ -1,0 +1,90 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-yii
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into the Yii session store (Yii::$app->session->set()
+    or offsetSet()), crossing the trust boundary. Session data is typically trusted by downstream code.
+    Validate and canonicalize all request-derived values before storing them, or store only server-derived
+    values.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - yii
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.yiiframework.com/doc/guide/2.0/en/runtime-sessions-cookies
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: Yii::$app->request->get(...)
+    - pattern: Yii::$app->request->post(...)
+    - pattern: Yii::$app->request->getQueryParams()
+    - pattern: Yii::$app->request->getBodyParams()
+    - pattern: Yii::$app->request->getHeaders()->get(...)
+    - pattern: Yii::$app->request->getCookies()->getValue(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Yii::$app->session->set(...)
+    - pattern: Yii::$app->session->offsetSet(...)
+    # session-store methods only on a receiver that names a session; set() / put() /
+    # write() on a free receiver also matched response header bags, caches and registries
+    - patterns:
+      - pattern-either:
+        - pattern: $SESSION->set(...)
+        - pattern: $SESSION->offsetSet(...)
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?is)^(.*(->|::))?(\$?\w*sess(ion)?\w*(\(.*\))?|\w+\(\s*['"][\w.\\]*session\w*['"]\s*\)|\$?\w*\[\s*['"]session['"]\s*\])$
+    # ... or on a local that was assigned the session, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $SESSION->set(...)
+        - pattern: $SESSION->offsetSet(...)
+      - pattern-inside: |
+          $SESSION = $SESSSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $SESSSRC
+          regex: (?is)^(.*(->|::))?(\$?\w*sess(ion)?\w*(\(.*\))?|\w+\(\s*['"][\w.\\]*session\w*['"]\s*\)|\$?\w*\[\s*['"]session['"]\s*\])$
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

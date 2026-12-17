@@ -1,0 +1,93 @@
+rules:
+- id: vygl.php.symfony.xxe-xml-load
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is parsed as XML via simplexml_load_string, DOMDocument::loadXML, or
+    simplexml_load_file with the LIBXML_NOENT / LIBXML_DTDLOAD option enabled, which resolves external
+    entities. This exposes the application to XML External Entity (XXE) attacks: file disclosure, SSRF,
+    and denial of service. Parse XML without those flags (the safe default disables entity loading), and
+    on PHP < 8 call libxml_disable_entity_loader(true) before parsing untrusted XML.'
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getContent(...)
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getContent(...)
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->getContent(...)
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  # The options argument enables entity substitution or DTD loading, in any position of
+  # the flag expression and with or without the leading namespace backslash; the taint
+  # must be in the document argument.
+  - patterns:
+    - pattern-either:
+      - pattern: simplexml_load_string($X, $C, $FLAGS, ...)
+      - pattern: $DOC->loadXML($X, $FLAGS)
+    - metavariable-regex:
+        metavariable: $FLAGS
+        regex: (?s).*(?<!~)(?<!~\\)(?<!~ )(?<!~ \\)\bLIBXML_(NOENT|DTDLOAD)\b.*
+    - focus-metavariable: $X
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,103 @@
+rules:
+- id: vygl.python.aiohttp.open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted data from an aiohttp web.Request (often request.query.get('next') / 'url' / 'redirect')
+    flows into the location of a redirect raised as an aiohttp HTTP exception (web.HTTPFound and its 30x
+    siblings HTTPSeeOther / HTTPMovedPermanently / HTTPTemporaryRedirect / HTTPPermanentRedirect). An
+    attacker can send victims to an external phishing site under a trusted domain (open redirect). Restrict
+    the redirect target to a relative path or an allow-list of hosts before redirecting.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_session
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp_session import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "async def $H(...):\n    ...\n"
+        - pattern-either:
+          - pattern: $REQ.query.get(...)
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.match_info.get(...)
+          - pattern: $REQ.match_info[...]
+          - pattern: $REQ.headers.get(...)
+          - pattern: await $REQ.post()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: web.HTTPFound($URL)
+    - pattern: web.HTTPFound(location=$URL)
+    - pattern: web.HTTPSeeOther($URL)
+    - pattern: web.HTTPSeeOther(location=$URL)
+    - pattern: web.HTTPMovedPermanently($URL)
+    - pattern: web.HTTPTemporaryRedirect($URL)
+    - pattern: web.HTTPPermanentRedirect($URL)
+    - pattern: aiohttp.web.HTTPFound($URL)
+    - pattern: aiohttp.web.HTTPFound(location=$URL)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $V in $ALLOW:\n    ...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $V.startswith(\"/\"):\n    ...\n"
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

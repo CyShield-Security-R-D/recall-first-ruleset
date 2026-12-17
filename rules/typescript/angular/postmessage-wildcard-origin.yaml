@@ -1,0 +1,47 @@
+rules:
+- id: vygl.typescript.angular.postmessage-wildcard-origin
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`window.postMessage(...)` is called with a wildcard target origin `"*"`. Any window/iframe that can read the message — including a malicious frame that navigated the target — will receive the payload, leaking potentially-sensitive data cross-origin. Always pass an explicit target origin (the exact `https://host` you intend to message) instead of `"*"`, and validate `event.origin` on the receiving side.'
+  metadata:
+    cwe:
+    - 'CWE-346: Origin Validation Error'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - origin-validation
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns
+    - https://cwe.mitre.org/data/definitions/346.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@angular/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/common/http''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/platform-browser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/router''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $W.postMessage($MSG, "*")
+    - pattern: $W.postMessage($MSG, "*", ...)

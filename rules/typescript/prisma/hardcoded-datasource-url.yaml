@@ -1,0 +1,68 @@
+rules:
+- id: vygl.typescript.prisma.hardcoded-datasource-url
+  languages:
+  - typescript
+  severity: ERROR
+  message: A database connection string with embedded credentials is hardcoded in the `PrismaClient` datasource configuration (`datasourceUrl` or `datasources.db.url`). A committed connection URL exposes the database username and password in source control, letting anyone with repo access connect directly to the database. Load the URL from the environment (`process.env.DATABASE_URL`) or a secret manager, and rotate any credential that has been committed.
+  metadata:
+    cwe:
+    - 'CWE-798: Use of Hard-coded Credentials'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - secrets
+    technology:
+    - typescript
+    - prisma
+    references:
+    - https://www.prisma.io/docs/orm/reference/prisma-client-reference#programmatically-override-a-datasource-url
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    - https://cwe.mitre.org/data/definitions/798.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''@prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''.prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''.prisma/client''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new PrismaClient({..., datasourceUrl: "=~/^[a-z]+:\/\/[^\/]+:[^@\/]+@/", ...})'
+    - pattern: '{..., url: "=~/^[a-z]+:\/\/[^\/]+:[^@\/]+@/", ...}'

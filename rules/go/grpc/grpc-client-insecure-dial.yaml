@@ -1,0 +1,37 @@
+rules:
+- id: vygl.go.grpc.grpc-client-insecure-dial
+  languages:
+  - go
+  severity: ERROR
+  message: gRPC client connection is established over a channel without transport security. grpc.Dial / grpc.DialContext / grpc.NewClient called with grpc.WithInsecure() or grpc.WithTransportCredentials(insecure.NewCredentials()) disables TLS, so the resulting channel is not authenticated and can be accessed or intercepted by a non-endpoint (man-in-the-middle). All RPC traffic, including credentials and tokens carried in metadata, travels in cleartext. Dial with TLS credentials instead, e.g. grpc.NewClient(addr, grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg))).
+  metadata:
+    cwe:
+    - 'CWE-300: Channel Accessible by Non-Endpoint'
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - grpc
+    references:
+    - https://grpc.io/docs/guides/auth/
+    - https://cwe.mitre.org/data/definitions/300.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: grpc.Dial(..., grpc.WithInsecure(), ...)
+    - pattern: grpc.DialContext(..., grpc.WithInsecure(), ...)
+    - pattern: grpc.NewClient(..., grpc.WithInsecure(), ...)
+    - pattern: grpc.Dial(..., grpc.WithTransportCredentials(insecure.NewCredentials(...)), ...)
+    - pattern: grpc.DialContext(..., grpc.WithTransportCredentials(insecure.NewCredentials(...)), ...)
+    - pattern: grpc.NewClient(..., grpc.WithTransportCredentials(insecure.NewCredentials(...)), ...)

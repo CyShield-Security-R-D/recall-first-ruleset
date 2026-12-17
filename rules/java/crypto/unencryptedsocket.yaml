@@ -1,0 +1,50 @@
+rules:
+- id: vygl.java.crypto.unencryptedsocket
+  languages:
+  - java
+  patterns:
+  - pattern-either:
+    - pattern: new java.net.Socket(...)
+    - pattern: new java.net.ServerSocket(...)
+    - pattern: new Socket(...)
+    - pattern: new ServerSocket(...)
+  - pattern-not: new javax.net.ssl.SSLSocket(...)
+  - pattern-not: new javax.net.ssl.SSLServerSocket(...)
+  - pattern-not: new SSLSocket(...)
+  - pattern-not: new SSLServerSocket(...)
+  message: |
+    A raw `java.net.Socket` / `java.net.ServerSocket` is created without TLS,
+    so all data sent over the connection is transmitted in cleartext. An
+    attacker positioned on the network can passively read or actively tamper
+    with the traffic, exposing credentials, session tokens, or other sensitive
+    information (CWE-319: Cleartext Transmission of Sensitive Information).
+
+    Use an encrypted socket instead. For clients, obtain a socket from
+    `SSLSocketFactory.getDefault().createSocket(host, port)`; for servers, use
+    `SSLServerSocketFactory.getDefault().createServerSocket(port)`. Prefer a
+    higher-level protocol such as HTTPS where possible, and ensure the TLS
+    configuration validates certificates and uses modern protocol versions.
+
+    Example (client):
+    ```
+    Socket soc = SSLSocketFactory.getDefault().createSocket("example.com", 443);
+    ```
+  severity: WARNING
+  metadata:
+    category: security
+    shortDescription: Cleartext transmission over an unencrypted socket
+    technology:
+    - java
+    security-severity: Medium
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: LOW
+    subcategory:
+    - crypto
+    - audit
+    references:
+    - https://cwe.mitre.org/data/definitions/319.html
+    - https://docs.oracle.com/en/java/javase/17/security/java-secure-socket-extension-jsse-reference-guide.html
+    vygl_provenance: net-new

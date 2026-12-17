@@ -1,0 +1,165 @@
+rules:
+- id: vygl.python.sqlalchemy.execute-raw-string-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a raw SQL string passed directly to a SQLAlchemy `Connection.execute()`
+    / `Session.execute()` call. Passing a dynamically built string (concatenation, %-format, .format(),
+    f-string) to `execute()` is SQL injection — the engine does not parameterize a plain Python string.
+    Wrap the SQL in `text()` with bound parameters and pass the values as the second argument: `session.execute(text("...
+    = :v"), {"v": value})`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/orm/session_basics.html#executing-with-an-orm-session
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import sqlalchemy
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlmodel import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import sqlmodel
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.json
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.data
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.values[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.COOKIES[...]
+        - pattern: request.META[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.execute($SQL)
+      - pattern: $SESSION.execute($SQL, ...)
+    - pattern-not: $SESSION.execute("...", ...)
+    - pattern-not: $SESSION.execute("...")
+    - pattern-not: $SESSION.execute(sqlalchemy.text(...), ...)
+    - pattern-not: $SESSION.execute(text(...), ...)
+    - pattern-not: $SESSION.execute(sqlalchemy.select(...), ...)
+    - pattern-not: $SESSION.execute(select(...), ...)
+    - pattern-not: $SESSION.execute(sqlalchemy.select(...))
+    - pattern-not: $SESSION.execute(select(...))
+    - pattern-not: $SESSION.execute(insert(...), ...)
+    - pattern-not: $SESSION.execute(insert(...))
+    - pattern-not: $SESSION.execute(update(...), ...)
+    - pattern-not: $SESSION.execute(update(...))
+    - pattern-not: $SESSION.execute(delete(...), ...)
+    - pattern-not: $SESSION.execute(delete(...))
+    - pattern-not: $SESSION.execute(select(...).$M(...), ...)
+    - pattern-not: $SESSION.execute(select(...).$M(...))
+    - pattern-not: $SESSION.execute(sqlalchemy.select(...).$M(...), ...)
+    - pattern-not: $SESSION.execute(sqlalchemy.select(...).$M(...))
+    - pattern-not: $SESSION.execute(update(...).$M(...), ...)
+    - pattern-not: $SESSION.execute(update(...).$M(...))
+    - pattern-not: $SESSION.execute(delete(...).$M(...), ...)
+    - pattern-not: $SESSION.execute(delete(...).$M(...))
+    - pattern-not: $SESSION.execute(insert(...).$M(...), ...)
+    - pattern-not: $SESSION.execute(insert(...).$M(...))
+    - focus-metavariable: $SQL
+  pattern-sanitizers:
+  - pattern: sqlalchemy.text(...)
+  - pattern: text(...)
+  - pattern: sqlalchemy.select(...)
+  - pattern: select(...)
+  - pattern: sqlalchemy.insert(...)
+  - pattern: insert(...)
+  - pattern: sqlalchemy.update(...)
+  - pattern: update(...)
+  - pattern: sqlalchemy.delete(...)
+  - pattern: delete(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

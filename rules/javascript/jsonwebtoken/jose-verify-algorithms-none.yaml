@@ -1,0 +1,50 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.jose-verify-algorithms-none
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwtVerify($TOKEN, $KEY, {..., algorithms: ["none", ...], ...})'
+    - pattern: 'jwtVerify($TOKEN, $KEY, {..., algorithms: [''none'', ...], ...})'
+    - pattern: '$JOSE.jwtVerify($TOKEN, $KEY, {..., algorithms: ["none", ...], ...})'
+    - pattern: 'jwtVerify($TOKEN, $KEY, {..., algorithms: ["none"], ...})'
+  message: 'A jose jwtVerify() call lists the "none" algorithm in its accepted algorithms. Accepting "none" means unsigned tokens are treated as valid, so an attacker can forge any claims. Restrict algorithms to the real signing algorithm(s) you use, e.g. { algorithms: ["RS256"] }, and never include "none".'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - crypto
+    technology:
+    - javascript
+    - jose
+    references:
+    - https://cwe.mitre.org/data/definitions/347.html
+    - https://github.com/panva/jose/blob/main/docs/jwt/verify/functions/jwtVerify.md
+    vygl_provenance: net-new

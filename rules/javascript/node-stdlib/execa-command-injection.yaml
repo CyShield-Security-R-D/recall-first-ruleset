@@ -1,0 +1,166 @@
+rules:
+- id: vygl.javascript.node-stdlib.execa-command-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into an execa shell-mode sink. execa.command() and execaCommand() parse
+    the entire string through a shell, and execa() / execaSync() with {shell:true} re-introduce the shell.
+    Any injected metacharacter (;, &&, |, `$()`) executes arbitrary OS commands. Use execa() with a constant
+    command name and an argument array (shell:false, the default) and validate all user-supplied values.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://github.com/sindresorhus/execa
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''execa'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''execa''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''execa''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''execa''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: ^_?(?:ctx|context|\w*Ctx|\w*Context)\d*$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $CTX.query
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.body
+          - pattern: $CTX.request.body.$F
+      - pattern-either:
+        - pattern: process.argv
+        - pattern: process.argv[...]
+        - pattern: process.env.$VAR
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $EXECA.command($CMD, ...)
+      - pattern: $EXECA.commandSync($CMD, ...)
+      - pattern: execaCommand($CMD, ...)
+      - pattern: execaCommandSync($CMD, ...)
+      - pattern: '$EXECA($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$EXECA.sync($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$($CMD, ..., {..., shell: true, ...})'
+    - pattern-not: $EXECA.command("...", ...)
+    - pattern-not: execaCommand("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

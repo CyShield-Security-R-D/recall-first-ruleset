@@ -1,0 +1,537 @@
+# Real-CVE ground-truth corpus — JavaScript / TypeScript (npm ecosystem)
+#
+# Method (see SCHEMA.md): every entry pins the maintainers' fixing commit and its
+# parent. `vuln_commit` is `git rev-parse <fix>^`; `path` and `lines` are as they
+# exist AT vuln_commit and were read out of the fix diff, not out of the CVE text.
+# Entries whose defect a pattern/intrafile-taint scanner cannot see are kept with
+# `sast_detectable: false` and a reason, and are excluded from the scored denominator.
+corpus: cve-javascript
+generated: 2026-09-16
+entries:
+
+  # ---------------------------------------------------------------- prototype pollution
+  - id: CVE-2023-26136
+    repo: https://github.com/salesforce/tough-cookie
+    vuln_commit: f06b72d1d447f33dfa6222c0a3c0c5e063558248
+    fix_commit: 12d474791bb856004e858fdb1c47b7608d09cf6e
+    cwe: 1321
+    class: prototype-pollution
+    severity: medium
+    files:
+      - path: lib/memstore.js
+        lines: [42, 114, 117, 119, 149]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every `{}` cookie-index literal in MemoryCookieStore with `Object.create(null)` so a `__proto__` cookie domain/path can no longer reach Object.prototype"
+    source: "https://github.com/salesforce/tough-cookie/commit/12d474791bb856004e858fdb1c47b7608d09cf6e"
+
+  - id: CVE-2026-85063
+    repo: https://github.com/adaltas/node-csv
+    vuln_commit: 1d4ed3b24327d65dae4610f3ec643de8ce56d3fb
+    fix_commit: eb4d1484589c976dcb977db8dd0b90e015a6f66e
+    cwe: 1321
+    class: prototype-pollution
+    severity: medium
+    files:
+      - path: packages/csv-parse/lib/api/index.js
+        lines: [600, 608]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the record-to-object conversion to Object.hasOwn + Object.defineProperty so a CSV column literally named __proto__ can no longer replace the record prototype"
+    source: "https://github.com/adaltas/node-csv/commit/eb4d1484589c976dcb977db8dd0b90e015a6f66e"
+
+  - id: CVE-2026-84368
+    repo: https://github.com/hapijs/joi
+    vuln_commit: 566e73fa58e72f0a1dcbb3b110ee2f49f33aece3
+    fix_commit: 8d0b808f3e874d28f9078f61b7742290989afb36
+    cwe: 1321
+    class: prototype-pollution
+    severity: low
+    files:
+      - path: lib/messages.js
+        lines: [54, 62, 67, 160, 168, 173]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "compile()/merge() now take the per-language bucket through an explicit hasOwnProperty check into a local `localizedTarget`, so a language key of `__proto__` or `constructor` writes on an own object instead of the prototype"
+    source: "https://github.com/hapijs/joi/commit/8d0b808f3e874d28f9078f61b7742290989afb36"
+
+  - id: CVE-2026-73088
+    repo: https://github.com/browserslist/browserslist
+    vuln_commit: f2931a3ff2a3a31abf84ef01a7400b270aad6405
+    fix_commit: f9914ad9effc865ccc27d816255625890b31ca51
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: node.js
+        lines: [224, 227, 229, 230, 232]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "normalizeStats() builds its accumulators with Object.create(null) and looks the browser up with a hasOwnProperty guard, so keys from an untrusted browserslist-stats.json cannot write through the prototype"
+    source: "https://github.com/browserslist/browserslist/commit/f9914ad9effc865ccc27d816255625890b31ca51"
+
+  # ---------------------------------------------------------------- path traversal
+  - id: CVE-2024-12905
+    repo: https://github.com/mafintosh/tar-fs
+    vuln_commit: 7ce355d649e47d0c79ec092bb926d325884916b0
+    fix_commit: a1dd7e7c7f4b4a8bd2ab60f513baca573b44e2ed
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: index.js
+        lines: [219, 226, 228]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolves cwd once and rejects any symlink whose resolved target falls outside it before calling fs.symlink; hardlink source is resolved against cwd"
+    source: "https://github.com/mafintosh/tar-fs/commit/a1dd7e7c7f4b4a8bd2ab60f513baca573b44e2ed"
+
+  - id: CVE-2025-48387
+    repo: https://github.com/mafintosh/tar-fs
+    vuln_commit: e4a7a401e80267247b8e9e39d8e5ba82c4fe2f7b
+    fix_commit: 647447b572bc135c41035e82ca7b894f02b17f0f
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: index.js
+        lines: [169, 231, 233, 321]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "moved the directory-entry branch inside the validate() callback so directory entries are path-checked too, resolved hardlink targets with fs.realpath and required them to stay in cwd, and stopped validate() treating a non-directory as a valid parent"
+    source: "https://github.com/mafintosh/tar-fs/commit/647447b572bc135c41035e82ca7b894f02b17f0f"
+
+  - id: CVE-2026-59149
+    repo: https://github.com/mockoon/mockoon
+    vuln_commit: cf1c8f414996bc0f14467da884fd2c82b8d09024
+    fix_commit: b42bdfb7f82e83f0e81bea8e6fe41adf5ec82585
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: packages/commons-server/src/libs/server/server.ts
+        lines: [2336, 2355, 2362]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the `startsWith` prefix checks with a path.relative()-based containment test, resolved the static base against the environment directory, and rejected a filesystem-root base"
+    source: "https://github.com/mockoon/mockoon/commit/b42bdfb7f82e83f0e81bea8e6fe41adf5ec82585"
+
+  - id: CVE-2026-84365
+    repo: https://github.com/honojs/hono
+    vuln_commit: 9c28d724c5a7fb086ebaa812fdc1ad6e957c63bc
+    fix_commit: 3a67f7f3997e1437d108f7bcba2dbcee2df69221
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: src/helper/ssg/utils.ts
+        lines: [54, 78, 79, 82, 83]
+    sast_detectable: false
+    reason_if_not: "the defect is an incomplete path-containment predicate: joinPaths()/ensureWithinOutDir() normalise POSIX paths only, so Windows drive-relative and UNC roots compare equal. There is no tainted sink at the annotated lines - deciding this needs a model of Windows path roots, not a pattern or intrafile taint rule."
+    fix_summary: "compares outDir and filePath segment-by-segment, classifies the path root (unc / drive-absolute / drive-relative / absolute / relative) and rejects a mismatch or a `..` right after the outDir prefix"
+    source: "https://github.com/honojs/hono/commit/3a67f7f3997e1437d108f7bcba2dbcee2df69221"
+
+  - id: CVE-2025-30208
+    repo: https://github.com/vitejs/vite
+    vuln_commit: 50641d94af23a9d397b7f9b5cbf07cc5de5355fb
+    fix_commit: 315695e9d97cc6cfa7e6d9e0229fb50cdae3d9f4
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: packages/vite/src/node/server/middlewares/transform.ts
+        lines: [171, 172]
+    sast_detectable: false
+    reason_if_not: "a filter-normalisation bypass: appending `??` to a `?raw` request makes the rawRE/urlRE guard miss while the downstream loader still honours the query, so server.fs.deny is skipped. Nothing at the annotated lines looks like a traversal sink - detecting it requires reasoning about two different URL parsers disagreeing."
+    fix_summary: "strips trailing `?`/`&` separators from the URL before testing rawRE/urlRE and before calling ensureServingAccess"
+    source: "https://github.com/vitejs/vite/commit/315695e9d97cc6cfa7e6d9e0229fb50cdae3d9f4"
+
+  # ---------------------------------------------------------------- command injection
+  - id: CVE-2024-56334
+    repo: https://github.com/sebhildebrandt/systeminformation
+    vuln_commit: 51c7698b91789e00d2308c9f95249ca3bb27a176
+    fix_commit: f7af0a67b78e7894335a6cad510566a25e06ae41
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: lib/network.js
+        lines: [403, 404]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "runs the SSID (which comes back from the wireless interface and is attacker-choosable) through util.sanitizeShellString and a length clamp before interpolating it into the netsh command line"
+    source: "https://github.com/sebhildebrandt/systeminformation/commit/f7af0a67b78e7894335a6cad510566a25e06ae41"
+
+  - id: CVE-2026-59960
+    repo: https://github.com/argos-ci/argos-javascript
+    vuln_commit: 1787fe78cba46f408493e02114150f2d73f47fa4
+    fix_commit: 8355f3af3be3f4fe361d58a688d21535cf672717
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: packages/core/src/ci-environment/git.ts
+        lines: [67, 88, 89, 154, 162]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every execSync template literal that interpolated a CI-supplied branch name / ref / sha with execFileSync(\"git\", [...args])"
+    source: "https://github.com/argos-ci/argos-javascript/commit/8355f3af3be3f4fe361d58a688d21535cf672717"
+
+  - id: CVE-2026-55849
+    repo: https://github.com/CycloneDX/cyclonedx-node-npm
+    vuln_commit: 79704d50e4e05df0a9138f69148bb32fccb51583
+    fix_commit: 9f646253f4263d8644dadb86e5597fad996f688f
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: src/npmRunner.ts
+        lines: [95]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the shell fallback entirely: the npm binary is now located with `which`/`where` and always invoked through execFileSync with an argv array, so a --workspace value can no longer break out into the shell"
+    source: "https://github.com/CycloneDX/cyclonedx-node-npm/commit/9f646253f4263d8644dadb86e5597fad996f688f"
+
+  # ---------------------------------------------------------------- code injection
+  - id: CVE-2024-21534
+    repo: https://github.com/JSONPath-Plus/JSONPath
+    vuln_commit: f20be141062453c26281e8d5ee8684cad62a1e35
+    fix_commit: 6b2f1b4c234292c75912b790bf7e2d7339d4ccd3
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: src/jsonpath-node.js
+        lines: [5, 7]
+      - path: src/jsonpath.js
+        lines: [661, 681]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "`JSONPath.prototype.safeVm` no longer aliases node:vm; the default 'safe' eval path now uses the CSP-friendly SafeScript AST interpreter, so a JSONPath filter expression is no longer handed to vm.Script"
+    source: "https://github.com/JSONPath-Plus/JSONPath/commit/6b2f1b4c234292c75912b790bf7e2d7339d4ccd3"
+
+  - id: CVE-2024-21511
+    repo: https://github.com/sidorares/node-mysql2
+    vuln_commit: 2efd6ab397a1af0ae2b198c6761473ccfbcd8da5
+    fix_commit: 7d4b098c7e29d5a6cb9eac2633bfcc2f0f1db713
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: lib/parsers/text_parser.js
+        lines: [51, 57]
+      - path: lib/parsers/binary_parser.js
+        lines: [47]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "interpolates the timezone through helpers.srcEscape (and parses field.decimals as an int) before it is concatenated into the generated row-parser source"
+    source: "https://github.com/sidorares/node-mysql2/commit/7d4b098c7e29d5a6cb9eac2633bfcc2f0f1db713"
+
+  - id: CVE-2024-4367
+    repo: https://github.com/mozilla/pdf.js
+    vuln_commit: 90d4b9c2c0df7cadbd5c2388431b208f08da1ed6
+    fix_commit: 85e64b5c16c9aaef738f421733c12911a441cec6
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: src/display/font_loader.js
+        lines: [454, 457]
+      - path: src/core/evaluator.js
+        lines: [4406]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed the new Function() glyph compiler in favour of a closure-based FontRenderOps dispatcher, and validated that a PDF's /FontMatrix is a 6-element array of numbers before it can reach the generated code"
+    source: "https://github.com/mozilla/pdf.js/commit/85e64b5c16c9aaef738f421733c12911a441cec6"
+
+  # ---------------------------------------------------------------- XSS
+  - id: CVE-2024-43796
+    repo: https://github.com/expressjs/express
+    vuln_commit: 125bb742a38cd97938a3932b47cc301e41c31f5d
+    fix_commit: 54271f69b511fea198471e6ff3400ab805d6b553
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: lib/response.js
+        lines: [972]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "res.redirect() no longer renders the redirect target inside an anchor href; the HTML body is now plain escaped text"
+    source: "https://github.com/expressjs/express/commit/54271f69b511fea198471e6ff3400ab805d6b553"
+
+  - id: CVE-2024-43799
+    repo: https://github.com/pillarjs/send
+    vuln_commit: b69cbb3dc4c09c37917d08a4c13fcd1bac97ade5
+    fix_commit: ae4f2989491b392ae2ef3b0015a019770ae65d35
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: index.js
+        lines: [485, 486]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the 301 redirect page no longer builds an anchor whose href is the request-derived path; it renders the escaped location as text only"
+    source: "https://github.com/pillarjs/send/commit/ae4f2989491b392ae2ef3b0015a019770ae65d35"
+
+  - id: CVE-2024-43800
+    repo: https://github.com/expressjs/serve-static
+    vuln_commit: 9b5a12a76f4d70530d2d2a8c7742e9158ed3c0a4
+    fix_commit: 0c11fad159898cdc69fd9ab63269b72468ecaf6b
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: index.js
+        lines: [198, 199]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the trailing-slash redirect listener no longer emits an anchor built from the original request URL; the escaped location is rendered as text"
+    source: "https://github.com/expressjs/serve-static/commit/0c11fad159898cdc69fd9ab63269b72468ecaf6b"
+
+  - id: CVE-2024-11831
+    repo: https://github.com/yahoo/serialize-javascript
+    vuln_commit: 02499c0adfb40f48e1ebdcbe6fffc83b162b95e9
+    fix_commit: f27d65d3de42affe2aac14607066c293891cec4e
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: index.js
+        lines: [261]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "URL values are re-serialized through serialize() instead of being pasted raw between quotes, so a URL containing `\")</script>` can no longer break out of the emitted script"
+    source: "https://github.com/yahoo/serialize-javascript/commit/f27d65d3de42affe2aac14607066c293891cec4e"
+
+  - id: CVE-2024-53382
+    repo: https://github.com/PrismJS/prism
+    vuln_commit: f894dc2cbb507f565a046fed844fd541f07aa191
+    fix_commit: 8e8b9352dac64457194dd9e51096b4772532e53d
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: components/prism-core.js
+        lines: [225, 226]
+    sast_detectable: false
+    reason_if_not: "DOM-clobbering: an attacker-injected element named `currentScript` shadows document.currentScript, so Prism reads its `src` and loads a script from an attacker host. The annotated line is a property-existence test, not an injection sink; recognising it requires modelling DOM named-property shadowing."
+    fix_summary: "requires document.currentScript to be truthy and to have tagName === 'SCRIPT' before trusting it"
+    source: "https://github.com/PrismJS/prism/commit/8e8b9352dac64457194dd9e51096b4772532e53d"
+
+  # ---------------------------------------------------------------- SSRF
+  - id: CVE-2024-34351
+    repo: https://github.com/vercel/next.js
+    vuln_commit: 18200a849b8feb74de3fc51583731d49cba3ce2b
+    fix_commit: 8f7a6ca7d21a97bc9f7a1bbe10427b5ad74b9085
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: packages/next/src/server/app-render/action-handler.ts
+        lines: [182, 185, 186]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "a Server Action redirect is now fetched against process.env.__NEXT_PRIVATE_HOST when set, instead of trusting the client-supplied Host header"
+    source: "https://github.com/vercel/next.js/commit/8f7a6ca7d21a97bc9f7a1bbe10427b5ad74b9085"
+
+  - id: CVE-2026-63004
+    repo: https://github.com/Unleash/unleash
+    vuln_commit: b9f3217d327f24094b4352130baa30387f85cffe
+    fix_commit: 2100db76af3473f13e6fb40096cf17a9c2b741a1
+    cwe: 918
+    class: ssrf
+    severity: medium
+    files:
+      - path: src/lib/addons/addon.ts
+        lines: [64]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "Addon.fetchRetry now runs the addon-configured webhook URL through validateUrl() (private-network denial plus an allowlist) and dials it with a pinned-DNS fetch that refuses to follow redirects"
+    source: "https://github.com/Unleash/unleash/commit/2100db76af3473f13e6fb40096cf17a9c2b741a1"
+
+  - id: CVE-2023-42282
+    repo: https://github.com/indutny/node-ip
+    vuln_commit: 5dc3b2f3f4b4690fa9a918fa5085b6fca9979fca
+    fix_commit: 6a3ada9b471b09d5f0f5be264911ab564bf67894
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: lib/ip.js
+        lines: [313, 319, 331, 332]
+    sast_detectable: false
+    reason_if_not: "the bug is that isPrivate()/isLoopback() match decimal-dotted text with regexes, so octal (0177.0.0.1) and hex (0x7f.0.0.1) spellings of 127.0.0.1 are classified public. There is no request sink here at all - the defect is entirely inside a classification helper and needs IPv4 literal-format semantics to see."
+    fix_summary: "normalises the address to a 32-bit integer via a new normalizeToLong() (rejecting invalid forms) before running the private-range regexes, and teaches isLoopback about octal, hex and long-integer forms"
+    source: "https://github.com/indutny/node-ip/commit/6a3ada9b471b09d5f0f5be264911ab564bf67894"
+
+  # ---------------------------------------------------------------- NoSQL injection
+  - id: CVE-2026-29793
+    repo: https://github.com/feathersjs/feathers
+    vuln_commit: ddb9b9c558563ebd60ac1596da38b05bb54592db
+    fix_commit: 163e664f231a57041034c852b80525fc5c8cf68d
+    cwe: 943
+    class: nosql-injection
+    severity: critical
+    files:
+      - path: packages/mongodb/src/adapter.ts
+        lines: [89, 90]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "filterQuery() rejects any id that is not a string, number or ObjectId, so a Socket.IO client can no longer pass `{ $ne: null }` as the record id"
+    source: "https://github.com/feathersjs/feathers/commit/163e664f231a57041034c852b80525fc5c8cf68d"
+
+  - id: CVE-2024-53900
+    repo: https://github.com/Automattic/mongoose
+    vuln_commit: b34aba65bd64540e330665477f542eb79c877909
+    fix_commit: c9e86bff7eef477da75a29af62a06d41a835a156
+    cwe: 943
+    class: nosql-injection
+    severity: high
+    files:
+      - path: lib/helpers/populate/getModelsMapForPopulate.js
+        lines: [187, 447]
+    sast_detectable: false
+    reason_if_not: "the fix adds a missing validation, it does not change a sink: at vuln_commit the annotated line only copies an options object onto `data`. The dangerous operator ($where) is executed server-side inside MongoDB, several modules away, so neither a pattern rule nor intrafile taint has anything to match."
+    fix_summary: "getModelsMapForPopulate()/_virtualPopulate() throw a MongooseError when a populate() match option (or any element of a match array) carries a $where key"
+    source: "https://github.com/Automattic/mongoose/commit/c9e86bff7eef477da75a29af62a06d41a835a156"
+
+  # ---------------------------------------------------------------- SQL injection
+  - id: CVE-2026-54658
+    repo: https://github.com/hypequery/hypequery
+    vuln_commit: 7a9ef6bf4867ef231067ee70b94cad1b2cbc8add
+    fix_commit: 4dfa9d77d70a08b970e722268b75ca7d13db0bdf
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: packages/clickhouse/src/core/utils.ts
+        lines: [8]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escapeValue() now doubles backslashes before doubling single quotes, so a trailing backslash can no longer neutralise the closing quote of a ClickHouse string literal"
+    source: "https://github.com/hypequery/hypequery/commit/4dfa9d77d70a08b970e722268b75ca7d13db0bdf"
+
+  - id: CVE-2026-47720
+    repo: https://github.com/frangoteam/FUXA
+    vuln_commit: 193a888f8e3f805325072829b1644a2c768c948b
+    fix_commit: b78f6159d02a56ce5ff48207feb936afb3534fc8
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: server/runtime/storage/tdengine/index.js
+        lines: [11, 64, 65]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escapeTdString() escapes backslashes before single quotes, closing a backslash bypass of the quote doubling used for the TDengine INSERT/SELECT statements"
+    source: "https://github.com/frangoteam/FUXA/commit/b78f6159d02a56ce5ff48207feb936afb3534fc8"
+
+  - id: CVE-2026-69240
+    repo: https://github.com/sequelize/sequelize
+    vuln_commit: b9e71a7af57568dd85b8a2fdaac59b96ce0f0e95
+    fix_commit: 5deadd2410ae9136a21fb652db206d27bb715f26
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: src/sql-string.js
+        lines: [79, 80]
+    sast_detectable: false
+    reason_if_not: "a sanitizer-bypass branch: escape() returns the value verbatim whenever it merely starts with TO_TIMESTAMP/TO_DATE, so an attacker-supplied string with that prefix is never escaped. The annotated line is a bare `return val` inside the escape helper - the SQL concatenation happens in the query generator, so there is no injection shape at the annotated site for a pattern or intrafile-taint rule."
+    fix_summary: "restricts the passthrough to a strictly parsed TO_TIMESTAMP_TZ/TO_DATE call with exactly two parameters, a fixed format string and a date value that round-trips through moment"
+    source: "https://github.com/sequelize/sequelize/commit/5deadd2410ae9136a21fb652db206d27bb715f26"
+
+  # ---------------------------------------------------------------- ReDoS
+  - id: CVE-2024-21538
+    repo: https://github.com/moxystudio/node-cross-spawn
+    vuln_commit: 9521e2da94d94998f948e0455903e62d87884600
+    fix_commit: 5ff3a07d9add449021d806e45c4168203aa833ff
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: lib/util/escape.js
+        lines: [21, 26]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rewrote both escapeArgument() regexes as lookahead forms (/(?=\\\\*?)\"/g) so the backslash run is no longer backtracked over for every start position"
+    source: "https://github.com/moxystudio/node-cross-spawn/commit/5ff3a07d9add449021d806e45c4168203aa833ff"
+
+  - id: CVE-2024-45296
+    repo: https://github.com/pillarjs/path-to-regexp
+    vuln_commit: ac4c2345622a10a09c7ec229e3c29740935d67d7
+    fix_commit: 29b96b4a1de52824e1ca0f49a701183cc4ed476f
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: index.js
+        lines: [64, 67, 70]
+    sast_detectable: false
+    reason_if_not: "the catastrophic pattern is not in the source: path-to-regexp *builds* the regex at runtime by string concatenation, and only two adjacent generated `([^/]+?)` groups separated by an optional separator backtrack. A static regex-complexity check sees a concatenation of string fragments, not a regular expression."
+    fix_summary: "rewrote the parameter compiler to track the preceding literal and emit a negated character class that excludes it, so consecutive parameters can no longer overlap and backtrack"
+    source: "https://github.com/pillarjs/path-to-regexp/commit/29b96b4a1de52824e1ca0f49a701183cc4ed476f"
+
+  # ---------------------------------------------------------------- open redirect
+  - id: CVE-2024-29041
+    repo: https://github.com/expressjs/express
+    vuln_commit: 567c9c665d0de4c344b8e160146050770233783c
+    fix_commit: 0867302ddbde0e9463d0564fea5861feb708c2dd
+    cwe: 601
+    class: open-redirect
+    severity: medium
+    files:
+      - path: lib/response.js
+        lines: [915]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "res.location() now parses the URL before and after encodeUrl() and, if encoding changed the host, sets the original value instead - so a malformed URL can no longer be re-pointed at another host past an allow list"
+    source: "https://github.com/expressjs/express/commit/0867302ddbde0e9463d0564fea5861feb708c2dd"
+
+  # ---------------------------------------------------------------- hardcoded secret
+  - id: CVE-2026-49352
+    repo: https://github.com/decolua/9router
+    vuln_commit: 1fd313264727c23ad5d4edc108a135ec4f2dad59
+    fix_commit: fe3ce25ae3cda48c0702c2d452e17f6ec214009d
+    cwe: 798
+    class: hardcoded-secret
+    severity: critical
+    files:
+      - path: src/lib/auth/dashboardSession.js
+        lines: [3, 4]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the hard-coded fallback is gone: when JWT_SECRET is unset the server reads, or generates and persists with mode 0600, a 32-byte random secret under DATA_DIR"
+    source: "https://github.com/decolua/9router/commit/fe3ce25ae3cda48c0702c2d452e17f6ec214009d"
+
+  - id: CVE-2025-69971
+    repo: https://github.com/frangoteam/FUXA
+    vuln_commit: 814f96f1b8d15cdc14348029c9e9423f557561bc
+    fix_commit: c7e74e0ffc688130c0f02489d4f4946bead6403f
+    cwe: 798
+    class: hardcoded-secret
+    severity: high
+    files:
+      - path: server/api/jwt-helper.js
+        lines: [6]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the module-level fallback signing key is generated at runtime by utils.generateSecretCode() instead of being the published literal 'frangoteam751'"
+    source: "https://github.com/frangoteam/FUXA/commit/c7e74e0ffc688130c0f02489d4f4946bead6403f"
+
+  - id: CVE-2026-59730
+    repo: https://github.com/withastro/astro
+    vuln_commit: 014296439e084384432e13f2e5b192b0f595045d
+    fix_commit: eb6f97e391ee587747e37609c255c7cd4b9cce3c
+    cwe: 601
+    class: open-redirect
+    severity: low
+    files:
+      - path: packages/internal-helpers/src/path.ts
+        lines: [86]
+    sast_detectable: false
+    reason_if_not: "a URL-normalisation gap: browsers fold `\\` to `/` per the WHATWG URL spec, so `/\\evil.com` is protocol-relative while this prefix set only knows `//`. The @astrojs/node trailing-slash handler then echoes the path into a Location header. The annotated line is a Set lookup on a two-character prefix - there is no redirect sink here, and seeing the bug needs browser URL-parsing semantics."
+    fix_summary: "isInternalPath() folds backslashes to forward slashes in the two-character prefix before testing it against INTERNAL_PREFIXES"
+    source: "https://github.com/withastro/astro/commit/eb6f97e391ee587747e37609c255c7cd4b9cce3c"

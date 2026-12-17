@@ -1,0 +1,122 @@
+rules:
+- id: vygl.javascript.ssrf.wkhtmltoimage-generate-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted/dynamic input flows into the wkhtmltoimage `generate()`
+    sink. The first argument is rendered as HTML by the headless wkhtmltoimage/wkhtmltopdf engine, which
+    will resolve and fetch any URL it encounters (e.g. via <img src>, <iframe>, <link>, or remote stylesheets).
+    An attacker who controls this content can force the server to issue requests to arbitrary internal
+    or cloud-metadata endpoints (Server-Side Request Forgery) and may exfiltrate local files. Never pass
+    user-controlled HTML or URLs to wkhtmltoimage; render from a fixed template, disable remote/local
+    resource loading, and restrict outbound requests to a vetted allowlist.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - wkhtmltoimage
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://www.npmjs.com/package/wkhtmltoimage
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.ssrf.wkhtmltoimage-generate-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - wkhtmltoimage
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:wkhtmltoimage|wkhtmltopdf|node-wkhtmlto[^'"]+)['"]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: assertAllowedUrl(...)
+    - pattern: validateUrl(...)
+    - pattern: allowlistUrl(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $WK.generate($HTML, ...)
+      - pattern: $WK.generate($HTML)
+    - pattern-not: $WK.generate("...", ...)
+    - pattern-not: $WK.generate('...', ...)
+    - pattern-not: $WK.generate("...")
+    - pattern-not: $WK.generate('...')
+    - pattern-either:
+      - pattern-inside: '$WK = require("=~/^(node-)?wkhtmltoimage$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $WK from "=~/^(node-)?wkhtmltoimage$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $WK from "=~/^(node-)?wkhtmltoimage$/"
+
+          ...
+
+          '
+      - patterns:
+        - pattern: $WK.generate(...)
+        - metavariable-regex:
+            metavariable: $WK
+            regex: (?i)^(?:.*\.)?\w*wkhtmlto(?:image|img)\w*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

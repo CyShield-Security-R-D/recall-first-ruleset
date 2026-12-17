@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.c.integer-overflow.array-index-from-strtol
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A value parsed from untrusted text with atoi/atol/strtol/strtoul/sscanf is used
+      directly as an array subscript. These parsers return a signed/wide integer that
+      can be negative or arbitrarily large, so the index is fully attacker-controlled
+      and reads or writes out of bounds (CWE-129 / CWE-787). Validate the index against
+      both 0 and the array length before subscripting, and reject negative results
+      (atoi has no error reporting, so prefer strtol with range checks).
+    metadata:
+      cwe:
+        - "CWE-129: Improper Validation of Array Index"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/129.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ARR30-C.+Do+not+form+or+use+out-of-bounds+pointers+or+array+subscripts"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: atoll(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: strtoll(...)
+    pattern-sanitizers:
+      - pattern: "$I < $N ? $I : $N"
+      - pattern: "$I % $N"
+    pattern-sinks:
+      - patterns:
+          - pattern: $ARR[$IDX]
+          - focus-metavariable: $IDX

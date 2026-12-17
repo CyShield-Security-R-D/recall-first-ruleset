@@ -1,0 +1,80 @@
+rules:
+- id: vygl.python.stdlib.getattr-setattr-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted input (HTTP request data, sys.argv, or environment) is used as the attribute name
+    in getattr / setattr / delattr, or drives a bulk __dict__.update / vars().update. An attacker can
+    read or overwrite unintended attributes (mass assignment, privilege escalation) or reach private/dunder
+    methods. Validate the attribute name against an explicit allow-list before using it, and never feed
+    raw user input to dynamic attribute access.
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: sys.argv[...]
+    - pattern: os.environ[...]
+    - pattern: os.environ.get(...)
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.json
+    - pattern: request.get_json(...)
+    - pattern: request.match_info[...]
+    - pattern: self.get_argument(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: getattr($OBJ, $NAME, ...)
+      - pattern: setattr($OBJ, $NAME, ...)
+      - pattern: delattr($OBJ, $NAME)
+    - metavariable-pattern:
+        metavariable: $NAME
+        patterns:
+        - pattern-not: '"..."'
+    - focus-metavariable: $NAME
+  - patterns:
+    - pattern-either:
+      - pattern: $OBJ.__dict__.update($DATA)
+      - pattern: vars($OBJ).update($DATA)
+    - focus-metavariable: $DATA
+  pattern-sanitizers:
+  - pattern: $NAME if $NAME in $ALLOW else $DEFAULT
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

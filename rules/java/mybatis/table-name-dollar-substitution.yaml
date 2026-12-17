@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.java.mybatis.table-name-dollar-substitution
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MyBatis SQL annotation uses `${...}` for a table, schema, or column
+      identifier (after FROM / JOIN / INTO / UPDATE). Identifiers cannot be bound
+      with `#{...}`, so this is concatenated directly into the SQL; a caller who
+      controls the value can pivot to other tables or inject arbitrary SQL. Resolve
+      the identifier from a server-side allow-list of known table/column names
+      before building the statement rather than passing the raw value via `${...}`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/sqlmap-xml.html#String_Substitution"
+        - "https://owasp.org/www-community/attacks/SQL_Injection"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '@Select($X)'
+          - pattern: '@org.apache.ibatis.annotations.Select($X)'
+          - pattern: '@Insert($X)'
+          - pattern: '@org.apache.ibatis.annotations.Insert($X)'
+          - pattern: '@Update($X)'
+          - pattern: '@org.apache.ibatis.annotations.Update($X)'
+          - pattern: '@Delete($X)'
+          - pattern: '@org.apache.ibatis.annotations.Delete($X)'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?is).*(from|join|into|update)\s+\$\{.*'

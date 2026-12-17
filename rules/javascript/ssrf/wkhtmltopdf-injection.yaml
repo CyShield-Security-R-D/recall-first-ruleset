@@ -1,0 +1,114 @@
+rules:
+- id: vygl.javascript.ssrf.wkhtmltopdf-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted/dynamic input flows into the wkhtmltopdf sink. The first argument is rendered as
+    HTML by the headless wkhtmltopdf engine, which resolves and fetches any URL it encounters (e.g. via
+    <img src>, <iframe>, <link>, or remote stylesheets). An attacker who controls this content can force
+    the server to issue requests to arbitrary internal or cloud-metadata endpoints (Server-Side Request
+    Forgery) and may exfiltrate local files via file:// references. Never pass user-controlled HTML or
+    URLs to wkhtmltopdf; render from a fixed template, disable remote/local resource loading, and restrict
+    outbound requests to a vetted allowlist.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - wkhtmltopdf
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://www.npmjs.com/package/wkhtmltopdf
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: input(...)
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            # a Koa context is a request object too: ctx.query / ctx.params / ctx.headers
+            regex: ^_?(?:req|request|\w*Req|\w*Request|ctx|context|\w*Ctx|\w*Context)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: assertAllowedUrl(...)
+    - pattern: validateUrl(...)
+    - pattern: allowlistUrl(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $WK($HTML, ...)
+      - pattern: $WK($HTML)
+    - pattern-not: $WK("...", ...)
+    - pattern-not: $WK('...', ...)
+    - pattern-not: $WK("...")
+    - pattern-not: $WK('...')
+    - metavariable-regex:
+        metavariable: $WK
+        regex: (?i)(.*\.)?wkhtmltopdf$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

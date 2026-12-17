@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.csharp.dapper.sql-string-concat-method
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A Dapper command method receives SQL produced by string.Concat /
+      String.Concat. The arguments are joined into the command text before Dapper
+      executes it, so none of them are parameterized and any user-controlled
+      argument is a SQL injection. Use a static SQL string with @-named
+      parameters and bind values through Dapper's parameter object instead of
+      assembling the command with string.Concat.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query(string.Concat(...), ...)
+          - pattern: $CONN.Query<$T>(string.Concat(...), ...)
+          - pattern: $CONN.Query(String.Concat(...), ...)
+          - pattern: $CONN.Query<$T>(String.Concat(...), ...)
+          - pattern: $CONN.QueryAsync(string.Concat(...), ...)
+          - pattern: $CONN.QueryAsync<$T>(string.Concat(...), ...)
+          - pattern: $CONN.QueryFirst<$T>(string.Concat(...), ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>(string.Concat(...), ...)
+          - pattern: $CONN.QuerySingle<$T>(string.Concat(...), ...)
+          - pattern: $CONN.Execute(string.Concat(...), ...)
+          - pattern: $CONN.Execute(String.Concat(...), ...)
+          - pattern: $CONN.ExecuteAsync(string.Concat(...), ...)
+          - pattern: $CONN.ExecuteScalar(string.Concat(...), ...)
+          - pattern: $CONN.QueryMultiple(string.Concat(...), ...)
+          - pattern: new CommandDefinition(string.Concat(...), ...)
+          - pattern: new CommandDefinition(String.Concat(...), ...)
+      - pattern-not: $CONN.$M(string.Concat("...", "..."), ...)
+      - pattern-not: $CONN.$M(String.Concat("...", "..."), ...)

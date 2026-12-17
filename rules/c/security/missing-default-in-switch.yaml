@@ -1,0 +1,40 @@
+rules:
+- id: vygl.c.security.missing-default-in-switch
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Other Security
+    likelihood: LOW
+    impact: LOW
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://github.com/struct/mms
+    - https://github.com/returntocorp/semgrep/issues/4939
+    cwe:
+    - CWE-478
+    owasp:
+    - A08:2025 - Software or Data Integrity Failures
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-missing-default-in-switch
+    vygl_license: MIT
+  message: The code does not have a default case in an expression with multiple conditions,
+    such as a switch statement.
+  severity: INFO
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern: 'switch ($VAR) { }
+
+      '
+  - pattern-not: 'switch ($VAR) { default: ... }
+
+      '
+  - focus-metavariable: $VAR

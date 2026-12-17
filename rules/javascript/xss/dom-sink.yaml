@@ -1,0 +1,111 @@
+rules:
+- id: vygl.javascript.xss.dom-sink
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Attacker-controlled data reaches a DOM write sink (innerHTML, outerHTML, insertAdjacentHTML,
+    document.write/writeln, Range.createContextualFragment, el.srcdoc, DOMParser.parseFromString, or el.style)
+    without sanitization. This is DOM-based Cross-Site Scripting (XSS). Use textContent / innerText for
+    plain text; for HTML, sanitize with DOMPurify.sanitize() before assigning to innerHTML or use the
+    Sanitizer API (el.setHTML).
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_lint_allow:
+    - unanchored-source
+    vygl_lint_note: The free-metavariable leaves ($USP.get/getAll, $EVENT.data, $EL.value, $XHR.responseText/$XHR.response,
+      $RESP.text()) are the canonical OWASP DOM-based XSS taint sources. In browser code they are rooted
+      at free instances (a URLSearchParams, a postMessage event, a queried element, an XHR, a fetch Response)
+      that have no uniform lexical wrapper to anchor to the way an Express handler anchors `req`. Precision
+      is instead enforced by the highly specific HTML-write sinks (innerHTML/outerHTML/ insertAdjacentHTML/document.write/writeln/createContextualFragment/
+      srcdoc/DOMParser), the constant-literal pattern-nots, and the DOMPurify/ sanitizeHtml/setHTML sanitizers.
+      Anchorable literal sources (location.*, document.*, window.name, new URLSearchParams(...).get) are
+      kept as-is.
+  pattern-sources:
+  - pattern-either:
+    - pattern: location.href
+    - pattern: window.location.href
+    - pattern: document.location.href
+    - pattern: self.location.href
+    - pattern: location.search
+    - pattern: window.location.search
+    - pattern: document.location.search
+    - pattern: self.location.search
+    - pattern: location.hash
+    - pattern: window.location.hash
+    - pattern: document.location.hash
+    - pattern: self.location.hash
+    - pattern: location.pathname
+    - pattern: window.location.pathname
+    - pattern: document.location.pathname
+    - pattern: self.location.pathname
+    - pattern: document.URL
+    - pattern: document.documentURI
+    - pattern: document.referrer
+    - pattern: document.baseURI
+    - pattern: window.name
+    - pattern: new URLSearchParams(...).get(...)
+    - pattern: new URLSearchParams(...).getAll(...)
+    - pattern: $USP.get(...)
+    - pattern: $USP.getAll(...)
+    - pattern: $EVENT.data
+    - pattern: localStorage.getItem(...)
+    - pattern: sessionStorage.getItem(...)
+    - pattern: document.cookie
+    - pattern: $EL.value
+    - pattern: $XHR.responseText
+    - pattern: $XHR.response
+    - pattern: $RESP.text()
+  pattern-sanitizers:
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $PURIFY.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: $EL.setHTML(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $EL.innerHTML = ...
+      - pattern: $EL.outerHTML = ...
+      - pattern: $EL.srcdoc = ...
+      - pattern: $EL.style = ...
+      - pattern: $EL.insertAdjacentHTML(...)
+      - pattern: document.write(...)
+      - pattern: document.writeln(...)
+      - pattern: $RANGE.createContextualFragment(...)
+      - pattern: $PARSER.parseFromString(...)
+    - pattern-not: $EL.innerHTML = "..."
+    - pattern-not: $EL.outerHTML = "..."
+    - pattern-not: $EL.srcdoc = "..."
+    - pattern-not: $EL.style = "..."
+    - pattern-not: document.write("...")
+    - pattern-not: document.writeln("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

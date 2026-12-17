@@ -1,0 +1,125 @@
+rules:
+- id: vygl.php.laravel.htmlstring-xss
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: User-controlled data is passed to `new HtmlString($value)` or `Str::of($value)->toHtmlString()`.
+    Laravel treats HtmlString objects as pre-escaped trusted HTML and renders them without entity encoding
+    in Blade templates (`{{ }}` does NOT re-escape HtmlString). An attacker who controls the input can
+    inject arbitrary HTML/JavaScript. Pass the raw string through `e($value)` / `htmlspecialchars` first,
+    or avoid using HtmlString with untrusted data.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://laravel.com/docs/strings#method-fluent-str-to-html-string
+    - https://laravel.com/api/latest/Illuminate/Support/HtmlString.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->old(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->old(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->old(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: request()->input(...)
+    - pattern: request()->get(...)
+    - pattern: request()->query(...)
+    - pattern: request()->old(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+  pattern-sanitizers:
+  - pattern: e(...)
+  - pattern: htmlspecialchars(...)
+  - pattern: htmlentities(...)
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: new HtmlString($SINK)
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: new \Illuminate\Support\HtmlString($SINK)
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: Str::of($SINK)->toHtmlString()
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: \Illuminate\Support\Str::of($SINK)->toHtmlString()
+      - focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

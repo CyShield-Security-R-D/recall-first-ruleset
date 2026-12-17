@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.rust.rust-stdlib.current-exe-security-decision
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      `std::env::current_exe()` is used. The path it returns is derived from
+      untrusted process state (argv[0], the launching parent, symlinks, or
+      /proc on Linux) and is documented as not being suitable for any security
+      decision: an attacker who controls how the process is launched can make it
+      return an arbitrary path, and the underlying file may be moved, replaced,
+      or symlinked after resolution. Do not use this path to locate trusted
+      resources, gate privileged behavior, derive a sandbox/install root, or
+      otherwise make an authorization/integrity decision. Use a compile-time
+      or explicitly configured absolute path instead.
+    metadata:
+      cwe:
+        - "CWE-807: Reliance on Untrusted Inputs in a Security Decision"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [insecure-design]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://cwe.mitre.org/data/definitions/807.html"
+        - "https://doc.rust-lang.org/std/env/fn.current_exe.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: std::env::current_exe(...)
+      - pattern: env::current_exe(...)
+      - pattern: current_exe(...)

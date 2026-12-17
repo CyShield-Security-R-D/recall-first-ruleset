@@ -1,0 +1,249 @@
+rules:
+- id: vygl.typescript.nestjs.httpservice-ssrf
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Request data (controller `@Body`/`@Query`/`@Param`) flows into the URL of a NestJS `HttpService`
+    request (`get`/`post`/`put`/`patch`/`delete`/`head`/ `request`/`axiosRef`). An attacker-controlled
+    URL lets the server be coerced into making requests to internal hosts or cloud metadata endpoints
+    (Server-Side Request Forgery). Validate the destination against an allowlist of hosts/schemes before
+    issuing the request, and resolve and reject private or link-local addresses.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - typescript
+    - nestjs
+    - axios
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://docs.nestjs.com/techniques/http-module
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nestjs/httpservice-ssrf.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Query() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Param() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Body() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Headers() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+  pattern-sinks:
+  # `.get/.post/.delete(...)` are also Map/Headers/URLSearchParams/ConfigService methods,
+  # so the receiver must be an HttpService: by declared type (constructor parameter
+  # property, class field, typed parameter/variable) or by its conventional name.
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - metavariable-pattern:
+        metavariable: $HTTP
+        pattern: this.$FIELD
+    - pattern-either:
+      - pattern-inside: |
+          class $CLS { ... constructor(..., $FIELD: HttpService, ...) { ... } ... }
+      - pattern-inside: |
+          class $CLS { ... $FIELD: HttpService; ... }
+      # Token injection without a type annotation: `@Inject(HttpService) private api`.
+      - pattern-inside: |
+          class $CLS { ... constructor(..., @Inject(HttpService) $FIELD, ...) { ... } ... }
+      - pattern-inside: |
+          class $CLS { ... @Inject(HttpService) $FIELD; ... }
+    - focus-metavariable: $URL
+  # A local alias of the service (`const svc = this.httpService; svc.get(url)`).
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - pattern-inside: |
+        $HTTP = $HTTPSRC
+        ...
+    - metavariable-regex:
+        metavariable: $HTTPSRC
+        regex: (?i)^(?:.*\.)?\w*http\w*$
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - metavariable-type:
+        metavariable: $HTTP
+        types:
+        - HttpService
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    # ... or another HTTP client by its conventional name (`axios.get(url)`,
+    # `this.api.get(url)`, `this.restClient.delete(url)`): the request is the same.
+    # Bare `client`/`service` names are left out (`redisClient.get`, `configService.get`).
+    - metavariable-regex:
+        metavariable: $HTTP
+        regex: (?i)^(?:.*\.)?(?:\w*(?:http|axios|superagent|needle|fetcher|undici|wretch)\w*|got|ky|\w*(?:api|rest)(?:client)?)$
+    - focus-metavariable: $URL
+  # An instance built by an HTTP library factory (`const instance = axios.create(...)`).
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+    - pattern-inside: |
+        $HTTP = $HTTPLIB.$FACTORY(...)
+        ...
+    - metavariable-regex:
+        metavariable: $HTTPLIB
+        regex: (?i)^(?:axios|got|ky|superagent|needle|wretch|undici)$
+    - focus-metavariable: $URL
+  # `.post/.put/.patch(url, body)` and `.request({ url })` are not methods of Map, Headers,
+  # ConfigService or a cache: they stay sinks on any receiver (an HttpService inherited
+  # from a base class or injected untyped).
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+    - focus-metavariable: $URL
+  # `.axiosRef` exists only on HttpService.
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.axiosRef.get($URL, ...)
+      - pattern: $HTTP.axiosRef.post($URL, ...)
+      - pattern: $HTTP.axiosRef.put($URL, ...)
+      - pattern: $HTTP.axiosRef.patch($URL, ...)
+      - pattern: $HTTP.axiosRef.delete($URL, ...)
+      - pattern: $HTTP.axiosRef.head($URL, ...)
+      - pattern: $HTTP.axiosRef.options($URL, ...)
+      - pattern: '$HTTP.axiosRef.request({ url: $URL, ... })'
+      - pattern: $HTTP.axiosRef($URL, ...)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $O.$F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $MAP[$K]
+    - metavariable-regex:
+        metavariable: $MAP
+        regex: ^[A-Z0-9_]*(ALLOW|WHITELIST)[A-Z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

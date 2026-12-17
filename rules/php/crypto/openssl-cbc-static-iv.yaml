@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.php.crypto.openssl-cbc-static-iv
+    languages: [php]
+    severity: ERROR
+    message: >-
+      A CBC-mode cipher (openssl_encrypt / openssl_decrypt with an "*-CBC"
+      method) is being used with a hard-coded / constant initialization vector
+      (IV). CBC security relies on the IV being unpredictable and unique for
+      every message encrypted under the same key; a fixed IV makes the scheme
+      deterministic, so identical plaintext blocks produce identical ciphertext
+      blocks. This leaks whether two messages share a prefix, enables chosen-
+      plaintext distinguishing attacks, and defeats semantic security
+      (CWE-329 / CWE-330). Generate a fresh, cryptographically random IV for
+      every encryption with random_bytes(openssl_cipher_iv_length($method))
+      (or openssl_random_pseudo_bytes) and prepend/transmit it alongside the
+      ciphertext. Prefer an authenticated mode such as AES-256-GCM where
+      practical.
+    metadata:
+      cwe:
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+        - "CWE-330: Use of Insufficiently Random Values"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/329.html"
+        - "https://www.php.net/manual/en/function.openssl-encrypt.php"
+        - "https://www.php.net/manual/en/function.random-bytes.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # IV passed inline as a string literal
+          - patterns:
+              - pattern-either:
+                  - pattern: openssl_encrypt($DATA, $METHOD, $KEY, $OPTS, "$IV", ...)
+                  - pattern: openssl_decrypt($DATA, $METHOD, $KEY, $OPTS, "$IV", ...)
+          # IV held in a variable that is assigned a constant string literal
+          - patterns:
+              - pattern-either:
+                  - pattern: openssl_encrypt($DATA, $METHOD, $KEY, $OPTS, $IV, ...)
+                  - pattern: openssl_decrypt($DATA, $METHOD, $KEY, $OPTS, $IV, ...)
+              - pattern-either:
+                  - pattern-inside: |
+                      $IV = "...";
+                      ...
+                  - pattern-inside: |
+                      $IV = '...';
+                      ...
+      # only CBC mode is IV-reuse sensitive in this way (resolve the method
+      # through constant propagation so a "$method" variable is handled too)
+      - metavariable-pattern:
+          metavariable: $METHOD
+          patterns:
+            - pattern: "\"$M\""
+            - metavariable-regex:
+                metavariable: $M
+                regex: (?i).*cbc.*

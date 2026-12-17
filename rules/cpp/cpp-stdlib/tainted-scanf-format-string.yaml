@@ -1,0 +1,91 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.tainted-scanf-format-string
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input is used as the format-string argument of a scanf-family
+      function (scanf / fscanf / sscanf / vscanf / vfscanf / vsscanf and their
+      wide-character w* variants). A format string controlled by an attacker can
+      use conversion specifiers such as %s/%n to overflow the receiving buffers
+      or write to arbitrary memory (CWE-134). Use a fixed, trusted format string
+      and bound every %s with a field width, e.g. sscanf(in, "%255s", buf).
+    metadata:
+      cwe:
+        - "CWE-134: Use of Externally-Controlled Format String"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/134.html"
+        - "https://owasp.org/www-community/attacks/Format_string_attack"
+        - "https://wiki.sei.cmu.edu/confluence/c/FIO30-C.+Exclude+user+input+from+format+strings"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          - pattern: read(...)
+          - pattern: recv(...)
+          - pattern: fgets(...)
+          - pattern: fread(...)
+          - pattern: gets(...)
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.body
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: $IN >> $BUF
+              - pattern: fgets($BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $S.c_str()
+        from: $S
+        to: $S
+      - pattern: $S.data()
+        from: $S
+        to: $S
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: scanf($FMT, ...)
+              - pattern: std::scanf($FMT, ...)
+              - pattern: vscanf($FMT, ...)
+              - pattern: fscanf($STREAM, $FMT, ...)
+              - pattern: std::fscanf($STREAM, $FMT, ...)
+              - pattern: vfscanf($STREAM, $FMT, ...)
+              - pattern: sscanf($SRC, $FMT, ...)
+              - pattern: std::sscanf($SRC, $FMT, ...)
+              - pattern: vsscanf($SRC, $FMT, ...)
+              - pattern: sscanf_s($SRC, $FMT, ...)
+              - pattern: fscanf_s($STREAM, $FMT, ...)
+              - pattern: scanf_s($FMT, ...)
+              - pattern: wscanf($FMT, ...)
+              - pattern: fwscanf($STREAM, $FMT, ...)
+              - pattern: swscanf($SRC, $FMT, ...)
+              - pattern: vswscanf($SRC, $FMT, ...)
+          - focus-metavariable: $FMT

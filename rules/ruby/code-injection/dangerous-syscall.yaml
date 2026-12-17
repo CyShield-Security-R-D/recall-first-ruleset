@@ -1,0 +1,47 @@
+rules:
+  - id: vygl.ruby.code-injection.dangerous-syscall
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Kernel#syscall is called. This invokes an operating-system call directly by
+      its numeric identifier, bypassing every safety check the Ruby standard
+      library normally performs. The first argument selects the syscall (e.g. 4
+      is write(2) on Linux), and the remaining arguments are passed straight to
+      the kernel as integers or string buffers. Because the syscall number and
+      its arguments are platform-specific and completely unchecked, this is a
+      low-level, non-portable, and dangerous construct: a wrong number or a
+      pointer-shaped argument can corrupt memory or process state, and attacker
+      influence over the number or arguments amounts to arbitrary low-level code
+      execution. Avoid Kernel#syscall entirely; use the high-level IO, File, and
+      Process APIs (e.g. IO#write, File.read, Process.spawn) which validate their
+      inputs, are portable, and do not expose the raw system-call interface.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [code-injection]
+      technology: [ruby]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.ruby-lang.org/en/master/Kernel.html#method-i-syscall"
+      vygl_provenance: net-new
+    patterns:
+      # Kernel#syscall is a private Kernel method, so it is normally called
+      # without an explicit receiver; also catch explicit Kernel forms. We
+      # exclude calls on an arbitrary receiver (obj.syscall) so an unrelated
+      # method named "syscall" on some user object does not produce noise.
+      - pattern-either:
+          - pattern: syscall(...)
+          - pattern: Kernel.syscall(...)
+          - pattern: Kernel::syscall(...)
+      - pattern-not:
+          patterns:
+            - pattern: $OBJ.syscall(...)
+            - metavariable-pattern:
+                metavariable: $OBJ
+                patterns:
+                  - pattern-not: Kernel

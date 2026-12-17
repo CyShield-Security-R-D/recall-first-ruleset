@@ -1,0 +1,52 @@
+rules:
+- id: vygl.java.crypto.md5digestutils
+  languages:
+  - java
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern: org.apache.commons.codec.digest.DigestUtils.getMd5Digest(...)
+    - pattern: org.apache.commons.codec.digest.DigestUtils.md5(...)
+    - pattern: org.apache.commons.codec.digest.DigestUtils.md5Hex(...)
+    - pattern: DigestUtils.getMd5Digest(...)
+    - pattern: DigestUtils.md5(...)
+    - pattern: DigestUtils.md5Hex(...)
+  message: |
+    The application uses Apache Commons Codec `DigestUtils` to compute an MD5
+    digest (e.g. `DigestUtils.getMd5Digest()`, `DigestUtils.md5()` or
+    `DigestUtils.md5Hex()`). MD5 is a cryptographically broken hash function:
+    it is vulnerable to collision attacks and, when used to protect passwords,
+    is far too fast to resist brute-force cracking.
+
+    For data integrity / general hashing, switch to a strong algorithm via the
+    same library, for example:
+    ```
+    byte[] hash = DigestUtils.sha256(input);
+    String hex = DigestUtils.sha512Hex(input);
+    ```
+
+    For password storage, do NOT use a plain message digest at all. Use a
+    dedicated password-hashing function such as Argon2id, bcrypt or PBKDF2.
+
+    See the OWASP Password Storage Cheat Sheet:
+    https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+  metadata:
+    shortDescription: Use of weak MD5 hash via Apache Commons Codec DigestUtils
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - java
+    - apache-commons-codec
+    security-severity: Medium
+    cwe:
+    - 'CWE-328: Use of Weak Hash'
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    references:
+    - https://cwe.mitre.org/data/definitions/328.html
+    - https://commons.apache.org/proper/commons-codec/apidocs/org/apache/commons/codec/digest/DigestUtils.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+    vygl_provenance: net-new

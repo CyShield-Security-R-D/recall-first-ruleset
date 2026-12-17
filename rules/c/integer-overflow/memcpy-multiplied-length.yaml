@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.c.integer-overflow.memcpy-multiplied-length
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A copy length is computed as a multiplication directly inside
+      memcpy/memmove/memset/bcopy (e.g. memcpy(dst, src, count * size)). When count
+      or size is large or attacker-influenced, the product wraps (CWE-190) to a small
+      value that passes a naive bounds check, or it exceeds the destination capacity,
+      causing an out-of-bounds write (CWE-787). Compute the length with an
+      overflow-checked multiply and clamp it to the destination buffer size before
+      copying.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ARR38-C.+Guarantee+that+library+functions+do+not+form+invalid+pointers"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: memcpy($D, $S, $A * $B)
+          - pattern: memmove($D, $S, $A * $B)
+          - pattern: memset($D, $C, $A * $B)
+          - pattern: bcopy($S, $D, $A * $B)
+      - metavariable-pattern:
+          metavariable: $A
+          patterns:
+            - pattern-not-regex: '^[0-9]+$'

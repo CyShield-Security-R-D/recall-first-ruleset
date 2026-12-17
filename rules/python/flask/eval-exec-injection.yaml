@@ -1,0 +1,93 @@
+rules:
+- id: vygl.python.flask.eval-exec-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into eval(), exec(), compile(), or __import__(). These execute
+    their argument as Python code, so an attacker can run arbitrary code on the server (remote code execution).
+    Never evaluate user input as code. If you must parse a literal data structure, use ast.literal_eval();
+    for dynamic dispatch use an explicit allowlist mapping of names to handlers.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - rce
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.data
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.headers.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: exec(...)
+    - pattern: compile(...)
+    - pattern: __import__(...)
+  pattern-sanitizers:
+  - pattern: ast.literal_eval(...)
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

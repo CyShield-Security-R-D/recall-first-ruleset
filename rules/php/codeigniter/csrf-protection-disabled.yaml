@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.php.codeigniter.csrf-protection-disabled
+    languages: [php]
+    severity: WARNING
+    message: >-
+      CodeIgniter CSRF protection is explicitly disabled in configuration
+      ($config['csrf_protection'] = FALSE, or CI4 Security $csrfProtection set
+      with no token/cookie verification). With CSRF protection off, state-changing
+      POST requests are not validated against a per-session token, exposing every
+      form and authenticated action to cross-site request forgery. Enable CSRF
+      protection (`$config['csrf_protection'] = TRUE`) and emit the token in forms
+      (`form_open()` / `csrf_field()`).
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [php, codeigniter]
+      references:
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://codeigniter.com/userguide3/libraries/security.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $config['csrf_protection'] = $V;
+          - pattern: $config["csrf_protection"] = $V;
+          - patterns:
+              - pattern: $CSRFProtection = $V;
+              - pattern-inside: |
+                  class $C extends $BASE {
+                    ...
+                  }
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i)^(false|0|'none')$

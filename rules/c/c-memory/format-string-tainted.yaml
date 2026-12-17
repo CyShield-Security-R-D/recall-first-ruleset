@@ -1,0 +1,102 @@
+rules:
+  - id: vygl.c.c-memory.format-string-tainted
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input (from argv/getenv/fgets/gets/read/recv/recvfrom/
+      scanf/fscanf/fread/getline/environ) flows into the format-string argument of
+      a printf-family function (printf/fprintf/sprintf/snprintf/asprintf/dprintf/
+      syslog/err/warn/vfprintf/g_*). An attacker can embed conversion specifiers
+      such as %x/%s to leak stack or heap memory, or %n to write to arbitrary
+      addresses. Never pass external data as the format string; use a fixed format
+      like printf("%s", user_input).
+    metadata:
+      cwe:
+        - "CWE-134: Use of Externally-Controlled Format String"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A05:2025 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/134.html"
+        - "https://owasp.org/www-community/attacks/Format_string_attack"
+        - "https://owasp.org/www-community/vulnerabilities/Format_string_attack"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Buffers filled in-place by input-reading functions
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+              - pattern: recvfrom($FD, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: getline(&$BUF, ...)
+              - pattern: scanf($F, $BUF)
+              - pattern: fscanf($S, $F, $BUF)
+              - pattern: sscanf($S, $F, $BUF)
+          - focus-metavariable: $BUF
+      # Value-returning untrusted sources
+      - pattern: getenv(...)
+      - pattern: secure_getenv(...)
+      - pattern: argv[$I]
+      - patterns:
+          - pattern: $ARGV[$I]
+          - metavariable-regex:
+              metavariable: $ARGV
+              regex: (?i).*argv.*
+      - pattern: environ[$I]
+    pattern-sinks:
+      # Format string is the FIRST argument
+      - patterns:
+          - pattern-either:
+              - pattern: printf($FMT, ...)
+              - pattern: printf($FMT)
+              - pattern: vprintf($FMT, ...)
+              - pattern: wprintf($FMT, ...)
+              - pattern: g_print($FMT, ...)
+              - pattern: g_printerr($FMT, ...)
+              - pattern: g_warning($FMT, ...)
+              - pattern: g_message($FMT, ...)
+              - pattern: g_error($FMT, ...)
+              - pattern: g_critical($FMT, ...)
+              - pattern: g_debug($FMT, ...)
+              - pattern: g_strdup_printf($FMT, ...)
+              - pattern: NSLog($FMT, ...)
+          - focus-metavariable: $FMT
+      # Format string is the SECOND argument
+      - patterns:
+          - pattern-either:
+              - pattern: fprintf($STREAM, $FMT, ...)
+              - pattern: fprintf($STREAM, $FMT)
+              - pattern: vfprintf($STREAM, $FMT, ...)
+              - pattern: dprintf($FD, $FMT, ...)
+              - pattern: sprintf($DST, $FMT, ...)
+              - pattern: sprintf($DST, $FMT)
+              - pattern: vsprintf($DST, $FMT, ...)
+              - pattern: asprintf($DST, $FMT, ...)
+              - pattern: vasprintf($DST, $FMT, ...)
+              - pattern: syslog($PRI, $FMT, ...)
+              - pattern: syslog($PRI, $FMT)
+              - pattern: vsyslog($PRI, $FMT, ...)
+              - pattern: err($EC, $FMT, ...)
+              - pattern: errx($EC, $FMT, ...)
+              - pattern: warn($FMT, ...)
+              - pattern: warnx($FMT, ...)
+              - pattern: apr_psprintf($POOL, $FMT, ...)
+          - focus-metavariable: $FMT
+      # Format string is the THIRD argument
+      - patterns:
+          - pattern-either:
+              - pattern: snprintf($DST, $N, $FMT, ...)
+              - pattern: snprintf($DST, $N, $FMT)
+              - pattern: vsnprintf($DST, $N, $FMT, ...)
+              - pattern: g_snprintf($DST, $N, $FMT, ...)
+              - pattern: g_log($DOM, $LVL, $FMT, ...)
+          - focus-metavariable: $FMT

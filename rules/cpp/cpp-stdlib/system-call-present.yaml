@@ -1,0 +1,58 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.system-call-present
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      Use of a shell-interpreting or PATH-searching command sink (std::system,
+      popen/_popen/_wsystem, the exec*p PATH-searching variants, Windows
+      WinExec/ShellExecute, Qt QProcess::startCommand, Boost.Process, or GLib
+      g_spawn_command_line_*). Even with a constant-looking command, these run
+      the string through a shell or resolve the program via PATH, inheriting the
+      environment (PATH, IFS) and any later-concatenated data, which is a
+      frequent source of command injection and unexpected program resolution.
+      Prefer posix_spawn/execve/execv with an explicit absolute path and an
+      argument vector.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-676: Use of Potentially Dangerous Function"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [cpp]
+      references:
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ENV33-C.+Do+not+call+system()"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://man7.org/linux/man-pages/man3/exec.3.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: std::system(...)
+      - pattern: ::system(...)
+      - pattern: _wsystem(...)
+      - pattern: popen(...)
+      - pattern: _popen(...)
+      - pattern: _wpopen(...)
+      - pattern: ::popen(...)
+      - pattern: execlp(...)
+      - pattern: execlpe(...)
+      - pattern: execvp(...)
+      - pattern: execvpe(...)
+      - pattern: WinExec(...)
+      - pattern: ShellExecute(...)
+      - pattern: ShellExecuteA(...)
+      - pattern: ShellExecuteW(...)
+      - pattern: ShellExecuteEx(...)
+      - pattern: ShellExecuteExA(...)
+      - pattern: ShellExecuteExW(...)
+      - pattern: g_spawn_command_line_sync(...)
+      - pattern: g_spawn_command_line_async(...)
+      - pattern: boost::process::system(...)
+      - pattern: bp::system(...)
+      - pattern: $P.startCommand(...)
+      - patterns:
+          - pattern: system(...)
+          - pattern-not: system(NULL)
+          - pattern-not: system(nullptr)
+          - pattern-not: system(0)

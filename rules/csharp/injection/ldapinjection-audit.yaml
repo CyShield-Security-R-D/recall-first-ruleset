@@ -1,0 +1,95 @@
+rules:
+- id: vygl.csharp.injection.ldapinjection-audit
+  languages:
+  - csharp
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - pattern: System.DirectoryServices.AccountManagement.UserPrincipal.FindByIdentity(...)
+  - pattern: new System.DirectoryServices.DirectoryEntry(...)
+  - pattern: new System.DirectoryServices.DirectorySearcher(...)
+  - pattern: new System.DirectoryServices.Protocols.SearchRequest(...)
+  - patterns:
+    - focus-metavariable: $TAINTED
+    - pattern-either:
+      - pattern: (System.DirectoryServices.DirectoryEntry $SOURCE).Path = $TAINTED
+      - pattern: (System.DirectoryServices.DirectorySearcher $SEARCHER).Filter = $TAINTED
+      - pattern: (System.DirectoryServices.Protocols.SearchRequest $SEARCHREQ).Filter = $TAINTED
+      - pattern: (System.DirectoryServices.Protocols.SearchRequest $SEARCHREQ).DistinguishedName = $TAINTED
+      - pattern: (System.DirectoryServices.AccountManagement.UserPrincipal $SEARCHREQ).$PROP = $TAINTED
+  message: "AUDIT TIER (low confidence). LDAP injection attacks exploit LDAP queries to influence how\
+    \ data is returned by\nthe LDAP, or in this case an Active Directory server.\n\nIt is recommended\
+    \ that newer applications use the `System.DirectoryServices.AccountManagement`\nAPI instead of `DirectorySearcher`\
+    \ API as it hides the complexity of querying LDAP directly.\nHowever,\nthe `AccountManagement` API\
+    \ is still susceptible to LDAP injection if a user inputs LDAP\nqueries,\nincluding LDAP filter characters\
+    \ such as `*`.\n\nIt is recommended that all input passed to LDAP querying systems encode the following\
+    \ values:\n\n- Any occurrence of the null character must be escaped as “\\00”.\n- Any occurrence of\
+    \ the open parenthesis character must be escaped as “\\28”.\n- Any occurrence of the close parenthesis\
+    \ character must be escaped as “\\29”.\n- Any occurrence of the asterisk character must be escaped\
+    \ as “\\2a”.\n- Any occurrence of the backslash character must be escaped as “\\5c”.\n\nExample code\
+    \ that safely encodes input for use in an LDAP query using the `AccountManagement`\nAPI:\n```\nusing\
+    \ System.DirectoryServices.AccountManagement;\n\nstring EncodeLDAPString(string input) {\n    // Note\
+    \ the \\ character is replaced first\n    char[] chars = new char[] { '\\\\', '\\0', '(', ')', '*'\
+    \ };\n    string[] encoded = new string[] { \"\\\\5c\", \"\\\\00\", \"\\\\28\", \"\\\\29\", \"\\\\\
+    2a\" };\n\n    for (int i = 0; i < chars.Length; i++)\n    {\n        input = input.Replace(chars[i].ToString(),\
+    \ encoded[i]);\n    }\n\n    return input;\n}\n\n// unsafe, do not use without encoding first\nstring\
+    \ userInput = \"Administrator\";\nPrincipalContext AD = new PrincipalContext(ContextType.Domain, \"\
+    ad.example.dev\");\n\nUserPrincipal u = new UserPrincipal(AD);\nstring encodedUserName = EncodeLDAPString(userInput);\n\
+    \n// The AD search term, encoded prior to calling search\nu.SamAccountName = encodedUserName;\n\n\
+    // Search for user\nPrincipalSearcher search = new PrincipalSearcher(u);\n\n// Use FindOne to only\
+    \ return a single result\nUserPrincipal result = (UserPrincipal)search.FindOne();\nsearch.Dispose();\n\
+    \n// show some details\nif (result != null) {\n    Console.WriteLine(\"User: {0}\", result.DisplayName);\n\
+    } else {\n    Console.WriteLine(\"user not found\");\n}\n```\n\nThe same encoding method shown in\
+    \ `EncodeLDAPString` can also be used when using the\nolder `DirectorySearcher` API.\n\nFor more information\
+    \ see OWASP's guide:\nhttps://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html\n\
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether\
+    \ it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the\
+    \ callers before acting on this finding."
+  severity: WARNING
+  metadata:
+    shortDescription: Improper neutralization of special elements used in an LDAP query ('LDAP Injection')
+    category: security
+    security-severity: Medium
+    cwe:
+    - CWE-90
+    owasp:
+    - A1:2017-Injection
+    - A03:2021-Injection
+    confidence: LOW
+    vygl_provenance: net-new
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: csharp_injection_rule-LdapInjection
+    vygl_license: MIT
+    subcategory:
+    - audit
+    vygl_audit_tier_of: vygl.csharp.injection.ldapinjection
+    vygl_audit_gate:
+      kind: none
+      reason: 'no sink leaf has an unconstrained receiver: every sink is a typed, static, constructor
+        or name-bound form'
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

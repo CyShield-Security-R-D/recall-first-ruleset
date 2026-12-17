@@ -1,0 +1,75 @@
+rules:
+- id: vygl.c.security.overlapping-source-destination
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: LOW
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://linux.die.net/man/3/sprintf
+    cwe:
+    - CWE-1260
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-overlapping-source-destination
+    vygl_license: MIT
+  message: C standards specify that the results are undefined if a call to copy functions,
+    with the exception of memmove(), would cause copying to take place between objects
+    that overlap (e.g., if the target string array and one of the supplied input arguments
+    refer to the same buffer).
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - patterns:
+    - pattern: $FUN($DST, $DST, ...)
+    - metavariable-pattern:
+        metavariable: $FUN
+        pattern-either:
+        - pattern: strcpy
+        - pattern: strncpy
+        - pattern: stpcpy
+        - pattern: stpncpy
+        - pattern: strlcpy
+        - pattern: strscpy
+        - pattern: wcscpy
+        - pattern: wcsncpy
+        - pattern: wcpcpy
+        - pattern: wcpncpy
+        - pattern: wcslcpy
+        - pattern: _mbscpy
+        - pattern: _mbsncpy
+        - pattern: _mbpcpy
+        - pattern: _mbpncpy
+        - pattern: _mbslcpy
+        - pattern: strccpy
+        - pattern: strcadd
+        - pattern: streadd
+        - pattern: strecpy
+        - pattern: strcat
+        - pattern: strncat
+        - pattern: strlcat
+        - pattern: wcscat
+        - pattern: wcsncat
+        - pattern: wcslcat
+        - pattern: _mbscat
+        - pattern: _mbsncat
+        - pattern: _mbslcat
+        - pattern: memcpy
+        - pattern: memccpy
+        - pattern: wmemcpy
+        - pattern: mempcpy
+        - pattern: wmempcpy
+        - pattern: bcopy
+  - pattern: sprintf($DST, ..., $DST, ...)
+  - pattern: snprintf($DST, $_, ..., $DST, ...)

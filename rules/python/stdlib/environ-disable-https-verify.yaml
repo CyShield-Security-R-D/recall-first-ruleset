@@ -1,0 +1,40 @@
+rules:
+- id: vygl.python.stdlib.environ-disable-https-verify
+  languages:
+  - python
+  severity: ERROR
+  message: The process sets PYTHONHTTPSVERIFY=0, which globally disables TLS certificate verification for every stdlib HTTPS client (urllib, http.client, and anything using ssl.create_default_context) in the interpreter. This silently turns off certificate validation process-wide, allowing machine-in-the-middle attackers to impersonate any server. Remove this override and rely on proper certificate verification; if a specific endpoint needs a custom CA, load it with ssl.create_default_context(cafile=...) instead of disabling verification globally.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://docs.python.org/3/library/ssl.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import os
+
+        ...
+
+        '
+    - pattern-inside: 'from os import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: os.environ["PYTHONHTTPSVERIFY"] = "0"
+    - pattern: os.environ['PYTHONHTTPSVERIFY'] = '0'
+    - pattern: os.environ.setdefault("PYTHONHTTPSVERIFY", "0")
+    - pattern: os.environ.setdefault('PYTHONHTTPSVERIFY', '0')
+    - pattern: os.putenv("PYTHONHTTPSVERIFY", "0")
+    - pattern: os.putenv('PYTHONHTTPSVERIFY', '0')

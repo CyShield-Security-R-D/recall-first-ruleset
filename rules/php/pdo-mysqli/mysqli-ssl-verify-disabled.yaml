@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.php.pdo-mysqli.mysqli-ssl-verify-disabled
+    languages: [php]
+    severity: WARNING
+    message: >-
+      The mysqli connection disables TLS server-certificate verification — either
+      via the MYSQLI_CLIENT_SSL_DONT_VERIFY_SERVER_CERT connect flag or by setting
+      the MYSQLI_OPT_SSL_VERIFY_SERVER_CERT option to false. Without verification
+      the client will accept any certificate, so an attacker positioned on the
+      network can man-in-the-middle the database connection and read or tamper
+      with credentials and query data. Provide the CA certificate via
+      mysqli::ssl_set() and keep server-certificate verification enabled.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [php, mysqli]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://www.php.net/manual/en/mysqli.real-connect.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN->options(MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, false)
+          - pattern: mysqli_options($CONN, MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, false)
+          - pattern: mysqli_real_connect(..., MYSQLI_CLIENT_SSL_DONT_VERIFY_SERVER_CERT)
+          - pattern: $CONN->real_connect(..., MYSQLI_CLIENT_SSL_DONT_VERIFY_SERVER_CERT)

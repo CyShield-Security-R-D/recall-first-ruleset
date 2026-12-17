@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.csharp.xxe.xslt-enable-script
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: "new XsltSettings(...) { ..., EnableScript = true, ... }"
+          - pattern: "new XsltSettings { ..., EnableScript = true, ... }"
+          - pattern: ($XS).EnableScript = true;
+          - pattern: XsltSettings.TrustedXslt
+          - pattern: new XsltSettings(true, true)
+          - pattern: new XsltSettings($DOCFN, true)
+      - pattern-not: ($XS).EnableScript = false;
+    message: >-
+      An XSLT transform is configured with EnableScript = true (or
+      XsltSettings.TrustedXslt). Embedded <msxsl:script> blocks then run arbitrary
+      .NET code inside the host process during XslCompiledTransform.Transform, so
+      loading an untrusted or attacker-influenced stylesheet leads to remote code
+      execution. Keep XsltSettings.Default (scripting and the document() function
+      disabled) and only enable scripting for stylesheets you fully control.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.xml.xsl.xsltsettings.enablescript"
+      vygl_provenance: net-new

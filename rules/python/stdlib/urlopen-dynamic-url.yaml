@@ -1,0 +1,58 @@
+rules:
+- id: vygl.python.stdlib.urlopen-dynamic-url
+  languages:
+  - python
+  severity: WARNING
+  message: A stdlib urllib network call (urllib.request.urlopen / Request / urlretrieve, or the Python 2 urllib/urllib2 equivalents) is invoked with a non-constant URL. If the URL is derived from untrusted input the server can be pointed at internal services, the cloud metadata endpoint (http://169.254.169.254/), or a file:// path — Server-Side Request Forgery. This rule flags any dynamic urlopen target regardless of provable data flow (recall-first), since a fixed allow-listed URL is the only safe form. Validate the URL against an allow-list of hosts and schemes (https only) and reject private / link-local addresses before fetching.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - urllib
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://bandit.readthedocs.io/en/latest/blacklists/blacklist_calls.html#b310-urllib-urlopen
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import urllib
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: urllib.request.urlopen($U, ...)
+    - pattern: urllib.request.Request($U, ...)
+    - pattern: urllib.request.urlretrieve($U, ...)
+    - pattern: urllib.urlopen($U, ...)
+    - pattern: urllib2.urlopen($U, ...)
+    - pattern: urllib2.Request($U, ...)
+  - pattern-not: urllib.request.urlopen("...", ...)
+  - pattern-not: urllib.request.Request("...", ...)
+  - pattern-not: urllib.request.urlretrieve("...", ...)
+  - pattern-not: urllib.urlopen("...", ...)
+  - pattern-not: urllib2.urlopen("...", ...)
+  - pattern-not: urllib2.Request("...", ...)

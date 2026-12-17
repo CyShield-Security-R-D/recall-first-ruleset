@@ -1,0 +1,304 @@
+rules:
+- id: vygl.javascript.node-stdlib.child-process-command-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a Node.js child_process command sink. exec/execSync always invoke
+    a shell (/bin/sh -c), so any injected metacharacter (;, &&, |, `$()`) executes arbitrary OS commands.
+    spawn/spawnSync/execFile/execFileSync with {shell:true} are equally dangerous. fork() with a tainted
+    modulePath allows loading attacker- chosen modules. Use execFile/spawn with shell:false (the default),
+    pass arguments as an array, keep the command name constant, and validate all user-supplied values.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+      - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $U.searchParams.get(...)
+      - pattern: $U.searchParams.getAll(...)
+  - pattern-either:
+    - pattern: process.argv
+    - pattern: process.argv[...]
+    - pattern: process.env.$VAR
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      # Bare function names (`exec`, `spawn`, `fork` ...) are ordinary identifiers:
+      # they are child_process functions only in a file that loads child_process
+      # or a promise wrapper of it (mz/child_process, child-process-promise ...),
+      # destructured, promisified or re-bound, or that imports the function
+      # under its child_process name from a project-local wrapper module. `spawn` from cross-spawn is owned
+      # by vygl.javascript.node-stdlib.cross-spawn-shell-injection, `exec` from
+      # shelljs / node-cmd by their own rules.
+      - patterns:
+        - pattern-either:
+          - pattern: exec($CMD, ...)
+          - pattern: execSync($CMD, ...)
+          - pattern: 'spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: 'execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: fork($CMD, ...)
+        - pattern-either:
+          - pattern-inside: |
+              require("=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/")
+              ...
+          - pattern-inside: |
+              import $VYGLIMPORT from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+              ...
+          - pattern-inside: |
+              import {$VYGLIMPORT} from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+              ...
+          - pattern-inside: |
+              import * as $VYGLIMPORT from "=~/^(node:)?child_process$|(^|\/)child[-_]process(-[a-z0-9-]+)?$/"
+              ...
+          # the function is re-exported by a project-local wrapper module
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  const {..., $VFN, ...} = require("=~/^\.{1,2}\//")
+                  ...
+              - pattern-inside: |
+                  $VFN = require("=~/^\.{1,2}\//")
+                  ...
+              - pattern-inside: |
+                  import {$VFN} from "=~/^\.{1,2}\//"
+                  ...
+              - pattern-inside: |
+                  import $VFN from "=~/^\.{1,2}\//"
+                  ...
+            - metavariable-regex:
+                metavariable: $VFN
+                regex: ^(?:exec|execSync|spawn|spawnSync|execFile|execFileSync|fork)$
+      - patterns:
+        - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+          - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: $CP.fork($CMD, ...)
+        - pattern-either:
+          - pattern-inside: '$CP = require("child_process")
+
+              ...
+
+              '
+          - pattern-inside: '$CP = require("node:child_process")
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "node:child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "node:child_process"
+
+              ...
+
+              '
+      # The module is held in an object property and called through it:
+      # `var Node = { child: require("child_process") }` ... `Node.child.exec(cmd)`,
+      # `this.cp = require("child_process")` in a constructor ... `this.cp.exec(cmd)`
+      # in a method. The property must be bound to the module in this file; a free
+      # receiver (`db.exec(sql)`, `regex.exec(s)`, `pool.exec(task)`) is not a shell.
+      - patterns:
+        - pattern-either:
+          - pattern: $VO.$VP.exec($CMD, ...)
+          - pattern: $VO.$VP.execSync($CMD, ...)
+          - pattern: '$VO.$VP.spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$VO.$VP.execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: $VO.$VP.fork($CMD, ...)
+        - pattern-not: $VO.$VP.exec("...", ...)
+        - pattern-not: $VO.$VP.execSync("...", ...)
+        - pattern-either:
+          - pattern-inside: |
+              $VO = {..., $VP: require("=~/^(?:node:)?child_process$/"), ...}
+              ...
+          - pattern-inside: |
+              class $VC {
+                ...
+                constructor(...) {
+                  ...
+                  $VO.$VP = require("=~/^(?:node:)?child_process$/");
+                  ...
+                }
+                ...
+              }
+          - pattern-inside: |
+              function $VC(...) {
+                ...
+                $VO.$VP = require("=~/^(?:node:)?child_process$/");
+                ...
+              }
+              ...
+      # exec / execSync under another name, bound in this file. Only the two
+      # always-shell functions. (a) taken from a binding of the module itself:
+      # `const run = cp.exec`, `const run = promisify(cp.exec)`, `const { exec: run } = cp`.
+      # `$VCP` must be the child_process binding: `const q = db.exec` is not a shell.
+      - patterns:
+        - pattern: $VRUN($CMD, ...)
+        - pattern-not: $VRUN("...", ...)
+        - pattern-either:
+          - pattern-inside: |
+              $VRUN = $VCP.$VF
+              ...
+          - pattern-inside: |
+              $VRUN = promisify($VCP.$VF)
+              ...
+          - pattern-inside: |
+              $VRUN = $VU.promisify($VCP.$VF)
+              ...
+          - pattern-inside: |
+              const {..., $VF: $VRUN, ...} = $VCP
+              ...
+        - metavariable-regex:
+            metavariable: $VF
+            regex: ^(?:exec|execSync)$
+        - pattern-either:
+          - pattern-inside: |
+              $VCP = require("=~/^(?:node:)?child_process$/")
+              ...
+          - pattern-inside: |
+              import $VCP from "=~/^(?:node:)?child_process$/"
+              ...
+          - pattern-inside: |
+              import * as $VCP from "=~/^(?:node:)?child_process$/"
+              ...
+      # (b) renamed while importing, or a promisified `exec` / `execSync` that was
+      # itself imported by name: `const { exec: run } = require("child_process")`,
+      # `import { exec as run } from "child_process"`, `const run = promisify(exec)`.
+      - patterns:
+        - pattern: $VRUN($CMD, ...)
+        - pattern-not: $VRUN("...", ...)
+        - pattern-either:
+          - pattern-inside: |
+              const {..., $VF: $VRUN, ...} = require("=~/^(?:node:)?child_process$/")
+              ...
+          - pattern-inside: |
+              import {$VF as $VRUN} from "=~/^(?:node:)?child_process$/"
+              ...
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  $VRUN = promisify($VF)
+                  ...
+              - pattern-inside: |
+                  $VRUN = $VU.promisify($VF)
+                  ...
+            - pattern-either:
+              - pattern-inside: |
+                  const {..., $VF, ...} = require("=~/^(?:node:)?child_process$/")
+                  ...
+              - pattern-inside: |
+                  import {$VF} from "=~/^(?:node:)?child_process$/"
+                  ...
+        - metavariable-regex:
+            metavariable: $VF
+            regex: ^(?:exec|execSync)$
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: execSync("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

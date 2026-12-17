@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.scala.play.weak-hash-algorithm
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      A broken or weak cryptographic primitive is requested (MD5 / SHA-1 message
+      digest, or DES / RC4 cipher). These algorithms are collision- or
+      key-recovery-prone and must not be used to protect data or verify
+      integrity. Use SHA-256 or stronger for hashing, and AES-GCM for encryption.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: 'MessageDigest.getInstance("MD5")'
+      - pattern: 'MessageDigest.getInstance("SHA-1")'
+      - pattern: 'MessageDigest.getInstance("SHA1")'
+      - pattern: 'java.security.MessageDigest.getInstance("MD5")'
+      - pattern: 'Cipher.getInstance("DES")'
+      - pattern: 'Cipher.getInstance("RC4")'
+      - pattern-regex: 'Cipher\.getInstance\("DES/'

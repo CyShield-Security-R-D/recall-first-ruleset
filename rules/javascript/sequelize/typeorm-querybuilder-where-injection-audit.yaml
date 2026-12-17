@@ -1,0 +1,212 @@
+rules:
+- id: vygl.javascript.sequelize.typeorm-querybuilder-where-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a TypeORM QueryBuilder condition
+    method (.where() / .andWhere() / .orWhere() / .having()) as a concatenated or template-literal string.
+    The condition string is emitted as raw SQL, so attacker input is injected into the query (SQL injection).
+    Keep the condition a fixed string with :named placeholders and pass the dynamic value via the parameters
+    object: .where(''user.id = :id'', { id }).
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://typeorm.io/select-query-builder#what-are-aliases-for
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.sequelize.typeorm-querybuilder-where-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - typeorm
+    vygl_audit_sink_refinements:
+      builtin-shape: 13
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:typeorm|@nestjs/typeorm)['"]|\.createQueryBuilder\s*\(|\bget(?:Repository|Manager|Connection)\s*\(|\b(?:DataSource|EntityManager|QueryRunner)\b|\bRepository\s*<).*\z
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $QB.where($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.where($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.andWhere($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.andWhere($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orWhere($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orWhere($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.having($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.having($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.andHaving($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.andHaving($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orHaving($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orHaving($COND)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orderBy($COND, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $QB.where("...", ...)
+    - pattern-not: $QB.where("...")
+    - pattern-not: $QB.andWhere("...", ...)
+    - pattern-not: $QB.andWhere("...")
+    - pattern-not: $QB.orWhere("...", ...)
+    - pattern-not: $QB.orWhere("...")
+    - pattern-not: $QB.having("...", ...)
+    - pattern-not: $QB.having("...")
+    - pattern-not: $QB.andHaving("...", ...)
+    - pattern-not: $QB.andHaving("...")
+    - pattern-not: $QB.orHaving("...", ...)
+    - pattern-not: $QB.orHaving("...")
+    - pattern-not: $QB.orderBy("...", ...)
+    - focus-metavariable: $COND
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

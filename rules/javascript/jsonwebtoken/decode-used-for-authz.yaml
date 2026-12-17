@@ -1,0 +1,48 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.decode-used-for-authz
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jsonwebtoken'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jsonwebtoken''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jwt.decode(...)
+    - pattern: $JWT.decode(...)
+  message: jwt.decode() only parses the token payload; it does NOT verify the signature. If the decoded claims are used for authentication or authorization (user id, roles, scopes), an attacker can forge an arbitrary token because no signature check is performed. Use jwt.verify() with a secret/public key and a pinned algorithm list to validate the token before trusting any claim. Reserve jwt.decode() for inspecting already-verified tokens or non-security metadata.
+  metadata:
+    cwe:
+    - 'CWE-345: Insufficient Verification of Data Authenticity'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - jwt
+    - authz
+    technology:
+    - javascript
+    - jsonwebtoken
+    references:
+    - https://cwe.mitre.org/data/definitions/345.html
+    - https://github.com/auth0/node-jsonwebtoken#jwtdecodetoken--options
+    vygl_provenance: net-new

@@ -1,0 +1,110 @@
+rules:
+- id: vygl.go.grpc.grpc-request-ssrf
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: A URL or host field read from a gRPC request message flows into an outbound HTTP request (http.Get
+    / http.Post / http.NewRequest / client.Get). Because the value is attacker-controlled RPC input, the
+    caller can make the service issue requests to arbitrary internal or external hosts (server-side request
+    forgery). Validate the destination against an allowlist of permitted hosts and block requests to internal/metadata
+    addresses.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - grpc
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - &id001
+          pattern-either:
+          - pattern-inside: 'func ($S *$SRV) $MTH($CT context.Context, $REQ *$T) (*$RT, error) { ... }
+
+              '
+          - pattern-inside: 'func ($S *$SRV) $MTH($REQ *$T, $STREAM $ST) error { ... }
+
+              '
+        - metavariable-regex:
+            metavariable: $T
+            regex: ^((\w+\.)?\w*(Request|Req|Message|Msg|Input|Args|Params)|(\w*pb|pb\w*|\w*proto|\w+v\d+((alpha|beta)\d*)?)\.\w+)$
+      - patterns:
+        - *id001
+        - pattern-either:
+          - pattern-inside: 'import "google.golang.org/grpc"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/status"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/codes"
+
+              ...
+
+              '
+          - pattern-inside: 'import "google.golang.org/grpc/metadata"
+
+              ...
+
+              '
+    - pattern-either:
+      - pattern: $REQ.$GETTER()
+      - pattern: $REQ.$FIELD
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(?i)(req|request|in|msg|message|pbreq|rpcreq|grpcreq)$
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: $TAB[$KEY]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: http.Get($U)
+    - pattern: http.Post($U, ...)
+    - pattern: http.Head($U)
+    - pattern: http.NewRequest($M, $U, ...)
+    - pattern: http.NewRequestWithContext($CTX, $M, $U, ...)
+    - patterns:
+      - pattern-either:
+        - pattern: $C.Get($U)
+        - pattern: $C.Post($U, ...)
+      - pattern-either:
+        - patterns:
+          - pattern: $C.$M(...)
+          - metavariable-regex:
+              metavariable: $C
+              regex: (?i)^((.*\.)?\w*(client|http|cli|fetch|resty)\w*|.*\bR\(\).*)$
+        - pattern: '($C : *http.Client).$M(...)'
+        - pattern: '($C : http.Client).$M(...)'
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

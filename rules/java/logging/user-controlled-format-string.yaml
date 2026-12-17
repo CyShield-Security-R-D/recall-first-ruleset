@@ -1,0 +1,76 @@
+rules:
+- id: vygl.java.logging.user-controlled-format-string
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows into the format/pattern string of a logging call (the first
+    argument of slf4j/Log4j2 parameterized logging, Logger.printf, or String.format used to build a log
+    line). When the attacker controls the format string they can inject extra {}/%s conversion tokens
+    to crash logging, leak unintended arguments, or (with Log4j2) trigger message-lookup substitution.
+    The format string must be a compile-time constant; pass user data only as a logging argument.
+  metadata:
+    cwe:
+    - 'CWE-134: Use of Externally-Controlled Format String'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - slf4j
+    - log4j
+    - log4j2
+    references:
+    - https://cwe.mitre.org/data/definitions/134.html
+    - https://owasp.org/www-community/attacks/Format_string_attack
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $LOG.printf($LVL, $FMT, $A, ...)
+      - pattern: $LOG.trace($FMT, $A, ...)
+      - pattern: $LOG.debug($FMT, $A, ...)
+      - pattern: $LOG.info($FMT, $A, ...)
+      - pattern: $LOG.warn($FMT, $A, ...)
+      - pattern: $LOG.error($FMT, $A, ...)
+      - pattern: String.format($FMT, $A, ...)
+    - focus-metavariable: $FMT
+    - pattern-not: $LOG.$M("...", ...)
+    - pattern-not: String.format("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

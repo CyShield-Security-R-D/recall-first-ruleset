@@ -1,0 +1,105 @@
+rules:
+- id: vygl.python.fastapi.nosql-injection-mongo
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'An untrusted request dict (await request.json(), form data, or request.query_params) flows
+    directly into a PyMongo/Motor query filter (find/find_one/update_one/delete_one/aggregate). Because
+    MongoDB query documents accept operators, an attacker can submit {"$gt": ""}, {"$ne": null}, or {"$where":
+    "..."} to bypass authentication or exfiltrate data (NoSQL injection). Never pass a raw request dict
+    as a query filter: extract and type-coerce individual fields (e.g. {"email": str(email)}) before querying.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - fastapi
+    - pymongo
+    - motor
+    references:
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://www.mongodb.com/docs/manual/faq/fundamentals/#how-does-mongodb-address-sql-or-query-injection-
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: dict(request.query_params)
+        - patterns:
+          - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+          - pattern: $PARAM
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $COLL.find($QUERY, ...)
+      - pattern: $COLL.find($QUERY)
+      - pattern: $COLL.find_one($QUERY, ...)
+      - pattern: $COLL.find_one($QUERY)
+      - pattern: $COLL.delete_one($QUERY, ...)
+      - pattern: $COLL.delete_many($QUERY, ...)
+      - pattern: $COLL.count_documents($QUERY, ...)
+      - pattern: $COLL.aggregate($QUERY, ...)
+    - metavariable-regex:
+        metavariable: $COLL
+        regex: ^((self|app\.state|request\.app\.state)\.)?((db|mongo|mongodb|client|coll|col|collection|documents)(\.[A-Za-z_][A-Za-z0-9_]*|\[[^\]]+\])?|[A-Za-z_][A-Za-z0-9_]*_(collection|coll|col|db))$
+    - focus-metavariable: $QUERY
+  - patterns:
+    - pattern-either:
+      - pattern: $COLL.update_one($QUERY, ...)
+    - metavariable-regex:
+        metavariable: $COLL
+        regex: ^((self|app\.state|request\.app\.state)\.)?((db|mongo|mongodb|client|coll|col|collection|documents)(\.[A-Za-z_][A-Za-z0-9_]*|\[[^\]]+\])?|[A-Za-z_][A-Za-z0-9_]*_(collection|coll|col|db))$
+  pattern-sanitizers:
+  - pattern: str(...)
+  - pattern: bson.ObjectId(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.java.struts.ognl-expression-references-request-scope
+    languages: [java]
+    severity: WARNING
+    message: >-
+      An OGNL expression that dereferences request-scoped data
+      (`%{#parameters...}`, `%{#request...}`, `%{#session...}`,
+      `${#application...}`) is being evaluated. When such an expression is placed in
+      a tag attribute or result value it is subject to Struts' forced double
+      evaluation (S2-059 / S2-061), turning attacker-controlled parameter values
+      into a second round of OGNL execution and remote code execution. Render
+      request data via the ValueStack property, not by embedding `#parameters`/
+      `#request` inside an evaluated OGNL string.
+    metadata:
+      cwe:
+        - "CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement ('Expression Language Injection')"
+        - "CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [java, struts, struts2, ognl]
+      references:
+        - "https://cwiki.apache.org/confluence/display/WW/S2-061"
+        - "https://cwe.mitre.org/data/definitions/917.html"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '"[^"]*(%|\$)\{\s*#(parameters|request|session|application|attr|context)\b[^"]*\}[^"]*"'

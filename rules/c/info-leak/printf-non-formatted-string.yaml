@@ -1,0 +1,63 @@
+rules:
+  - id: vygl.c.info-leak.printf-non-formatted-string
+    languages: [c]
+    severity: ERROR
+    message: >-
+      A printf-family function is called with a non-literal value as its format
+      argument and no trailing variadic arguments (e.g. printf(argv[1]) instead
+      of printf("%s", argv[1])). When the lone "message" argument is not a
+      compile-time string literal it is interpreted as a format string. If any
+      part of it is externally controlled, an attacker can embed conversion
+      specifiers such as %x/%s to leak stack or heap memory, %s to crash the
+      process, or %n to corrupt memory. Always pass a fixed format literal and
+      put the dynamic value in a trailing argument: printf("%s", msg).
+    metadata:
+      cwe:
+        - "CWE-134: Use of Externally-Controlled Format String"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/134.html"
+        - "https://owasp.org/www-community/attacks/Format_string_attack"
+        - "https://cwe.mitre.org/data/definitions/532.html"
+      vygl_provenance: net-new
+    patterns:
+      # printf-family where the format string is the FIRST (and lone non-fixed) arg
+      - pattern-either:
+          - pattern: printf($FMT)
+          - pattern: vprintf($FMT)
+          - pattern: wprintf($FMT)
+          - pattern: fprintf($STREAM, $FMT)
+          - pattern: vfprintf($STREAM, $FMT)
+          - pattern: dprintf($FD, $FMT)
+          - pattern: syslog($PRI, $FMT)
+          - pattern: vsyslog($PRI, $FMT)
+          - pattern: g_print($FMT)
+          - pattern: g_printerr($FMT)
+          - pattern: g_warning($FMT)
+          - pattern: g_message($FMT)
+          - pattern: g_critical($FMT)
+      - focus-metavariable: $FMT
+      # Drop the safe cases: a real string literal (incl. wide / concatenated)
+      # or a gettext-wrapped literal is fine because the developer controls it.
+      - pattern-not: printf("...")
+      - pattern-not: printf(L"...")
+      - pattern-not: fprintf($STREAM, "...")
+      - pattern-not: fprintf($STREAM, L"...")
+      - pattern-not: dprintf($FD, "...")
+      - pattern-not: syslog($PRI, "...")
+      - pattern-not: vsyslog($PRI, "...")
+      - pattern-not: g_print("...")
+      - pattern-not: g_printerr("...")
+      - pattern-not: g_warning("...")
+      - pattern-not: g_message("...")
+      - pattern-not: g_critical("...")
+      # gettext-wrapped literals are developer-controlled, not an info leak.
+      - pattern-not: printf(gettext(...))
+      - pattern-not: printf(_(...))
+      - pattern-not: fprintf($STREAM, gettext(...))
+      - pattern-not: fprintf($STREAM, _(...))

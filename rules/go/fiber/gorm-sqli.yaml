@@ -1,0 +1,85 @@
+rules:
+- id: vygl.go.fiber.gorm-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fiber request data flows into a GORM query built with fmt.Sprintf or string concatenation
+    and passed to Raw / Exec / Where / Order / Group / Having / Joins. These methods execute the interpolated
+    string as SQL, so an attacker can alter the query logic (SQL injection). Use GORM placeholders instead,
+    e.g. db.Where("name = ?", name) or db.Raw("... WHERE id = ?", id), and never build the clause by concatenating
+    request values.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - fiber
+    - gorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://gorm.io/docs/security.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *fiber.Ctx) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookies(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.Body()
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Raw($Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.Where($Q, ...)
+      - pattern: $DB.Or($Q, ...)
+      - pattern: $DB.Not($Q, ...)
+      - pattern: $DB.Order($Q, ...)
+      - pattern: $DB.Group($Q, ...)
+      - pattern: $DB.Having($Q, ...)
+      - pattern: $DB.Joins($Q, ...)
+      - pattern: $DB.Select($Q, ...)
+    - focus-metavariable: $Q
+    - metavariable-pattern:
+        metavariable: $Q
+        patterns:
+        - pattern-not: '"..."'
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

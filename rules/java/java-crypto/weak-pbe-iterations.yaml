@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.java-crypto.weak-pbe-iterations
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A PBEKeySpec is constructed with a low iteration count. Too few iterations
+      make the derived key cheap to brute-force with offline GPU attacks. OWASP
+      recommends at least 600,000 iterations for PBKDF2-HMAC-SHA256. Increase the
+      iteration count and prefer a memory-hard KDF such as Argon2id or scrypt
+      where available.
+    metadata:
+      cwe:
+        - "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/916.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: new javax.crypto.spec.PBEKeySpec($PW, $SALT, $ITER, $LEN)
+      - metavariable-comparison:
+          metavariable: $ITER
+          comparison: $ITER < 100000
+          base: 10

@@ -1,0 +1,69 @@
+rules:
+- id: vygl.python.sqlalchemy.op-custom-operator-injection
+  languages:
+  - python
+  severity: WARNING
+  message: A SQLAlchemy `ColumnOperators.op()` / `.bool_op()` custom-operator string is built from a dynamically formatted value (f-string, %-format, .format(), or concatenation). The operator argument is emitted verbatim as a raw SQL operator token with no escaping, so a user-influenced value injects arbitrary SQL into the expression. Use a fixed literal operator string and pass any dynamic data as the bound right-hand operand instead.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.ColumnOperators.op
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $COL.op($A + $B)
+    - pattern: $COL.op($S.format(...))
+    - pattern: $COL.op($S % $ARGS)
+    - pattern: $COL.op(f"...{$X}...")
+    - pattern: $COL.bool_op($A + $B)
+    - pattern: $COL.bool_op($S.format(...))
+    - pattern: $COL.bool_op($S % $ARGS)
+    - pattern: $COL.bool_op(f"...{$X}...")
+  - pattern-not: $COL.op("..." + "...")

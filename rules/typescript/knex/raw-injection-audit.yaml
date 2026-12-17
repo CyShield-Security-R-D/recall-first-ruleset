@@ -1,0 +1,236 @@
+rules:
+- id: vygl.typescript.knex.raw-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a Knex raw-SQL escape hatch:
+    `knex.raw(...)`, `.whereRaw(...)`, `.havingRaw(...)`, `.orderByRaw(...)`, `.groupByRaw(...)`, `.selectRaw(...)`,
+    `.joinRaw(...)`, `.fromRaw(...)`, `.orWhereRaw(...)`, or `knex.schema.raw(...)`. These methods inject
+    their string argument into the SQL query verbatim with no parameterization, so attacker-controlled
+    input becomes executable SQL (SQL injection). Pass dynamic values through Knex''s binding mechanism
+    instead: `knex.raw(''WHERE id = ?'', [id])` or `.whereRaw(''id = ?'', [id])`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - knex
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://knexjs.org/guide/raw.html#raw-parameter-binding
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/knex/raw-injection.yaml
+    vygl_audit_tier_of: vygl.typescript.knex.raw-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - knex
+    vygl_audit_sinks_owned_by:
+      vygl.javascript.sequelize.knex-raw-injection-audit: 6
+    vygl_audit_sink_refinements:
+      builtin-shape: 16
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:knex)['"]|\bknex\s*\(|\bknex\.(?:raw|select|from|schema|transaction|table|queryBuilder|with|insert|update|del)\s*\(|\.(?:whereRaw|orWhereRaw|havingRaw|orderByRaw|groupByRaw|joinRaw|fromRaw)\s*\().*\z
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $QB.orWhereRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orWhereRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.havingRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.havingRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orHavingRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orHavingRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orderByRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.orderByRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.groupByRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.groupByRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.selectRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.selectRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.joinRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.joinRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.fromRaw($SQL, ...)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $QB.fromRaw($SQL)
+        - pattern-not: $QB.$VYGLM((...) => ..., ...)
+        - pattern-not: $QB.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $QB.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $KNEX.raw("...", ...)
+    - pattern-not: $KNEX.raw("...")
+    - pattern-not: $QB.whereRaw("...", ...)
+    - pattern-not: $QB.whereRaw("...")
+    - pattern-not: $QB.orWhereRaw("...", ...)
+    - pattern-not: $QB.havingRaw("...", ...)
+    - pattern-not: $QB.orderByRaw("...", ...)
+    - pattern-not: $QB.groupByRaw("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

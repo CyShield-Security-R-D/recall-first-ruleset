@@ -1,0 +1,79 @@
+rules:
+- id: vygl.java.thymeleaf.link-url-untrusted-scheme
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is exposed to the template as a URL/link attribute (an attribute whose
+    name suggests href/url/link/src). Thymeleaf link expressions (th:href / th:src / @{...}) do not block
+    dangerous schemes, so a value like "javascript:alert(1)" or "data:text/html,..." renders as a clickable
+    script URI and yields DOM-based XSS or open redirect. Validate that the URL is a relative path or
+    uses an allowed scheme (http/https) before placing it in the model.
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+      - pattern-inside: $RET $METH(..., @$ANNO(...) $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $M.addAttribute($KEY, $URL)
+      - pattern: $C.setVariable($KEY, $URL)
+    - focus-metavariable: $URL
+    - metavariable-regex:
+        metavariable: $KEY
+        regex: (?i)"[^"]*(url|href|link|src|uri|redirect|target|callback|return)[^"]*"
+  pattern-sanitizers:
+  - pattern: org.springframework.web.util.UriUtils.encodePath(...)
+  - pattern: $ALLOW.contains(...)
+  - pattern: java.net.URI.create(...)
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://owasp.org/www-community/attacks/xss/
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.entityframework.dapper-querymultiple-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Dapper QueryMultiple / QueryMultipleAsync is invoked with a multi-statement
+      SQL string built by concatenation or interpolation. Because the batch runs
+      verbatim, injected input can add or alter statements (including stacked
+      queries) -- a SQL injection. Keep each statement static and bind values
+      with Dapper parameters, e.g.
+      conn.QueryMultiple("...; ... WHERE Id = @id", new { id }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#multiple-results"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.QueryMultiple($A + $B, ...)
+          - pattern: $CONN.QueryMultipleAsync($A + $B, ...)
+          - pattern: $CONN.QueryMultiple($"...", ...)
+          - pattern: $CONN.QueryMultipleAsync($"...", ...)
+      - pattern-not: $CONN.QueryMultiple("..." + "...", ...)
+      - pattern-not: $CONN.QueryMultipleAsync("..." + "...", ...)

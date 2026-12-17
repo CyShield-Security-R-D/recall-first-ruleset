@@ -1,0 +1,81 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.state-update-after-interface-call
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      A state variable is written AFTER a call to an external contract made
+      through a caller-supplied interface/address (e.g. token.transferFrom,
+      IERC20(token).transfer). If the external token is malicious or implements
+      a callback hook (ERC777/ERC1363), it can re-enter this function before the
+      state update completes (SWC-107 cross-contract reentrancy). Apply
+      checks-effects-interactions and/or a nonReentrant guard. Note: the
+      post-call write must be a subscripted (storage-shaped) target; a
+      reentrancy that only updates a bare scalar state variable is not reported.
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://consensys.github.io/smart-contract-best-practices/attacks/reentrancy/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $TOKEN.transferFrom($FROM, $TO, $AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $TOKEN.transfer($TO, $AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $TOKEN.transferFrom($FROM, $TO, $AMT);
+              ...
+              $STATE[$K] += $NEW;
+          - pattern: |
+              $TOKEN.transfer($TO, $AMT);
+              ...
+              $STATE[$K] += $NEW;
+          - pattern: |
+              $TOKEN.transferFrom($FROM, $TO, $AMT);
+              ...
+              $STATE[$K] -= $NEW;
+          - pattern: |
+              $TOKEN.transfer($TO, $AMT);
+              ...
+              $STATE[$K] -= $NEW;
+          # safeTransfer / safeTransferFrom variants
+          - pattern: |
+              $TOKEN.safeTransfer($TO, $AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $TOKEN.safeTransferFrom($FROM, $TO, $AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $TOKEN.safeTransfer($TO, $AMT);
+              ...
+              $STATE[$K] -= $NEW;
+          # state cleared (delete) after an interface call
+          - pattern: |
+              $TOKEN.transfer($TO, $AMT);
+              ...
+              delete $STATE[$K];
+          - pattern: |
+              $TOKEN.transferFrom($FROM, $TO, $AMT);
+              ...
+              delete $STATE[$K];
+      # a nonReentrant mutex makes the ordering safe (state cannot be re-entered)
+      - pattern-not-inside: "function $F(...) nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M { ... }"
+      - pattern-not-inside: "function $F(...) $M1 $M2 nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M1 nonReentrant $M2 { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M1 $M2 { ... }"

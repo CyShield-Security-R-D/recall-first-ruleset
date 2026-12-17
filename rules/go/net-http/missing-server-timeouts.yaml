@@ -1,0 +1,33 @@
+rules:
+- id: vygl.go.net-http.missing-server-timeouts
+  languages:
+  - go
+  severity: WARNING
+  message: An http.Server is constructed without a ReadTimeout (and/or ReadHeaderTimeout). With no read timeout, a slow client can hold connections open indefinitely by trickling request bytes, exhausting server resources (Slowloris-style denial of service). Always set ReadTimeout, ReadHeaderTimeout, WriteTimeout, and IdleTimeout on every http.Server you expose.
+  metadata:
+    cwe:
+    - 'CWE-400: Uncontrolled Resource Consumption'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - denial-of-service
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/400.html
+    - https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern: http.Server{...}
+  - pattern-not: 'http.Server{..., ReadTimeout: $RT, ...}'
+  - pattern-not: 'http.Server{..., ReadHeaderTimeout: $RHT, ...}'

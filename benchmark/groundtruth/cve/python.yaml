@@ -1,0 +1,465 @@
+corpus: cve-python
+generated: 2026-09-16
+# Ground truth taken from each project's own fixing commit. `vuln_commit` is the FIRST
+# PARENT of `fix_commit`; every path/line below was verified against the file as it exists
+# at `vuln_commit`. See SCHEMA.md for the method.
+entries:
+  - id: CVE-2026-9856
+    repo: https://github.com/huggingface/transformers
+    vuln_commit: 47949d3a0e1cf9248f2a3eb3cd0deb12ee37b9e9
+    fix_commit: eaaaf8494dd5386634ae37d1d122212fdc315be5
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/transformers/processing_utils.py
+        lines: [1148, 1149]
+      - path: src/transformers/tokenization_utils_base.py
+        lines: [3316, 3317]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "reject template names whose resolved path escapes chat_template_dir"
+    source: "https://github.com/huggingface/transformers/commit/eaaaf8494dd5386634ae37d1d122212fdc315be5"
+
+  - id: CVE-2024-3568
+    repo: https://github.com/huggingface/transformers
+    vuln_commit: 115ac94d062b1950467ac3dd521e2cd504f626db
+    fix_commit: 693667b8ac8138b83f8adb6522ddaf42fa07c125
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: src/transformers/modeling_tf_utils.py
+        lines: [1401]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed load_repo_checkpoint(), which pickle.load()ed extra_data.pickle fetched from an arbitrary Hub repo"
+    source: "https://github.com/huggingface/transformers/commit/693667b8ac8138b83f8adb6522ddaf42fa07c125"
+
+  - id: CVE-2026-55509
+    repo: https://github.com/mar10/wsgidav
+    vuln_commit: 67abdbd7d622fcf29aefdfbd0c9910de9e0c8b3d
+    fix_commit: 6f35776c9188f130ab044ce557015d51aaa83500
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: wsgidav/samples/mysql_dav_provider.py
+        lines: [230, 339, 376]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped MySQL identifiers before interpolating table/database names into the query"
+    source: "https://github.com/mar10/wsgidav/commit/6f35776c9188f130ab044ce557015d51aaa83500"
+
+  - id: CVE-2025-55156
+    repo: https://github.com/pyload/pyload
+    vuln_commit: a123accec0618798db77f9f5bc66838b741d9f58
+    fix_commit: 134edcdf6e2a10c393743c254da3d9d90b74258f
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: src/pyload/core/database/file_database.py
+        lines: [270, 271]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the f-string IN-list with '?' placeholders bound as parameters"
+    source: "https://github.com/pyload/pyload/commit/134edcdf6e2a10c393743c254da3d9d90b74258f"
+
+  - id: CVE-2024-5225
+    repo: https://github.com/BerriAI/litellm
+    vuln_commit: 1ec2ba186f9ad56049397ed3cef3dd2ce119c8d1
+    fix_commit: f75c15d6cd535aa78014378ad532de1df6be2f56
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: litellm/proxy/proxy_server.py
+        lines: [8699, 8700, 8706]
+    sink_note: "sql_query built by concatenating api_key"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched to a $1 placeholder and passed api_key as a bound parameter to query_raw"
+    source: "https://github.com/BerriAI/litellm/commit/f75c15d6cd535aa78014378ad532de1df6be2f56"
+
+  - id: CVE-2025-14287
+    repo: https://github.com/mlflow/mlflow
+    vuln_commit: c0a2f87e7a6264f6fb356c1e40ff4e4e8b41d6a5
+    fix_commit: 8b8792a7034fb33a14b0b31cabcaa9b912d3485f
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: mlflow/sagemaker/__init__.py
+        lines: [161, 162, 167]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the os.system() shell pipeline with argv-list subprocess.run/check_call calls"
+    source: "https://github.com/mlflow/mlflow/commit/8b8792a7034fb33a14b0b31cabcaa9b912d3485f"
+
+  - id: CVE-2024-0815
+    repo: https://github.com/PaddlePaddle/Paddle
+    vuln_commit: 22cf91f365b39c8dd6798411e68b8cc9e45b071b
+    fix_commit: 4c0888d7b8f10405e2e79adc41c224264f93e816
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: python/paddle/utils/download.py
+        lines: [211, 212]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted _wget_download() and the 'wget' download method entirely"
+    source: "https://github.com/PaddlePaddle/Paddle/commit/4c0888d7b8f10405e2e79adc41c224264f93e816"
+
+  - id: CVE-2024-6345
+    repo: https://github.com/pypa/setuptools
+    vuln_commit: 4a0a9ce587515edce83ab97aa5c7943c045ac180
+    fix_commit: 88807c7062788254f654ea8c03427adc859321f0
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: setuptools/package_index.py
+        lines: [888, 907]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed and validated the VCS URL/revision so a crafted package index URL can no longer reach the shell"
+    source: "https://github.com/pypa/setuptools/commit/88807c7062788254f654ea8c03427adc859321f0"
+
+  - id: CVE-2024-21520
+    repo: https://github.com/encode/django-rest-framework
+    vuln_commit: fe92f0dd0d4c587eed000c7de611ddbff241bd6a
+    fix_commit: 3b41f0124194430da957b119712978fa2266b642
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: rest_framework/templatetags/rest_framework.py
+        lines: [325]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "HTML-escaped the header value before mark_safe()"
+    source: "https://github.com/encode/django-rest-framework/commit/3b41f0124194430da957b119712978fa2266b642"
+
+  - id: CVE-2024-27306
+    repo: https://github.com/aio-libs/aiohttp
+    vuln_commit: ed43040613988fc4666109aca82a5180ff165df5
+    fix_commit: 28335525d1eac015a7e7584137678cbb6ff19397
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: aiohttp/web_urldispatcher.py
+        lines: [711, 728, 729, 730]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "html.escape()d the directory name and file names and URL-quoted the hrefs in the static index page"
+    source: "https://github.com/aio-libs/aiohttp/commit/28335525d1eac015a7e7584137678cbb6ff19397"
+
+  - id: CVE-2023-27494
+    repo: https://github.com/streamlit/streamlit
+    vuln_commit: 381774112899b3949d2389884e29fea852c50905
+    fix_commit: afcf880c60e5d7538936cc2d9721b9e1bc02b075
+    cwe: 79
+    class: xss
+    severity: high
+    files:
+      - path: lib/streamlit/components/v1/components.py
+        lines: [317, 330]
+      - path: lib/streamlit/server/routes.py
+        lines: [87]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped reflecting the requested path into the 404 response body"
+    source: "https://github.com/streamlit/streamlit/commit/afcf880c60e5d7538936cc2d9721b9e1bc02b075"
+
+  - id: CVE-2026-75526
+    repo: https://github.com/django-cms/django-cms
+    vuln_commit: 27b1f6313232ea7806b25dc8a207dabf3a8f6d29
+    fix_commit: b56a568844ff3702495945f73a31d0868285bf88
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: cms/plugin_rendering.py
+        lines: [601]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the heading with format_html() so the exception message is escaped"
+    source: "https://github.com/django-cms/django-cms/commit/b56a568844ff3702495945f73a31d0868285bf88"
+
+  - id: CVE-2024-23334
+    repo: https://github.com/aio-libs/aiohttp
+    vuln_commit: 33ccdfb0a12690af5bb49bda2319ec0907fa7827
+    fix_commit: 1c335944d6a8b1298baf179b7c0b3069f10c514b
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: aiohttp/web_urldispatcher.py
+        lines: [643, 644, 645]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "normalised the path and enforced relative_to(self._directory) on the follow_symlinks branch too"
+    source: "https://github.com/aio-libs/aiohttp/commit/1c335944d6a8b1298baf179b7c0b3069f10c514b"
+
+  - id: CVE-2023-51232
+    repo: https://github.com/dagster-io/dagster
+    vuln_commit: 0f61971eb67b722f9cc85950671c93be5635e908
+    fix_commit: dbb064c2ddda74265b8174edd9775e1302ca6ba0
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: python_modules/dagster/dagster/_core/storage/local_compute_log_manager.py
+        lines: [229]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "abspath()ed the joined location and rejected anything not under _base_dir"
+    source: "https://github.com/dagster-io/dagster/commit/dbb064c2ddda74265b8174edd9775e1302ca6ba0"
+
+  - id: CVE-2025-47273
+    repo: https://github.com/pypa/setuptools
+    vuln_commit: d8390feaa99091d1ba9626bec0e4ba7072fc507a
+    fix_commit: 250a6d17978f9f6ac3ac887091f2d32886fbbb0b
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: setuptools/package_index.py
+        lines: [830]
+    sink_note: "name derived from the package index URL"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rejected download filenames that do not resolve inside tmpdir"
+    source: "https://github.com/pypa/setuptools/commit/250a6d17978f9f6ac3ac887091f2d32886fbbb0b"
+
+  - id: CVE-2024-24590
+    repo: https://github.com/clearml/clearml
+    vuln_commit: b78e9b904742073b30558ee06d417770aed0bc4d
+    fix_commit: e506831599bd8e072e5e54266abfccdfbe4be2ac
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: clearml/binding/artifacts.py
+        lines: [207]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "verified the artifact's recorded sha256 before unpickling it"
+    source: "https://github.com/clearml/clearml/commit/e506831599bd8e072e5e54266abfccdfbe4be2ac"
+
+  - id: CVE-2024-9701
+    repo: https://github.com/kedro-org/kedro
+    vuln_commit: d6f8ae564d90989ec664814fb381f8cc55681932
+    fix_commit: 66e5e074b2789469550370f370c8b486f638d975
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: kedro/framework/session/shelvestore.py
+        lines: [30, 41]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed ShelveStore, the pickle-backed session store"
+    source: "https://github.com/kedro-org/kedro/commit/66e5e074b2789469550370f370c8b486f638d975"
+
+  - id: CVE-2025-6984
+    repo: https://github.com/langchain-ai/langchain-community
+    vuln_commit: 6057ba567d4339b48acbffb55f0885dcd05a0892
+    fix_commit: e842452108089524e22c3a2ced851c021884556f
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: libs/community/langchain_community/document_loaders/evernote.py
+        lines: [146, 147]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed the ENEX file with resolve_entities=False, no_network=True, recover=False and huge_tree=False"
+    source: "https://github.com/langchain-ai/langchain-community/commit/e842452108089524e22c3a2ced851c021884556f"
+
+  - id: CVE-2023-6940
+    repo: https://github.com/mlflow/mlflow
+    vuln_commit: 119eef6a0a8008eeb5820f41a5b7afcb92f2d118
+    fix_commit: 5139b1087d686fa52e2b087e09da66aff86297b1
+    cwe: 1336
+    class: template-injection
+    severity: critical
+    files:
+      - path: mlflow/utils/file_utils.py
+        lines: [341, 342, 343]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rendered recipe YAML through jinja2.sandbox.SandboxedEnvironment instead of a plain Environment"
+    source: "https://github.com/mlflow/mlflow/commit/5139b1087d686fa52e2b087e09da66aff86297b1"
+
+  - id: CVE-2026-37004
+    repo: https://github.com/BerriAI/litellm
+    vuln_commit: 3a6db708ce9d7f47a99d3143412100807af3db8b
+    fix_commit: d910a95661fce3cdd36f3b06c03ecf9c46c6457c
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: litellm/integrations/dotprompt/prompt_manager.py
+        lines: [62, 63, 64]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the dotprompt renderer to jinja2.sandbox.ImmutableSandboxedEnvironment"
+    source: "https://github.com/BerriAI/litellm/commit/d910a95661fce3cdd36f3b06c03ecf9c46c6457c"
+
+  - id: CVE-2026-35187
+    repo: https://github.com/pyload/pyload
+    vuln_commit: 6925e4254a610ad133c4a87d8cc5a3e359188337
+    fix_commit: 4032e57d61d8f864e39f4dcfdb567527a50a9e1f
+    cwe: 918
+    class: ssrf
+    severity: medium
+    files:
+      - path: src/pyload/core/api/__init__.py
+        lines: [588, 589]
+    sink_note: "url comes straight from the parse_urls API parameter"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "restricted parse_urls to http/https URLs whose host resolves to a globally routable address"
+    source: "https://github.com/pyload/pyload/commit/4032e57d61d8f864e39f4dcfdb567527a50a9e1f"
+
+  - id: CVE-2024-1183
+    repo: https://github.com/gradio-app/gradio
+    vuln_commit: a807ede818e0690949aca41020e75a96f0110ece
+    fix_commit: 2ad3d9e7ec6c8eeea59774265b44f11df7394bb4
+    cwe: 918
+    class: ssrf
+    severity: medium
+    files:
+      - path: gradio/routes.py
+        lines: [436, 437, 438]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced validate_url() (which fetched the URL to validate it) with a pure is_http_url_like() string check"
+    source: "https://github.com/gradio-app/gradio/commit/2ad3d9e7ec6c8eeea59774265b44f11df7394bb4"
+
+  - id: CVE-2024-1561
+    repo: https://github.com/gradio-app/gradio
+    vuln_commit: 53b95f8683bf80579fc5c242dfdfb74143e0c235
+    fix_commit: 24a583688046867ca8b8b02959c441818bdb34a2
+    cwe: 470
+    class: unsafe-reflection
+    severity: high
+    files:
+      - path: gradio/routes.py
+        lines: [702, 703]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "restricted /component_server to methods explicitly marked with the @server decorator"
+    source: "https://github.com/gradio-app/gradio/commit/24a583688046867ca8b8b02959c441818bdb34a2"
+
+  - id: CVE-2026-12481
+    repo: https://github.com/keras-team/keras
+    vuln_commit: 5798af8d3ba329511acced3cd622e863e42fe2ec
+    fix_commit: 55888d3becbdbb45dc16a55b489900f911e2dde5
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: keras/src/layers/core/lambda_layer.py
+        lines: [184]
+      - path: keras/src/utils/torch_utils.py
+        lines: [170]
+    sast_detectable: false
+    reason_if_not: "fail-open boolean logic: an unset SafeModeScope returns None, so `safe_mode or in_safe_mode()` evaluates falsy and the marshalled-bytecode/torch.load path is taken. No unsanitised sink appears on the changed line; detecting it requires reasoning about tri-state scope semantics."
+    fix_summary: "treated an unset safe-mode scope as safe so Lambda/TorchModuleWrapper from_config fail closed"
+    source: "https://github.com/keras-team/keras/commit/55888d3becbdbb45dc16a55b489900f911e2dde5"
+
+  - id: CVE-2026-5422
+    repo: https://github.com/jupyter-server/jupyter_server
+    vuln_commit: 5869e779566352371904d0aed9407265148c0f78
+    fix_commit: 0d829f2c35a481c3b24ecbe1e25a6f79954e88f2
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: jupyter_server/services/contents/fileio.py
+        lines: [325, 326]
+    sast_detectable: false
+    reason_if_not: "the changed line is an existing containment check; the defect is that it mis-handles the corner case where root_dir is the filesystem root. A pattern/taint scanner sees a guarded sink both before and after the fix."
+    fix_summary: "skipped the root+sep prefix comparison when root is itself a filesystem root"
+    source: "https://github.com/jupyter-server/jupyter_server/commit/0d829f2c35a481c3b24ecbe1e25a6f79954e88f2"
+
+  - id: CVE-2024-8859
+    repo: https://github.com/mlflow/mlflow
+    vuln_commit: 35b21a9c7a8394a0e63ff395ba3103285d2714d8
+    fix_commit: 7791b8cdd595f21b5f179c7b17e4b5eb5cbbe654
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: mlflow/server/handlers.py
+        lines: [1838]
+    sast_detectable: false
+    reason_if_not: "the fix widens an existing denylist inside a dedicated validator; no sink is present on the changed line and the pre-fix code already validates."
+    fix_summary: "also rejected sources containing a '..' path segment before URL-decoding normalisation"
+    source: "https://github.com/mlflow/mlflow/commit/7791b8cdd595f21b5f179c7b17e4b5eb5cbbe654"
+
+  - id: CVE-2023-40587
+    repo: https://github.com/Pylons/pyramid
+    vuln_commit: 9cd83a205057d2c4ae06571f369852feac567c49
+    fix_commit: 347d7750da6f45c7436dd0c31468885cc9343c85
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/pyramid/static.py
+        lines: [263, 266, 267, 268]
+    sink_note: "rejected only / and os.sep, not NUL"
+    sast_detectable: false
+    reason_if_not: "incomplete denylist inside an existing sanitiser; the pre-fix code already filters path elements, so a pattern rule fires identically before and after."
+    fix_summary: "added '\\x00' to the set of characters rejected in a path element"
+    source: "https://github.com/Pylons/pyramid/commit/347d7750da6f45c7436dd0c31468885cc9343c85"
+
+  - id: CVE-2024-22195
+    repo: https://github.com/pallets/jinja
+    vuln_commit: d84a1743e4158733222105ff3b9c9d5da108868f
+    fix_commit: 716795349a41d4983a9a4771f7d883c96ea17be7
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: src/jinja2/filters.py
+        lines: [277, 278, 279, 280, 281]
+    sast_detectable: false
+    reason_if_not: "both operands are already passed through escape(); the defect is that a dict *key* containing whitespace lets an attacker introduce a second attribute. There is no unescaped sink for a rule to key on."
+    fix_summary: "raised ValueError for xmlattr keys containing whitespace"
+    source: "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+
+  - id: CVE-2023-6974
+    repo: https://github.com/mlflow/mlflow
+    vuln_commit: 65cfc3ce8f53234e21d5da1f01d680bd88cfcd94
+    fix_commit: 8174250f83352a04c2d42079f414759060458555
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: mlflow/utils/request_utils.py
+        lines: [190]
+    sast_detectable: false
+    reason_if_not: "the flaw is that requests follows redirects by default, so an allowed URL can redirect to an internal one. The changed line has no new tainted argument; detecting it requires modelling redirect behaviour."
+    fix_summary: "added MLFLOW_ALLOW_HTTP_REDIRECTS and passed allow_redirects explicitly"
+    source: "https://github.com/mlflow/mlflow/commit/8174250f83352a04c2d42079f414759060458555"
+
+  - id: CVE-2023-49736
+    repo: https://github.com/apache/superset
+    vuln_commit: 2f468900c87c6d384d928815cf85e572215b81c5
+    fix_commit: 1d403dab9822a8cee6108669c53e53fad881c751
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: superset/jinja_context.py
+        lines: [409, 411, 412, 413, 415, 416]
+    sast_detectable: false
+    reason_if_not: "the changed lines are a hand-rolled SQL literal quoting helper whose quote character (`mark`) is supplied by the template author; the produced string is a bare `(a, b, c)` fragment with nothing that identifies it to a pattern/taint rule as SQL."
+    fix_summary: "replaced the hand-rolled quoting in the where_in macro with dialect-aware SQLAlchemy bindparam literal binding, and dropped the caller-controlled `mark` quote character"
+    source: "https://github.com/apache/superset/commit/1d403dab9822a8cee6108669c53e53fad881c751"

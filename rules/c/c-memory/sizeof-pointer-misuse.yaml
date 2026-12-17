@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.c.c-memory.sizeof-pointer-misuse
+    languages: [c]
+    severity: WARNING
+    message: >-
+      sizeof is applied to a pointer variable and used as the byte count for
+      memcpy/memset/memmove/snprintf. sizeof(ptr) yields the size of the pointer itself
+      (typically 4 or 8 bytes), not the size of the buffer it points to. This silently
+      truncates the operation or, when the real buffer is smaller than a pointer, overflows
+      it. Pass the actual allocated size (e.g. the length used in malloc) instead of
+      sizeof(pointer).
+    metadata:
+      cwe:
+        - "CWE-467: Use of sizeof() on a Pointer Type"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/467.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/EXP09-C.+Use+sizeof+to+determine+the+size+of+a+type+or+variable"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: memset($PTR, $V, sizeof($PTR))
+          - pattern: memcpy($PTR, $SRC, sizeof($PTR))
+          - pattern: memmove($PTR, $SRC, sizeof($PTR))
+          - pattern: snprintf($PTR, sizeof($PTR), ...)
+      - pattern-either:
+          - pattern: $T *$PTR = malloc(...); ...
+          - pattern: $T *$PTR = $ALLOC(...); ...
+          - pattern: $T *$PTR; ...

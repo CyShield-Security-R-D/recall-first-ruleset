@@ -1,0 +1,50 @@
+rules:
+  - id: vygl.scala.scala-stdlib.open-redirect
+    languages: [scala]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted request data flows into an HTTP redirect target
+      (HttpServletResponse.sendRedirect / a Location header). An attacker can
+      supply an absolute external URL and use the trusted site to redirect
+      victims to a phishing or malware page (open redirect). Redirect only to
+      relative paths, or validate the target against an allowlist of known hosts.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [open-redirect]
+      technology: [scala, jvm, servlet]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/601.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getHeader|getParameter|getQueryString)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RESP.sendRedirect($URL)
+              - pattern: $RESP.setHeader("Location", $URL)
+              - pattern: $RESP.addHeader("Location", $URL)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: allowedPaths($X)
+              - pattern: $X.toInt

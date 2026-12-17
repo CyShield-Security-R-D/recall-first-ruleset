@@ -1,0 +1,177 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-code-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Next.js route handler / API route (`searchParams`, `req.query`,
+    `req.body`, `request.json()`) flows into a dynamic code-evaluation sink (`eval`, `new Function`, `vm.runInNewContext`
+    / `vm.runInThisContext`, `vm.compileFunction`). This allows remote code execution on the server. Never
+    evaluate request-derived strings as code; replace dynamic evaluation with an explicit allowlisted
+    operation or a safe parser.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - rce
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://nodejs.org/api/vm.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: await $REQ.json()
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export default async function $H($REQ, $RES) { ... }
+              - pattern-inside: export default function $H($REQ, $RES) { ... }
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+          # TypeScript: a first parameter typed as an HTTP request is a request whatever
+          # it is called (`(r: Request, w: Response) => ...`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+              - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $REQT
+                regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+          # A handler is also recognised by its other parameters: a conventionally named
+          # response/reply second parameter or a Koa-style `next` second parameter (unless the
+          # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+          # third parameter.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+              - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $NEXT
+                regex: ^_?next$
+          # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+          - patterns:
+            - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $HTYPE
+                regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+          # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+      - pattern: new URL($REQ.url).searchParams.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: eval($CODE)
+      - pattern: vm.runInNewContext($CODE, ...)
+      - pattern: vm.runInThisContext($CODE, ...)
+      - pattern: vm.compileFunction($CODE, ...)
+      - pattern: $VM.runInContext($CODE, ...)
+    - focus-metavariable: $CODE
+  - patterns:
+    - pattern-either:
+      - pattern: new Function(..., $CODE)
+      - pattern: Function(..., $CODE)
+    - focus-metavariable: $CODE
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $C
+    - pattern-either:
+      - pattern-inside: 'if ($ALLOW.$M($C)) { ... }
+
+          '
+      - pattern-inside: 'if (!$ALLOW.$M($C)) { ... }
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(includes|has)$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

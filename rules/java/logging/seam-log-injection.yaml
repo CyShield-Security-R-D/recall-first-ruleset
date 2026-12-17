@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.java.logging.seam-log-injection
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A JBoss Seam logger (org.jboss.seam.log.Log) is invoked with a message
+      built by string concatenation rather than Seam's positional parameter
+      syntax. When dynamic, potentially attacker-controlled values are
+      concatenated directly into the log message, an attacker can inject CR/LF
+      to forge log entries (log injection) or smuggle misleading content into
+      logs. Use Seam's positional placeholders instead, e.g.
+      log.info("user: #0", username), so the value is passed as a separate
+      argument and not concatenated into the message template.
+    metadata:
+      cwe:
+        - "CWE-117: Improper Output Neutralization for Logs"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [logging]
+      technology: [java, jboss, seam]
+      references:
+        - "https://owasp.org/www-community/attacks/Log_Injection"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/117.html"
+        - "https://docs.jboss.org/seam/latest/en-US/html/logging.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.trace($MSG + ...)
+          - pattern: $LOG.debug($MSG + ...)
+          - pattern: $LOG.info($MSG + ...)
+          - pattern: $LOG.warn($MSG + ...)
+          - pattern: $LOG.error($MSG + ...)
+          - pattern: $LOG.fatal($MSG + ...)
+      - metavariable-type:
+          metavariable: $LOG
+          type: org.jboss.seam.log.Log

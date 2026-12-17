@@ -1,0 +1,108 @@
+rules:
+  - id: vygl.swift.swift-sqli.grdb-raw-sql-taint
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a GRDB raw-SQL sink (Database.execute(sql:),
+      Row/String/Int/Double/Data/Date.fetchAll/fetchOne/fetchCursor(_:sql:),
+      makeStatement(sql:), cachedStatement(sql:), allStatements(sql:),
+      SQLRequest(sql:), or a DatabaseQueue/DatabasePool write/read block that
+      builds SQL by string concatenation/interpolation). When attacker-controlled
+      data is concatenated into the SQL text instead of being passed through the
+      `arguments:` parameter (or GRDB's safe `literal:` SQL interpolation), it
+      becomes SQL injection (CWE-89): the attacker can read or modify arbitrary
+      rows, bypass authorization, or corrupt the database. Use parameterized
+      statements — pass values via `arguments:` placeholders (`?`/`:name`) or the
+      `execute(literal:)` / `SQLRequest(literal:)` interpolation that escapes
+      automatically. Never build the `sql:` string from user input.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, grdb, sqlite, ios, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://github.com/groue/GRDB.swift/blob/master/Documentation/SQLInterpolation.md"
+        - "https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb/sqlsupport"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.username/.userInput/.userId/
+      # .searchTerm/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted DB-row columns, so
+      # taint mode degenerated into "raw-SQL sink present". The remaining sources
+      # are canonical iOS/Foundation input APIs rooted at free instances with no
+      # uniform lexical wrapper, and Swift has no Semgrep metavariable-type support
+      # to constrain the receiver. Precision is enforced by the specific raw-SQL
+      # sinks, the parameterized-overload pattern-nots, and the sanitizers.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField/NSTextField .text/.stringValue,
+        UISearchBar.searchText, UserDefaults.string(forKey:)) have no lexical wrapper to
+        anchor and Swift lacks metavariable-type; precision comes from the GRDB raw-SQL
+        sinks, the arguments:-overload pattern-nots, and sanitizers. Naming-convention
+        pseudo-sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              - pattern: '$COMP.queryItems?.first(where: ...)?.value'
+              # UI text input
+              - pattern: $TF.text
+              - pattern: $TF.stringValue
+              - pattern: $SC.searchText
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$DB.execute(sql: ...)'
+              - pattern: 'Row.fetchAll(..., sql: ...)'
+              - pattern: 'Row.fetchOne(..., sql: ...)'
+              - pattern: 'Row.fetchCursor(..., sql: ...)'
+              - pattern: 'Row.fetchSet(..., sql: ...)'
+              - pattern: '$T.fetchAll(..., sql: ...)'
+              - pattern: '$T.fetchOne(..., sql: ...)'
+              - pattern: '$T.fetchCursor(..., sql: ...)'
+              - pattern: '$T.fetchSet(..., sql: ...)'
+              - pattern: '$DB.makeStatement(sql: ...)'
+              - pattern: '$DB.cachedStatement(sql: ...)'
+              - pattern: '$DB.allStatements(sql: ...)'
+              - pattern: 'SQLRequest(sql: ...)'
+              - pattern: 'SQLRequest<$TY>(sql: ...)'
+          # Parameterized overloads bind values safely via `arguments:` — not a sink.
+          - pattern-not: '$DB.execute(sql: ..., arguments: ...)'
+          - pattern-not: '$ANY.fetchAll(..., sql: ..., arguments: ...)'
+          - pattern-not: '$ANY.fetchOne(..., sql: ..., arguments: ...)'
+          - pattern-not: '$ANY.fetchCursor(..., sql: ..., arguments: ...)'
+          - pattern-not: '$ANY.fetchSet(..., sql: ..., arguments: ...)'
+          - pattern-not: '$DB.makeStatement(sql: ..., arguments: ...)'
+          - pattern-not: '$DB.cachedStatement(sql: ..., arguments: ...)'
+          - pattern-not: 'SQLRequest(sql: ..., arguments: ...)'
+          - pattern-not: 'SQLRequest<$TY>(sql: ..., arguments: ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Int(...)
+          - pattern: Int64(...)
+          - pattern: 'UUID(uuidString: ...)'
+          - pattern: $X.isAllowedColumn(...)
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

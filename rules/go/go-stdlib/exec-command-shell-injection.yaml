@@ -1,0 +1,80 @@
+rules:
+- id: vygl.go.go-stdlib.exec-command-shell-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a shell command line executed via `os/exec` with a shell
+    interpreter (`sh -c` / `bash -c` / `zsh -c` / `cmd /C` / `powershell -Command`). Passing attacker-controlled
+    input as part of a `-c` string lets the attacker inject arbitrary shell metacharacters and run commands.
+    Invoke the target program directly with `exec.Command(name, arg1, arg2, ...)` passing each argument
+    as a separate, un-shell-interpreted element, and never build a `-c` string from user input.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - os/exec
+    references:
+    - https://pkg.go.dev/os/exec
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "os/exec"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: '($R : *http.Request).URL.Query().Get(...)'
+          - pattern: '($R : *http.Request).URL.Query()[...]'
+          - pattern: '($R : *http.Request).URL.RawQuery'
+          - pattern: '($R : *http.Request).FormValue(...)'
+          - pattern: '($R : *http.Request).PostFormValue(...)'
+          - pattern: '($R : *http.Request).Header.Get(...)'
+          - pattern: '($R : *http.Request).Header[...]'
+          - pattern: '($R : *http.Request).Cookie(...)'
+          - pattern: '($R : *http.Request).Cookies()'
+          - pattern: '($R : *http.Request).URL.Path'
+          - pattern: '($R : *http.Request).URL.RawPath'
+          - pattern: '($R : *http.Request).PathValue(...)'
+          - pattern: os.Args[...]
+          - pattern: os.Getenv(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec.Command($SH, "-c", ...)
+      - pattern: exec.Command($SH, "/c", ...)
+      - pattern: exec.Command($SH, "/C", ...)
+      - pattern: exec.Command($SH, "-Command", ...)
+      - pattern: exec.CommandContext($CTX, $SH, "-c", ...)
+      - pattern: exec.CommandContext($CTX, $SH, "/c", ...)
+      - pattern: exec.CommandContext($CTX, $SH, "/C", ...)
+      - pattern: exec.CommandContext($CTX, $SH, "-Command", ...)
+    - metavariable-regex:
+        metavariable: $SH
+        regex: ^"?((/usr/bin/|/bin/)?(sh|bash|zsh|dash|ksh|tcsh)|cmd(\.exe)?|powershell(\.exe)?)"?$
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

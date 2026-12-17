@@ -1,0 +1,44 @@
+rules:
+- id: vygl.python.stdlib.os-system-popen-tainted
+  languages:
+  - python
+  severity: ERROR
+  message: os.system / os.popen (and the legacy os.popen2/3/4) pass their argument straight to /bin/sh -c. Building that string from variables enables OS command injection through shell metacharacters. Replace with subprocess.run([...]) using an argument list and shell=False, or pass a hard-coded literal command if a shell is unavoidable.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/os.html#os.system
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import os
+
+        ...
+
+        '
+    - pattern-inside: 'from os import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: os.system($CMD)
+    - pattern: os.popen($CMD, ...)
+    - pattern: os.popen2($CMD, ...)
+    - pattern: os.popen3($CMD, ...)
+    - pattern: os.popen4($CMD, ...)
+  - metavariable-pattern:
+      metavariable: $CMD
+      patterns:
+      - pattern-not: '"..."'
+      - pattern-not: '''...'''

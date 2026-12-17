@@ -1,0 +1,108 @@
+rules:
+- id: vygl.c.security.off-by-one
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://github.com/struct/mms
+    cwe:
+    - CWE-193
+    - 'CWE-787: Out-of-bounds Write'
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-off-by-one
+    vygl_license: MIT
+  message: The software calculates or uses an incorrect maximum or minimum value that
+    is 1 more, or 1 less, than the correct value.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - pattern: $BUF[sizeof($BUF)] = ...
+  - patterns:
+    - pattern: $BUF[$LEN] = ...
+    - pattern-either:
+      - pattern-inside: '$_ $BUF[$LEN];
+
+          ...
+
+          '
+      - pattern-inside: '$_ $BUF[$LEN] = ...;
+
+          ...
+
+          '
+  - patterns:
+    - pattern: '*($BUF + $LEN) = ...
+
+        '
+    - pattern-either:
+      - pattern-inside: '$_ $BUF[$LEN];
+
+          ...
+
+          '
+      - pattern-inside: '$_ $BUF[$LEN] = ...;
+
+          ...
+
+          '
+  - patterns:
+    - pattern: $BUF[$X][$Y] = ...
+    - pattern-either:
+      - pattern-inside: '$_ $BUF[$_][$Y];
+
+          ...
+
+          '
+      - pattern-inside: '$_ $BUF[$X][$_];
+
+          ...
+
+          '
+  - pattern: strlen($SRC) > sizeof($DST)
+  - pattern: strlen($SRC) <= sizeof($DST)
+  - pattern: sizeof($DST) < strlen($SRC)
+  - pattern: sizeof($DST) >= strlen($SRC)
+  - patterns:
+    - pattern: strncat($_, $_, $LEN)
+    - metavariable-pattern:
+        metavariable: $LEN
+        patterns:
+        - pattern-not: $_ - 1
+  - pattern: $STR[strlen($STR) - 1]
+  - patterns:
+    - pattern-inside: '$LEN = strlen($STR) - 1;
+
+        ...
+
+        '
+    - pattern: $STR[$LEN]
+  - patterns:
+    - pattern-inside: '$LEN = strlen($STR);
+
+        ...
+
+        '
+    - pattern: $STR[$LEN - 1]
+  - pattern: malloc(strlen($STR))
+  - patterns:
+    - pattern-inside: '$LEN = strlen($STR);
+
+        ...
+
+        '
+    - pattern: malloc($LEN)

@@ -1,0 +1,170 @@
+rules:
+- id: vygl.javascript.trustbound.nestjs-session-taint-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated NestJS request data (body / query / params or the
+    raw request object) is written directly into the session store or used to sign a JWT without prior
+    validation. Because these session values are subsequently trusted for authorization, an attacker can
+    inject privileged fields (role, isAdmin, userId) to escalate access (CWE-501 Trust Boundary Violation).
+    Use a validated DTO (class-validator with whitelist: true) and build session or token payloads only
+    from authenticated principal data from your service layer.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - nestjs
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.nestjs.com/security/authentication
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.nestjs-session-taint
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - nestjs
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:@nestjs/[^'"]+|nestjs-[^'"]+|nest-[^'"]+)['"]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.$PROP = $TAINT
+      - pattern: $SESSION[$KEY] = $TAINT
+      - pattern: $SESSION.set(...)
+      - pattern: Object.assign($SESSION, ...)
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $SESSION.$PROP = $TAINT
+          - pattern: $SESSION[$KEY] = $TAINT
+          - pattern: $SESSION.set(...)
+          - pattern: Object.assign($SESSION, ...)
+        - metavariable-regex:
+            metavariable: $SESSION
+            regex: (?i)^(?:.*\W)?(?:\w*session\w*|sess)(?:\W.*)?$
+      - pattern-inside: '$SESSION = $VSREQ.session
+
+          ...
+
+          '
+    - pattern-not: $VREQ.session.$PROP = $TAINT
+    - pattern-not: $VREQ.session[$KEY] = $TAINT
+    - pattern-not: Object.assign($VREQ.session, ...)
+    - pattern-not: $VREQ.session.set(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $JWT.sign($PAYLOAD, ...)
+      - pattern: $JWT.sign($VCLAIMS, $PAYLOAD)
+      - pattern: $JWT.sign($VCLAIMS, $VKEY, $PAYLOAD, ...)
+    - pattern-either:
+      - pattern-inside: 'require("=~/^@nestjs\/.+$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from "=~/^@nestjs\/.+$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from "=~/^@nestjs\/.+$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import "=~/^@nestjs\/.+$/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: $JWT.sign(...)
+        - metavariable-regex:
+            metavariable: $JWT
+            regex: (?i).*(?:jwt|jsonwebtoken|token).*
+      - pattern-inside: '$JWT = require(''jsonwebtoken'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $JWT from ''jsonwebtoken''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $JWT from ''jsonwebtoken''
+
+          ...
+
+          '
+    - focus-metavariable: $PAYLOAD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

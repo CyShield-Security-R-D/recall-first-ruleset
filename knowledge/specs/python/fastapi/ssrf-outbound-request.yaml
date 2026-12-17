@@ -1,0 +1,204 @@
+schema: vygl.spec/1
+id: vygl.python.fastapi.ssrf-outbound-request
+rule: rules/python/fastapi/ssrf-outbound-request.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: >-
+    Python files that import FastAPI (or Starlette) and make outbound requests with
+    requests, httpx, aiohttp, urllib, urllib3, treq, feedparser or raw sockets.
+  languages: [python]
+  frameworks:
+    - name: fastapi
+      detect:
+        imports: ['^\s*(from\s+fastapi(\.\w+)*\s+import\b|import\s+fastapi\b)']
+        manifests: {pip: [fastapi]}
+      versions:
+        tested: ["0.141.1"]
+        notes:
+          - >-
+            Checked with FastAPI 0.141.1 / Starlette 1.6.0: every parameter of a route
+            function (path, query, body model or dependency) is bound by the framework,
+            and both async and plain def handlers are routes.
+    - name: httpx
+      role: library
+      detect:
+        imports: ['^\s*(import\s+httpx\b|from\s+httpx\s+import\b)']
+        manifests: {pip: [httpx]}
+      versions:
+        tested: ["0.28.1"]
+        notes:
+          - httpx does not follow redirects unless follow_redirects=True (0.28.1).
+    - name: requests
+      role: library
+      detect:
+        imports: ['^\s*(import\s+requests\b|from\s+requests\s+import\b)']
+        manifests: {pip: [requests]}
+      versions:
+        tested: ["2.32.5"]
+        notes:
+          - requests follows redirects by default for GET/POST (allow_redirects=True), so an allow-list checked before the call does not constrain redirect targets.
+  libraries: [requests, httpx, aiohttp, urllib, urllib3, treq, feedparser, socket]
+observation:
+  statement: >-
+    In a file that imports FastAPI, a parameter of a route function decorated with
+    @<router>.<method>(...) -- or a value read from request.query_params,
+    request.path_params, request.headers or the awaited request body -- flows into the
+    URL (or host) argument of an outbound request call: requests.*, httpx.*, a client
+    created from httpx/requests/aiohttp/urllib3/treq/niquests (locally, in a with
+    block, or on self), urllib.request.urlopen/Request/urlretrieve, urllib3.request,
+    feedparser.parse or socket.create_connection. Values that pass an
+    `if <parse>(url).hostname in <ALLOWED>:` or `.netloc in` test, or come from an
+    UPPER_CASE mapping lookup, are treated as sanitised.
+  location: The outbound request call expression.
+  bindings:
+    $URL: The URL (or host) argument that received the tainted value.
+    $CLIENT: The client object whose method was called, when the sink is a client method.
+  engine_scope: >-
+    Intra-file taint. opengrep --taint-intrafile follows same-file helper calls;
+    semgrep OSS does not. Route registration in other files, dependency providers and
+    URL validation helpers defined elsewhere are invisible.
+conditions:
+  - ref: ssrf#attacker-control
+    on_match: partially-established
+    note: >-
+      Route parameters are client-controlled, but the rule treats every route
+      parameter as a source, including values produced by Depends() providers (server
+      configuration), which are not attacker-controlled.
+    resolved_by: [handler-routing, destination-construction]
+  - ref: ssrf#destination-control
+    on_match: not-established
+    note: >-
+      The rule does not distinguish a tainted host from a tainted, encoded path segment
+      on a fixed origin; the URL construction must be read.
+    resolved_by: [destination-construction, validation]
+  - ref: ssrf#reaches-network-request
+    on_match: established
+    note: The sink list consists of outbound network calls, and the value reached the URL argument.
+    resolved_by: [client-config]
+context:
+  - id: handler-routing
+    question: Is the tainted value a client-supplied parameter of a reachable route, or a server-side dependency?
+    why: FastAPI injects Depends() results as parameters; those come from server code, not the client.
+    retrieve:
+      - {kind: decorators}
+      - {kind: enclosing-function}
+    checks:
+      - id: fastapi-route-decorator
+        kind: regex-present
+        item_kinds: [decorators]
+        pattern: '^\s*@\s*[\w.]+\.(get|post|put|patch|delete|options|head|api_route|websocket)\s*\('
+        effect: {condition: ssrf#attacker-control, status: established}
+        note: >-
+          A route decorator makes the function's non-dependency parameters
+          client-controlled; an investigator must still exclude Depends() parameters.
+  - id: destination-construction
+    question: Which part of the URL does the untrusted value control -- scheme/host/port, or only an encoded path/query on a fixed origin?
+    why: Only control of the destination makes this SSRF; an encoded path segment on a constant origin does not.
+    retrieve:
+      - {kind: window, lines: 8}
+      - {kind: binding-definition, binding: $URL}
+      - {kind: flow-steps}
+  - id: validation
+    question: Is the destination checked against an exact host allow-list (parsed URL, not string prefix) before the call, and is the checked value the one requested?
+    why: Prefix checks and scheme-only checks are bypassable; exact parsed-host allow-lists are effective.
+    retrieve:
+      - {kind: enclosing-function}
+  - id: client-config
+    question: Does the client follow redirects (requests default) or is following disabled?
+    why: An allow-listed host that redirects re-opens the request to arbitrary destinations.
+    retrieve:
+      - {kind: binding-definition, binding: $CLIENT}
+      - {kind: window, lines: 3}
+  - id: dependency-versions
+    question: Which HTTP client versions does the project declare?
+    why: Redirect defaults differ between clients and versions.
+    retrieve:
+      - {kind: manifest}
+mitigations:
+  - ref: ssrf#host-allowlist
+    rule_handling: partially-recognized
+    idioms: ['if urlparse(url).hostname in ALLOWED_HOSTS: requests.get(url)']
+    note: >-
+      Only the `if <f>(url).hostname in X:` / `.netloc in X:` block form is recognised,
+      and redirects are not considered: requests follows them by default. Other
+      allow-list shapes (early return, set membership on a parsed URL object) are not
+      recognised.
+  - ref: ssrf#server-side-mapping
+    rule_handling: partially-recognized
+    idioms: ['SERVICE_URLS[name]']
+    note: Lookups in an UPPER_CASE mapping are treated as sanitised; lower-case mappings are not.
+  - ref: ssrf#fixed-origin
+    rule_handling: not-recognized
+    idioms: ['"https://api.example.com/users/" + quote(user_id, safe="")']
+    note: A tainted, encoded path segment on a constant origin is still reported.
+  - ref: ssrf#resolved-address-denylist
+    rule_handling: not-recognized
+    note: IP-range checks are not recognised.
+  - ref: ssrf#prefix-string-check
+    rule_handling: not-recognized
+    note: Correctly still reported; prefix checks are invalid.
+  - ref: ssrf#scheme-check-only
+    rule_handling: not-recognized
+    note: Correctly still reported; scheme checks alone are insufficient.
+limitations:
+  - kind: false-positive
+    statement: Parameters injected with Depends() are treated as client input.
+    test: knowledge/tests/vygl.python.fastapi.ssrf-outbound-request/shapes.py (notify)
+  - kind: false-positive
+    statement: A tainted value confined to an encoded path segment of a constant origin is reported.
+    test: knowledge/tests/vygl.python.fastapi.ssrf-outbound-request/shapes.py (fixed_origin)
+  - kind: false-negative
+    statement: The recognised allow-list form does not account for redirects, so an allow-listed call through requests with redirects enabled is not reported.
+  - kind: scope
+    statement: URL validation performed in another module, and route functions registered from other files, are invisible.
+  - kind: engine
+    statement: Same-file helper calls are followed by opengrep --taint-intrafile but not by semgrep.
+    test: knowledge/tests/vygl.python.fastapi.ssrf-outbound-request/shapes.py (fetch_remote)
+repair:
+  strategies: [ssrf#allowlist-destination, ssrf#map-identifier-to-url]
+  examples:
+    - id: python-fastapi-ssrf
+      dir: examples/repairs/python-fastapi-ssrf
+      strategy: ssrf#allowlist-destination
+      vulnerable: vulnerable.py
+      repaired: repaired.py
+      entrypoint: app.py
+      runtime: python
+      security_tests: test_security.py
+      behavior_tests: test_behavior.py
+      requires: [fastapi, httpx]
+      note: A link preview limited to two hosts, with redirects disabled; httpx.get is patched so tests never use the network.
+engine:
+  modes:
+    - engine: opengrep
+      version: 1.25.0
+      flags: [--taint-intrafile]
+      notes: Production mode.
+    - engine: semgrep
+      version: 1.177.0
+      flags: []
+      notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false
+tests:
+  fixture: rules/python/fastapi/ssrf-outbound-request.py
+  semantic:
+    - knowledge/tests/vygl.python.fastapi.ssrf-outbound-request/shapes.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-22
+  sources:
+    - knowledge/classes/ssrf.yaml
+    - https://fastapi.tiangolo.com/tutorial/dependencies/
+    - https://www.python-httpx.org/compatibility/#redirects
+  research:
+    - docs/research/python.yaml (CWE-918)
+review:
+  - date: "2026-09-22"
+    reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+    reviewer_kind: author-self
+    scope: >-
+      Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0
+      against the fixture and the shapes file; FastAPI/httpx/requests semantics checked
+      against installed versions.
+    outcome: accepted-with-limitations
+    notes: Self-review by the author. Not independent human validation.

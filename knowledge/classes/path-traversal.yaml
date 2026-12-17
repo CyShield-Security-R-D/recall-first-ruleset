@@ -1,0 +1,168 @@
+schema: vygl.knowledge.class/1
+id: path-traversal
+title: Path traversal
+cwe: [22]
+related_cwe: [23, 36, 73]
+summary: >-
+  An attacker-influenced value is used as, or joined into, a filesystem path so the
+  resulting operation reaches files outside the directory the application intended:
+  reading secrets, overwriting code or configuration, or deleting data.
+conditions:
+  - id: attacker-control
+    statement: An attacker controls, directly or indirectly, all or part of a filesystem path.
+    why: Paths built only from constants or trusted configuration cannot be redirected.
+    contradicted_by:
+      - the path is a server-side constant or looked up from a server-side mapping
+  - id: path-escape-possible
+    contradiction_requires_mitigation: true
+    statement: >-
+      The controlled part can move the resolved location outside the intended
+      directory (separators, "..", absolute paths, drive letters, or symlinks), and
+      nothing constrains the final resolved path to that directory.
+    why: >-
+      A value reduced to a single safe file name, or a path verified to stay inside the
+      base directory after resolution, cannot escape.
+    contradicted_by:
+      - the value is reduced to a file name that cannot be empty, ".", or ".." (e.g. werkzeug secure_filename with an emptiness check)
+      - the joined path is canonicalised and verified to lie inside the canonical base directory before use
+      - a framework serving API that performs that containment check itself is used
+  - id: reaches-filesystem-operation
+    statement: >-
+      The path reaches an operation that reads, writes, deletes, lists, serves,
+      extracts to, or loads (includes/imports) a file.
+    why: A path that is only compared, logged or returned does not touch the filesystem.
+    contradicted_by:
+      - the receiver is demonstrably not a filesystem API
+    applicability: true
+mitigations:
+  - id: resolve-and-contain
+    kind: valid
+    addresses: [path-escape-possible]
+    statement: >-
+      Join to a fixed base, canonicalise (os.path.realpath / path.resolve), verify the
+      result is inside the canonical base (os.path.commonpath or startswith(base + separator)),
+      and use the canonical path.
+    preconditions:
+      - The comparison includes the trailing separator or uses commonpath ("/srv/app" must not accept "/srv/app-secrets").
+      - The checked path is the one used.
+    limitations:
+      - Symlinks created by the attacker inside the base can still redirect if resolution is skipped.
+      - Case-insensitive filesystems need case-insensitive comparison.
+    evidence: >-
+      realpath/resolve followed by a containment test that rejects on failure and
+      dominates the filesystem call.
+  - id: framework-safe-join
+    kind: valid
+    addresses: [path-escape-possible]
+    statement: >-
+      A framework API that joins and contains the path: werkzeug.security.safe_join,
+      flask.send_from_directory, Express res.sendFile(name, {root}), koa-send with root.
+    limitations:
+      - "Express: the containment check applies only when the root option is given and the untrusted value is the path argument."
+      - safe_join returns None on failure; callers must handle it rather than fall back.
+    evidence: The value is passed to the safe API, not pre-joined into an absolute path.
+  - id: secure-filename
+    kind: valid
+    addresses: [path-escape-possible]
+    statement: >-
+      The value is reduced to a plain file name by werkzeug.utils.secure_filename (or an
+      equivalent that strips separators and dot segments) and the empty result is rejected.
+    limitations:
+      - secure_filename("..") returns ""; joining "" yields the base directory itself.
+      - Changes non-ASCII names, which may break legitimate files.
+    evidence: secure_filename(value) whose result is checked for emptiness and then joined.
+  - id: basename-only
+    kind: conditional
+    addresses: [path-escape-possible]
+    statement: Only the final component is kept (os.path.basename / path.basename).
+    preconditions:
+      - 'The names ".", ".." and the empty string are rejected.'
+      - The platform's separator set is handled (POSIX basename does not split on backslash).
+    limitations:
+      - basename("..") is ".."; used alone it still reaches the parent directory.
+    evidence: basename(value) plus explicit rejection of dot names.
+  - id: identifier-mapping
+    kind: valid
+    addresses: [attacker-control]
+    statement: The client supplies an identifier that the server maps to a stored path.
+    limitations:
+      - Stored paths must not be attacker-writable.
+    evidence: A lookup keyed by the value whose result is the path.
+  - id: dotdot-stripping
+    kind: invalid
+    statement: Removing "../" or ".." substrings from the value.
+    limitations:
+      - '"....//" becomes "../" after one pass; absolute paths are untouched.'
+    evidence: A replace/regex removing dot segments.
+  - id: unnormalized-prefix-check
+    kind: invalid
+    statement: Checking startswith(base) on the joined path before canonicalisation.
+    limitations:
+      - "base/../../etc/passwd starts with base."
+    evidence: A prefix test on a joined but unresolved path.
+  - id: join-without-check
+    kind: invalid
+    statement: Joining with a base directory (os.path.join / path.join) without a containment check.
+    limitations:
+      - An absolute value replaces the base in os.path.join and path.resolve; ".." segments survive path.join.
+    evidence: A join call and no subsequent containment test.
+  - id: extension-check
+    kind: insufficient
+    statement: Requiring a file extension or suffix.
+    limitations:
+      - Does not stop reading other files with that extension outside the base.
+    evidence: An endswith/extension test on the value.
+repairs:
+  - id: contain-in-base
+    strategy: >-
+      Join the value to a fixed base, canonicalise, reject unless the result is inside
+      the canonical base, then use the canonical path.
+    applies_when: Subdirectories below the base are legitimate.
+    preserve:
+      - Files inside the base (including subdirectories) stay reachable with the same content type and status codes.
+      - A missing file still yields the previous not-found behaviour.
+    verify:
+      - '"../../etc/passwd", an absolute path, a backslash variant and a symlink escaping the base are refused, and no file outside the base is read.'
+      - A legitimate nested file is served unchanged.
+    pitfalls:
+      - startswith(base) without a trailing separator.
+      - Checking one path and opening another.
+  - id: use-safe-serving-api
+    strategy: Serve through the framework's containment-checking API (send_from_directory, res.sendFile with root, koa-send root).
+    applies_when: The code serves files from a directory in response to a request.
+    preserve:
+      - Same content, headers and caching behaviour for legitimate files.
+    verify:
+      - Traversal payloads receive a 4xx response and never file contents from outside the root.
+  - id: map-identifier-to-path
+    strategy: Accept an identifier and look up the stored path server-side.
+    applies_when: The set of files is known or recorded server-side.
+    preserve:
+      - Existing files remain reachable through their identifiers.
+    verify:
+      - Unknown identifiers cause no filesystem access.
+references:
+  - url: https://cwe.mitre.org/data/definitions/22.html
+    title: "CWE-22: Improper Limitation of a Pathname to a Restricted Directory"
+    supports: [attacker-control, path-escape-possible, reaches-filesystem-operation]
+  - url: https://owasp.org/www-community/attacks/Path_Traversal
+    title: OWASP community page on path traversal
+    supports: [dotdot-stripping, unnormalized-prefix-check]
+  - url: https://werkzeug.palletsprojects.com/en/stable/utils/#werkzeug.utils.secure_filename
+    title: werkzeug.utils.secure_filename
+    supports: [secure-filename]
+  - url: https://flask.palletsprojects.com/en/stable/api/#flask.send_from_directory
+    title: flask.send_from_directory
+    supports: [framework-safe-join, use-safe-serving-api]
+  - url: https://expressjs.com/en/api.html#res.sendFile
+    title: "Express res.sendFile (root option)"
+    supports: [framework-safe-join, use-safe-serving-api]
+  - url: https://docs.python.org/3/library/os.path.html#os.path.commonpath
+    title: Python os.path.commonpath / realpath
+    supports: [resolve-and-contain, contain-in-base]
+provenance:
+  authored_by: vygl-rules maintainers (drafted by an AI agent, Claude Opus 5.5, 2026-09-22)
+  license: MIT (project-original; see LICENSE)
+  derived_from:
+    - docs/research/python.yaml (CWE-22 section)
+    - docs/research/javascript.yaml (CWE-22 section)

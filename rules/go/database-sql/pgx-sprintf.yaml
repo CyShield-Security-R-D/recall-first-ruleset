@@ -1,0 +1,177 @@
+rules:
+- id: vygl.go.database-sql.pgx-sprintf
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A SQL string built with fmt.Sprintf or string concatenation flows into a jackc/pgx execution
+    method (Query / QueryRow / Exec on *pgx.Conn, *pgxpool.Pool, or *pgxpool.Conn). pgx uses native PostgreSQL
+    placeholders ($1, $2, ...); interpolating values into the query string enables SQL injection. Pass
+    the dynamic values as arguments after the query, e.g. conn.Query(ctx, "SELECT ... WHERE id = $1",
+    id), so pgx binds them.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - pgx
+    - postgres
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/jackc/pgx
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/jackc/pgx/v5"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jackc/pgx/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jackc/pgx/v5/pgxpool"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jackc/pgx/v4/pgxpool"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - patterns:
+          - pattern: fmt.Sprintf($FMT, ..., $ARG, ...)
+          - focus-metavariable: $ARG
+          - metavariable-pattern:
+              metavariable: $ARG
+              patterns:
+              - pattern-not: '"..."'
+              - pattern-not: strconv.Itoa(...)
+              - pattern-not: strconv.FormatInt(...)
+              - pattern-not: strconv.FormatUint(...)
+              - pattern-not: strconv.FormatFloat(...)
+              - pattern-not: strconv.FormatBool(...)
+              - pattern-not: len(...)
+              - pattern-not: pq.QuoteIdentifier(...)
+              - pattern-not: pq.QuoteLiteral(...)
+              - pattern-not: $ID.Sanitize()
+              - pattern-not:
+                  patterns:
+                  - pattern: $SF(...)
+                  - metavariable-regex:
+                      metavariable: $SF
+                      regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+              - pattern-not: '($NUM : int)'
+              - pattern-not: '($NUM : int8)'
+              - pattern-not: '($NUM : int16)'
+              - pattern-not: '($NUM : int32)'
+              - pattern-not: '($NUM : int64)'
+              - pattern-not: '($NUM : uint)'
+              - pattern-not: '($NUM : uint8)'
+              - pattern-not: '($NUM : uint16)'
+              - pattern-not: '($NUM : uint32)'
+              - pattern-not: '($NUM : uint64)'
+              - pattern-not: '($NUM : float32)'
+              - pattern-not: '($NUM : float64)'
+              - pattern-not: '($NUM : bool)'
+          - pattern-not-inside:
+              patterns:
+              - pattern-either:
+                - pattern: '$ARG := $SF(...)
+
+                    ...
+
+                    '
+                - pattern: '$ARG = $SF(...)
+
+                    ...
+
+                    '
+              - metavariable-regex:
+                  metavariable: $SF
+                  regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+          - pattern-not-inside:
+              pattern-either:
+              - pattern: "$ARG := $ID.Sanitize()\n...\n"
+              - pattern: "$ARG := pq.QuoteLiteral(...)\n...\n"
+              - pattern: '$ARG := pq.QuoteIdentifier(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG := strconv.Itoa(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG := strconv.FormatInt(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG := strconv.FormatUint(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG := strconv.FormatFloat(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG := strconv.FormatBool(...)
+
+                  ...
+
+                  '
+        - patterns:
+          - pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+          - pattern-not: '"..." + "..."'
+  pattern-sanitizers:
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.FormatInt(...)
+  - pattern: strconv.FormatUint(...)
+  - pattern: pq.QuoteIdentifier(...)
+  - pattern: pq.QuoteLiteral(...)
+  - pattern: $ID.Sanitize()
+  - patterns:
+    - pattern: $SF(...)
+    - metavariable-regex:
+        metavariable: $SF
+        regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CONN.Query($CTX, $Q, ...)
+      - pattern: $CONN.QueryRow($CTX, $Q, ...)
+      - pattern: $CONN.Exec($CTX, $Q, ...)
+      - pattern: $CONN.SendBatch($CTX, $Q)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

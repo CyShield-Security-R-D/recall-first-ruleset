@@ -1,0 +1,537 @@
+[
+  {
+    "cve": "CVE-2026-71979",
+    "cls": "buffer-overflow",
+    "cwe": 121,
+    "rule": "unsafe-c-string-functions",
+    "file": "libs/indicore/lilxml.cpp:1086",
+    "why": "(1) The scanner flagged sprintf() at libs/indicore/lilxml.cpp:1086 as an unbounded C string function (CWE-120/676). (2) The call formats 'Line %d: Bogus tag char %c' with an int line number and a single character into the fixed buffer `ynot`. The maximum outpu",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2023-34095",
+    "cls": "buffer-overflow",
+    "cwe": 120,
+    "rule": "interesting-api-calls",
+    "file": "tools/cpdb-text-frontend.c:375",
+    "why": "(1) The scanner flagged calls to 'interesting' APIs (scanf, strcmp) in cpdb-text-frontend.c as candidate points under CWE-676. (2) The rule itself is an auditor-assist heuristic — it explicitly locates 'candidate points' for manual backtracing, not confirmed v",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-44788",
+    "cls": "zip-slip",
+    "cwe": 22,
+    "rule": "pathtraversal-audit",
+    "file": "src/SharpCompress/Archives/IArchiveExtensions.cs:59",
+    "why": "(1) The scanner flagged Directory.CreateDirectory(parentDirectory) where parentDirectory derives from destinationDirectory combined with entry.Key. (2) This is a public library extension method (SharpCompress IArchiveExtensions); destinationDirectory is a call",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-53598",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "path-traversal-file-result-audit",
+    "file": "runtime/csharp/Prompty.Core/ReferenceResolver.cs:110",
+    "why": "(1) The scanner flags File.ReadAllText(fullPath) in ResolveFileRef as a path traversal sink, with taint flowing from parentDir and relativePath parameters. (2) This is Prompty.Core, a client-side SDK library — the source is not an HTTP request input; it's the ",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2019-20627",
+    "cls": "xxe",
+    "cwe": 611,
+    "rule": "xmldocumentxxeinjection",
+    "file": "AutoUpdater.NET/AutoUpdater.cs:469",
+    "sink_note": "defau",
+    "why": "(1) The scanner flags XmlDocument.Load(appCastStream) without an explicit XmlResolver = null assignment as a potential XXE (CWE-611). (2) In .NET Framework 4.5.2 and later (and in .NET Core/.NET 5+), XmlDocument.XmlResolver defaults to null, meaning external e",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-33655",
+    "cls": "ssrf",
+    "cwe": 918,
+    "rule": "ssrf",
+    "file": "relay/mjproxy_handler.go:52",
+    "why": "(1) The scanner flags a flow from c.Param(\"id\") to httpClient.Get(midjourneyTask.ImageUrl). (2) Tracing the flow: the request parameter is a task ID used to look up a MidjourneyTask record; the value fetched at the sink is ImageUrl, a field stored on that data",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47680",
+    "cls": "path-traversal",
+    "cwe": 23,
+    "rule": "fileread",
+    "file": "internal/controller/gitrepository_controller.go:1323",
+    "why": "(1) The scanner flagged filepath.Join(dir, path) where `path` comes from obj.Spec.SparseCheckout flowing into os.Lstat(fullPath) as potential path traversal (CWE-22). (2) The input source is a Kubernetes CRD spec field (GitRepository.SparseCheckout), not a raw",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-44913",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "statement-concat-any",
+    "file": "nifi-extension-bundles/nifi-cdc/nifi-cdc-mysql-bundle/nifi-cdc-mysql-processors/src/main/java/org/apache/nifi/cdc/mysql/processors/CaptureChangeMySQL.java:1225",
+    "why": "(1) The scanner flagged SQL built via concatenation into a raw java.sql.Statement in loadTableInfo(). (2) The interpolated values (databaseName, tableName) come from a TableInfoCacheKey derived from MySQL binlog/table metadata of the connected source database,",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-46718",
+    "cls": "unsafe-reflection",
+    "cwe": 470,
+    "rule": "reflection-class-from-input",
+    "file": "core/src/main/java/org/apache/calcite/model/ModelHandler.java:149",
+    "why": "(1) The scanner flagged Class.forName(className) in ModelHandler.addFunctions, where className originates from a Calcite model file. (2) This is the documented, intended mechanism for registering user-defined functions (UDFs): model files explicitly name a cla",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-84368",
+    "cls": "prototype-pollution",
+    "cwe": 1321,
+    "rule": "mass-assignment-audit",
+    "file": "lib/messages.js:67",
+    "why": "(1) The scanner flagged lib/messages.js:67 as a mass-assignment sink where a Fastify request body reaches an ORM/model create/update call. (2) The actual code shows `new Template(localized)` being constructed from a message string within what is clearly an int",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2026-84368",
+    "cls": "prototype-pollution",
+    "cwe": 1321,
+    "rule": "mass-assignment-audit",
+    "file": "lib/messages.js:173",
+    "why": "(1) The scanner flagged a 'mass assignment' sink claiming a Fastify request body is passed into an ORM/model create/update call at lib/messages.js:173. (2) The actual code at the sink is `new Template(localized)` inside a message-localization routine — this co",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2025-48387",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "sendfile-path-traversal-audit",
+    "file": "index.js:320",
+    "why": "(1) The scanner flagged a taint flow from request header data into fs.lstat via the validate() helper in this file (index.js:160-180). (2) The visible code is itself a sanitization/containment helper: validate() recursively walks up parent directories with pat",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2025-48387",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "fs-path-traversal-audit",
+    "file": "index.js:320",
+    "why": "(1) The scanner flags a dataflow from a request 'header' through normalize() into fs.lstat at index.js:320. (2) The flagged code is actually an internal validation routine: validate() recursively walks parent directories via path.join(name, '..') until it reac",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-59960",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "gssp-context-injection-audit",
+    "file": "packages/core/src/ci-environment/git.ts:67",
+    "why": "(1) The scanner flags a string-interpolated execSync(`git merge-base ${input.head} ${input.base}`) as potential command injection, claiming the taint source is Next.js getServerSideProps context. (2) The file is packages/core/src/ci-environment/git.ts — a CI e",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-59960",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "gssp-context-injection-audit",
+    "file": "packages/core/src/ci-environment/git.ts:89",
+    "why": "(1) The scanner flagged execSync with a template string in gitFetch, claiming gssp context (query/params/cookies) taint flows into a command sink. (2) The file is packages/core/src/ci-environment/git.ts — a CI environment module, not a Next.js page or API rout",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-59960",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "gssp-context-injection-audit",
+    "file": "packages/core/src/ci-environment/git.ts:154",
+    "why": "(1) The scanner flagged a template-literal execSync git command as potential command injection from Next.js getServerSideProps context. (2) The file is packages/core/src/ci-environment/git.ts — a CI environment utility, not a Next.js page/API route. The rule '",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-59960",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "route-handler-command-injection-audit",
+    "file": "packages/core/src/ci-environment/git.ts:154",
+    "why": "(1) The scanner flags a taint flow from 'route handler request data' into execSync at git.ts:154, where `path` is interpolated into a shell command string. (2) The code does genuinely build a shell command via string interpolation, so the sink pattern is real.",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-55849",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "child-process-command-injection-audit",
+    "file": "src/npmRunner.ts:95",
+    "why": "(1) The scanner flags execSync('npm ' + args.join(' ')) at src/npmRunner.ts:95 as potential command injection (CWE-78). (2) The vulnerable branch of #makeNpmRunner is only taken when the npm execPath cannot be resolved; the code contains an explicit comment st",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-55849",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "gssp-context-injection-audit",
+    "file": "src/npmRunner.ts:95",
+    "why": "(1) The scanner flagged command construction at src/npmRunner.ts:95 where 'npm ' + args.join(' ') is passed to execSync, invoking a Next.js gSSP context-injection audit rule. (2) The code is an NPM runner utility in a build/tooling package — not a Next.js page",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-55849",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "route-handler-command-injection-audit",
+    "file": "src/npmRunner.ts:95",
+    "why": "(1) The scanner flagged string concatenation 'npm ' + args.join(' ') passed to execSync as command injection (CWE-78). (2) The code is a CLI utility (npmRunner), not a Next.js route handler; args originates from internal callers, not request data — the scanner",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2024-21534",
+    "cls": "code-injection",
+    "cwe": 94,
+    "rule": "vm-code-injection-audit",
+    "file": "src/jsonpath.js:663",
+    "why": "(1) The scanner flagged `new this.vm.Script(script)` in path.js as untrusted input reaching a dynamic code-execution sink. (2) The code shows this vm.Script branch only executes when `this.currEval === 'native'` — an explicit developer opt-in. The default path",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47720",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "sql-injection-audit",
+    "file": "server/runtime/storage/tdengine/index.js:68",
+    "why": "(1) The scanner flagged a SQL injection audit finding in server/runtime/storage/tdengine/index.js:68, tracing request-derived values (deviceId, deviceName, tag id/value) into a template-literal SQL string passed to cursor.query(). (2) The visible code shows al",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47720",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "request-query-injection-audit",
+    "file": "server/runtime/storage/tdengine/index.js:68",
+    "why": "(1) The scanner flagged a template-literal-built SQL string reaching cursor.query(). (2) The code does not interpolate raw values: all string values (deviceTag, deviceName, tagId, tagValue) pass through escapeTdString(), and the identifier deviceId passes thro",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47720",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "raw-query-injection-audit",
+    "file": "server/runtime/storage/tdengine/index.js:68",
+    "why": "(1) The scanner flags a template-literal SQL string passed to cursor.query() as potential SQL injection. (2) The code explicitly sanitizes every interpolated value before building the SQL: identifiers (deviceId) pass through quoteTdIdentifier(), and all string",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47720",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "raw-query-string-injection-audit",
+    "file": "server/runtime/storage/tdengine/index.js:68",
+    "why": "(1) The scanner flagged interpolated values flowing into a raw SQL string executed via cursor.query(). (2) The code explicitly sanitizes every interpolated value before building the SQL: identifiers pass through quoteTdIdentifier() (deviceId → safeDeviceId, da",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-47720",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "typeorm-raw-query-injection-audit",
+    "file": "server/runtime/storage/tdengine/index.js:68",
+    "why": "(1) The scanner flagged a template-literal SQL string passed to cursor.query() (TDengine client), tracing values from deviceId/tag fields to the SQL text. (2) The code visibly sanitizes every interpolated value before building the query: identifiers (deviceId ",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-54732",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "zip-slip-path-traversal-audit",
+    "file": "index.js:52",
+    "sink_note": "fileName straight off the caller-suppl",
+    "why": "(1) The scanner flagged a Zip-Slip pattern where 'document' flows into fs.writeFile with a path built from fileName and tempDir.name. (2) The visible code shows no archive extraction at all — 'document' and 'fileName' are plain function parameters of what appe",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-54732",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "fs-path-traversal-audit",
+    "file": "index.js:77",
+    "sink_note": "fileName straight off the caller-suppl",
+    "why": "(1) The scanner flags untrusted input (`format`) flowing into fs.readFile inside a LibreOffice document-conversion routine. (2) The path is built as path.join(tempDir.name, `${fileName-with-extension-replaced}.${format.split(':')[0]}`), i.e., it reads a conver",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-54732",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "multer-filename-traversal-audit",
+    "file": "index.js:77",
+    "sink_note": "fileName straight off the caller-suppl",
+    "why": "(1) The scanner flags a path-traversal (CWE-22) sink where `fileName` and `format` are concatenated into a path passed to fs.readFile at index.js:77, attributing the source to a parameter `format`. (2) Despite the rule name referencing multer filenames, the vi",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-41501",
+    "cls": "command-injection",
+    "cwe": 77,
+    "rule": "command-injection-audit",
+    "file": "npm/install.js:130",
+    "why": "(1) The scanner flagged `exec('rm -rf ${target} ${targetNew}')` in npm/install.js with taint from the `folderName` parameter. (2) This is an npm postinstall script; `folderName` originates from platform/architecture detection logic (the function above builds p",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-41501",
+    "cls": "command-injection",
+    "cwe": 77,
+    "rule": "child-process-command-injection-audit",
+    "file": "npm/install.js:130",
+    "why": "(1) The scanner flagged exec(`rm -rf ${target} ${targetNew}`) in npm/install.js, tracing `folderName` as taint source. (2) This is an npm package install/postinstall helper: `folderName` is constructed internally (e.g., 'linux-x64', platform/arch strings match",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-41501",
+    "cls": "command-injection",
+    "cwe": 77,
+    "rule": "command-injection-audit",
+    "file": "npm/install.js:136",
+    "why": "(1) The scanner flags taint flow from `folderName` (line 126) into `exec(`mv ${target} ${targetNew}`)` (line 136), invoking an audit-tier rule for Koa command injection. (2) The file is `npm/install.js` — a package installation/build script. Its parameters (`f",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2025-29189",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "gssp-context-injection-audit",
+    "file": "packages/components/nodes/recordmanager/PostgresRecordManager/PostgresRecordManager.ts:208",
+    "why": "(1) The scanner flags interpolation of this.tableName into a raw CREATE TABLE SQL string, claiming tainted data from Next.js getServerSideProps context flows into it. (2) The taint trace shows the source is `config` (a constructor/node configuration parameter,",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2025-29189",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "query-injection-audit",
+    "file": "packages/components/nodes/recordmanager/PostgresRecordManager/PostgresRecordManager.ts:208",
+    "why": "(1) The scanner flags interpolation of this.tableName into a CREATE TABLE statement executed via queryRunner.manager.query. (2) The tableName value originates from the node's configuration object (line 182-183), which in this Flowise-style component pattern is",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-25651",
+    "cls": "open-redirect",
+    "cwe": 601,
+    "rule": "open-redirect-audit",
+    "file": "lib/clientCertificateAuth.js:80",
+    "why": "(1) The scanner flagged res.redirect(301, 'https://' + req.headers['host'] + req.url) as an open redirect (CWE-601). (2) The redirect target always uses a hardcoded 'https://' scheme, so an attacker cannot inject '//' or an attacker-controlled scheme to redire",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-49273",
+    "cls": "code-injection",
+    "cwe": 95,
+    "rule": "eval-dynamic-argument",
+    "file": "core/classes/Tokenizer.class.php:55",
+    "why": "(1) The scanner flags eval() with a dynamically constructed argument in Tokenizer.class.php. (2) The code prepends 'return; ' to the input before eval: eval('return; ' . $p_code . ';'). Because 'return;' terminates execution immediately, the concatenated $p_co",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-33479",
+    "cls": "code-injection",
+    "cwe": 94,
+    "rule": "dynamic-callback-injection",
+    "file": "plugin/Gallery/view/saveSort.json.php:20",
+    "why": "(1) The scanner flagged dynamic callback injection (call_user_func/$fn()) with the sink listed as `empty($_REQUEST['sections'])` at line 20. (2) The sink is merely an `empty()` truthiness check — no request data is used as a callable name anywhere in the visib",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2026-33479",
+    "cls": "code-injection",
+    "cwe": 94,
+    "rule": "dynamic-callback-injection",
+    "file": "plugin/Gallery/view/saveSort.json.php:27",
+    "why": "(1) The scanner flagged a 'dynamic callback injection' at line 27, claiming $_REQUEST['name'] flows into a call_user_func()/dynamic function invocation. (2) Examining the code, the sink at line 27 is `empty($_REQUEST['name'])` — a language construct check, not",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "view-path-injection",
+    "file": "html/ajax_form.php:27",
+    "why": "(1) The scanner flags $_POST['type'] flowing into file_exists()/include for a form include path. (2) The code validates $_POST['type'] with preg_match('/^[a-zA-Z0-9\\-]+$/') before use, which forbids slashes, dots, and null bytes — path traversal sequences like",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "path-traversal",
+    "file": "html/ajax_form.php:27",
+    "why": "(1) The scanner flagged $_POST['type'] flowing into file_exists/include at html/ajax_form.php:27. (2) The code validates $_POST['type'] with preg_match('/^[a-zA-Z0-9\\-]+$/') before use — the allowlist of alphanumerics and hyphens makes traversal sequences (../",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "path-traversal",
+    "file": "html/ajax_form.php:27",
+    "why": "(1) The scanner flags $_POST['type'] flowing into file_exists() and include_once with a 'includes/html/forms/' prefix. (2) The code sanitizes input with preg_match('/^[a-zA-Z0-9\\-]+$/', $_POST['type']): only alphanumerics and hyphens are allowed. Path traversa",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "file-read-path-traversal",
+    "file": "html/ajax_form.php:27",
+    "why": "(1) The scanner flagged $_POST['type'] flowing into file_exists() and the subsequent include at html/ajax_form.php:27 as path traversal / arbitrary file read. (2) The code applies a strict allowlist regex before use: preg_match('/^[a-zA-Z0-9\\-]+$/', $_POST['ty",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "file-inclusion",
+    "file": "html/ajax_form.php:28",
+    "why": "(1) The scanner flagged $_POST['type'] flowing into include_once at html/ajax_form.php:28. (2) The code validates $_POST['type'] with preg_match('/^[a-zA-Z0-9\\-]+$/') before use, restricting it to alphanumerics and hyphens only — no dots, slashes, null bytes, ",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "view-path-injection",
+    "file": "html/ajax_form.php:28",
+    "why": "(1) The scanner flags $_POST['type'] flowing into include_once of 'includes/html/forms/' . $_POST['type'] . '.inc.php' as path traversal / LFI (CWE-22/98). (2) The code validates $_POST['type'] against the regex /^[a-zA-Z0-9\\-]+$/ before use. This allowlist pe",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "file-inclusion",
+    "file": "html/ajax_form.php:28",
+    "why": "(1) The scanner flagged `$_POST['type']` flowing into `include_once` at html/ajax_form.php:28 (CWE-98). (2) Before the include, the input is validated with `preg_match('/^[a-zA-Z0-9\\-]+$/', $_POST['type'])`, which only allows letters, digits, and hyphens. (3) ",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2025-54138",
+    "cls": "file-inclusion",
+    "cwe": 98,
+    "rule": "file-inclusion-request-path",
+    "file": "html/ajax_form.php:28",
+    "why": "(1) The scanner flagged $_POST['type'] flowing into include_once at line 28. (2) However, the code first validates $_POST['type'] against /^[a-zA-Z0-9\\-]+$/, which only permits alphanumerics and hyphens. This blocks dots, slashes, and null bytes, so path trave",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2026-9856",
+    "cls": "path-traversal",
+    "cwe": 22,
+    "rule": "resolver-path-traversal",
+    "file": "src/transformers/tokenization_utils_base.py:3317",
+    "why": "(1) The scanner flagged a path built from chat_template_dir/template_name and passed to open() as a path-traversal sink, claiming a GraphQL resolver argument is the source. (2) The code is from the Hugging Face transformers library's tokenizer save routine. Th",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2026-55509",
+    "cls": "sql-injection",
+    "cwe": 89,
+    "rule": "hardcoded-sql-expression",
+    "file": "wsgidav/samples/mysql_dav_provider.py:230",
+    "why": "(1) The scanner flagged dynamic SQL construction: 'SELECT * from ' + self.provider._db + '.' + tableName passed to cursor.execute(). (2) tableName is resolved via the provider's lookup logic (listFields derived from it), and if primKey is '_ENTIRE_CONTENTS' th",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2024-0815",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "subprocess-popen-shell-true",
+    "file": "python/paddle/utils/download.py:212",
+    "why": "(1) The scanner flagged subprocess.Popen with shell=True in a download helper. (2) The command string is built from three components: fullname, DOWNLOAD_RETRY_LIMIT (a module constant integer), and url. Both user-influenced values (url and fullname) are explic",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2024-0815",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "subprocess-shell-true",
+    "file": "python/paddle/utils/download.py:212",
+    "why": "(1) The scanner flagged subprocess.Popen with shell=True and a non-literal command string at download.py:212-214. (2) The command is built from two untrusted-influenced values: the URL and the output filename (fullname + '_tmp'). However, both are passed throu",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2024-9701",
+    "cls": "deserialization",
+    "cwe": 502,
+    "rule": "shelve",
+    "file": "kedro/framework/session/shelvestore.py:30",
+    "why": "(1) The scanner flagged shelve.open in kedro's session store because shelve uses pickle internally (CWE-502). (2) The code opens a local dbm-backed store at a path derived from the framework's session directory (self._path / self._session_id / 'store'), writte",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2023-6940",
+    "cls": "template-injection",
+    "cwe": 1336,
+    "rule": "jinja2-autoescape-disabled",
+    "file": "mlflow/utils/file_utils.py:341",
+    "why": "(1) The scanner flagged a jinja2.Environment created without autoescape=True, citing CWE-79 XSS. (2) The code renders YAML configuration files (template_path/context_path), not HTML — the template output is fed into yaml.load() to produce a context dict. Jinja",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2024-34062",
+    "cls": "code-injection",
+    "cwe": 94,
+    "rule": "eval",
+    "file": "tqdm/cli.py:35",
+    "why": "(1) The scanner flagged eval(typ + '(\"' + val + '\")') in tqdm's CLI type-casting helper, where a command-line argument of the form value:type is split and cast (CWE-95). (2) The code evaluates a constructor call like int(\"5\") where 'typ' and 'val' derive from ",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2024-34062",
+    "cls": "code-injection",
+    "cwe": 94,
+    "rule": "eval",
+    "file": "tqdm/cli.py:38",
+    "why": "(1) The scanner flagged eval() calls in tqdm's cli.py type-conversion helper, where eval(typ + '\"' + val + '\")') is used to cast CLI argument values to types like int/float/chr. (2) The data flowing into eval originates from the command-line arguments supplied",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2025-46726",
+    "cls": "xxe",
+    "cwe": 611,
+    "rule": "etree",
+    "file": "langroid/agent/xml_tool_message.py:53",
+    "why": "(1) The scanner flagged use of lxml.etree's fromstring for XML parsing (CWE-611, entity expansion/XXE risks). (2) The code parses XML strings that represent tool-call messages produced by the LLM agent itself (xml_tool_message.py parsing formatted tool output)",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-55798",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "subprocess-popen-shell-true",
+    "file": "src/PIL/ImageShow.py:146",
+    "why": "(1) The scanner flagged subprocess.Popen with shell=True in Pillow's WindowsViewer.show_file (src/PIL/ImageShow.py). (2) The command is constructed by get_command() from a fixed template ('xdg-open'/viewer invocation plus 'del /f \"{file}\"'), where the only int",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-55798",
+    "cls": "command-injection",
+    "cwe": 78,
+    "rule": "subprocess-shell-true",
+    "file": "src/PIL/ImageShow.py:146",
+    "why": "(1) The scanner flagged subprocess.Popen with shell=True and a command built via get_command(), which interpolates the file path into a Windows cmd.exe string. (2) This is Pillow's WindowsViewer.show_file: the path passed to the command is the path of the imag",
+    "conf": "medium"
+  },
+  {
+    "cve": "CVE-2026-33154",
+    "cls": "template-injection",
+    "cwe": 1336,
+    "rule": "jinja2-autoescape-disabled",
+    "file": "dynaconf/utils/parse_conf.py:21",
+    "why": "(1) The scanner flagged a jinja2.Environment created without autoescape in dynaconf/utils/parse_conf.py. (2) This Environment is used internally by dynaconf to evaluate configuration string templates/interpolation, not to render HTML responses to users. Regist",
+    "conf": "high"
+  },
+  {
+    "cve": "CVE-2026-33154",
+    "cls": "template-injection",
+    "cwe": 1336,
+    "rule": "autoescape-disabled",
+    "file": "dynaconf/utils/parse_conf.py:21",
+    "why": "(1) The scanner flagged a Jinja2 Environment created without autoescape in dynaconf/utils/parse_conf.py. (2) This environment is used for rendering configuration value templates (e.g., dynaconf string interpolation like @jinja paths), not for generating HTML o",
+    "conf": "high"
+  }
+]

@@ -1,0 +1,83 @@
+rules:
+  - id: vygl.swift.swift-command-injection.process-tainted-arguments
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a Foundation Process / NSTask invocation
+      (executableURL, launchPath, arguments, currentDirectoryURL, run / launch /
+      launchedProcess). When attacker-controlled data picks the executable, sets
+      the argument vector, or — worse — is concatenated into a "/bin/sh -c"
+      string, it becomes OS command injection (CWE-78): the attacker can run
+      arbitrary programs, chain commands, or escape the intended argument.
+      Hard-code the executable and pass each argument as a separate, validated
+      element of the arguments array; never build a shell string from user input.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, foundation, process, nstask, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://developer.apple.com/documentation/foundation/process"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.userInput/.untrustedInput) were deleted
+      # per INTERNAL-REVIEW §B1/B5 — they matched ANY property of that name,
+      # including trusted values. The remaining sources are canonical iOS/Foundation
+      # input APIs rooted at free instances with no uniform lexical wrapper, and
+      # Swift has no Semgrep metavariable-type support to constrain the receiver.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField.text, UserDefaults.string(forKey:))
+        have no lexical wrapper to anchor and Swift lacks metavariable-type; precision comes
+        from the specific Process/NSTask sinks and sanitizers. Naming-convention pseudo-
+        sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              # UI text input
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # property assignments on a Process / NSTask
+              - pattern: $P.executableURL = ...
+              - pattern: $P.launchPath = ...
+              - pattern: $P.arguments = ...
+              - pattern: $P.currentDirectoryURL = ...
+              - pattern: $P.currentDirectoryPath = ...
+              # class-method launchers (any overload, any arg position)
+              - pattern: Process.launchedProcess(...)
+              - pattern: Process.run(...)
+              - pattern: NSTask.launchedTask(...)
+              # the executable being constructed from a URL
+              - pattern: 'URL(fileURLWithPath: ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: isAllowedExecutable(...)
+          - pattern: $X.allSatisfy { ... }
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

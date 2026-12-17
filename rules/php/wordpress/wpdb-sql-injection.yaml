@@ -1,0 +1,68 @@
+rules:
+- id: vygl.php.wordpress.wpdb-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data ($_GET / $_POST / $_REQUEST / $_COOKIE) flows into a WordPress
+    $wpdb query method (query / get_results / get_var / get_row / get_col) by string concatenation or
+    interpolation. This allows SQL injection against the WordPress database. Use $wpdb->prepare() with
+    %s / %d / %f placeholders and pass the user value as a bound argument, or run the request value through
+    $wpdb->prepare() before passing it to the query method. Never concatenate request input directly into
+    the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://developer.wordpress.org/reference/classes/wpdb/prepare/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: $wpdb->prepare(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  - pattern: esc_sql(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $wpdb->query(...)
+    - pattern: $wpdb->get_results(...)
+    - pattern: $wpdb->get_var(...)
+    - pattern: $wpdb->get_row(...)
+    - pattern: $wpdb->get_col(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

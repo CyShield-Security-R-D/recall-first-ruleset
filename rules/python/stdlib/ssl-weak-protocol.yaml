@@ -1,0 +1,39 @@
+rules:
+- id: vygl.python.stdlib.ssl-weak-protocol
+  languages:
+  - python
+  severity: ERROR
+  message: A deprecated, insecure TLS/SSL protocol version is selected (ssl.PROTOCOL_SSLv2, PROTOCOL_SSLv3, PROTOCOL_TLSv1, or PROTOCOL_TLSv1_1), or ssl.wrap_socket is used. SSLv2/SSLv3 are broken (DROWN, POODLE) and TLS 1.0/1.1 are deprecated and vulnerable (BEAST). Use ssl.PROTOCOL_TLS_CLIENT / PROTOCOL_TLS_SERVER via ssl.create_default_context() and enforce a minimum of TLS 1.2 with context.minimum_version = ssl.TLSVersion.TLSv1_2.
+  metadata:
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/ssl.html#ssl.SSLContext
+    - https://cwe.mitre.org/data/definitions/326.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ssl
+
+        ...
+
+        '
+    - pattern-inside: 'from ssl import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: ssl.PROTOCOL_SSLv2
+    - pattern: ssl.PROTOCOL_SSLv3
+    - pattern: ssl.PROTOCOL_TLSv1
+    - pattern: ssl.PROTOCOL_TLSv1_1
+    - pattern: ssl.wrap_socket(...)

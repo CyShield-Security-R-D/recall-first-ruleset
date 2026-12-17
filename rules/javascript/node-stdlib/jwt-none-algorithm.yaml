@@ -1,0 +1,51 @@
+rules:
+- id: vygl.javascript.node-stdlib.jwt-none-algorithm
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'A JSON Web Token is signed or verified with the "none" algorithm (or with "none" present in the allowed algorithms list). The "none" algorithm produces an unsigned token, so any party can forge a valid-looking JWT and impersonate any user. Always sign with a strong algorithm (e.g. HS256 with a secret, or RS256/ES256 with a private key) and pin the accepted algorithms on verify, e.g. jwt.verify(token, key, { algorithms: [''RS256''] }).'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - auth
+    technology:
+    - javascript
+    - node
+    - jsonwebtoken
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/347.html
+    - https://auth0.com/blog/critical-vulnerabilities-in-json-web-token-libraries/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jsonwebtoken'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jsonwebtoken''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$JWT.sign($PAYLOAD, $KEY, {..., algorithm: "none", ...})'
+    - pattern: '$JWT.sign($PAYLOAD, $KEY, {..., algorithm: "None", ...})'
+    - pattern: '$JWT.verify($TOK, $KEY, {..., algorithms: ["none"], ...})'
+    - pattern: '$JWT.verify($TOK, $KEY, {..., algorithms: [..., "none", ...], ...})'

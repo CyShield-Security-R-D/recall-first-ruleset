@@ -1,0 +1,292 @@
+rules:
+- id: vygl.python.injection.os-command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an OS command execution sink (os.system / os.popen / subprocess
+    with shell=True). This allows arbitrary command execution. Pass arguments as a list and avoid shell=True,
+    or strictly validate and escape the input before use.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: flask.request.get_json(...)
+    - pattern: flask.request.json
+    - pattern: flask.request.data
+    - pattern: flask.request.cookies.get(...)
+    - pattern: flask.request.headers.get(...)
+    - pattern: flask.request.view_args[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+    - pattern: request.get_json(...)
+    - pattern: request.json
+    - pattern: request.data
+    - pattern: request.cookies.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.view_args[...]
+    - pattern: sys.argv[...]
+    - pattern: os.environ[...]
+    - pattern: os.environ.get(...)
+    - pattern: os.getenv(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: pty.spawn(...)
+  # subprocess: every call shape is a sink except the no-shell argv list whose program
+  # (first element) is a fixed string -- there a tainted value is a single argument, not
+  # a command. Sinks are matched as whole calls so reported ranges stay unchanged.
+  - patterns:
+    - pattern: subprocess.$F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+    - pattern-not: subprocess.$F(["...", ...], ...)
+    - pattern-not:
+        patterns:
+        - pattern: subprocess.$F($CMD, ...)
+        - pattern-inside: |
+            $CMD = ["...", ...]
+            ...
+  # ... unless a shell still interprets it,
+  - patterns:
+    - pattern: subprocess.$F(..., shell=True, ...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+  # ... or a command interpreter given a command string appears anywhere in the list
+  # (directly, or behind a wrapper such as sudo / env / timeout / docker exec),
+  - patterns:
+    - pattern-either:
+      - pattern: subprocess.$F([..., "$SH", ..., "$FLAG", ...], ...)
+      - patterns:
+        - pattern: subprocess.$F($CMD, ...)
+        - pattern-either:
+          - pattern-inside: |
+              $CMD = [..., "$SH", ..., "$FLAG", ...]
+              ...
+          - pattern-inside: |
+              $CMD += [..., "$SH", ..., "$FLAG", ...]
+              ...
+          - pattern-inside: |
+              $CMD.extend([..., "$SH", ..., "$FLAG", ...])
+              ...
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+    - metavariable-regex:
+        metavariable: $SH
+        regex: ^(.*[/\\])?(sh|bash|zsh|dash|ksh|csh|tcsh|fish|ash|cmd|cmd\.exe|powershell|powershell\.exe|pwsh|python[0-9.]*|perl|ruby|node|php|su|osascript)$
+    - metavariable-regex:
+        metavariable: $FLAG
+        regex: ^(-[a-zA-Z]{0,4}c|/c|/C|/k|/K|-e|-Command|-EncodedCommand|-r|--command|--eval)$
+  # ... or the fixed program runs its arguments as a command line on its own
+  # (remote shells, xargs, watch),
+  - patterns:
+    - pattern-either:
+      - pattern: subprocess.$F(["$RSH", ...], ...)
+      - patterns:
+        - pattern: subprocess.$F($CMD, ...)
+        - pattern-inside: |
+            $CMD = ["$RSH", ...]
+            ...
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+    - metavariable-regex:
+        metavariable: $RSH
+        regex: ^(.*[/\\])?(ssh|sshpass|rsh|xargs|watch|parallel)$
+  # ... or a wrapper program (sudo, env, timeout, ...) is handed a non-literal program:
+  # directly after the wrapper, after the wrapper's own options (-u www, -n 5, 30s,
+  # VAR=value), or added later to a list that so far holds only the wrapper and options,
+  - patterns:
+    - pattern-either:
+      - pattern: subprocess.$F($ARGV, ...)
+      - patterns:
+        - pattern: subprocess.$F($CMD, ...)
+        - pattern-inside: |
+            $CMD = $ARGV
+            ...
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+    - metavariable-pattern:
+        metavariable: $ARGV
+        patterns:
+        - pattern-either:
+          - patterns:
+            - pattern: '["$WRAP", $PROG, ...]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-pattern:
+                metavariable: $PROG
+                patterns:
+                - pattern-not: '"..."'
+          - patterns:
+            - pattern: '["$WRAP", "$O1", $PROG, ...]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-regex:
+                metavariable: $O1
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+            - metavariable-pattern:
+                metavariable: $PROG
+                patterns:
+                - pattern-not: '"..."'
+          - patterns:
+            - pattern: '["$WRAP", "$O1", "$O2", $PROG, ...]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-regex:
+                metavariable: $O1
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+            - metavariable-pattern:
+                metavariable: $PROG
+                patterns:
+                - pattern-not: '"..."'
+          - patterns:
+            - pattern: '["$WRAP", "$O1", "$O2", "$O3", $PROG, ...]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-regex:
+                metavariable: $O1
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+            - metavariable-regex:
+                metavariable: $O3
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+            - metavariable-pattern:
+                metavariable: $PROG
+                patterns:
+                - pattern-not: '"..."'
+  - patterns:
+    - pattern: subprocess.$F($CMD, ...)
+    - pattern-inside: |
+        $CMD = $ARGV
+        ...
+    - pattern-either:
+      - pattern-inside: |
+          $CMD.append($PROG)
+          ...
+      - pattern-inside: |
+          $CMD.extend($PROG)
+          ...
+      - pattern-inside: |
+          $CMD += $PROG
+          ...
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+    - metavariable-pattern:
+        metavariable: $ARGV
+        patterns:
+        - pattern-either:
+          - patterns:
+            - pattern: '["$WRAP"]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+          - patterns:
+            - pattern: '["$WRAP", "$O1"]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-regex:
+                metavariable: $O1
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+          - patterns:
+            - pattern: '["$WRAP", "$O1", "$O2"]'
+            - metavariable-regex:
+                metavariable: $WRAP
+                regex: ^(.*[/\\])?(sudo|doas|env|nohup|nice|ionice|time|timeout|setsid|stdbuf|chroot|strace|exec)$
+            - metavariable-regex:
+                metavariable: $O1
+                regex: ^(-.*|[0-9.]+[smhd]?|[A-Za-z_][A-Za-z0-9_]*=.*)$
+  # ... or the list's first element is replaced after it was built.
+  - patterns:
+    - pattern: subprocess.$F($CMD, ...)
+    - pattern-either:
+      - pattern-inside: |
+          $CMD.insert(0, $PROG)
+          ...
+      - pattern-inside: |
+          $CMD[0] = $PROG
+          ...
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(run|call|check_call|check_output|Popen)$
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

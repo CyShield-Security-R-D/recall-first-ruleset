@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.php.codeigniter.upload-unrestricted-types
+    languages: [php]
+    severity: ERROR
+    message: >-
+      The CodeIgniter Upload library is configured to accept any file type
+      (`allowed_types` set to `*`). This lets an attacker upload executable
+      content such as a `.php` web shell into a web-accessible directory, leading
+      to remote code execution. Restrict `allowed_types` to a specific safe
+      extension list (e.g. `gif|jpg|png`) and store uploads outside the web root.
+    metadata:
+      cwe:
+        - "CWE-434: Unrestricted Upload of File with Dangerous Type"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: HIGH
+      category: security
+      subcategory: [file-upload]
+      technology: [php, codeigniter]
+      references:
+        - "https://owasp.org/www-community/vulnerabilities/Unrestricted_File_Upload"
+        - "https://cwe.mitre.org/data/definitions/434.html"
+        - "https://codeigniter.com/userguide3/libraries/file_uploading.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CFG['allowed_types'] = $V;
+          - pattern: $CFG["allowed_types"] = $V;
+          - pattern: 'array(..., "allowed_types" => $V, ...)'
+          - pattern: "['allowed_types' => $V]"
+          - pattern: '["allowed_types" => $V]'
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^['"]\*['"]$

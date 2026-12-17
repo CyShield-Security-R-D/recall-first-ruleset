@@ -1,0 +1,311 @@
+# Real-CVE ground truth, Java. See SCHEMA.md for the method.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# the parent of `fix_commit`; `files[].lines` are line numbers AS THEY EXIST AT
+# vuln_commit (taken from the `-` side of the fix diff hunks).
+corpus: cve-java
+generated: 2026-09-16
+entries:
+  - id: CVE-2026-76904
+    repo: https://github.com/geotools/geotools
+    vuln_commit: 86de3d3dad82db14e523e24e07473c3a2165f1db
+    fix_commit: d821c4d321dd91c22e31fcd5b1ce676645da5176
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: modules/plugin/jdbc/jdbc-postgis/src/main/java/org/geotools/data/postgis/FilterToSqlHelper.java
+        lines: [803]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped the literal with escapeJsonLiteral() before interpolating it into the jsonpath expression that is embedded in the PostGIS SQL filter"
+    source: "https://github.com/geotools/geotools/commit/d821c4d321dd91c22e31fcd5b1ce676645da5176"
+
+  - id: CVE-2026-44913
+    repo: https://github.com/apache/nifi
+    vuln_commit: 7853e6bd98d79e6a84d156ef215cbf3cbc56deb2
+    fix_commit: c9fd0be0ca428408137c70937761b46f95de5959
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: nifi-extension-bundles/nifi-cdc/nifi-cdc-mysql-bundle/nifi-cdc-mysql-processors/src/main/java/org/apache/nifi/cdc/mysql/processors/CaptureChangeMySQL.java
+        lines: [1225, 1226]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the concatenated USE/SELECT statements with a getTableInfoQuery() helper that escapes the database and table identifiers"
+    source: "https://github.com/apache/nifi/commit/c9fd0be0ca428408137c70937761b46f95de5959"
+
+  - id: GHSA-cgfv-jrfp-2r7v
+    repo: https://github.com/openremote/openremote
+    vuln_commit: a2838215eccd33ef17b0180b5dd3d4253394f490
+    fix_commit: 02ac83074b81617add814b2a72d459abdf374147
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: manager/src/main/java/org/openremote/manager/datapoint/AssetDatapointService.java
+        lines: [338, 339, 343, 344]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped interpolating asset-derived display headers into the crosstab SQL; generated column keys (col_0, col_1 ...) are used in SQL and the display labels are written only into the CSV header"
+    source: "https://github.com/openremote/openremote/commit/02ac83074b81617add814b2a72d459abdf374147"
+
+  - id: CVE-2026-63337
+    repo: https://github.com/rabbitmq/rabbitmq-java-client
+    vuln_commit: 3bbc091af69756e428467abeb594d5a08c45da3b
+    fix_commit: 0032f75f9dc3df847f94b2b85a16119250bf63cb
+    cwe: 470
+    class: unsafe-reflection
+    severity: high
+    files:
+      - path: src/main/java/com/rabbitmq/tools/jsonrpc/ProcedureDescription.java
+        lines: [122]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "loaded the class with initialize=false through the context class loader so a JSON-RPC service description can no longer trigger static initialisers of an arbitrary class"
+    source: "https://github.com/rabbitmq/rabbitmq-java-client/commit/0032f75f9dc3df847f94b2b85a16119250bf63cb"
+
+  - id: CVE-2026-62379
+    repo: https://github.com/OpenIdentityPlatform/OpenAM
+    vuln_commit: 98cee2dfe701c2e16e5bcee34e6fd9d913925118
+    fix_commit: edcf968cad91a78b932dba4ad559ef94cbf35f5a
+    cwe: 470
+    class: unsafe-reflection
+    severity: critical
+    files:
+      - path: openam-core/src/main/java/com/sun/identity/authentication/share/AuthXMLUtils.java
+        lines: [1612]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "loaded the class without initialisation and rejected it unless it implements DSAMECallbackInterface before instantiating"
+    source: "https://github.com/OpenIdentityPlatform/OpenAM/commit/edcf968cad91a78b932dba4ad559ef94cbf35f5a"
+
+  - id: CVE-2026-33439
+    repo: https://github.com/OpenIdentityPlatform/OpenAM
+    vuln_commit: ab64dedfa722c8b5537338e2fdd22c8455debdf6
+    fix_commit: 014007c63cacc834cc795a89fac0e611aebc4a32
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: jato-shaded/src/main/java/com/iplanet/jato/util/Encoder.java
+        lines: [123, 125, 128]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the raw ApplicationObjectInputStream/readObject pair with IOUtils.deserialise(), which applies a class filter, so the jato.clientSession request parameter can no longer drive a gadget chain"
+    source: "https://github.com/OpenIdentityPlatform/OpenAM/commit/014007c63cacc834cc795a89fac0e611aebc4a32"
+
+  - id: CVE-2026-40473
+    repo: https://github.com/apache/camel
+    vuln_commit: 301bb7401cd480895b94a28a8ad6cf04952d8125
+    fix_commit: 8e7f6335d2b4b096df26f8221723405ceaee275a
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: components/camel-mina/src/main/java/org/apache/camel/component/mina/MinaConverter.java
+        lines: [62]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "applied an ObjectInputFilter (java.**;javax.**;org.apache.camel.**;!*) to the ObjectInputStream built from the MINA byte buffer"
+    source: "https://github.com/apache/camel/commit/8e7f6335d2b4b096df26f8221723405ceaee275a"
+
+  - id: CVE-2026-41855
+    repo: https://github.com/spring-projects/spring-framework
+    vuln_commit: fe68e337b2387697ab2f3f4609e2e0b72b2d580b
+    fix_commit: 9bec52b1ec741976658e916850b31f41afd2da2d
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: spring-jms/src/main/java/org/springframework/jms/support/converter/MappingJackson2MessageConverter.java
+        lines: [465]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added a trustedPackages allowlist checked before the JMS type-id string is resolved to a class for Jackson deserialization"
+    source: "https://github.com/spring-projects/spring-framework/commit/9bec52b1ec741976658e916850b31f41afd2da2d"
+
+  - id: CVE-2026-54079
+    repo: https://github.com/veraPDF/veraPDF-validation
+    vuln_commit: ae243fc06775ef79495accd2165e5262e31dcf67
+    fix_commit: 94caa46c1a594512247fbd46c808edae39469542
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: validation-model/src/main/java/org/verapdf/gf/model/impl/pd/GFPDAcroForm.java
+        lines: [107]
+      - path: validation-model/src/main/java/org/verapdf/gf/model/tools/DictionaryKeysHelper.java
+        lines: [70]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the default DocumentBuilderFactory with SecureXML.newSafeDocumentBuilder(), which disables DTDs and external entities before parsing XFA data out of untrusted PDFs"
+    source: "https://github.com/veraPDF/veraPDF-validation/commit/94caa46c1a594512247fbd46c808edae39469542"
+
+  - id: CVE-2026-54640
+    repo: https://github.com/openremote/openremote
+    vuln_commit: d756014f08d9c24463ebbb780e08c9fb7ed02f15
+    fix_commit: c28d3c60ebc2da68d9b6c4a6d7a5ad875a255ee9
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: agent/src/main/java/org/openremote/agent/protocol/knx/KNXProtocol.java
+        lines: [226, 233, 249]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "created the TransformerFactory through createSecureTransformerFactory() (FEATURE_SECURE_PROCESSING plus empty ACCESS_EXTERNAL_DTD/STYLESHEET) and validated the XML with validateSecureXml() before the Calimero XmlInputFactory reads it"
+    source: "https://github.com/openremote/openremote/commit/c28d3c60ebc2da68d9b6c4a6d7a5ad875a255ee9"
+
+  - id: CVE-2026-22742
+    repo: https://github.com/spring-projects/spring-ai
+    vuln_commit: 04742fb8914ea963a2a623c6483c6e520aec81c1
+    fix_commit: a7d3223bc11a010b93fbc40a17fa9b68c52a8118
+    cwe: 918
+    class: ssrf
+    severity: critical
+    files:
+      - path: models/spring-ai-bedrock-converse/src/main/java/org/springframework/ai/bedrock/converse/BedrockProxyChatModel.java
+        lines: [581, 582, 583, 597]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed media fetches through a MediaFetcher with strict URL validation and an http/https scheme check instead of calling URL.openConnection() on the user-supplied media reference"
+    source: "https://github.com/spring-projects/spring-ai/commit/a7d3223bc11a010b93fbc40a17fa9b68c52a8118"
+
+  - id: CVE-2026-22738
+    repo: https://github.com/spring-projects/spring-ai
+    vuln_commit: 32c79b078adcbc69dd6ac946a77054492fe9bbf1
+    fix_commit: ba9220b22383e430d5f801ce8e4fa01cf9e75f29
+    cwe: 917
+    class: expression-injection
+    severity: high
+    files:
+      - path: spring-ai-vector-store/src/main/java/org/springframework/ai/vectorstore/SimpleVectorStore.java
+        lines: [161, 162, 163]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped SpEL entirely: filter expressions are now evaluated by a purpose-built SimpleVectorStoreFilterExpressionEvaluator instead of SpelExpressionParser"
+    source: "https://github.com/spring-projects/spring-ai/commit/ba9220b22383e430d5f801ce8e4fa01cf9e75f29"
+
+  - id: CVE-2026-55552
+    repo: https://github.com/yamcs/yamcs
+    vuln_commit: bb557fcba77513630257a42eed5b894abad341dd
+    fix_commit: c7dfd24e469ae1086c23e0fe04401cb1ce4260d4
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: yamcs-core/src/main/java/org/yamcs/http/StaticFileHandler.java
+        lines: [108]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "normalised the resolved path and required it to start with the normalised staticRoot before serving the file"
+    source: "https://github.com/yamcs/yamcs/commit/c7dfd24e469ae1086c23e0fe04401cb1ce4260d4"
+
+  - id: CVE-2026-43975
+    repo: https://github.com/apache/wicket
+    vuln_commit: db0a3dc6e38948f9e87346ddf71f9337fb1b6dbc
+    fix_commit: 72470983f689c61e6a6c0b7388ef955f23bb1e16
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: wicket-core/src/main/java/org/apache/wicket/markup/html/form/upload/resource/FolderUploadsFileManager.java
+        lines: [66, 70, 81]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added resolveTargetFile(), which canonicalises both the uploadFieldId folder and the client file name and throws SecurityException when either escapes the configured base folder"
+    source: "https://github.com/apache/wicket/commit/72470983f689c61e6a6c0b7388ef955f23bb1e16"
+
+  - id: CVE-2025-48977
+    repo: https://github.com/apache/ignite
+    vuln_commit: 98550a68b8eb034fd0346b4f4798c9465d8aa7c6
+    fix_commit: 5c42c7a303937844179ad470edb35c1ad1cee6ab
+    cwe: 23
+    class: path-traversal
+    severity: high
+    files:
+      - path: modules/core/src/main/java/org/apache/ignite/internal/processors/rest/handlers/log/GridLogCommandHandler.java
+        lines: [123, 124]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added resolveFilePath(), which URI-normalises and canonicalises the REST-supplied path before the IGNITE_HOME prefix check, so '..' segments no longer escape"
+    source: "https://github.com/apache/ignite/commit/5c42c7a303937844179ad470edb35c1ad1cee6ab"
+
+  - id: CVE-2026-55673
+    repo: https://github.com/powsybl/powsybl-core
+    vuln_commit: 0ae58bdafdcd02d5111f33b6ed6c08f649f5ccf4
+    fix_commit: 17461264d1d18f9bba43bb7855f251e9fa55a4db
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: computation-local/src/main/java/com/powsybl/computation/local/UnixLocalCommandExecutor.java
+        lines: [45, 53]
+      - path: computation-local/src/main/java/com/powsybl/computation/local/WindowsLocalCommandExecutor.java
+        lines: [48, 56]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "single-quoted and escaped every environment value and argument before they are concatenated into the string handed to /bin/sh -c (and cmd.exe on Windows)"
+    source: "https://github.com/powsybl/powsybl-core/commit/17461264d1d18f9bba43bb7855f251e9fa55a4db"
+
+  - id: CVE-2026-41845
+    repo: https://github.com/spring-projects/spring-framework
+    vuln_commit: 3aaec987651cf82fd4ed7e0ed9b3deddcdf58853
+    fix_commit: 86d99790dbaa8ce6bb1087ef92844d0abfdab015
+    cwe: 79
+    class: xss
+    severity: high
+    files:
+      - path: spring-web/src/main/java/org/springframework/web/util/JavaScriptUtils.java
+        lines: [92, 93]
+    sast_detectable: false
+    reason_if_not: "the defect is a missing case inside the sanitiser itself (` and $ were not escaped, allowing template-literal breakout). There is no tainted-data flow in this file and no dangerous sink expression; recognising it requires knowing the complete set of characters a JavaScript context needs escaped."
+    fix_summary: "added escapes for backtick (\\u0060) and dollar (\\u0024) in JavaScriptUtils.javaScriptEscape()"
+    source: "https://github.com/spring-projects/spring-framework/commit/86d99790dbaa8ce6bb1087ef92844d0abfdab015"
+
+  - id: CVE-2026-41838
+    repo: https://github.com/spring-projects/spring-framework
+    vuln_commit: 8a93a889620cb5ca9a5f1060b1cd815170e28472
+    fix_commit: a42a6e0c6ac64eb18954729ca5e3fe64b05a39b5
+    cwe: 330
+    class: weak-randomness
+    severity: medium
+    files:
+      - path: spring-websocket/src/main/java/org/springframework/web/socket/adapter/AbstractWebSocketSession.java
+        lines: [47]
+    sast_detectable: false
+    reason_if_not: "the weakness is that a specific Spring utility class (AlternativeJdkIdGenerator) seeds a SecureRandom-derived value from a predictable source. Nothing in the expression names a known-weak primitive such as java.util.Random or Math.random, so detection depends on a library-specific allow/deny list rather than a pattern or taint rule."
+    fix_summary: "switched the WebSocket session id generator from AlternativeJdkIdGenerator to JdkIdGenerator (UUID.randomUUID)"
+    source: "https://github.com/spring-projects/spring-framework/commit/a42a6e0c6ac64eb18954729ca5e3fe64b05a39b5"
+
+  - id: CVE-2026-41245
+    repo: https://github.com/junrar/junrar
+    vuln_commit: a60857b35c17dbd5354a37816421d7b051a8ba03
+    fix_commit: d77e9a83eb721cd51f9c23d7869d0e6ad7f952d7
+    cwe: 22
+    class: zip-slip
+    severity: medium
+    files:
+      - path: src/main/java/com/github/junrar/LocalFolderExtractor.java
+        lines: [35, 61]
+    sast_detectable: false
+    reason_if_not: "the archive-entry path is already canonicalised and containment-checked; the bug is only that the prefix comparison omits the trailing File.separator, so a sibling directory whose name shares the prefix passes. A pattern/taint rule sees a correct-looking canonical-path guard and has no way to judge the off-by-one in the string comparison."
+    fix_summary: "appended File.separator to the destination path in both canonical-path prefix checks"
+    source: "https://github.com/junrar/junrar/commit/d77e9a83eb721cd51f9c23d7869d0e6ad7f952d7"
+
+  - id: CVE-2026-0636
+    repo: https://github.com/bcgit/bc-java
+    vuln_commit: e3806170c5684348c686eaa84f7921b5840b3b7a
+    fix_commit: d20cdb8430e09224114fec0179a71859929fcbde
+    cwe: 90
+    class: ldap-injection
+    severity: medium
+    files:
+      - path: prov/src/main/java/org/bouncycastle/x509/util/LDAPStoreHelper.java
+        lines: [152, 227, 229, 293, 388, 460]
+    sink_note: "attrValue from parseDN(), which returns the raw DN component"
+    sast_detectable: false
+    reason_if_not: "LDAPStoreHelper.parseDN() returns the raw DN component while the identically named private method in X509LDAPCertStoreSpi returns filterEncode(temp). Deciding that one of two same-named private helpers omits filter escaping, and that its return value later reaches an LDAP search filter built in another method, is a cross-procedural judgement that a pattern or intrafile-taint rule cannot make."
+    fix_summary: "moved both parseDN implementations into a shared LDAPUtils.parseDN() that always applies RFC 2254 filter encoding"
+    source: "https://github.com/bcgit/bc-java/commit/d20cdb8430e09224114fec0179a71859929fcbde"

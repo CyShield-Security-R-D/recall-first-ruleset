@@ -1,0 +1,268 @@
+# Real-CVE ground truth, Go. See SCHEMA.md for the method.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# the parent of `fix_commit`; `files[].lines` are line numbers AS THEY EXIST AT
+# vuln_commit (taken from the `-` side of the fix diff hunks).
+corpus: cve-go
+generated: 2026-09-16
+entries:
+  - id: CVE-2026-72811
+    repo: https://github.com/siyuan-note/siyuan
+    vuln_commit: 96791ff35971b654d377048537cc8d2ffeef1988
+    fix_commit: 1a5b3431d5ab3036b19c1cc79486fedd6906fb57
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: kernel/model/backlink.go
+        lines: [980, 998, 1001]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "moved the backmention query to a parameterised statement (MATCH ? AND root_id != ? ... LIMIT ?) and routed the FTS phrases through quoteFTSPhrase()"
+    source: "https://github.com/siyuan-note/siyuan/commit/1a5b3431d5ab3036b19c1cc79486fedd6906fb57"
+
+  - id: CVE-2026-8462
+    repo: https://github.com/openmeterio/openmeter
+    vuln_commit: 85646c441fe8c9e591a3ca2c54594d0d7c74080d
+    fix_commit: 6ce29e743165890c10346f4c71d5bf79f1ecaf6f
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: openmeter/streaming/clickhouse/utils_query.go
+        lines: [15]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the fmt.Sprintf interpolation of the user-supplied meter jsonPath with sqlbuilder.Buildf, which binds it as a query argument"
+    source: "https://github.com/openmeterio/openmeter/commit/6ce29e743165890c10346f4c71d5bf79f1ecaf6f"
+
+  - id: CVE-2026-53658
+    repo: https://github.com/hyperledger/fabric-ca
+    vuln_commit: 489a658619140e5332c8e72632037728564a3173
+    fix_commit: d379df823534d56dec0166a6da8f0415e3beee24
+    cwe: 90
+    class: ldap-injection
+    severity: medium
+    files:
+      - path: lib/server/ldap/client.go
+        lines: [175]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped the login name with ldap.EscapeFilter() before formatting it into the configured LDAP user filter"
+    source: "https://github.com/hyperledger/fabric-ca/commit/d379df823534d56dec0166a6da8f0415e3beee24"
+
+  - id: CVE-2026-52831
+    repo: https://github.com/nuclio/nuclio
+    vuln_commit: 82b9b64ee9bc0c7d99447b5890ef85973fee4e36
+    fix_commit: 3356b86a8bfab3f960aa420310ebff765df9dede
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: pkg/platform/kube/functionres/lazy.go
+        lines: [2150, 2169, 2188, 2212]
+    sink_note: "curlCommand built with fmt.Sprintf from cron trigger headers and body"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the curl invocation as an argv slice (Command: []string{\"curl\"}, Args: curlArgs) so the CronJob no longer runs a shell over an interpolated string, and switched the body to --data-raw"
+    source: "https://github.com/nuclio/nuclio/commit/3356b86a8bfab3f960aa420310ebff765df9dede"
+
+  - id: CVE-2026-52832
+    repo: https://github.com/nuclio/nuclio
+    vuln_commit: 96ff8db6e4187835a147bd84743532303ba192f0
+    fix_commit: 2a55d3a8bd4d49226cb4742020303f5bf2a0931d
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: pkg/processor/build/builder.go
+        lines: [654, 657]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added common.IsPathWithinDir(sourceFilePath, tempDir) and rejected handler module names that resolve outside the build directory"
+    source: "https://github.com/nuclio/nuclio/commit/2a55d3a8bd4d49226cb4742020303f5bf2a0931d"
+
+  - id: CVE-2026-59832
+    repo: https://github.com/siyuan-note/siyuan
+    vuln_commit: efbe3a557720034782643e55c9e0282530cb6bbb
+    fix_commit: 68cc0f537dfa4502496dfa794e71835421c25c09
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: kernel/server/serve.go
+        lines: [420, 421]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "required the joined path to stay under util.SnippetsPath (gulu.File.IsSubPath) and rejected sensitive paths before c.File() serves it"
+    source: "https://github.com/siyuan-note/siyuan/commit/68cc0f537dfa4502496dfa794e71835421c25c09"
+
+  - id: CVE-2026-33655
+    repo: https://github.com/QuantumNous/new-api
+    vuln_commit: 5238f279db8b096d2b50854633cc2b59d1ba4225
+    fix_commit: 20399d3c8fcb4e3649d53163eb11940fd6763743
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: relay/mjproxy_handler.go
+        lines: [52]
+      - path: controller/video_proxy.go
+        lines: [130]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "called common.ValidateURLWithFetchSetting() on the Midjourney image URL and the video URL before fetching them, and turned on domain IP filtering by default"
+    source: "https://github.com/QuantumNous/new-api/commit/20399d3c8fcb4e3649d53163eb11940fd6763743"
+
+  - id: CVE-2026-52813
+    repo: https://github.com/gogs/gogs
+    vuln_commit: f35a767af74e05342bafc6fdda02c791816426f8
+    fix_commit: f6acd467305943aae8403cbac81f0118dd1235d7
+    cwe: 23
+    class: path-traversal
+    severity: critical
+    files:
+      - path: internal/repox/repox.go
+        lines: [52, 58]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "cleaned the user and repository name components with pathx.Clean() before joining them onto the repository root, and tightened the organisation-name binding"
+    source: "https://github.com/gogs/gogs/commit/f6acd467305943aae8403cbac81f0118dd1235d7"
+
+  - id: CVE-2026-47680
+    repo: https://github.com/fluxcd/source-controller
+    vuln_commit: 3bd3c0e2dfa4647af700287cb45d10231baf464a
+    fix_commit: 759bd6c451e7cc4327b38f42c8b671980165cb0e
+    cwe: 23
+    class: path-traversal
+    severity: medium
+    files:
+      - path: internal/controller/bucket_controller.go
+        lines: [755]
+      - path: internal/controller/gitrepository_controller.go
+        lines: [1322]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced filepath.Join with securejoin.SecureJoin for bucket object keys and sparse-checkout paths"
+    source: "https://github.com/fluxcd/source-controller/commit/759bd6c451e7cc4327b38f42c8b671980165cb0e"
+
+  - id: CVE-2026-64679
+    repo: https://github.com/runatlantis/atlantis
+    vuln_commit: 06b90ef7850c2075f2d1009c593f90c7ebcd8b9c
+    fix_commit: ea4e4ceebf8b387d015fff7ed8a7fcca33279afe
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: server/events/working_dir.go
+        lines: [817, 821, 850]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "made repoPullDir/cloneDir fallible and guarded every derived path with utils.EnsureSubPath, plus rejected '..', '/' and '\\' in the workspace name and '..' in owner/repo"
+    source: "https://github.com/runatlantis/atlantis/commit/ea4e4ceebf8b387d015fff7ed8a7fcca33279afe"
+
+  - id: CVE-2026-49339
+    repo: https://github.com/sentriz/gonic
+    vuln_commit: 6dd71e6a3c966867ef8c900d359a7df75789f410
+    fix_commit: 0824bed88f6bbc490ba28bf09d28e5dfeb07b445
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: playlist/playlist.go
+        lines: [95, 153]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "introduced fileutil.SafeJoin(), which rejects a joined path that leaves the base directory, and derived the ownership check from the cleaned relative path"
+    source: "https://github.com/sentriz/gonic/commit/0824bed88f6bbc490ba28bf09d28e5dfeb07b445"
+
+  - id: CVE-2026-50553
+    repo: https://github.com/enchant97/note-mark
+    vuln_commit: b66e9e0805403ecb4b55feef3074688be4b0136f
+    fix_commit: 67b7de04308a858ef27ceff87b514067b6d667e5
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: backend/cli/migrate.go
+        lines: [187]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "required filepath.Base(slug) == slug and filepath.Base(username) == username before joining them onto the export directory"
+    source: "https://github.com/enchant97/note-mark/commit/67b7de04308a858ef27ceff87b514067b6d667e5"
+
+  - id: CVE-2026-88014
+    repo: https://github.com/rclone/rclone
+    vuln_commit: e4913c9e915960cc3c9870ec3ef2678661650ec1
+    fix_commit: 6507e13d5a83789f500af96d7188c302c9d74d98
+    cwe: 22
+    class: zip-slip
+    severity: medium
+    files:
+      - path: backend/archive/zip/zip.go
+        lines: [139]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced path.Clean with sanitize.Path(), which skips any archive entry containing a '..' component, and logged a per-archive count of skipped entries"
+    source: "https://github.com/rclone/rclone/commit/6507e13d5a83789f500af96d7188c302c9d74d98"
+
+  - id: GHSA-w67g-5rqw-f597
+    repo: https://github.com/gorilla/websocket
+    vuln_commit: 6426a30ef7f14868578cef9d24dab66d6a6f31f0
+    fix_commit: d67f41855da42d7bccd9ef050c49f7e54e783b95
+    cwe: 338
+    class: weak-crypto
+    severity: medium
+    files:
+      - path: conn.go
+        lines: [184, 185]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "generated the 4-byte mask key from crypto/rand.Reader via io.ReadFull instead of math/rand.Uint32()"
+    source: "https://github.com/gorilla/websocket/commit/d67f41855da42d7bccd9ef050c49f7e54e783b95"
+
+  - id: CVE-2026-55770
+    repo: https://github.com/openbao/openbao
+    vuln_commit: db57c62602b25da12951f3f0edb888e7c4da61e5
+    fix_commit: 10b7825c714c1ef25b6c3c1c2cd6ecd8747c0659
+    cwe: 90
+    class: ldap-injection
+    severity: medium
+    files:
+      - path: sdk/helper/ldaputil/client.go
+        lines: [295]
+      - path: builtin/logical/openldap/client.go
+        lines: [53]
+    sast_detectable: false
+    reason_if_not: "the username is already passed through an escaping helper; the defect is that EscapeLDAPValue implements RFC 4514 DN escaping rather than RFC 4515 filter escaping, so the value is escaped with the wrong function. A pattern or taint rule sees a sanitiser on the path and cannot distinguish the two LDAP escaping alphabets."
+    fix_summary: "switched both call sites from ldaputil.EscapeLDAPValue (DN escaping) to ldap.EscapeFilter (filter escaping)"
+    source: "https://github.com/openbao/openbao/commit/10b7825c714c1ef25b6c3c1c2cd6ecd8747c0659"
+
+  - id: CVE-2026-73294
+    repo: https://github.com/semaphoreui/semaphore
+    vuln_commit: ec928bf8e1b2d473bb31720bcac9de5627a73d60
+    fix_commit: 7e8a9434bd81b82cf42220151c74801ea97542d6
+    cwe: 88
+    class: argument-injection
+    severity: critical
+    files:
+      - path: db_lib/CmdGitClient.go
+        lines: [125, 170, 188]
+    sast_detectable: false
+    reason_if_not: "the repository URL and branch are passed as separate argv elements to exec, so no shell is involved and no command-injection sink pattern matches. The flaw is that git itself parses a leading '-' value as an option (--upload-pack=...); recognising it requires per-binary option-parsing semantics, not a metacharacter or taint-to-shell rule."
+    fix_summary: "rejected repository URLs beginning with '-' (ValidateGitURL) and inserted --end-of-options before every user-controlled git positional argument"
+    source: "https://github.com/semaphoreui/semaphore/commit/7e8a9434bd81b82cf42220151c74801ea97542d6"
+
+  - id: CVE-2026-52806
+    repo: https://github.com/gogs/gogs
+    vuln_commit: b9a0093e9cd1b2b3c7f42f9feca396dc772c4f1b
+    fix_commit: a9dbafbfd8e1020bacc626420238c01d75d03364
+    cwe: 77
+    class: argument-injection
+    severity: critical
+    files:
+      - path: internal/database/pull.go
+        lines: [264, 282, 297, 304]
+    sast_detectable: false
+    reason_if_not: "the branch names reach exec as individual argv elements with no shell, so there is no shell-metacharacter sink. The vulnerability is that a branch named '--exec=...' is consumed by git as an option; that is a property of the git CLI, not of the Go call, and the tainted value originates from a database record rather than from a request in this file."
+    fix_summary: "added --end-of-options to every git merge/rebase/checkout invocation and moved the clone/push onto the internal git helper"
+    source: "https://github.com/gogs/gogs/commit/a9dbafbfd8e1020bacc626420238c01d75d03364"

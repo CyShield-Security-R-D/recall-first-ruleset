@@ -1,0 +1,50 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.jose-decode-used-for-authz
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: decodeJwt(...)
+    - pattern: $JOSE.decodeJwt(...)
+    - pattern: decodeProtectedHeader(...)
+    - pattern: $JOSE.decodeProtectedHeader(...)
+  message: jose's decodeJwt()/decodeProtectedHeader() decode token contents WITHOUT verifying the signature. If the resulting claims or header are used to make security decisions (authentication, authorization, key selection), an attacker can forge arbitrary values. Use jwtVerify() (or jwtDecrypt()) with a key and an explicit algorithms allow-list to authenticate the token before trusting its contents.
+  metadata:
+    cwe:
+    - 'CWE-345: Insufficient Verification of Data Authenticity'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - jwt
+    - authz
+    technology:
+    - javascript
+    - jose
+    references:
+    - https://cwe.mitre.org/data/definitions/345.html
+    - https://github.com/panva/jose/blob/main/docs/jwt/decode/functions/decodeJwt.md
+    vygl_provenance: net-new

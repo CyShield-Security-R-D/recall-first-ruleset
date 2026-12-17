@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.kotlin.android.hardcoded-crypto-key-iv
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A SecretKeySpec key or an IvParameterSpec IV is built from a literal string
+      or a byteArrayOf(...) constant. A key embedded in the APK can be extracted
+      by anyone who decompiles it, defeating the encryption entirely; a static or
+      all-zero IV makes CBC/CTR deterministic and leaks whether two plaintexts are
+      equal. Derive keys per-device (Android Keystore / a KDF over a user secret)
+      and generate a fresh random IV with SecureRandom for every encryption.
+    metadata:
+      cwe:
+        - "CWE-321: Use of Hard-coded Cryptographic Key"
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+        - "M10: Insufficient Cryptography"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto, mobile]
+      technology: [kotlin, android]
+      references:
+        - "https://developer.android.com/privacy-and-security/cryptography"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/321.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: SecretKeySpec("...".toByteArray(...), ...)
+      - pattern: SecretKeySpec(byteArrayOf(...), ...)
+      - pattern: IvParameterSpec("...".toByteArray(...))
+      - pattern: IvParameterSpec(byteArrayOf(...))

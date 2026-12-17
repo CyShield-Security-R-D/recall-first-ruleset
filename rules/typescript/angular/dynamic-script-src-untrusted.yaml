@@ -1,0 +1,79 @@
+rules:
+- id: vygl.typescript.angular.dynamic-script-src-untrusted
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted input is assigned to the `src` of a dynamically created `<script>` element. Loading
+    a script from an attacker-controlled URL executes arbitrary JavaScript in the application origin (Cross-Site
+    Scripting / remote code inclusion). Never derive a script URL from user input: load scripts only from
+    a hard-coded allow-list of trusted origins, and prefer Angular''s module/bundler imports over runtime
+    script injection.'
+  metadata:
+    cwe:
+    - 'CWE-829: Inclusion of Functionality from Untrusted Control Sphere'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/829.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@angular/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/common/http''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/platform-browser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/router''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.route.snapshot.queryParams[...]
+        - pattern: this.route.snapshot.paramMap.get(...)
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  - pattern: $SCRIPT.src = $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

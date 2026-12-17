@@ -1,0 +1,46 @@
+rules:
+- id: vygl.python.paramiko.fabric-disabled-host-key-check
+  languages:
+  - python
+  severity: ERROR
+  message: A Fabric Connection disables SSH host key verification by passing an AutoAddPolicy/WarningPolicy through connect_kwargs, or by setting an 'auto' / 'none' reject behaviour. This turns off the man-in-the-middle protection Fabric inherits from paramiko, letting an attacker impersonate the server. Rely on a populated known_hosts file with the default reject behaviour, or pin the expected host key.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - fabric
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://docs.fabfile.org/en/stable/api/connection.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import fabric
+
+        ...
+
+        '
+    - pattern-inside: 'import fabric.$ANY
+
+        ...
+
+        '
+  - pattern: Connection(...)
+  - pattern-either:
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": paramiko.AutoAddPolicy(), ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": paramiko.AutoAddPolicy, ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": paramiko.client.AutoAddPolicy(), ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": AutoAddPolicy(), ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": paramiko.WarningPolicy(), ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": paramiko.WarningPolicy, ...}, ...)'
+    - pattern: 'Connection(..., connect_kwargs={..., "missing_host_key_policy": WarningPolicy(), ...}, ...)'

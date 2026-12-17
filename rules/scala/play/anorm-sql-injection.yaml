@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.scala.play.anorm-sql-injection
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data flows into an Anorm SQL statement built by string
+      concatenation, .format(...), or s-interpolation and handed to SQL(...) /
+      SQL.apply(...) / anorm.SQL(...), SqlQuery(...), or BatchSql(...). The value
+      is spliced into the query text instead of being passed as a bind
+      parameter, allowing SQL injection. Use Anorm's parameterized interpolation
+      (SQL"... WHERE id = $id") or named placeholders with .on(...), never string
+      concatenation.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, play, anorm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://playframework.github.io/anorm/"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.getQueryString(...).get
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.body.asJson.get(...)
+              - pattern: $REQ.body.asText.get(...)
+              - pattern: $REQ.getParameter(...)
+              - pattern: $REQ.getHeader(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.cookies.get(...)
+              - pattern: $REQ.session.get(...)
+              - pattern: $REQ.flash.get(...)
+              - pattern: $REQ.path
+              - pattern: $REQ.rawQueryString
+      # Interactive stdin (concrete; not request-scoped)
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: SQL(...)
+              - pattern: SQL.apply(...)
+              - pattern: anorm.SQL(...)
+              - pattern: anorm.SQL.apply(...)
+              - pattern: SqlQuery(...)
+              - pattern: anorm.SqlQuery(...)
+              - pattern: BatchSql(...)
+              - pattern: anorm.BatchSql(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: $X.toDouble
+              - pattern: $X.toBoolean
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

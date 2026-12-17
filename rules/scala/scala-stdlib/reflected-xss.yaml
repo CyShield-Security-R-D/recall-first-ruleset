@@ -1,0 +1,146 @@
+rules:
+  - id: vygl.scala.scala-stdlib.reflected-xss
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data is written into an HTML response without encoding
+      (HttpServletResponse writer/output stream, or a scala.xml.Unparsed /
+      PCData / raw-string body). When the response content type is HTML this
+      enables reflected cross-site scripting (XSS). HTML-encode the value with an
+      output encoder, or render through a templating layer that auto-escapes; set
+      a restrictive Content-Security-Policy as defense in depth.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [scala, jvm, servlet]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getHeaders|getParameter|getParameterMap|getParameterValues|getPathInfo|getQueryString|getReader|getRequestURI|getRequestURL|getRequestedSessionId)$
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+              - pattern: org.apache.commons.lang3.StringEscapeUtils.escapeHtml4(...)
+              - pattern: org.apache.commons.lang.StringEscapeUtils.escapeHtml(...)
+              - pattern: StringEscapeUtils.escapeHtml4(...)
+              - pattern: StringEscapeUtils.escapeHtml3(...)
+              - pattern: StringEscapeUtils.escapeHtml(...)
+              - pattern: StringEscapeUtils.escapeXml(...)
+              - pattern: StringEscapeUtils.escapeXml11(...)
+              - pattern: StringEscapeUtils.escapeXml10(...)
+              - pattern: $E.escapeHtml4(...)
+              - pattern: org.owasp.encoder.Encode.forHtml(...)
+              - pattern: Encode.forHtml(...)
+              - pattern: Encode.forHtmlContent(...)
+              - pattern: Encode.forHtmlAttribute(...)
+              - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+              - pattern: HtmlUtils.htmlEscape(...)
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RESP.getWriter().write(...)
+              - pattern: $RESP.getWriter().print(...)
+              - pattern: $RESP.getWriter().println(...)
+              - pattern: $RESP.getWriter().append(...)
+              - pattern: $RESP.getWriter().format(...)
+              - pattern: $RESP.getWriter().printf(...)
+              - pattern: $RESP.getOutputStream().write(...)
+              - pattern: $RESP.getOutputStream().print(...)
+              - pattern: $RESP.getOutputStream().println(...)
+              # write / print / append / format are also StringBuilder, file-writer and logger methods:
+              # an untyped receiver must be named for the response writer / output stream.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $W.write(...)
+                      - pattern: $W.print(...)
+                      - pattern: $W.println(...)
+                      - pattern: $W.append(...)
+                      - pattern: $W.format(...)
+                      - pattern: $W.printf(...)
+                  - metavariable-regex:
+                      metavariable: $W
+                      regex: ^(.*\.)?((?i:\w*(writer|response)\w*)|out|output|resp|pw|\w*(Out|Output|Resp))(\(.*\))?$
+              # ... or a value taken from the response writer / output stream, whatever it is called.
+              - patterns:
+                  - pattern: $W.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(write|print|println|append|format|printf)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $W = $R.getWriter
+                          ...
+                      - pattern-inside: |
+                          val $W = $R.getWriter()
+                          ...
+                      - pattern-inside: |
+                          val $W = $R.getOutputStream
+                          ...
+                      - pattern-inside: |
+                          val $W = $R.getOutputStream()
+                          ...
+                      - pattern-inside: |
+                          var $W = $R.getWriter
+                          ...
+                      - pattern-inside: |
+                          var $W = $R.getWriter()
+                          ...
+                      - pattern-inside: |
+                          var $W = $R.getOutputStream
+                          ...
+                      - pattern-inside: |
+                          var $W = $R.getOutputStream()
+                          ...
+                      # a writer wrapped around the response stream
+                      - pattern-inside: |
+                          val $W = new $WT(<... $R.getOutputStream ...>, ...)
+                          ...
+                      - pattern-inside: |
+                          val $W = new $WT(<... $R.getOutputStream() ...>, ...)
+                          ...
+              # ... or a servlet writer / stream by declared type (a helper parameter
+              # w: PrintWriter in a function that also reads the request).
+              - patterns:
+                  - pattern: $W.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(write|print|println|append|format|printf)$
+                  - metavariable-type:
+                      metavariable: $W
+                      types: [PrintWriter, ServletOutputStream, JspWriter, java.io.PrintWriter, javax.servlet.ServletOutputStream, jakarta.servlet.ServletOutputStream]
+                  # a writer constructed here is the response only if it wraps the response
+                  # stream (branch above); new PrintWriter(file) is not.
+                  - pattern-not-inside: |
+                      val $W = new $WT(...)
+                      ...
+                  - pattern-not-inside: |
+                      var $W = new $WT(...)
+                      ...
+              - pattern: scala.xml.Unparsed(...)
+              - pattern: Unparsed(...)
+              - pattern: scala.xml.PCData(...)
+              - pattern: PCData(...)

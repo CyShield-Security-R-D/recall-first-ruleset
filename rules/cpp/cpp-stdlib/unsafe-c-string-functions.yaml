@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.unsafe-c-string-functions
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      Use of an unbounded C string function (strcpy / strcat / sprintf / vsprintf
+      / gets / scanf("%s")) in C++ code. These write without a destination-size
+      bound and overflow fixed-size buffers, leading to stack/heap corruption.
+      Prefer std::string, std::format, or the bounded variants (strncpy/strncat/
+      snprintf) with an explicit size, and never use gets().
+    metadata:
+      cwe:
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+        - "CWE-676: Use of Potentially Dangerous Function"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/120.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/STR07-C.+Use+the+bounds-checked+interfaces+for+string+manipulation"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: strcpy($DST, $SRC)
+      - pattern: std::strcpy($DST, $SRC)
+      - pattern: strcat($DST, $SRC)
+      - pattern: std::strcat($DST, $SRC)
+      - pattern: sprintf($DST, ...)
+      - pattern: std::sprintf($DST, ...)
+      - pattern: vsprintf($DST, ...)
+      - pattern: gets($DST)
+      - pattern: std::gets($DST)
+      - pattern: scanf("%s", $DST)
+      - pattern: std::scanf("%s", $DST)

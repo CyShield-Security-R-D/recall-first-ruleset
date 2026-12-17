@@ -1,0 +1,41 @@
+rules:
+- id: vygl.typescript.react.math-random-security-token
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`Math.random()` is used to build a value whose name indicates it is a security token, identifier, nonce, or password. `Math.random()` is not a cryptographically secure PRNG; its output is predictable and must never be used for anything an attacker should not be able to guess. Use the Web Crypto API instead, e.g. `crypto.randomUUID()` or `crypto.getRandomValues(new Uint8Array(n))`.'
+  metadata:
+    cwe:
+    - 'CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - react
+    - typescript
+    references:
+    - https://cwe.mitre.org/data/definitions/338.html
+    - https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern: const $NAME = $RHS
+  - metavariable-pattern:
+      metavariable: $RHS
+      pattern: <... Math.random() ...>
+  - metavariable-regex:
+      metavariable: $NAME
+      regex: (?i).*(token|nonce|secret|password|otp|csrf|session|apikey|api_key|uuid|guid).*

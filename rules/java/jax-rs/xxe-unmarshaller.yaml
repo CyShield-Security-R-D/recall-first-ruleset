@@ -1,0 +1,95 @@
+rules:
+- id: vygl.java.jax-rs.xxe-unmarshaller
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted XML from a JAX-RS request (an InputStream / Reader / String body parameter, or @FormParam
+    / @QueryParam) is parsed by a JAXB Unmarshaller, SAXParser, DocumentBuilder, or XMLInputFactory that
+    has not been hardened against external entities. This enables XML External Entity (XXE) attacks —
+    file disclosure, SSRF, and denial of service. Disable DOCTYPE / external entities (e.g. setFeature("http://apache.org/xml/features/disallow-doctype-decl",
+    true) or XMLConstants.FEATURE_SECURE_PROCESSING) before parsing untrusted XML.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference (''XXE'')'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    - A4:2017-XML External Entities (XXE)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    - jaxb
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/611.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # Annotated handler parameter, bound through the method signature (the parenthesised
+    # typed-metavariable form with an annotation does not parse in the production engine).
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.QueryParam(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  # JAX-RS entity parameter: the request body bound to the stream / reader / String parameter
+  # of a resource method that accepts one (@POST / @PUT / @PATCH / @DELETE). A stream that is
+  # not such a parameter (a file, a classpath resource, a helper's argument) is not request data.
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          @$VERB(...)
+          $RETT $METH(..., java.io.InputStream $P, ...) { ... }
+      - pattern-inside: |
+          @$VERB(...)
+          $RETT $METH(..., java.io.Reader $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $VERB
+        regex: ^((javax|jakarta)\.ws\.rs\.)?(POST|PUT|PATCH|DELETE)$
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.xml.bind.Unmarshaller $U).unmarshal(...)
+      - pattern: (jakarta.xml.bind.Unmarshaller $U).unmarshal(...)
+      - pattern: (javax.xml.parsers.SAXParser $S).parse(...)
+      - pattern: (javax.xml.parsers.DocumentBuilder $D).parse(...)
+      - pattern: (javax.xml.stream.XMLInputFactory $X).createXMLStreamReader(...)
+      - pattern: (javax.xml.stream.XMLInputFactory $X).createXMLEventReader(...)
+    - pattern-not: $U.unmarshal(new $RDR("..."))
+    - pattern-not: $U.unmarshal("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

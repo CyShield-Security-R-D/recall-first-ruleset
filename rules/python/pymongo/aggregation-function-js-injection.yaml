@@ -1,0 +1,76 @@
+rules:
+- id: vygl.python.pymongo.aggregation-function-js-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the `body` of a MongoDB `$function` or `$accumulator` aggregation
+    operator. The `body` field is JavaScript executed by the server's JS engine, so a tainted value here
+    is server-side JavaScript injection (code-execution class). The JS body of $function / $accumulator
+    must be a static constant — never build it from user input.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/aggregation/function/
+    - https://www.mongodb.com/docs/manual/reference/operator/aggregation/accumulator/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.get_json(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: await request.json()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: '{..., "body": $JS, ...}'
+    - pattern: '{"$function": {..., "body": $JS, ...}}'
+    - pattern: '{"$accumulator": {..., "init": $JS, ...}}'
+    - pattern: '{"$accumulator": {..., "accumulate": $JS, ...}}'
+    - pattern: bson.Code($JS, ...)
+    - pattern: Code($JS, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

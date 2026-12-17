@@ -1,0 +1,119 @@
+rules:
+- id: vygl.csharp.injection.repodb-rawquery-taint-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a RepoDb raw SQL method
+    (ExecuteQuery / ExecuteNonQuery / ExecuteScalar / ExecuteReader) built by string concatenation or
+    interpolation. RepoDb passes the command text to the database verbatim, so injected values can alter
+    or destroy data. Use RepoDb typed query methods (e.g. connection.QueryAll<T>, connection.Query<T>
+    with QueryField parameters) or pass values via @-named parameters in a constant SQL string.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - repodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://repodb.net/reference/rawsql
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.repodb-rawquery-taint
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - repodb
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $CONN.ExecuteQuery($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteQuery<$T>($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteQueryAsync($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteQueryAsync<$T>($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteNonQuery($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteNonQueryAsync($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteScalar($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteScalar<$T>($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteScalarAsync($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteScalarAsync<$T>($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteReader($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+      - patterns:
+        - pattern: $CONN.ExecuteReaderAsync($Q, ...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bRepoDb\b|\b(?:I?Db|Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Connection\w*).*\z
+    - pattern-not: $CONN.$M("...", ...)
+    - pattern-not: $CONN.$M<$T>("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

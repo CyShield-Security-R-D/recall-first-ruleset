@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.scala.scala-stdlib.weak-cipher
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      A broken or weak symmetric cipher / mode is requested via
+      javax.crypto.Cipher.getInstance. DES, 3DES (DESede), RC2, RC4, Blowfish,
+      and the ECB block mode are cryptographically weak and must not protect
+      sensitive data. Use AES in an authenticated mode such as AES/GCM/NoPadding
+      with a 256-bit key.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: javax.crypto.Cipher.getInstance("=~/(?i)(DES|DESede|RC2|RC4|ARCFOUR|Blowfish)/")
+          - pattern: Cipher.getInstance("=~/(?i)(DES|DESede|RC2|RC4|ARCFOUR|Blowfish)/")
+          - pattern: javax.crypto.Cipher.getInstance("=~/(?i)ECB/")
+          - pattern: Cipher.getInstance("=~/(?i)ECB/")
+          - pattern: javax.crypto.KeyGenerator.getInstance("=~/(?i)^(DES|DESede|RC2|RC4|Blowfish)$/")
+          - pattern: KeyGenerator.getInstance("=~/(?i)^(DES|DESede|RC2|RC4|Blowfish)$/")

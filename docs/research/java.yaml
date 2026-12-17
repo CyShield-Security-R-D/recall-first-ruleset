@@ -1,0 +1,711 @@
+# Java SAST Detection Knowledge Base (DKB)
+# Single source of truth for Java sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every overload/alias/wrapper).
+# Sink notation: "Type.method(...)" means any overload of that method on that type
+# (or any type assignable to it). Fully-qualified package noted where ambiguous.
+classes:
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- JDBC core (java.sql) ---
+      - "java.sql.Statement.execute(String)"
+      - "java.sql.Statement.execute(String, int)"
+      - "java.sql.Statement.execute(String, int[])"
+      - "java.sql.Statement.execute(String, String[])"
+      - "java.sql.Statement.executeQuery(String)"
+      - "java.sql.Statement.executeUpdate(String)"
+      - "java.sql.Statement.executeUpdate(String, int)"
+      - "java.sql.Statement.executeUpdate(String, int[])"
+      - "java.sql.Statement.executeUpdate(String, String[])"
+      - "java.sql.Statement.executeLargeUpdate(String)"
+      - "java.sql.Statement.executeLargeUpdate(String, int)"
+      - "java.sql.Statement.executeLargeUpdate(String, int[])"
+      - "java.sql.Statement.executeLargeUpdate(String, String[])"
+      - "java.sql.Statement.addBatch(String)"
+      - "Connection.prepareStatement(String) built by string concatenation"
+      - "Connection.prepareCall(String) built by string concatenation"
+      - "Connection.nativeSQL(String) built by string concatenation"
+      - "PreparedStatement/CallableStatement where the SQL text itself is concatenated user input (binding does not help once the query string is tainted)"
+      # --- Spring JDBC (org.springframework.jdbc.core) ---
+      - "JdbcTemplate.query(String, ...)"
+      - "JdbcTemplate.queryForObject(String, ...)"
+      - "JdbcTemplate.queryForList(String, ...)"
+      - "JdbcTemplate.queryForMap(String, ...)"
+      - "JdbcTemplate.queryForRowSet(String, ...)"
+      - "JdbcTemplate.queryForStream(String, ...)"
+      - "JdbcTemplate.queryForInt(...)  (deprecated)"
+      - "JdbcTemplate.queryForLong(...) (deprecated)"
+      - "JdbcTemplate.execute(String)"
+      - "JdbcTemplate.update(String, ...)"
+      - "JdbcTemplate.batchUpdate(String, ...)"
+      - "JdbcTemplate.batchUpdate(String[])"
+      - "NamedParameterJdbcTemplate.query(String, ...) when SQL string is concatenated"
+      - "NamedParameterJdbcTemplate.queryForObject(String, ...)"
+      - "NamedParameterJdbcTemplate.update(String, ...)"
+      - "NamedParameterJdbcTemplate.execute(String, ...)"
+      - "SimpleJdbcTemplate.query/queryForObject/update (legacy)"
+      - "SimpleJdbcCall / SimpleJdbcInsert with tainted table/column names"
+      # --- JPA / EntityManager (jakarta.persistence / javax.persistence) ---
+      - "EntityManager.createQuery(String)        (JPQL)"
+      - "EntityManager.createQuery(String, Class)"
+      - "EntityManager.createNativeQuery(String)"
+      - "EntityManager.createNativeQuery(String, Class)"
+      - "EntityManager.createNativeQuery(String, String)"
+      - "EntityManager.createNamedQuery(String) when the named query body is dynamic"
+      - "EntityManager.createStoredProcedureQuery(String)"
+      - "EntityManager.createNamedStoredProcedureQuery(String)"
+      - "Query.setParameter bypassed because the query string was concatenated"
+      # --- Hibernate (org.hibernate.Session / SharedSessionContract) ---
+      - "Session.createQuery(String)       (HQL)"
+      - "Session.createSQLQuery(String)    (deprecated, native SQL)"
+      - "Session.createNativeQuery(String)"
+      - "Session.createNativeQuery(String, Class)"
+      - "Session.createNativeQuery(String, String)"
+      - "StatelessSession.createQuery(String)"
+      - "StatelessSession.createNativeQuery(String)"
+      - "Session.createFilter(Object, String)"
+      - "Session.doWork(...) -> raw Statement.execute*(concatenated SQL)"
+      - "Criteria.add(Restrictions.sqlRestriction(String))"
+      - "org.hibernate.criterion.Restrictions.sqlRestriction(String, ...)"
+      - "Projections.sqlProjection(String, ...)"
+      - "Projections.sqlGroupProjection(String, ...)"
+      - "@org.hibernate.annotations.Where(clause = <dynamic>) / @Filter"
+      # --- MyBatis / iBatis ---
+      - "MyBatis mapper XML using ${...} string substitution (vs safe #{...})"
+      - "@Select / @Update / @Insert / @Delete annotation containing ${...}"
+      - "SqlSession.selectList/selectOne/insert/update/delete with dynamic SQL via ${}"
+      # --- jOOQ / QueryDSL / raw DSL escapes ---
+      - "org.jooq.DSLContext.fetch(String)"
+      - "org.jooq.DSLContext.execute(String)"
+      - "org.jooq.DSL.field(String) / table(String) / sql(String) with plain SQL"
+      - "QueryDSL Expressions.template(...) / stringTemplate(...) with tainted text"
+      # --- Spring Data ---
+      - "@org.springframework.data.jpa.repository.Query(value=<concatenated>, nativeQuery=true)"
+      - "Spring Data JPA Specification building raw SQL fragments"
+      # --- MongoDB (NoSQL injection, tracked under CWE-89 family) ---
+      - "MongoTemplate.find(new BasicQuery(<concatenated JSON string>))"
+      - "BasicDBObject.parse(<tainted JSON>)  / $where with user JS"
+      - "Spring Data @Query Mongo with ?0 inside $where / concatenated JSON"
+    sources:
+      - "request.getParameter(...)"
+      - "request.getParameterValues(...)"
+      - "request.getParameterMap()"
+      - "request.getParameterNames()"
+      - "request.getHeader(...)"
+      - "request.getHeaders(...)"
+      - "request.getHeaderNames()"
+      - "request.getCookies()  (Cookie.getValue/getName)"
+      - "request.getQueryString()"
+      - "request.getPathInfo() / getRequestURI() / getRequestURL()"
+      - "request.getInputStream() / getReader()"
+      - "request.getPart(...) / getParts() (multipart)"
+      - "@RequestParam"
+      - "@PathVariable"
+      - "@RequestBody"
+      - "@RequestHeader"
+      - "@CookieValue"
+      - "@MatrixVariable"
+      - "@ModelAttribute (bound from request)"
+      - "JAX-RS @QueryParam / @PathParam / @HeaderParam / @FormParam / @MatrixParam / @CookieParam / @BeanParam"
+      - "javax/jakarta @FormParam multipart"
+      - "Spring WebFlux ServerRequest.queryParam/pathVariable/headers/bodyToMono"
+      - "Struts ActionForm getters / params interceptor"
+      - "Message broker payloads (JMS Message.getText, Kafka ConsumerRecord.value)"
+      - "Environment / config when attacker-controlled (System.getenv, getProperty) — context dependent"
+    sanitizers:
+      - "PreparedStatement / CallableStatement with ? placeholders + setString/setInt/setLong/setObject (parameter binding) — provided SQL TEXT is constant"
+      - "JPA/Hibernate named or positional parameters (:name, ?1) with setParameter()"
+      - "JdbcTemplate / NamedParameterJdbcTemplate with ? or :named args (args object array, MapSqlParameterSource)"
+      - "MyBatis #{...} parameter syntax (not ${...})"
+      - "ORM Criteria API / type-safe DSL (JPA CriteriaBuilder, QueryDSL, jOOQ with bind values)"
+      - "Strict allowlist for identifiers (table/column/ORDER BY/ASC|DESC) that cannot be parameterized"
+      - "Numeric/enum casting of input before interpolation (e.g. Integer.parseInt) — only for that token"
+      - "OWASP ESAPI Encoder.encodeForSQL(codec, ...) (weak, last resort, NOT recommended primary defense)"
+    fp_traps:
+      - "PreparedStatement with ? placeholders where the SQL literal is constant — binding makes it safe"
+      - "Constant/literal SQL strings with no concatenation of variables"
+      - "Concatenation of compile-time constants / final static Strings only"
+      - "String building where only bound-parameter VALUES vary, not the SQL structure"
+      - "MyBatis #{...} (safe) misread as ${...} (unsafe)"
+      - "Logging/diagnostic strings that resemble SQL but never reach execute*"
+      - "Query built from a fixed allowlisted enum/switch of column names"
+    notes: >
+      Recall hinges on: (1) covering native-query paths (createNativeQuery,
+      createSQLQuery, nativeQuery=true) not just JPQL/HQL; (2) MyBatis ${} vs #{};
+      (3) Hibernate sqlRestriction/sqlProjection/createFilter/doWork escapes;
+      (4) understanding that PreparedStatement is only safe when the SQL TEXT is
+      constant — a PreparedStatement whose query string was concatenated is still
+      injectable (binding the surviving ? does nothing). Treat ORDER BY / column /
+      table identifiers as un-parameterizable -> require allowlist. NoSQL ($where,
+      BasicQuery JSON concat) is folded here for the injection family.
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # java.lang.Runtime.exec(...) — every overload (single-String forms tokenize on whitespace)
+      - "Runtime.exec(String)"
+      - "Runtime.exec(String[])"
+      - "Runtime.exec(String, String[])"
+      - "Runtime.exec(String[], String[])"
+      - "Runtime.exec(String, String[], java.io.File)"
+      - "Runtime.exec(String[], String[], java.io.File)"
+      # java.lang.ProcessBuilder
+      - "new ProcessBuilder(String...)"
+      - "new ProcessBuilder(List<String>)"
+      - "ProcessBuilder.command(String...)"
+      - "ProcessBuilder.command(List<String>)"
+      - "ProcessBuilder.start()"
+      - "ProcessBuilder.startPipeline(List<ProcessBuilder>)  (Java 9+)"
+      # Shell wrappers — bash -c / sh -c / cmd /c make ANY arg injectable
+      - "ProcessBuilder/Runtime.exec invoking sh -c, bash -c, cmd.exe /c, powershell -Command with concatenated input"
+      # Apache Commons Exec
+      - "org.apache.commons.exec.CommandLine.parse(String)"
+      - "org.apache.commons.exec.DefaultExecutor.execute(CommandLine)"
+      # zt-exec
+      - "org.zeroturnaround.exec.ProcessExecutor.command(...) / commandSplit(String) / execute()"
+      # Groovy / scripting that shells out
+      - "groovy String.execute() / 'cmd'.execute()"
+      - "groovy.lang.GroovyShell.evaluate(...) reaching exec"
+      # JNI / native bridges
+      - "ProcessImpl / UNIXProcess (internal, reached via above)"
+      # Spring / library helpers that ultimately exec
+      - "org.springframework.boot ... ProcessBuilder helpers (if user-tainted)"
+    sources:
+      - "request.getParameter(...) / getParameterValues(...)"
+      - "request.getHeader(...) / getCookies() / getQueryString()"
+      - "request.getInputStream() / getReader() / getPart(...)"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader / @CookieValue"
+      - "JAX-RS @QueryParam / @PathParam / @HeaderParam / @FormParam / @BeanParam"
+      - "Uploaded filenames (MultipartFile.getOriginalFilename())"
+      - "System.getenv(...) / System.getProperty(...) when attacker-influenced"
+      - "Message queue / Kafka payloads"
+      - "File contents / Scanner / BufferedReader of untrusted files"
+    sanitizers:
+      - "Use ProcessBuilder/exec(String[]) with a FIXED command and arguments as SEPARATE array elements (no shell, no concatenation)"
+      - "Strict allowlist of permitted commands / subcommands"
+      - "Allowlist-validate each argument against a tight regex (e.g. ^[A-Za-z0-9._-]+$)"
+      - "Avoid passing input to sh -c / cmd /c entirely"
+      - "Replace user-supplied filenames with generated UUIDs / hashes (per OWASP)"
+      - "Prefer a native library over shelling out"
+    fp_traps:
+      - "exec(String[]) / ProcessBuilder(List) where every element is a constant literal"
+      - "Command + args fully hardcoded (no variable interpolation)"
+      - "Argument is a path validated against an allowlist or canonicalized + prefix-checked"
+      - "Note: arg-array form is NOT automatically safe if the first element is 'sh','-c',<tainted> — meta-chars still interpreted"
+    notes: >
+      Runtime.exec single-String overloads tokenize ONLY on whitespace (StringTokenizer),
+      so 'a && b' is passed as args, not a shell pipeline — but when the program IS a
+      shell (sh -c / cmd /c), the rest of the string is interpreted and every arg is
+      injectable. Argument-array form prevents argument-splitting injection but NOT
+      injection when the invoked program is itself a shell/interpreter. Cover Commons
+      Exec CommandLine.parse (which DOES shell-tokenize) and zt-exec as high-recall extras.
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection (Cross-Site Scripting)"
+    sinks:
+      # Servlet PrintWriter via response.getWriter()
+      - "response.getWriter().print(...)"
+      - "response.getWriter().println(...)"
+      - "response.getWriter().printf(...)"
+      - "response.getWriter().format(...)"
+      - "response.getWriter().write(...)        (all overloads: String/char[]/int)"
+      - "response.getWriter().append(...)       (CharSequence/char)"
+      - "java.io.PrintWriter.print/println/printf/format/write/append (wrapping response stream)"
+      # Servlet binary/byte output
+      - "response.getOutputStream().write(...)  (ServletOutputStream)"
+      - "ServletOutputStream.print(...) / println(...)"
+      - "response.getOutputStream().print(...)"
+      # JSP / EL / scriptlets
+      - "JSP scriptlet <%= request.getParameter(...) %>"
+      - "JSP EL ${param.x} / ${header.x} rendered without escaping"
+      - "<c:out value> only when escapeXml='false'"
+      - "JSTL / custom tags emitting raw markup"
+      - "<jsp:include> / <jsp:forward> with tainted page (template injection adjacent)"
+      # Spring MVC
+      - "@ResponseBody / @RestController returning HTML/String with text/html content-type"
+      - "ResponseEntity<String> body containing reflected input + HTML content type"
+      - "ModelAndView / Model attribute rendered by a template without escaping"
+      - "ModelAndView view name from input (also SSTI, CWE-1336)"
+      # Thymeleaf / template engines
+      - "Thymeleaf th:utext (unescaped) with model data"
+      - "Thymeleaf inlining [(...)] (unescaped) vs [[...]] (escaped)"
+      - "FreeMarker ${var} with auto-escape disabled / <#noescape>"
+      - "Velocity $var without escaping / VelocityEngine.evaluate"
+      - "Mustache/Handlebars triple-stache {{{ }}}"
+      - "Pebble {{ x | raw }}"
+      - "GSP <%= %> / ${} in Grails without encoding"
+      # JSF / Wicket / GWT / Vaadin
+      - "JSF h:outputText escape='false'"
+      - "JSF outputText with escape=false / passthrough"
+      # Direct HTML construction returned to client
+      - "response.setContentType('text/html'); writer.write(<input>)"
+      # Error pages / headers reflected as HTML
+      - "response.sendError(int, String) where message is reflected"
+      # Wicket / JS sinks server-emitted
+      - "response.getWriter() emitting JSON with text/html content type (mojibake XSS)"
+    sources:
+      - "request.getParameter(...) / getParameterValues(...) / getParameterMap()"
+      - "request.getHeader(...) / getHeaders(...) (esp. User-Agent, Referer)"
+      - "request.getCookies() (Cookie.getValue)"
+      - "request.getQueryString()"
+      - "request.getRequestURI() / getRequestURL() / getPathInfo() / getServletPath()"
+      - "request.getInputStream() / getReader()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader / @CookieValue / @ModelAttribute"
+      - "JAX-RS @QueryParam / @PathParam / @HeaderParam / @FormParam / @MatrixParam"
+      - "Stored data originating from user input (DB read-back) — stored XSS"
+    sanitizers:
+      - "OWASP Java Encoder: Encode.forHtml / forHtmlContent / forHtmlAttribute / forJavaScript / forUriComponent / forCssString (context-correct)"
+      - "OWASP ESAPI Encoder.encodeForHTML / encodeForHTMLAttribute / encodeForJavaScript / encodeForURL / encodeForCSS"
+      - "Spring HtmlUtils.htmlEscape(...)"
+      - "Apache Commons Text StringEscapeUtils.escapeHtml4 (and legacy commons-lang escapeHtml)"
+      - "JSP <c:out> (default escapeXml='true')"
+      - "Template engine auto-escaping ON (Thymeleaf th:text, FreeMarker auto-escape, Mustache {{ }})"
+      - "OWASP Java HTML Sanitizer (PolicyFactory.sanitize) for rich-text allow-listing"
+      - "Content-Type set to a non-HTML type (application/json) + nosniff header"
+      - "CSP as defense-in-depth (not a code-level sanitizer)"
+    fp_traps:
+      - "Output written with content type application/json / text/plain (not HTML) AND X-Content-Type-Options: nosniff"
+      - "Value passed through OWASP Encoder / HtmlUtils.htmlEscape before write"
+      - "Constant/literal strings written to the response"
+      - "Thymeleaf th:text (auto-escaped) misread as th:utext"
+      - "<c:out> default escaping (escapeXml not set to false)"
+      - "Numeric / boolean / enum values written to HTML"
+    notes: >
+      Context matters: HTML body vs attribute vs JS vs URL vs CSS each need a
+      different encoder — flag use of input in JS/URL/CSS contexts even if html-escaped.
+      th:utext, escape='false', triple-stache, |raw, escapeXml='false', and auto-escape
+      DISABLED are the high-signal unescaped sinks. ServletOutputStream.write(byte[])
+      of UTF-8 HTML is an easily-missed binary sink. Reflected view names are SSTI not
+      just XSS.
+
+  - cwe: "CWE-22"
+    name: "Path Traversal / Arbitrary File Access"
+    owasp: "A01:2021 - Broken Access Control (Path Traversal)"
+    sinks:
+      # java.io
+      - "new java.io.File(String)"
+      - "new java.io.File(String, String)   (parent, child)"
+      - "new java.io.File(java.io.File, String)"
+      - "new java.io.File(java.net.URI)"
+      - "new FileInputStream(String) / new FileInputStream(File)"
+      - "new FileOutputStream(String) / new FileOutputStream(File) (also write/overwrite)"
+      - "new FileReader(String) / new FileReader(File)"
+      - "new FileWriter(String) / new FileWriter(File)"
+      - "new RandomAccessFile(String, String) / new RandomAccessFile(File, String)"
+      - "new java.io.PrintStream(String) / PrintWriter(String)"
+      # java.nio.file
+      - "java.nio.file.Paths.get(String, String...)"
+      - "java.nio.file.Path.of(String, String...)  (Java 11+)"
+      - "FileSystem.getPath(String, String...)"
+      - "Files.newInputStream(Path, ...) / Files.newOutputStream(Path, ...)"
+      - "Files.newBufferedReader(Path, ...) / Files.newBufferedWriter(Path, ...)"
+      - "Files.readAllBytes(Path) / Files.readAllLines(Path) / Files.readString(Path) (Java 11+)"
+      - "Files.lines(Path) / Files.write(Path, ...) / Files.writeString(...)"
+      - "Files.copy(...) / Files.move(...) / Files.delete(Path) / Files.deleteIfExists(Path)"
+      - "Files.createFile/createDirectory/createDirectories(Path)"
+      - "Files.newByteChannel(Path, ...) / FileChannel.open(Path, ...)"
+      # Servlet / web resource resolution
+      - "ServletContext.getResourceAsStream(String)"
+      - "ServletContext.getResource(String) / getRealPath(String)"
+      - "request.getRequestDispatcher(String).forward/include  (path traversal + file disclosure)"
+      - "ServletContext.getRequestDispatcher(String).forward/include"
+      - "response.sendRedirect(...) with file:// (edge)"
+      - "Class.getResourceAsStream(String) / ClassLoader.getResourceAsStream(String) with tainted path"
+      # Spring resource loading / static handlers
+      - "ResourceLoader.getResource(String) / ApplicationContext.getResource(String)"
+      - "new FileSystemResource(String) / new UrlResource(String) / new ClassPathResource(String)"
+      - "Spring MVC returning 'file:' + input / 'forward:' + input / ResourceHttpRequestHandler with tainted path"
+      - "org.springframework.util.ResourceUtils.getFile(String)"
+      # Commons IO / Guava / Apache VFS
+      - "org.apache.commons.io.FileUtils.readFileToString/readLines/copyFile/openInputStream(File)"
+      - "com.google.common.io.Files.asCharSource/toByteArray(File)"
+      - "Apache Commons VFS FileSystemManager.resolveFile(String)"
+      # Zip/Tar extraction (Zip Slip — CWE-22 variant)
+      - "Writing ZipEntry.getName() / TarArchiveEntry.getName() to a File without canonicalization (Zip Slip)"
+      - "new File(destDir, zipEntry.getName()) then FileOutputStream"
+      # Multipart upload destination
+      - "MultipartFile.transferTo(File/Path) with attacker-controlled filename"
+      - "Part.write(String filename)"
+    sources:
+      - "request.getParameter(...) / getParameterValues(...)"
+      - "request.getHeader(...) / getCookies() / getQueryString()"
+      - "request.getPathInfo() / getRequestURI() / getServletPath()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader"
+      - "JAX-RS @QueryParam / @PathParam / @HeaderParam / @FormParam"
+      - "MultipartFile.getOriginalFilename() / Part.getSubmittedFileName()"
+      - "ZipEntry.getName() / TarArchiveEntry.getName() (archive contents = untrusted)"
+      - "request.getInputStream() / getReader()"
+    sanitizers:
+      - "Canonicalize then verify prefix: file.getCanonicalPath().startsWith(baseDir.getCanonicalPath() + File.separator)"
+      - "path.normalize() then verify path.startsWith(baseDirNormalized)  (NIO)"
+      - "Reject any input containing '..', null bytes (%00), or absolute path markers"
+      - "Allowlist of permitted filenames / map opaque IDs to server-side paths"
+      - "Strip path to basename only (FilenameUtils.getName / Paths.get(name).getFileName())"
+      - "org.owasp.esapi Validator.getValidFileName / safeFile semantics"
+      - "Use a chroot/jail or per-tenant storage root checked after canonicalization"
+    fp_traps:
+      - "Path built entirely from constants / classpath-relative literals"
+      - "Input canonicalized and prefix-checked against an allowed base directory before use"
+      - "Filename reduced to basename via FilenameUtils.getName() / Path.getFileName() before resolve"
+      - "Lookup keyed by validated numeric ID mapped to a fixed server path"
+      - "Reading from a trusted config-defined path, not request data"
+    notes: >
+      High-recall musts: NIO (Paths.get/Path.of/Files.*) is as important as java.io;
+      ServletContext.getResourceAsStream and RequestDispatcher.forward/include are
+      classic Java file-disclosure sinks; Zip Slip (writing ZipEntry.getName() under a
+      dest dir) is a CWE-22 variant frequently missed. Canonicalization BEFORE the
+      prefix check is the only reliable sanitizer — a plain '..' string check is
+      bypassable (encoding, symlinks). transferTo with original filename is a write-side
+      traversal sink.
+
+  - cwe: "CWE-90"
+    name: "LDAP Injection"
+    owasp: "A03:2021 - Injection (LDAP)"
+    sinks:
+      # JNDI DirContext search — filter and base DN both injectable
+      - "javax.naming.directory.DirContext.search(String name, String filter, SearchControls)"
+      - "DirContext.search(Name, String filter, SearchControls)"
+      - "DirContext.search(String name, String filterExpr, Object[] filterArgs, SearchControls)"
+      - "DirContext.search(Name, String filterExpr, Object[] filterArgs, SearchControls)"
+      - "DirContext.search(String name, Attributes matchingAttributes)"
+      - "DirContext.search(String name, Attributes matchingAttributes, String[] attributesToReturn)"
+      - "InitialDirContext.search(...) (all of the above overloads)"
+      - "InitialLdapContext.search(...) / LdapContext.search(...)"
+      - "DirContext.lookup(String) / lookup(Name) with tainted DN"
+      - "DirContext.bind/rebind/modifyAttributes with tainted DN"
+      # Spring LDAP
+      - "org.springframework.ldap.core.LdapTemplate.search(String base, String filter, ...)"
+      - "LdapTemplate.search(LdapQuery, ...) when filter string is concatenated"
+      - "LdapTemplate.lookup(String dn) / findOne / find with concatenated filter"
+      - "LdapQueryBuilder filter(String) with raw concatenation (vs filter(String, params))"
+      # UnboundID / Apache LDAP / OpenLDAP JLDAP
+      - "com.unboundid.ldap.sdk.Filter.create(String) with concatenated filter"
+      - "com.unboundid.ldap.sdk.LDAPConnection.search(String baseDN, SearchScope, String filter, ...)"
+      - "netscape/com.novell LDAPConnection.search(base, scope, filter, ...)"
+      - "org.apache.directory.ldap ... SearchRequest with tainted filter"
+    sources:
+      - "request.getParameter(...) / getHeader(...) / getCookies()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader"
+      - "JAX-RS @QueryParam / @PathParam / @FormParam"
+      - "Login form username/password fields used to build LDAP filters"
+    sanitizers:
+      - "Parameterized search: DirContext.search(name, filterExpr, Object[] filterArgs, ...) with {0},{1} placeholders"
+      - "Spring LdapQueryBuilder with bound params / LdapEncoder.filterEncode / nameEncode"
+      - "Escape per RFC 4515 (filter) and RFC 4514 (DN): \\28 \\29 \\2a \\5c \\00 etc."
+      - "OWASP ESAPI Encoder.encodeForLDAP / encodeForDN"
+      - "Strict allowlist on the input (e.g. alphanumeric usernames only)"
+    fp_traps:
+      - "search() using the filterExpr + Object[] filterArgs parameterized overload"
+      - "Filter string composed only of constants"
+      - "Input escaped via LdapEncoder.filterEncode / ESAPI encodeForLDAP before use"
+    notes: >
+      Both the search filter AND the base DN are injectable — cover lookup/bind on
+      tainted DN, not just the filter. The {0}-style filterArgs overload is the
+      parameterized-safe form; flag the plain String-filter overloads built by
+      concatenation. RFC 4515 special chars: ( ) * \ NUL.
+
+  - cwe: "CWE-643"
+    name: "XPath Injection"
+    owasp: "A03:2021 - Injection (XPath)"
+    sinks:
+      - "javax.xml.xpath.XPath.compile(String)"
+      - "javax.xml.xpath.XPath.evaluate(String, ...)  (all overloads: InputSource / Object / QName)"
+      - "javax.xml.xpath.XPathExpression.evaluate(...) when compiled from tainted text"
+      - "org.apache.xpath.XPathAPI.eval(...) / selectNodeList(...) / selectSingleNode(...)"
+      - "org.apache.xpath.CachedXPathAPI.* with tainted expression"
+      - "org.jaxen ... XPath(String).selectNodes/selectSingleNode"
+      - "org.dom4j.Node.selectNodes(String) / selectSingleNode(String) with tainted XPath"
+      - "org.dom4j.DocumentHelper.createXPath(String)"
+      - "org.jdom2.xpath.XPathFactory.compile(String) / XPathExpression.evaluate"
+      - "org.jdom.xpath.XPath.newInstance(String) / selectNodes"
+      - "Saxon net.sf.saxon ... XPathEvaluator.createExpression(String)"
+    sources:
+      - "request.getParameter(...) / getHeader(...) / getCookies()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader"
+      - "JAX-RS @QueryParam / @PathParam / @FormParam"
+      - "Login credentials used to build an XPath authentication query"
+    sanitizers:
+      - "Parameterized XPath via XPathVariableResolver + $variable references (precompiled expression, bound values)"
+      - "XQuery/XPath with external variable bindings instead of string concat"
+      - "Allowlist input; escape XPath special chars (' \" [ ] ( ) and quote handling)"
+      - "OWASP ESAPI Encoder.encodeForXPath"
+      - "Validate against a strict schema / type before use"
+    fp_traps:
+      - "XPath using XPathVariableResolver with $vars (parameterized) instead of concatenation"
+      - "Expression composed solely from constants"
+      - "Input encoded via ESAPI encodeForXPath before interpolation"
+    notes: >
+      XPathVariableResolver + $var binding is the parameterized-safe pattern; flag
+      compile()/evaluate() where the expression string is concatenated with input.
+      Cover dom4j/jdom/jaxen/Saxon selectNodes APIs, not just javax.xml.xpath.
+
+  - cwe: "CWE-502"
+    name: "Deserialization of Untrusted Data"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      # Native Java serialization
+      - "java.io.ObjectInputStream.readObject()"
+      - "java.io.ObjectInputStream.readUnshared()"
+      - "java.io.ObjectInputStream.readObjectOverride()"
+      - "subclasses of ObjectInputStream constructed over a tainted InputStream"
+      - "java.beans.XMLDecoder.readObject()  (arbitrary method invocation)"
+      - "new java.beans.XMLDecoder(InputStream).readObject()"
+      # XStream
+      - "com.thoughtworks.xstream.XStream.fromXML(...)   (all overloads: String/InputStream/Reader/URL/File)"
+      - "XStream.unmarshal(...)"
+      # SnakeYAML
+      - "org.yaml.snakeyaml.Yaml.load(...) / loadAll(...) / loadAs(...)  without SafeConstructor (pre-2.0 default)"
+      - "new Yaml(new Constructor(...)).load(...) with permissive constructor"
+      # Jackson polymorphic typing
+      - "ObjectMapper.enableDefaultTyping(...)  (any overload) then readValue(...)"
+      - "ObjectMapper.activateDefaultTyping(...) with non-validating PolymorphicTypeValidator"
+      - "@JsonTypeInfo(use = Id.CLASS) / Id.MINIMAL_CLASS on a deserialized type + readValue"
+      - "ObjectMapper.readValue(<tainted>, Object.class) with default typing enabled"
+      - "XmlMapper.readValue(<tainted xml>, ...) with default typing"
+      # Fastjson / fastjson2
+      - "com.alibaba.fastjson.JSON.parse(String) / parseObject(...) with autoType enabled"
+      - "JSON.parseObject(text, Class, Feature.SupportAutoType)"
+      # Other JSON/serialization libs (RCE-capable per Java Deserialization Cheat Sheet)
+      - "com.cedarsoftware json-io JsonReader.jsonToJava(...) / readObject()"
+      - "com.esotericsoftware.kryo Kryo.readClassAndObject(...) / readObject(...) (pre-5 / registrationRequired=false)"
+      - "com.caucho.hessian.io.HessianInput.readObject() / Burlap"
+      - "org.exolab.castor Unmarshaller.unmarshal(...)"
+      - "flexjson.JSONDeserializer.deserialize(...)"
+      - "com.owlike.genson.Genson.deserialize(...)"
+      - "org.jodd.json.JsonParser.parse(...) (with class binding)"
+      - "org.ho.yaml.Yaml.load (jYAML) / org.yaml YamlBeans YamlReader.read()"
+      # Spring serialization wrappers
+      - "org.springframework.core.serializer.support.DeserializingConverter.convert(...)"
+      - "org.springframework.core.serializer.DefaultDeserializer.deserialize(InputStream)"
+      - "JdkSerializationRedisSerializer.deserialize(...) on untrusted Redis data"
+      - "org.apache.commons.lang3.SerializationUtils.deserialize(byte[]/InputStream)"
+      - "org.apache.commons.collections ... reached via gadget chains (transitive)"
+      # JMS / RMI / JNDI ferries to deserialization
+      - "ObjectMessage.getObject() (JMS) on untrusted broker"
+      - "RMI / JNDI lookup returning serialized objects (Log4Shell-class)"
+    sources:
+      - "request.getInputStream() / getReader() / getPart(...)"
+      - "@RequestBody (esp. with polymorphic types) / request body bytes"
+      - "request.getParameter/getHeader/getCookies feeding a deserializer"
+      - "Files / sockets / message queues carrying serialized blobs"
+      - "Redis / cache / session stores holding serialized objects"
+      - "RMI / JNDI / LDAP responses"
+    sanitizers:
+      - "Do NOT deserialize untrusted data with native Java serialization; prefer data-only formats (JSON/Protobuf) with schemas"
+      - "ObjectInputFilter / setObjectInputFilter (JEP 290) allowlist of classes (Java 9+ / 8u121+)"
+      - "Apache Commons IO ValidatingObjectInputStream with accept(...) allowlist"
+      - "SnakeYAML: new Yaml(new SafeConstructor(new LoaderOptions())) — and v2.0+ safe by default"
+      - "Jackson: do NOT enable default typing; use a strict PolymorphicTypeValidator (BasicPolymorphicTypeValidator allowlist)"
+      - "XStream: XStream.addPermission with allowlist (NoTypePermission + explicit allows), latest version"
+      - "Kryo 5+ with setRegistrationRequired(true) for untrusted data"
+      - "Avoid XMLDecoder on untrusted input entirely (no safe mode)"
+      - "Sign / HMAC + verify serialized payloads from trusted producers only"
+    fp_traps:
+      - "Deserializing data the application itself produced and integrity-protected (HMAC/signature)"
+      - "ObjectInputStream guarded by an ObjectInputFilter allowlist"
+      - "SnakeYAML with SafeConstructor or version >= 2.0"
+      - "Jackson WITHOUT default typing and WITHOUT @JsonTypeInfo class-id (plain POJO mapping is safe)"
+      - "Reading a fixed-schema POJO from JSON with no polymorphism"
+    notes: >
+      Highest-recall items: ObjectInputStream.readObject/readUnshared, XMLDecoder
+      (always unsafe), XStream.fromXML, SnakeYAML load (pre-2.0), Jackson
+      enableDefaultTyping/activateDefaultTyping and @JsonTypeInfo(Id.CLASS), fastjson
+      autoType. Plain Jackson POJO mapping (no default typing, no class-id) is SAFE —
+      do not flag it. SerializationUtils.deserialize and Redis JDK serializers are
+      common transitive sinks. Gadget chains live in commons-collections etc. but the
+      SINK is the readObject-family call on untrusted bytes.
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE) Injection"
+    owasp: "A05:2021 - Security Misconfiguration (XXE)"
+    sinks:
+      # DOM
+      - "javax.xml.parsers.DocumentBuilderFactory.newInstance() -> newDocumentBuilder().parse(...) (no FEATURE_SECURE_PROCESSING / disallow-doctype-decl)"
+      - "DocumentBuilder.parse(InputStream/File/InputSource/String uri)"
+      # SAX
+      - "javax.xml.parsers.SAXParserFactory.newInstance() -> newSAXParser().parse(...)"
+      - "SAXParser.parse(InputStream/File/InputSource, DefaultHandler)"
+      - "org.xml.sax.XMLReader.parse(InputSource/String) (XMLReaderFactory.createXMLReader)"
+      - "javax.xml.parsers.SAXParser ... unsecured"
+      # StAX
+      - "javax.xml.stream.XMLInputFactory.newInstance/newFactory() -> createXMLStreamReader/createXMLEventReader(...) (SUPPORT_DTD / IS_SUPPORTING_EXTERNAL_ENTITIES not disabled)"
+      # Transformer
+      - "javax.xml.transform.TransformerFactory.newInstance() -> newTransformer().transform(Source, Result) with tainted StreamSource (ACCESS_EXTERNAL_DTD/STYLESHEET not restricted)"
+      - "javax.xml.transform.sax.SAXTransformerFactory ... newTransformerHandler"
+      # Schema validation
+      - "javax.xml.validation.SchemaFactory.newSchema(Source) / Validator.validate(Source) unsecured"
+      # JAXB
+      - "javax.xml.bind.Unmarshaller.unmarshal(...) (no flags to disable XXE — must pre-parse with secure XMLReader/Source)"
+      - "jakarta.xml.bind.Unmarshaller.unmarshal(...)"
+      # JDOM / dom4j / others
+      - "org.jdom2.input.SAXBuilder.build(...)  (and org.jdom.input.SAXBuilder)"
+      - "org.dom4j.io.SAXReader.read(...)"
+      - "org.dom4j.DocumentHelper.parseText(String)"
+      - "nu.xom.Builder.build(...)"
+      - "org.apache.commons.digester ... Digester.parse(...)"
+      # Spring OXM / SOAP
+      - "org.springframework.oxm ... Jaxb2Marshaller / unmarshaller unsecured"
+      - "SAAJ / JAXP SOAP message parsing of untrusted XML"
+      # XPath / XSLT loading tainted XML/XSLT (also code exec via XSLT extensions)
+      - "javax.xml.xpath.XPath.evaluate(expr, new InputSource(<tainted xml>))"
+      - "Transformer applying an attacker-controlled XSLT stylesheet (RCE via extension functions)"
+    sources:
+      - "request.getInputStream() / getReader() / getPart(...) (uploaded XML)"
+      - "@RequestBody of XML / SOAP body"
+      - "request.getParameter feeding StringReader -> InputSource"
+      - "Files / network responses containing untrusted XML"
+      - "SVG / DOCX / XLSX / SAML / SOAP / RSS uploads (XML-bearing formats)"
+    sanitizers:
+      - "DocumentBuilderFactory/SAXParserFactory: setFeature('http://apache.org/xml/features/disallow-doctype-decl', true)"
+      - "setFeature('http://xml.org/sax/features/external-general-entities', false) and external-parameter-entities false"
+      - "dbf.setXIncludeAware(false); dbf.setExpandEntityReferences(false); dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)"
+      - "XMLInputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false) and IS_SUPPORTING_EXTERNAL_ENTITIES false"
+      - "TransformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, '') and ACCESS_EXTERNAL_STYLESHEET ''"
+      - "SchemaFactory.setProperty(ACCESS_EXTERNAL_DTD/SCHEMA, '')"
+      - "JAXB: pre-parse with a hardened XMLReader/SAXSource (Unmarshaller has no own switch)"
+      - "JDOM2 SAXBuilder.setFeature(disallow-doctype-decl true) / setExpandEntities(false)"
+      - "Per OWASP XXE Cheat Sheet hardened factory configuration"
+    fp_traps:
+      - "Parser factory with disallow-doctype-decl=true (fully mitigated)"
+      - "FEATURE_SECURE_PROCESSING enabled AND external entity features disabled"
+      - "XMLInputFactory with SUPPORT_DTD=false"
+      - "Parsing only trusted, application-generated XML (no untrusted source)"
+      - "Library version that is XXE-safe by default (note: most JAXP defaults are UNSAFE)"
+    notes: >
+      Default JAXP configurations are UNSAFE — flag factory.parse on untrusted XML
+      unless hardening features are set. JAXB Unmarshaller has NO built-in switch, so
+      the only fix is pre-parsing with a secured Source; flag direct unmarshal of
+      untrusted streams. Cover StAX (XMLInputFactory), Transformer, SchemaFactory,
+      JDOM/dom4j/XOM/Digester — not just DocumentBuilder/SAXParser. XSLT from an
+      attacker is RCE, not just file read.
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - Server-Side Request Forgery (SSRF)"
+    sinks:
+      # java.net
+      - "new java.net.URL(String).openConnection()"
+      - "new java.net.URL(String).openStream()"
+      - "new java.net.URL(String).getContent()"
+      - "URL.openConnection(Proxy)"
+      - "java.net.URI.create(String).toURL().openConnection()"
+      - "java.net.HttpURLConnection (obtained from URL.openConnection) connect()/getInputStream()"
+      - "java.net.URLConnection.getInputStream()/getContent()"
+      - "new java.net.Socket(host, port) / SocketChannel.connect with tainted host"
+      # JDK 11 HttpClient
+      - "java.net.http.HttpClient.send(HttpRequest, BodyHandler)"
+      - "java.net.http.HttpClient.sendAsync(HttpRequest, ...)"
+      - "java.net.http.HttpRequest.newBuilder().uri(<tainted URI>)"
+      # Spring RestTemplate (all request methods take the URL)
+      - "RestTemplate.getForObject(url, ...) / getForEntity(url, ...)"
+      - "RestTemplate.postForObject/postForEntity/postForLocation(url, ...)"
+      - "RestTemplate.put(url, ...) / delete(url, ...) / patchForObject(url, ...)"
+      - "RestTemplate.exchange(url, ...) / execute(url, ...)"
+      - "RestTemplate.headForHeaders(url, ...) / optionsForAllow(url, ...)"
+      # Spring WebClient (reactive)
+      - "WebClient.get()/post()/put()/delete()/method(...).uri(<tainted>).retrieve()/exchange()"
+      - "WebClient.create(<tainted baseUrl>)"
+      # Spring 6 RestClient / WebFlux
+      - "org.springframework.web.client.RestClient.get().uri(<tainted>).retrieve()"
+      # Apache HttpClient (4.x and 5.x)
+      - "org.apache.http.client.HttpClient.execute(HttpUriRequest) (new HttpGet/HttpPost(<tainted url>))"
+      - "org.apache.hc.client5.http.classic.HttpClient.execute(...) / new HttpGet(URI)"
+      - "HttpClient.execute(HttpHost, HttpRequest, ...)"
+      # OkHttp
+      - "okhttp3.OkHttpClient.newCall(new Request.Builder().url(<tainted>).build()).execute()/enqueue()"
+      - "okhttp3.HttpUrl.parse(<tainted>) feeding a request"
+      # Other clients
+      - "com.squareup.okhttp (OkHttp 2.x) Call.execute()"
+      - "Retrofit dynamic @Url / baseUrl(<tainted>)"
+      - "Unirest.get(<tainted url>) / Jodd HttpRequest.get(<tainted>)"
+      - "javax/jakarta ws.rs.client.Client.target(<tainted url>).request().get()"
+      - "org.asynchttpclient.AsyncHttpClient.prepareGet(<tainted>)"
+      - "Feign / Spring Cloud OpenFeign dynamic URI"
+      - "java.net.http / commons HttpClient redirect-following to internal hosts"
+      # ImageIO / XML / other libraries fetching remote URLs
+      - "javax.imageio.ImageIO.read(URL)"
+      - "javax.xml ... parsing a URL / DTD SYSTEM URL (XXE-driven SSRF)"
+    sources:
+      - "request.getParameter(...) / getParameterValues(...)"
+      - "request.getHeader(...) (esp. proxied URL/host headers) / getCookies()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader"
+      - "JAX-RS @QueryParam / @PathParam / @FormParam"
+      - "request.getInputStream()/getReader() (URL inside JSON body)"
+      - "Webhook / callback URLs supplied by users"
+      - "Stored user-provided URLs (avatar, import-from-URL, PDF/image fetch)"
+    sanitizers:
+      - "Allowlist of permitted hosts/domains/schemes (compare AFTER URL parsing, on the resolved host)"
+      - "Resolve DNS and reject private/link-local/loopback/metadata ranges (127.0.0.0/8, 10/8, 172.16/12, 192.168/16, 169.254.0.0/16, ::1, fc00::/7, 169.254.169.254)"
+      - "Disable HTTP redirect-following (or re-validate each redirect target)"
+      - "Use a forward proxy / egress firewall restricting destinations"
+      - "Validate scheme is http/https only (block file:, gopher:, ftp:, jar:, netdoc:)"
+      - "Parse with java.net.URI and validate getHost() — never substring/regex the raw URL"
+    fp_traps:
+      - "URL/host is a constant or built from a fixed allowlisted base + validated path segment"
+      - "Host validated against an allowlist AFTER proper URI parsing"
+      - "Only the PATH (not host/scheme) is user-controlled and base is fixed and safe"
+      - "Outbound call to a hardcoded internal service URL"
+    notes: >
+      Cover ALL client stacks: java.net URL/HttpURLConnection, JDK11 HttpClient,
+      RestTemplate (every verb method), WebClient/RestClient, Apache HttpClient 4/5,
+      OkHttp, JAX-RS Client, Retrofit/Feign. The URL/URI argument is the taint
+      target. Naive defenses (string-prefix host check before parsing, blocklist of
+      'localhost' only) are bypassable (DNS rebinding, decimal/hex IPs, [::], redirects)
+      — require parse-then-validate-resolved-host + private-range block. Cloud metadata
+      endpoint 169.254.169.254 is the canonical target.
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation"
+    owasp: "A04:2021 - Insecure Design"
+    sinks:
+      # HttpSession — storing unvalidated request data into the trusted session store
+      - "javax.servlet.http.HttpSession.setAttribute(String, Object) with tainted value"
+      - "jakarta.servlet.http.HttpSession.setAttribute(String, Object) with tainted value"
+      - "HttpSession.putValue(String, Object)  (deprecated alias of setAttribute)"
+      - "request.getSession().setAttribute(<name>, <tainted>)"
+      - "request.getSession(true).setAttribute(<name>, <tainted>)"
+      - "HttpSessionBindingEvent / wrappers ultimately calling setAttribute with tainted data"
+      # ServletContext / application scope (broader trust boundary)
+      - "javax/jakarta.servlet.ServletContext.setAttribute(String, Object) with tainted value"
+      - "ServletRequest.setAttribute(String, Object) with tainted value when later trusted across a forward/include boundary"
+      - "PageContext.setAttribute(name, value, PageContext.SESSION_SCOPE/APPLICATION_SCOPE) with tainted value (JSP)"
+      # Spring session / scoped beans
+      - "org.springframework.web.context.request.RequestAttributes.setAttribute(name, value, SCOPE_SESSION) with tainted value"
+      - "@SessionAttributes / SessionStatus model promoted to session from unvalidated input"
+      - "Spring Session repository put of unvalidated request data"
+      # Portlet equivalent
+      - "javax.portlet.PortletSession.setAttribute(...) with tainted value"
+    sources:
+      - "request.getParameter(...) / getParameterValues(...) / getParameterMap()"
+      - "request.getHeader(...) / getHeaders(...)"
+      - "request.getCookies() (Cookie.getValue / getName)"
+      - "request.getQueryString()"
+      - "request.getInputStream() / getReader()"
+      - "@RequestParam / @PathVariable / @RequestBody / @RequestHeader / @CookieValue"
+      - "JAX-RS @QueryParam / @PathParam / @HeaderParam / @FormParam / @CookieParam"
+      - "request.getRequestURI() / getPathInfo() / getServletPath()"
+    sanitizers:
+      - "Validate input against a strict allowlist/format BEFORE writing to session (e.g. ESAPI Validator.isValidInput)"
+      - "Type-convert / canonicalize untrusted input into a typed value before storing"
+      - "Authenticate / authorize before persisting identity-bearing attributes (e.g. only set username after auth)"
+      - "Store a server-derived value (looked-up ID, DB record) rather than the raw request value"
+      - "Keep untrusted data in request scope; never promote raw input to session/application scope"
+    fp_traps:
+      - "Value validated by a validator (ESAPI / Bean Validation / custom allowlist) before setAttribute"
+      - "Stored value is a constant or a server-derived/looked-up object, not raw request data"
+      - "Storing a primitive parsed via Integer.parseInt / enum valueOf (already type-constrained)"
+      - "Storing the authenticated Principal / framework-managed auth object (not raw input)"
+      - "setAttribute of an object the application constructed, not user-supplied text"
+    notes: >
+      KNOWN RECALL GAP — this class currently has ZERO rules in vygl-rules. The canonical
+      pattern (CodeQL/FindSecBugs): String u = request.getParameter("x");
+      session.setAttribute("x", u); with no validation between source and the
+      setAttribute sink. Taint: source = request getters / @RequestParam etc.;
+      sink = HttpSession.setAttribute / putValue (and ServletContext.setAttribute,
+      session-scope RequestAttributes.setAttribute). The fix/sanitizer is an
+      allowlist/validator or storing a server-derived value on the path between source
+      and sink. FindSecBugs id: TRUST_BOUNDARY_VIOLATION. Do NOT flag setAttribute of
+      validated, type-converted, or server-constructed values.

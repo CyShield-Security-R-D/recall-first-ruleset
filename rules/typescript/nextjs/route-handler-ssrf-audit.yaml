@@ -1,0 +1,158 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-ssrf-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data from a Next.js route handler / API route
+    (`searchParams`, `req.query`, `req.body`, `request.json()`) flows into the URL of a server-side HTTP
+    request (`fetch`, `axios`, `got`, `node-fetch`, `superagent`, `needle`, `ky`, `http.request`, `https.request`,
+    `undici.request`). An attacker-controlled URL lets the server be coerced into requesting internal
+    services or cloud metadata endpoints (e.g. `http://169.254.169.254/`) — Server-Side Request Forgery.
+    Validate the destination against an allowlist of hosts and schemes, and reject private / link-local
+    addresses before issuing the request.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nextjs/route-handler-ssrf.yaml
+    vygl_audit_tier_of: vygl.typescript.nextjs.route-handler-ssrf
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - nextjs
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:next|next/[^'"]+|@next/[^'"]+|next-[^'"]+|iron-session|@auth/[^'"]+)['"]|export\s+(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|getInitialProps|middleware|handler)\b|export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|getServerSideProps|getStaticProps|middleware)\b|^\s*['"]use
+          server['"]|export\s+default\s+(?:async\s+)?(?:function\s*\w*\s*)?\(\s*_?req(?:uest)?\b|\bfunction\s+handler\s*\(\s*_?req(?:uest)?\b|\bNext(?:Api)?(?:Request|Response)\b|\bGetServerSideProps(?:Context)?\b|export\s+(?:default\s+)?(?:async\s+)?function\s+\w+\s*\(\s*\{[^(){}]*\b(?:params|searchParams)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: fetch($URL, ...)
+      - pattern: fetch($URL)
+      - pattern: axios($URL, ...)
+      - pattern: axios($URL)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.head($URL, ...)
+      - pattern: axios.options($URL, ...)
+      - pattern: '$axios.request({ url: $URL, ... })'
+      - pattern: got($URL, ...)
+      - pattern: got($URL)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: nodeFetch($URL)
+      - pattern: superagent.get($URL)
+      - pattern: superagent.post($URL)
+      - pattern: superagent.put($URL)
+      - pattern: superagent.patch($URL)
+      - pattern: superagent.delete($URL)
+      - pattern: superagent.head($URL)
+      - pattern: needle($M, $URL, ...)
+      - pattern: needle.get($URL, ...)
+      - pattern: needle.post($URL, ...)
+      - pattern: needle.put($URL, ...)
+      - pattern: needle.patch($URL, ...)
+      - pattern: needle.delete($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: ky($URL)
+      - pattern: ky.get($URL, ...)
+      - pattern: ky.post($URL, ...)
+      - pattern: ky.put($URL, ...)
+      - pattern: ky.patch($URL, ...)
+      - pattern: ky.delete($URL, ...)
+      - pattern: ky.head($URL, ...)
+      - pattern: http.request($URL, ...)
+      - pattern: http.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: new undici.Client($URL, ...)
+      - pattern: new undici.Pool($URL, ...)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'if (!$ALLOW.has(new URL($U).hostname)) { ... }
+
+          ...
+
+          '
+      - pattern-inside: 'if (!$ALLOW.includes(new URL($U).hostname)) { ... }
+
+          ...
+
+          '
+    - pattern: $U
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

@@ -1,0 +1,104 @@
+rules:
+- id: vygl.python.jinja2.markup-xss
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input is wrapped in markupsafe.Markup() / jinja2.Markup() (the legacy re-export),
+    which marks the string as already-safe HTML and disables Jinja2 auto-escaping. When the resulting
+    object is rendered, the attacker-controlled markup is emitted verbatim, producing cross-site scripting
+    (XSS). Do not wrap user input in Markup(); pass it as a normal value so it is escaped, or sanitize
+    it first with a vetted HTML sanitizer such as bleach.clean() or markupsafe.escape().
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - jinja2
+    - markupsafe
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://markupsafe.palletsprojects.com/en/stable/escaping/#markupsafe.Markup
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.sandbox import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import markupsafe
+
+          ...
+
+          '
+      - pattern-inside: 'from markupsafe import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: input(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: markupsafe.Markup(...)
+    - pattern: jinja2.Markup(...)
+    - pattern: Markup(...)
+  pattern-sanitizers:
+  - pattern: bleach.clean(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: html.escape(...)
+  - pattern: escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

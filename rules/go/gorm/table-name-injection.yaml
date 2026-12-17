@@ -1,0 +1,189 @@
+rules:
+- id: vygl.go.gorm.table-name-injection
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: 'Heuristic: dynamic SQL table-name construction. A table name passed to GORM''s Table is built
+    from untrusted HTTP request data, fmt.Sprintf, or string concatenation. GORM cannot parameterize table
+    identifiers, so it emits the value as raw SQL; a dynamic table name can allow SQL injection when any
+    part of it is attacker-influenced. Resolve the request value to a fixed table name through an allow-list
+    before calling Table.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    - net-http
+    references:
+    - https://gorm.io/docs/advanced_query.html#Table
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.PathValue(...)
+      - patterns:
+        - pattern: fmt.Sprintf($FMT, ..., $ARG, ...)
+        - focus-metavariable: $ARG
+        - metavariable-pattern:
+            metavariable: $ARG
+            patterns:
+            - pattern-not: '"..."'
+            - pattern-not: strconv.Itoa(...)
+            - pattern-not: strconv.FormatInt(...)
+            - pattern-not: strconv.FormatUint(...)
+            - pattern-not: strconv.FormatFloat(...)
+            - pattern-not: strconv.FormatBool(...)
+            - pattern-not: len(...)
+            - pattern-not: pq.QuoteIdentifier(...)
+            - pattern-not: pq.QuoteLiteral(...)
+            - pattern-not: $ID.Sanitize()
+            - pattern-not:
+                patterns:
+                - pattern: $SF(...)
+                - metavariable-regex:
+                    metavariable: $SF
+                    regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+            - pattern-not: '($NUM : int)'
+            - pattern-not: '($NUM : int8)'
+            - pattern-not: '($NUM : int16)'
+            - pattern-not: '($NUM : int32)'
+            - pattern-not: '($NUM : int64)'
+            - pattern-not: '($NUM : uint)'
+            - pattern-not: '($NUM : uint8)'
+            - pattern-not: '($NUM : uint16)'
+            - pattern-not: '($NUM : uint32)'
+            - pattern-not: '($NUM : uint64)'
+            - pattern-not: '($NUM : float32)'
+            - pattern-not: '($NUM : float64)'
+            - pattern-not: '($NUM : bool)'
+        - pattern-not-inside:
+            patterns:
+            - pattern-either:
+              - pattern: '$ARG := $SF(...)
+
+                  ...
+
+                  '
+              - pattern: '$ARG = $SF(...)
+
+                  ...
+
+                  '
+            - metavariable-regex:
+                metavariable: $SF
+                regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+        - pattern-not-inside:
+            pattern-either:
+            - pattern: '$ARG := pq.QuoteIdentifier(...)
+
+                ...
+
+                '
+            - pattern: '$ARG := strconv.Itoa(...)
+
+                ...
+
+                '
+            - pattern: '$ARG := strconv.FormatInt(...)
+
+                ...
+
+                '
+            - pattern: '$ARG := strconv.FormatUint(...)
+
+                ...
+
+                '
+            - pattern: '$ARG := strconv.FormatFloat(...)
+
+                ...
+
+                '
+            - pattern: '$ARG := strconv.FormatBool(...)
+
+                ...
+
+                '
+      - patterns:
+        - pattern-either:
+          - pattern: '"..." + $X'
+          - pattern: $X + "..."
+        - pattern-not: '"..." + "..."'
+        - metavariable-pattern:
+            metavariable: $X
+            patterns:
+            - pattern-not: strconv.Itoa(...)
+            - pattern-not: strconv.FormatInt(...)
+            - pattern-not: strconv.FormatUint(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.FormatInt(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.FormatUint(...)
+  - pattern: pq.QuoteIdentifier(...)
+  - pattern: pq.QuoteLiteral(...)
+  - pattern: $ID.Sanitize()
+  - patterns:
+    - pattern: $SF(...)
+    - metavariable-regex:
+        metavariable: $SF
+        regex: (?i)^(?!(html|url|template|regexp|xml|json|strconv|shellescape|shlex|path|filepath|bluemonday|mime|base64|hex)\.)(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|html|url|uri|path|shell|regex|json|xml|script|markup|attr|log|file|csv|ldap|markdown))(?!(.*\.)?saniti[sz]e(bytes|reader|styles)?$)(.*\.)?[^.]*(quote|escape|saniti[sz]e|safe|whitelist|allowlist)[^.]*$
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB.Table($T, ...)
+    - focus-metavariable: $T
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

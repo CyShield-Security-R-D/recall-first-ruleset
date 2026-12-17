@@ -1,0 +1,146 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-zipobjectdeep
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into lodash _.zipObjectDeep. The first argument is an array of
+    property *paths*; zipObjectDeep builds nested objects from them exactly like _.set, so an attacker-supplied
+    path such as "__proto__.polluted" or "constructor.prototype.polluted" pollutes Object.prototype (prototype
+    pollution). Validate every path segment and reject __proto__, constructor, and prototype, or avoid
+    deriving paths from user input.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://lodash.com/docs/4.17.15#zipObjectDeep
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # inline route registration: the callback is a handler whatever its parameters are called
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - patterns:
+    # the receiver is lodash by its conventional alias ...
+    - pattern-either:
+      - pattern: $L.zipObjectDeep($PATHS, ...)
+    - metavariable-regex:
+        metavariable: $L
+        regex: '^((window|globalThis|global|self|this)\.)?(_|lodash|_lodash|lodashFp|fp)$'
+    - focus-metavariable: $PATHS
+  - patterns:
+    # ... or by being bound to a lodash import under any name
+    - pattern-either:
+      - pattern: $L.zipObjectDeep($PATHS, ...)
+    - pattern-either:
+      - pattern-inside: '$L = require("=~/^lodash([-.\/].*)?$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $L from "=~/^lodash([-.\/].*)?$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $L from "=~/^lodash([-.\/].*)?$/"
+
+          ...
+
+          '
+    - focus-metavariable: $PATHS
+  - patterns:
+    # a bare merge()/set()/template() call is lodash only if the file imports lodash
+    - pattern-either:
+      - pattern: zipObjectDeep($PATHS, ...)
+    - pattern-either:
+      # a bare merge()/set()/template() call is lodash only if the file imports it
+      - pattern-inside: |
+          require("=~/^lodash([-.\/].*)?$/")
+          ...
+      - pattern-inside: |
+          import "=~/^lodash([-.\/].*)?$/"
+          ...
+    - focus-metavariable: $PATHS
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

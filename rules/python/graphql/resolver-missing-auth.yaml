@@ -1,0 +1,91 @@
+rules:
+  - id: vygl.python.graphql.resolver-missing-auth
+    languages: [python]
+    severity: INFO
+    message: >-
+      A graphene / ariadne query resolver that returns sensitive data (name
+      suggests user, account, secret, token, admin, payment, etc.) has no visible
+      authorization guard: no @login_required / @permission_required decorator and
+      no info.context user/permission check in the body. GraphQL applies no
+      automatic access control to resolvers, so this field may be queryable by any
+      unauthenticated caller. Add an auth decorator or check
+      info.context.user / request.user before returning the data.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [access-control, authorization]
+      technology: [python, graphql, graphene, ariadne]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+      vygl_provenance: net-new
+    patterns:
+      # GraphQL context: the module imports a GraphQL library, or the function is a
+      # method of a class deriving from a GraphQL schema base (project-local re-exports).
+      - pattern-either:
+        - patterns:
+          - pattern-either:
+            - pattern-inside: |
+                import $GATEMOD
+                ...
+            - pattern-inside: |
+                from $GATEMOD import $GATEANY
+                ...
+          - metavariable-regex:
+              metavariable: $GATEMOD
+              regex: ^(graphene\w*|strawberry\w*|ariadne\w*|graphql\w*|tartiflette|flask_graphql)(\..*)?$
+        - patterns:
+          - pattern-inside: |
+              class $GATECLS(..., $GATEBASE, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $GATEBASE
+              regex: ^(\w+\.)*\w*(ObjectType|Mutation|Subscription|ClientIDMutation)$
+      - pattern-either:
+          - pattern: |
+              def $FUNC(self, $INFO, ...):
+                  ...
+          - pattern: |
+              def $FUNC($OBJ, $INFO, ...):
+                  ...
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: "^resolve_.*(user|users|account|admin|secret|token|password|credential|payment|billing|ssn|private|profile|email)"
+      # Skip when an auth decorator is applied
+      - pattern-not: |
+          @login_required
+          def $FUNC(...):
+              ...
+      - pattern-not: |
+          @permission_required(...)
+          def $FUNC(...):
+              ...
+      - pattern-not: |
+          @staff_member_required
+          def $FUNC(...):
+              ...
+      - pattern-not: |
+          @superuser_required
+          def $FUNC(...):
+              ...
+      # Skip when the body consults the auth context
+      - pattern-not: |
+          def $FUNC($SELF, $INFO, ...):
+              ...
+              $INFO.context.user
+              ...
+      - pattern-not: |
+          def $FUNC($SELF, $INFO, ...):
+              ...
+              $INFO.context["request"].user
+              ...
+      - pattern-not: |
+          def $FUNC($SELF, $INFO, ...):
+              ...
+              if not $U.is_authenticated:
+                  ...
+              ...

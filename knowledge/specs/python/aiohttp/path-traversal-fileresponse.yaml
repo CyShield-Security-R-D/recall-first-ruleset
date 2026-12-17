@@ -1,0 +1,148 @@
+schema: vygl.spec/1
+id: vygl.python.aiohttp.path-traversal-fileresponse
+rule: rules/python/aiohttp/path-traversal-fileresponse.yaml
+class: path-traversal
+revision: 1
+applicability:
+  summary: aiohttp async handlers passing request data to web.FileResponse, open(), aiofiles, pathlib
+    or os/shutil file operations.
+  languages:
+  - python
+  frameworks:
+  - name: aiohttp
+    detect:
+      imports:
+      - ^\s*(from\s+aiohttp(\.\w+)*\s+import\b|import\s+aiohttp\b)
+      manifests:
+        pip:
+        - aiohttp
+    versions:
+      tested:
+      - 3.14.3
+      notes:
+      - 'Checked with aiohttp 3.14.3 (scratch install): web.FileResponse performs no containment; router.add_static
+        resolves and checks relative_to its directory.'
+  libraries:
+  - aiofiles
+  - pathlib
+  - os
+  - shutil
+observation:
+  statement: In a file importing aiohttp, inside an `async def`, a value from <req>.match_info/query/rel_url.query/headers/cookies
+    or the awaited post()/json()/text()/read() flows into web.FileResponse, open/io/codecs/gzip/bz2/lzma.open,
+    Path(...) open/read/write, aiofiles.open, os.open/remove/unlink or shutil.copy/move, without passing
+    os.path.basename() or secure_filename().
+  location: The file operation call.
+  bindings: {}
+  engine_scope: Intra-file taint; only async functions are sources.
+conditions:
+- ref: path-traversal#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Request attributes in an async function; route registration is not checked.
+- ref: path-traversal#path-escape-possible
+  on_match: not-established
+  resolved_by:
+  - path-construction
+  - validation
+  note: Only basename/secure_filename are recognised.
+- ref: path-traversal#reaches-filesystem-operation
+  on_match: established
+  resolved_by: []
+  note: Every sink touches the filesystem.
+context:
+- id: handler-routing
+  question: Is the coroutine registered as a route?
+  why: Only routed handlers receive attacker requests.
+  retrieve:
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: aiohttp-add-route
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.add_(get|post|put|patch|delete|route)\s*\([^)]*,\s*{function}\s*[,)]
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: The coroutine is registered with router.add_*.
+- id: path-construction
+  question: How is the final path built from the untrusted value?
+  why: os.path.join discards the base for absolute input and keeps '..' segments.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the resolved path verified to stay inside a fixed base before use, and is the checked path
+    the one used?
+  why: Containment checks are effective but invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+mitigations:
+- ref: path-traversal#framework-safe-join
+  rule_handling: recognized
+  idioms:
+  - app.router.add_static('/static/', BASE)
+  note: Static routes are not sinks (aiohttp checks containment).
+- ref: path-traversal#resolve-and-contain
+  rule_handling: not-recognized
+  note: Containment checks do not stop taint; contained paths are still reported.
+- ref: path-traversal#basename-only
+  rule_handling: recognized
+  note: os.path.basename() is a sanitizer; the '..' name must still be rejected by the caller.
+- ref: path-traversal#secure-filename
+  rule_handling: recognized
+  note: werkzeug secure_filename() is a sanitizer.
+- ref: path-traversal#dotdot-stripping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: path-traversal#join-without-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-positive
+  statement: Paths contained with resolve()/is_relative_to() are reported.
+  test: knowledge/tests/vygl.python.aiohttp.path-traversal-fileresponse/shapes.py (contained)
+- kind: false-negative
+  statement: Synchronous helpers that read request data are not sources.
+  test: knowledge/tests/vygl.python.aiohttp.path-traversal-fileresponse/shapes.py (sync_helper)
+repair:
+  strategies:
+  - path-traversal#contain-in-base
+  - path-traversal#use-safe-serving-api
+  - path-traversal#map-identifier-to-path
+  examples: []
+tests:
+  fixture: rules/python/aiohttp/path-traversal-fileresponse.py
+  semantic:
+  - knowledge/tests/vygl.python.aiohttp.path-traversal-fileresponse/shapes.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/path-traversal.yaml
+  - https://docs.aiohttp.org/en/stable/web_reference.html#aiohttp.web.FileResponse
+  research:
+  - docs/research/python.yaml (CWE-22)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; aiohttp 3.14.3
+    FileResponse and add_static behaviour read in a scratch install.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

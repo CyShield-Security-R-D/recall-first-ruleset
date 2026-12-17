@@ -1,0 +1,97 @@
+rules:
+- id: vygl.javascript.open-redirect.client-side-redirect-from-input
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted input (a function parameter or browser-controlled value such as location.search
+    / location.hash / a URLSearchParams value) flows into a client-side navigation sink (location.href,
+    location.assign, location.replace, location =, or window.open) where the attacker controls the start
+    of the URL. This is an Open Redirect (CWE-601): an attacker can send victims to an arbitrary external
+    origin, enabling phishing and OAuth token theft. Validate the target against an allowlist of internal
+    paths (require a single leading ''/'', reject ''//'', backslashes and explicit schemes) or check new
+    URL(target, location.origin).origin === location.origin before navigating. Hardcoding the scheme+host
+    prefix and only interpolating a path segment is safe.'
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - javascript
+    - browser
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: $INPUT
+    - patterns:
+      - pattern-either:
+        - pattern: function $F(..., $INPUT, ...) {...}
+        - pattern: ($INPUT) => {...}
+        - pattern: (..., $INPUT) => {...}
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: document.URL
+        - pattern: document.referrer
+        - pattern: new URLSearchParams(...).get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: validateRedirect(...)
+    - pattern: sameOriginUrl(...)
+    - pattern: isSafePath(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: location.href = $SINK
+      - pattern: window.location.href = $SINK
+      - pattern: $DOC.location.href = $SINK
+      - pattern: location = $SINK
+      - pattern: window.location = $SINK
+      - pattern: location.assign($SINK)
+      - pattern: location.replace($SINK)
+      - pattern: window.location.assign($SINK)
+      - pattern: window.location.replace($SINK)
+      - pattern: window.open($SINK, ...)
+    - pattern-not: $LHS = $A + $B
+    - pattern-not: $CALL($A + $B, ...)
+    - pattern-not: $LHS = `...`
+    - pattern-not: $CALL(`...`, ...)
+  - patterns:
+    - pattern-either:
+      - pattern: location.href = `${$SINK}...`
+      - pattern: window.location.href = `${$SINK}...`
+      - pattern: location = `${$SINK}...`
+      - pattern: window.location = `${$SINK}...`
+      - pattern: location.assign(`${$SINK}...`)
+      - pattern: location.replace(`${$SINK}...`)
+      - pattern: window.open(`${$SINK}...`, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

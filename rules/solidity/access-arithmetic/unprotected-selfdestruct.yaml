@@ -1,0 +1,108 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.unprotected-selfdestruct
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A function containing selfdestruct (or the legacy suicide) has no access
+      control — it lacks an authorization modifier and an explicit msg.sender
+      check. Anyone can call it to destroy the contract and forward its entire
+      balance to an arbitrary address (SWC-106, the second Parity wallet freeze).
+      Gate destruction behind a strict owner/role check.
+    metadata:
+      cwe:
+        - "CWE-284: Improper Access Control"
+        - "CWE-732: Incorrect Permission Assignment for Critical Resource"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-106"
+        - "https://cwe.mitre.org/data/definitions/284.html"
+      vygl_provenance: net-new
+    patterns:
+      # line-precise: report on the selfdestruct call itself, not the whole fn
+      - pattern-either:
+          - pattern: selfdestruct($X)
+          - pattern: suicide($X)
+      # only inside a function body (visibility-agnostic so public/external/default match)
+      - pattern-inside: "function $F(...) { ... }"
+      # not externally reachable -> exclude
+      - pattern-not-inside: "function $F(...) internal { ... }"
+      - pattern-not-inside: "function $F(...) private { ... }"
+      - pattern-not-inside: "function $F(...) internal $MOD { ... }"
+      - pattern-not-inside: "function $F(...) private $MOD { ... }"
+      # guarded by an AUTH-shaped modifier (onlyOwner / onlyRole / auth* / ...),
+      # in any position among other non-auth modifiers (virtual, override, ...).
+      # A blanket `$MOD` would also suppress payable/whenNotPaused, so restrict
+      # to auth-ish names via metavariable-regex.
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $MOD { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $MOD { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $MOD(...) { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $MOD(...) { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      # auth modifier appearing among other modifiers (e.g. public virtual onlyOwner)
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $MOD $M1 { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $MOD $M1 { ... }"
+            - metavariable-regex:
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|auth.*|.*owner.*|.*admin.*|.*role.*|.*guard.*|nonReentrant)$"
+      # inline msg.sender authorization
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require(msg.sender == $OWNER, ...);
+            ...
+          }
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require($OWNER == msg.sender, ...);
+            ...
+          }
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            if (msg.sender != $OWNER) { ... }
+            ...
+          }

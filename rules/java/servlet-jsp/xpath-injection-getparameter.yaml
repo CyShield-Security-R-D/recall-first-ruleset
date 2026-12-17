@@ -1,0 +1,134 @@
+rules:
+- id: vygl.java.servlet-jsp.xpath-injection-getparameter
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data is concatenated into an XPath expression that is compiled/evaluated
+    (javax.xml.xpath.XPath, Apache XPathAPI/CachedXPathAPI, Jaxen, dom4j, JDOM/JDOM2, or Saxon). An attacker
+    can alter the expression to bypass authentication or extract arbitrary nodes (XPath injection). Use
+    XPath variable binding (XPathVariableResolver + $vars) or strictly validate / ESAPI-encode the input
+    rather than concatenating it into the query string.
+  metadata:
+    cwe:
+    - 'CWE-643: Improper Neutralization of Data within XPath Expressions (''XPath Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - servlet
+    - jsp
+    - xpath
+    - dom4j
+    - jdom
+    - jaxen
+    - saxon
+    references:
+    - https://cwe.mitre.org/data/definitions/643.html
+    - https://owasp.org/www-community/attacks/XPATH_Injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.xml.xpath.XPath $XP).compile(...)
+      - pattern: (javax.xml.xpath.XPath $XP).evaluate(...)
+      - pattern: (javax.xml.xpath.XPath $XP).evaluateExpression(...)
+      - pattern: org.apache.xpath.XPathAPI.eval(...)
+      - pattern: org.apache.xpath.XPathAPI.selectNodeList(...)
+      - pattern: org.apache.xpath.XPathAPI.selectSingleNode(...)
+      - pattern: org.apache.xpath.XPathAPI.selectNodeIterator(...)
+      # compile / evaluate / eval are generic names (java.util.regex.Pattern.compile, a script
+      # engine's eval): the receiver must be an XPath object, bound by type where the
+      # declaration is visible, otherwise by a receiver expression that names XPath.
+      - patterns:
+        - pattern-either:
+          - pattern: $CXP.eval(...)
+          - pattern: $CXP.selectNodeList(...)
+          - pattern: $CXP.selectSingleNode(...)
+          - pattern: $CXP.compile(...)
+        - metavariable-pattern:
+            metavariable: $CXP
+            pattern-either:
+            - pattern: (javax.xml.xpath.XPath $XPX)
+            - pattern: (XPath $XPX)
+            - pattern: (org.jdom2.xpath.XPathFactory $XPX)
+            - pattern: (org.apache.xpath.CachedXPathAPI $XPX)
+            - pattern: (CachedXPathAPI $XPX)
+            - pattern-regex: (?i)xpath
+      # An XPath held in a variable with no visible type (var x = factory.newXPath()): bound
+      # by its construction instead.
+      - patterns:
+        - pattern-either:
+          - pattern: $XP.compile($EXPR)
+          - pattern: $XP.evaluate($EXPR, ...)
+        - pattern-inside: |
+            $XP = $XFAC.newXPath(...);
+            ...
+      - pattern: org.dom4j.DocumentHelper.createXPath(...)
+      - pattern: $NODE.selectNodes(...)
+      - pattern: $NODE.selectSingleNode(...)
+      - pattern: org.jdom2.xpath.XPathFactory.compile(...)
+      - pattern: org.jdom.xpath.XPath.newInstance(...)
+      - pattern: $JAXEN.selectNodes(...)
+      - pattern: $JAXEN.selectSingleNode(...)
+      - pattern: $SAXON.createExpression(...)
+    - pattern-not: $XP.compile("...")
+    - pattern-not: $XP.evaluate("...", ...)
+    - pattern-not: $XP.evaluate("...")
+  pattern-sanitizers:
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForXPath(...)
+  - pattern: $ENC.encodeForXPath(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

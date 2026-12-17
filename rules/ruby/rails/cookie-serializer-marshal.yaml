@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.ruby.rails.cookie-serializer-marshal
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Rails cookie serializer is set to :marshal or :hybrid. Marshal-based
+      cookie serialization deserializes cookie payloads with Marshal.load, so
+      an attacker who can forge or tamper with a signed/encrypted cookie (for
+      example after a secret_key_base leak) can craft a payload that
+      instantiates arbitrary Ruby objects and triggers remote code execution
+      via gadget chains. The :hybrid serializer also falls back to Marshal for
+      existing cookies. Set cookies_serializer to :json (or :message_pack) so
+      cookie data is parsed as inert data instead of being unmarshalled.
+    patterns:
+      - pattern-either:
+          - pattern: $APP.config.action_dispatch.cookies_serializer = :marshal
+          - pattern: $APP.config.action_dispatch.cookies_serializer = :hybrid
+          - pattern: config.action_dispatch.cookies_serializer = :marshal
+          - pattern: config.action_dispatch.cookies_serializer = :hybrid
+          - pattern: config.cookies_serializer = :marshal
+          - pattern: config.cookies_serializer = :hybrid
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://guides.rubyonrails.org/security.html#cookie-store-session-security"
+        - "https://github.com/rails/rails/blob/main/actionpack/lib/action_dispatch/middleware/cookies.rb"
+      vygl_provenance: net-new

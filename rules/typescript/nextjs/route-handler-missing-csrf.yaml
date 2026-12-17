@@ -1,0 +1,49 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-missing-csrf
+  languages:
+  - typescript
+  severity: WARNING
+  message: A state-changing Next.js route handler (`POST`/`PUT`/`PATCH`/`DELETE`) authenticates the caller using a cookie (`cookies()` / `request.cookies`) but does not verify any anti-CSRF signal — there is no check of the `Origin`/`Referer` header nor of a CSRF token (`x-csrf-token` / `csrfToken`). Cookie-authenticated mutations without origin or token verification are vulnerable to Cross-Site Request Forgery. Verify the `Origin`/`Referer` against an allowlist, or require and validate a per-session CSRF token, before performing the mutation.
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://cwe.mitre.org/data/definitions/352.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://nextjs.org/docs/app/building-your-application/routing/route-handlers
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+        ...
+
+        '
+  - pattern: cookies()
+  - pattern-either:
+    - pattern-inside: export async function POST($REQ) { ... }
+    - pattern-inside: export async function PUT($REQ) { ... }
+    - pattern-inside: export async function PATCH($REQ) { ... }
+    - pattern-inside: export async function DELETE($REQ) { ... }
+    - pattern-inside: export function POST($REQ) { ... }
+    - pattern-inside: export function PUT($REQ) { ... }
+    - pattern-inside: export function PATCH($REQ) { ... }
+    - pattern-inside: export function DELETE($REQ) { ... }
+  - pattern-not-inside: export async function $M($REQ) { ... const $O = $REQ.headers.get(...); ... }
+  - pattern-not-inside: export async function $M($REQ) { ... const $O = headers().get(...); ... }
+  - pattern-not-inside: export async function $M($REQ) { ... let $O = $REQ.headers.get(...); ... }
+  - pattern-not-inside: export async function $M($REQ) { ... let $O = headers().get(...); ... }

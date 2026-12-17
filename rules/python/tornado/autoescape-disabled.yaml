@@ -1,0 +1,48 @@
+rules:
+- id: vygl.python.tornado.autoescape-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: Tornado template autoescaping is globally disabled (autoescape=None) on the Application, template Loader, or Template. With autoescape off, every {{ expression }} in your templates is rendered without HTML escaping, turning any template that interpolates user data into a cross-site scripting (XSS) sink across the whole app. Leave autoescape at its default ("xhtml_escape") and use {% raw %} only for specific, trusted fragments.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - tornado
+    references:
+    - https://www.tornadoweb.org/en/stable/template.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import tornado
+
+        ...
+
+        '
+    - pattern-inside: 'import tornado.$ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from tornado import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: tornado.web.Application(..., autoescape=None, ...)
+    - pattern: Application(..., autoescape=None, ...)
+    - pattern: tornado.template.Loader(..., autoescape=None, ...)
+    - pattern: template.Loader(..., autoescape=None, ...)
+    - pattern: Loader(..., autoescape=None, ...)
+    - pattern: tornado.template.Template(..., autoescape=None, ...)
+    - pattern: template.Template(..., autoescape=None, ...)
+    - pattern: Template(..., autoescape=None, ...)

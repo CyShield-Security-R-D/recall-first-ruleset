@@ -1,0 +1,79 @@
+rules:
+- id: vygl.ruby.sinatra.sql-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data (params / request input) flows into a SQL query built by string
+    concatenation or interpolation. This allows SQL injection. Use parameterized queries / bind variables
+    (e.g. db.execute(sql, [value])) and never interpolate request data into the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $DB.execute("...#{...}...", ...)
+    - pattern: $DB.execute("..." + ...)
+    - pattern: $DB.execute(... % ...)
+    - pattern: $DB.exec("...#{...}...")
+    - pattern: $DB.exec("..." + ...)
+    - pattern: $DB.exec_params("...#{...}...", ...)
+    - pattern: $DB.query("...#{...}...", ...)
+    - pattern: $DB.query("..." + ...)
+    - pattern: $DB.run("...#{...}...")
+    - pattern: $DB.run("..." + ...)
+    - pattern: $DB.fetch("...#{...}...")
+    - pattern: $DB.fetch("..." + ...)
+    - pattern: $MODEL.where("...#{...}...", ...)
+    - pattern: $MODEL.where("...#{...}...")
+    - pattern: $MODEL.where("..." + ...)
+    - pattern: $MODEL.find_by_sql("...#{...}...")
+    - pattern: $DB["...#{...}..."]
+    - pattern: $DB["...#{...}...", ...]
+    - pattern: $DB["..." + ...]
+    - pattern: $DB << "...#{...}..."
+    - pattern: $DB << ("..." + ...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

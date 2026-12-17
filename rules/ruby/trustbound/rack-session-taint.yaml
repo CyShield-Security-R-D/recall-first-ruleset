@@ -1,0 +1,81 @@
+rules:
+- id: vygl.ruby.trustbound.rack-session-taint
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is written directly into the Rack session store (env["rack.session"],
+    request.session, or the Sinatra session helper). Rack session data is treated as server-trusted state;
+    injecting raw user input there enables privilege escalation, session-data poisoning, and trust-boundary
+    violations (CWE-501).  Validate or canonicalise the value before storing it, and never persist security-sensitive
+    flags (roles, admin, user_id) that came directly from request parameters.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - ruby
+    - sinatra
+    - rack
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/rack/rack/blob/main/lib/rack/session/abstract/id.rb
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: env["rack.session"][...] = ...
+    - pattern: env['rack.session'][...] = ...
+    - pattern: env["rack.session"].merge!(...)
+    - pattern: env['rack.session'].merge!(...)
+    - pattern: env["rack.session"].update(...)
+    - pattern: env['rack.session'].update(...)
+    - pattern: request.session[...] = ...
+    - pattern: request.session.merge!(...)
+    - pattern: request.session.update(...)
+    - pattern: request.session.store(...)
+    - pattern: session[...] = ...
+    - pattern: session.merge!(...)
+    - pattern: session.update(...)
+    - pattern: session.store(...)
+    - pattern: session.replace(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.python.django.debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Django settings enable DEBUG (DEBUG = True, DEBUG = 1, or an
+      environment-variable read that defaults to a truthy value). In production
+      DEBUG exposes detailed stack traces, settings, SQL queries, and environment
+      data to anyone who triggers an error, leaking secrets and aiding attackers.
+      Set DEBUG = False in production and default the environment variable to
+      False, never True.
+    metadata:
+      cwe:
+        - "CWE-489: Active Debug Code"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [python, django]
+      references:
+        - "https://docs.djangoproject.com/en/stable/ref/settings/#debug"
+        - "https://cwe.mitre.org/data/definitions/489.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: DEBUG = True
+          - pattern: DEBUG = 1
+          - pattern: DEBUG = os.environ.get("DEBUG", True)
+          - pattern: DEBUG = os.environ.get("DJANGO_DEBUG", True)
+          - pattern: DEBUG = os.getenv("DEBUG", True)
+          - pattern: DEBUG = os.getenv("DJANGO_DEBUG", True)

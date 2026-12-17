@@ -1,0 +1,209 @@
+rules:
+- id: vygl.csharp.aspnetcore.path-traversal-zip-slip
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: An archive entry name (entry.FullName or entry.Name) flows into a file extraction sink without
+    a containment check, enabling a Zip Slip attack. A crafted archive can use "../" sequences in entry
+    names to write files anywhere on the filesystem, potentially overwriting executables or configuration
+    files to achieve code execution. Before extracting any entry, canonicalize the destination path with
+    Path.GetFullPath and verify it starts with the intended extraction root (including a trailing directory
+    separator); reject or skip any entry whose resolved path escapes the root.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - zip-slip
+    - path-traversal
+    technology:
+    - csharp
+    - aspnetcore
+    - dotnet
+    references:
+    - https://security.snyk.io/research/zip-slip-vulnerability
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.ziparchiveentry
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (ZipArchiveEntry $ENTRY).FullName
+      - pattern: (ZipArchiveEntry $ENTRY).Name
+      - pattern: $ENTRY.FullName
+      - pattern: $ENTRY.Name
+    - pattern-either:
+      - pattern-inside: foreach ($TT $ENTRY in $ARCHIVE.Entries) { ... }
+      - pattern-inside: foreach (var $ENTRY in $ARCHIVE.Entries) { ... }
+      - pattern-inside: $RT $M(..., ZipArchiveEntry $ENTRY, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Path.GetFileName(...)
+  - pattern: System.IO.Path.GetFileName(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: |
+          $T $D = $IO.GetFullPath($P);
+          ...
+      - pattern-inside: |
+          var $D = $IO.GetFullPath($P);
+          ...
+      - pattern-inside: |
+          $D = $IO.GetFullPath($P);
+          ...
+    - pattern-either:
+      - pattern-inside: |
+          if ($COND) throw $EX;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; throw $EX; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; throw $EX; }
+          ...
+      - pattern-inside: |
+          if ($COND) return ...;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; return ...; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; return ...; }
+          ...
+      - pattern-inside: |
+          if ($COND) continue;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; continue; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; continue; }
+          ...
+      - pattern-inside: |
+          if ($COND) break;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; break; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; break; }
+          ...
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$D.StartsWith(...)'
+          - pattern: $D.StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern: $P
+    - pattern-either:
+      - pattern-inside: |
+          if ($COND) throw $EX;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; throw $EX; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; throw $EX; }
+          ...
+      - pattern-inside: |
+          if ($COND) return ...;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; return ...; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; return ...; }
+          ...
+      - pattern-inside: |
+          if ($COND) continue;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; continue; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; continue; }
+          ...
+      - pattern-inside: |
+          if ($COND) break;
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; break; }
+          ...
+      - pattern-inside: |
+          if ($COND) { $S1; $S2; break; }
+          ...
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$IO.GetFullPath($P).StartsWith(...)'
+          - pattern: $IO.GetFullPath($P).StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: |
+          $T $D = $IO.GetFullPath($P);
+          ...
+      - pattern-inside: |
+          var $D = $IO.GetFullPath($P);
+          ...
+      - pattern-inside: |
+          $D = $IO.GetFullPath($P);
+          ...
+    - pattern-inside:
+        patterns:
+        - pattern-either:
+          - pattern: if ($D.StartsWith(...)) $THEN
+          - pattern: if ($D.StartsWith(...)) $THEN; else $ELSE;
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN; else $ELSE;
+        - focus-metavariable: $THEN
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $ENTRY.ExtractToFile(...)
+    - pattern: (System.IO.Compression.ZipFileExtensions $E).ExtractToFile(...)
+    - pattern: System.IO.Compression.ZipFile.ExtractToDirectory(...)
+    - pattern: ZipFile.ExtractToDirectory(...)
+    - pattern: new FileStream(...)
+    - pattern: new System.IO.FileStream(...)
+    - pattern: File.Create(...)
+    - pattern: System.IO.File.Create(...)
+    - pattern: File.WriteAllBytes(...)
+    - pattern: File.WriteAllText(...)
+    - pattern: System.IO.File.WriteAllBytes(...)
+    - pattern: System.IO.File.WriteAllText(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

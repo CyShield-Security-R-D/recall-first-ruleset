@@ -1,0 +1,38 @@
+rules:
+- id: vygl.python.paramiko.transport-auth-none
+  languages:
+  - python
+  severity: ERROR
+  message: A paramiko Transport authenticates with auth_none(), which requests the SSH "none" authentication method. If the server accepts it, the session is established with no credential at all; even probing with auth_none() can be a sign that authentication is being bypassed. Authenticate with a key (auth_publickey) or, only if unavoidable, a password (auth_password) over a host-key-verified transport.
+  metadata:
+    cwe:
+    - 'CWE-287: Improper Authentication'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/287.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    - https://docs.paramiko.org/en/stable/api/transport.html#paramiko.transport.Transport.auth_none
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $T.auth_none(...)

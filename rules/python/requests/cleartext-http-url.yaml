@@ -1,0 +1,148 @@
+rules:
+- id: vygl.python.requests.cleartext-http-url
+  languages:
+  - python
+  severity: WARNING
+  message: An outbound HTTP call targets a cleartext http:// URL (a string literal, an f-string, or a base_url constant on a requests/httpx/urllib/urllib3/aiohttp client), sending the request and any credentials, tokens, or sensitive payload it carries over the network unencrypted. A network attacker can read or modify the traffic. Use an https:// endpoint instead, and reject plaintext redirects. Loopback / link-local hosts (localhost, 127.0.0.1, ::1, 0.0.0.0, *.local) are excluded as they do not traverse an untrusted network.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - requests
+    - httpx
+    - aiohttp
+    - urllib
+    references:
+    - https://cwe.mitre.org/data/definitions/319.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: requests.$METHOD("=~/^http:\\/\\//i", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+    - patterns:
+      - pattern: httpx.$METHOD("=~/^http:\\/\\//i", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|stream)$
+    - pattern: httpx.Client(..., base_url="=~/^http:\\/\\//i", ...)
+    - pattern: httpx.AsyncClient(..., base_url="=~/^http:\\/\\//i", ...)
+    - pattern: urllib.request.urlopen("=~/^http:\\/\\//i", ...)
+    - pattern: urllib.request.urlretrieve("=~/^http:\\/\\//i", ...)
+    - patterns:
+      - pattern: requests.$METHOD(f"http://...", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request)$
+    - patterns:
+      - pattern: httpx.$METHOD(f"http://...", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|stream)$
+    - patterns:
+      - pattern: $SESSION.$METHOD("=~/^http:\\/\\//i", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|stream)$
+      - pattern-either:
+        - pattern-inside: '$SESSION = $MOD.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: "with $MOD.$CTOR(...) as $SESSION:\n    ...\n"
+        - pattern-inside: "async with $MOD.$CTOR(...) as $SESSION:\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(requests|httpx|aiohttp|urllib3|niquests)$
+  - pattern-not: $C(..., transport=$T(..., uds=$U, ...), ...)
+  - pattern-not: requests.$M("=~/^http:\\/\\/(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\]|[^\\/]*\\.local)/i", ...)
+  - pattern-not: httpx.$M("=~/^http:\\/\\/(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\]|[^\\/]*\\.local)/i", ...)
+  - pattern-not: urllib.request.urlopen("=~/^http:\\/\\/(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\]|[^\\/]*\\.local)/i", ...)
+  - pattern-not: $S.$M("=~/^http:\\/\\/(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\]|[^\\/]*\\.local)/i", ...)

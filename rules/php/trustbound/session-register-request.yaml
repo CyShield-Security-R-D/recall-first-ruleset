@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.php.trustbound.session-register-request
+    languages: [php]
+    severity: WARNING
+    message: >-
+      session_register() is called, potentially importing a request-derived
+      variable into the PHP session without explicit validation. In PHP 4/5,
+      session_register('var') registers the global variable of that name directly
+      into the session, crossing the trust boundary (CWE-501). Prefer the modern
+      $_SESSION superglobal with explicit validation, and never register
+      request-derived variables without sanitizing them first.
+    metadata:
+      cwe:
+        - "CWE-501: Trust Boundary Violation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [trust-boundary]
+      technology: [php]
+      references:
+        - "https://cwe.mitre.org/data/definitions/501.html"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://www.php.net/manual/en/function.session-register.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: session_register(...)

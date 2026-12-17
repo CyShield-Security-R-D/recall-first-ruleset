@@ -1,0 +1,105 @@
+rules:
+- id: vygl.go.gin-echo.gorm-raw-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin/Echo request data flows into a GORM raw-SQL fragment (db.Raw / db.Where / db.Exec
+    / db.Order) built with fmt.Sprintf or string concatenation. GORM only parameterizes values passed
+    as separate arguments, so interpolating request data into the query string allows SQL injection. Pass
+    the value as a bound argument instead, e.g. db.Where("name = ?", name) or db.Raw("... WHERE id = ?",
+    id).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gin
+    - echo
+    - gorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://gorm.io/docs/security.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.FormValue(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $DB.Raw($Q, ...)
+        - focus-metavariable: $Q
+      - patterns:
+        - pattern: $DB.Where($Q, ...)
+        - focus-metavariable: $Q
+      - patterns:
+        - pattern: $DB.Exec($Q, ...)
+        - focus-metavariable: $Q
+      - patterns:
+        - pattern: $DB.Order($Q)
+        - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

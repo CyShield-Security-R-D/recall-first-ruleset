@@ -1,0 +1,85 @@
+rules:
+- id: vygl.python.flask.ldap-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is interpolated into an LDAP search filter passed to conn.search() /
+    search_s() (python-ldap or ldap3). An attacker can inject LDAP filter metacharacters (e.g. *)(uid=*)
+    to bypass authentication or enumerate directory entries (LDAP injection). Escape every user-supplied
+    value with ldap.filter.escape_filter_chars() (python-ldap) or ldap3's escape_filter_chars() before
+    building the filter.
+  metadata:
+    cwe:
+    - 'CWE-90: Improper Neutralization of Special Elements used in an LDAP Query (''LDAP Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    - ldap
+    technology:
+    - python
+    - flask
+    - ldap
+    references:
+    - https://owasp.org/www-community/attacks/LDAP_Injection
+    - https://cwe.mitre.org/data/definitions/90.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $CONN.search($BASE, $FILTER, ...)
+    - pattern: $CONN.search_s($BASE, $SCOPE, $FILTER, ...)
+    - pattern: $CONN.search_ext_s($BASE, $SCOPE, $FILTER, ...)
+  pattern-sanitizers:
+  - pattern: ldap.filter.escape_filter_chars(...)
+  - pattern: escape_filter_chars(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

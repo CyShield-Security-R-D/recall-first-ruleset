@@ -1,0 +1,73 @@
+rules:
+- id: vygl.php.wordpress.file-inclusion-request-path
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a PHP file-inclusion construct (include / include_once
+    / require / require_once) inside a WordPress plugin or theme. This permits local file inclusion and,
+    with crafted input, remote code execution. Never build an include path from request data: map the
+    input to an allowlist of known files, or load the file with a fixed path and use the request value
+    only as a switch / array key.'
+  metadata:
+    cwe:
+    - 'CWE-98: Improper Control of Filename for Include/Require Statement in PHP Program (''PHP Remote
+      File Inclusion'')'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A03:2021 - Injection
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/98.html
+    - https://developer.wordpress.org/apis/security/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  - pattern: sanitize_file_name(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: include $PATH;
+    - pattern: include($PATH);
+    - pattern: include_once $PATH;
+    - pattern: include_once($PATH);
+    - pattern: require $PATH;
+    - pattern: require($PATH);
+    - pattern: require_once $PATH;
+    - pattern: require_once($PATH);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

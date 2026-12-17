@@ -1,0 +1,78 @@
+rules:
+- id: vygl.python.sqlalchemy.literal-column-format
+  languages:
+  - python
+  severity: WARNING
+  message: A SQLAlchemy `literal_column()` / `column()` identifier is built from a dynamically formatted string. These constructs emit their argument as a raw SQL identifier/expression with no escaping, so a user-influenced value injects arbitrary SQL into the column list, ORDER BY, or GROUP BY. Resolve requested column names against an explicit allow-list of known `Column`/`Table` objects rather than formatting them into `literal_column()`/`column()`.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.literal_column
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: sqlalchemy.literal_column($A + $B)
+    - pattern: sqlalchemy.literal_column($S.format(...))
+    - pattern: sqlalchemy.literal_column($S % $ARGS)
+    - pattern: sqlalchemy.literal_column(f"...{$X}...")
+    - pattern: literal_column($A + $B)
+    - pattern: literal_column($S.format(...))
+    - pattern: literal_column($S % $ARGS)
+    - pattern: literal_column(f"...{$X}...")
+    - pattern: sqlalchemy.column($A + $B)
+    - pattern: sqlalchemy.column($S.format(...))
+    - pattern: sqlalchemy.column($S % $ARGS)
+    - pattern: sqlalchemy.column(f"...{$X}...")
+    - pattern: column($A + $B)
+    - pattern: column($S.format(...))
+    - pattern: column($S % $ARGS)
+    - pattern: column(f"...{$X}...")
+  - pattern-not: literal_column("..." + "...")
+  - pattern-not: sqlalchemy.literal_column("..." + "...")

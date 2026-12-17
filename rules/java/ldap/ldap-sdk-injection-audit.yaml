@@ -1,0 +1,99 @@
+rules:
+- id: vygl.java.ldap.ldap-sdk-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a third-party LDAP SDK search
+    filter or DN built by string concatenation (UnboundID Filter.create / LDAPConnection.search, Netscape/Novell
+    LDAPConnection.search, or Apache Directory SearchRequest). An attacker can inject filter metacharacters
+    (e.g. "*", ")(") to bypass authentication or enumerate directory entries (LDAP injection). Build the
+    filter with the SDK''s typed Filter factory methods (Filter.createEqualityFilter, etc.) or escape
+    the value (Filter.encodeValue / RFC 4515 escaping) instead of concatenating raw input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-90: Improper Neutralization of Special Elements used in an LDAP Query (''LDAP Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - ldap
+    - unboundid
+    - novell
+    - netscape
+    - apache-directory
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/90.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.ldap.ldap-sdk-injection
+    vygl_audit_gate:
+      kind: none
+      reason: sinks are typed LDAP SDK receivers
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: com.unboundid.ldap.sdk.Filter.create($F)
+      - pattern: com.unboundid.ldap.sdk.Filter.create($F, ...)
+      - pattern: (com.unboundid.ldap.sdk.LDAPConnection $C).search(...)
+      - pattern: (com.unboundid.ldap.sdk.LDAPConnection $C).searchForEntry(...)
+      - pattern: (com.unboundid.ldap.sdk.LDAPConnection $C).asyncSearch(...)
+      - pattern: new com.unboundid.ldap.sdk.SearchRequest(...)
+      - pattern: (netscape.ldap.LDAPConnection $C).search(...)
+      - pattern: (com.novell.ldap.LDAPConnection $C).search(...)
+      - pattern: $LC.search($BASE, $SCOPE, $FILTER, ...)
+      - pattern: new org.apache.directory.api.ldap.model.message.SearchRequestImpl(...)
+      - pattern: $SR.setFilter($F)
+    - pattern-not: com.unboundid.ldap.sdk.Filter.create("...")
+    - pattern-not: $SR.setFilter("...")
+  pattern-sanitizers:
+  - pattern: com.unboundid.ldap.sdk.Filter.encodeValue(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForLDAP(...)
+  - pattern: $ENC.encodeForLDAP(...)
+  - pattern: $ENC.encodeForDN(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.filterEncode(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

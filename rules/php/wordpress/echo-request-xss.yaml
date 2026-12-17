@@ -1,0 +1,81 @@
+rules:
+- id: vygl.php.wordpress.echo-request-xss
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data ($_GET / $_POST / $_REQUEST / $_COOKIE / $_SERVER / $_FILES) is
+    written to the page via echo / print / printf / vprintf / die / exit without WordPress output escaping,
+    producing reflected cross-site scripting (XSS). Escape on output with the context-appropriate WordPress
+    helper: esc_html() for HTML text, esc_attr() for attribute values, esc_url() for URLs, or wp_kses_post()
+    for allowed markup. Never echo raw request input.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.wordpress.org/apis/security/escaping/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: esc_html(...)
+  - pattern: esc_attr(...)
+  - pattern: esc_url(...)
+  - pattern: esc_url_raw(...)
+  - pattern: esc_textarea(...)
+  - pattern: esc_js(...)
+  - pattern: wp_kses(...)
+  - pattern: wp_kses_post(...)
+  - pattern: sanitize_text_field(...)
+  - pattern: htmlspecialchars(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: echo $SINK;
+    - pattern: echo $SINK, ...;
+    - pattern: print($SINK);
+    - pattern: print $SINK;
+    - pattern: printf($FMT, $SINK);
+    - pattern: printf($FMT, ..., $SINK);
+    - pattern: vprintf($FMT, $SINK);
+    - pattern: wp_die($SINK);
+    - pattern: wp_die($SINK, ...);
+    - pattern: die($SINK);
+    - pattern: exit($SINK);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

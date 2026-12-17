@@ -1,0 +1,97 @@
+rules:
+- id: vygl.python.django.open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a Django redirect() / HttpResponseRedirect() / HttpResponsePermanentRedirect()
+    target. An attacker can supply an absolute URL to an external site, producing an open redirect used
+    for phishing and OAuth token theft. Validate the target against an allow-list of paths, or use django.utils.http.url_has_allowed_host_and_scheme()
+    before redirecting.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.http.url_has_allowed_host_and_scheme
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.META.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.path
+        - pattern: request.path_info
+        - pattern: request.get_full_path(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+  pattern-sanitizers:
+  - pattern: url_has_allowed_host_and_scheme(...)
+  - pattern: django.utils.http.url_has_allowed_host_and_scheme(...)
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not django.utils.http.url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n\
+        ...\n"
+  pattern-sinks:
+  - pattern-either:
+    - pattern: redirect(...)
+    - pattern: django.shortcuts.redirect(...)
+    - pattern: HttpResponseRedirect(...)
+    - pattern: django.http.HttpResponseRedirect(...)
+    - pattern: HttpResponsePermanentRedirect(...)
+    - pattern: django.http.HttpResponsePermanentRedirect(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

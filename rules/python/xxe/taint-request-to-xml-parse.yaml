@@ -1,0 +1,155 @@
+rules:
+- id: vygl.python.xxe.taint-request-to-xml-parse
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into an XML parse sink (lxml.etree, xml.etree.ElementTree,
+    xml.dom.minidom, xml.dom.pulldom, xml.sax, or xmlrpc.client.loads) that does not defend against malicious
+    entity declarations. An attacker can embed external entity references to read local files, perform
+    SSRF, or trigger billion-laughs entity-expansion denial of service (XXE). Parse the request body with
+    defusedxml.* instead, or configure an lxml parser with resolve_entities=False and no_network=True.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - python
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#python
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.data
+    - pattern: flask.request.get_data(...)
+    - pattern: flask.request.stream.read(...)
+    - pattern: request.data
+    - pattern: request.get_data(...)
+    - pattern: request.stream.read(...)
+    - pattern: request.files[...].read(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.body
+    - pattern: request.POST.get(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.FILES[...].read(...)
+    - pattern: request.read(...)
+    - pattern: await request.body()
+    - pattern: await request.stream()
+  pattern-sanitizers:
+  - patterns:
+    - pattern: defusedxml.$ANY(...)
+  - pattern: defusedxml.ElementTree.fromstring(...)
+  - pattern: defusedxml.ElementTree.parse(...)
+  - pattern: defusedxml.lxml.fromstring(...)
+  - pattern: defusedxml.lxml.parse(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: lxml.etree.parse(...)
+      - pattern: lxml.etree.fromstring(...)
+      - pattern: lxml.etree.XML(...)
+      - pattern: etree.parse(...)
+      - pattern: etree.fromstring(...)
+      - pattern: etree.XML(...)
+      - pattern: xml.etree.ElementTree.parse(...)
+      - pattern: xml.etree.ElementTree.fromstring(...)
+      - pattern: xml.etree.ElementTree.iterparse(...)
+      - pattern: ElementTree.parse(...)
+      - pattern: ElementTree.fromstring(...)
+      - pattern: ET.parse(...)
+      - pattern: ET.fromstring(...)
+      - pattern: ET.iterparse(...)
+      - pattern: fromstring(...)
+      - pattern: xml.dom.minidom.parse(...)
+      - pattern: xml.dom.minidom.parseString(...)
+      - pattern: minidom.parse(...)
+      - pattern: minidom.parseString(...)
+      - pattern: xml.dom.pulldom.parse(...)
+      - pattern: xml.dom.pulldom.parseString(...)
+      - pattern: pulldom.parse(...)
+      - pattern: pulldom.parseString(...)
+      - pattern: xml.sax.parseString(...)
+      - pattern: xml.sax.parse(...)
+      - pattern: sax.parseString(...)
+      - pattern: xmlrpc.client.loads(...)
+      - pattern: client.loads(...)
+    # A parser built with resolve_entities=False is the documented lxml hardening: the
+    # parse call that receives it (inline or through a variable) does not expand entities.
+    # Only the call that receives the hardened parser is exempt. A parser that also turns
+    # on DTD loading/validation or network access (load_dtd=True, dtd_validation=True,
+    # no_network=False) still fetches external DTDs and is not treated as hardened, nor is
+    # a parser variable that is rebuilt after the hardened assignment.
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: $XXA.$XXF(..., parser=$XXP, ...)
+          - pattern: $XXA.$XXF($XXS, $XXP, ...)
+          - pattern: $XXF(..., parser=$XXP, ...)
+          - pattern: $XXF($XXS, $XXP, ...)
+        - metavariable-pattern:
+            metavariable: $XXP
+            patterns:
+            - pattern-either:
+              - pattern: $XXM.XMLParser(..., resolve_entities=False, ...)
+              - pattern: XMLParser(..., resolve_entities=False, ...)
+            - pattern-not: $XXC(..., no_network=False, ...)
+            - pattern-not: $XXC(..., load_dtd=True, ...)
+            - pattern-not: $XXC(..., dtd_validation=True, ...)
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: $XXA.$XXF(..., parser=$XXP, ...)
+          - pattern: $XXA.$XXF($XXS, $XXP, ...)
+          - pattern: $XXF(..., parser=$XXP, ...)
+          - pattern: $XXF($XXS, $XXP, ...)
+        - pattern-inside: |
+            $XXP = $XXCTOR(..., resolve_entities=False, ...)
+            ...
+        - metavariable-regex:
+            metavariable: $XXCTOR
+            regex: ^(\w+\.)*XMLParser$
+        - pattern-not-inside: |
+            $XXP = $XXCTOR(..., no_network=False, ...)
+            ...
+        - pattern-not-inside: |
+            $XXP = $XXCTOR(..., load_dtd=True, ...)
+            ...
+        - pattern-not-inside: |
+            $XXP = $XXCTOR(..., dtd_validation=True, ...)
+            ...
+        - pattern-not-inside: |
+            $XXP = $XXCTOR(..., resolve_entities=False, ...)
+            ...
+            $XXP = $XXOTHER
+            ...
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

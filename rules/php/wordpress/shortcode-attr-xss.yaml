@@ -1,0 +1,68 @@
+rules:
+- id: vygl.php.wordpress.shortcode-attr-xss
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: A shortcode or widget attribute value flows unescaped into echoed HTML. Shortcode attributes
+    ($atts) and widget instance values ($instance) are authored in post content and widget settings, which
+    lower-privileged contributors can control, so emitting them without escaping yields stored XSS. Escape
+    on output with esc_html() / esc_attr() / esc_url(), or filter allowed markup with wp_kses_post().
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.wordpress.org/apis/security/escaping/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $atts[...]
+    - pattern: $instance[...]
+    - pattern: $args[...]
+  pattern-sanitizers:
+  - pattern: esc_html(...)
+  - pattern: esc_attr(...)
+  - pattern: esc_url(...)
+  - pattern: esc_url_raw(...)
+  - pattern: esc_textarea(...)
+  - pattern: esc_js(...)
+  - pattern: wp_kses(...)
+  - pattern: wp_kses_post(...)
+  - pattern: sanitize_text_field(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: echo $SINK;
+    - pattern: echo $SINK, ...;
+    - pattern: print($SINK);
+    - pattern: print $SINK;
+    - pattern: printf($FMT, $SINK);
+    - pattern: printf($FMT, ..., $SINK);
+    - pattern: vprintf($FMT, $SINK);
+    - pattern: wp_die($SINK);
+    - pattern: wp_die($SINK, ...);
+    - pattern: die($SINK);
+    - pattern: exit($SINK);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

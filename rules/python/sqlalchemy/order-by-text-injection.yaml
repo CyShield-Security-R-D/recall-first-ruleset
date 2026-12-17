@@ -1,0 +1,135 @@
+rules:
+- id: vygl.python.sqlalchemy.order-by-text-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a `text()` clause used in `.order_by()` / `.group_by()`.
+    Column and ordering identifiers cannot be bound as parameters, so passing user input as raw SQL here
+    is injectable (and a common bypass since ORDER BY is "not really data"). Validate the requested column/direction
+    against an explicit allow-list of known column objects before building the clause.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/orm/queryguide/query.html#sqlalchemy.orm.Query.order_by
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import sqlalchemy
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlmodel import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import sqlmodel
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.json
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.data
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.values[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.COOKIES[...]
+        - pattern: request.META[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $Q.order_by(sqlalchemy.text($SQL))
+      - pattern: $Q.order_by(text($SQL))
+      - pattern: $Q.group_by(sqlalchemy.text($SQL))
+      - pattern: $Q.group_by(text($SQL))
+    - pattern-not: $Q.order_by(sqlalchemy.text("..."))
+    - pattern-not: $Q.order_by(text("..."))
+    - pattern-not: $Q.group_by(sqlalchemy.text("..."))
+    - pattern-not: $Q.group_by(text("..."))
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

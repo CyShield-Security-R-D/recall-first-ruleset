@@ -1,0 +1,36 @@
+rules:
+- id: vygl.javascript.express.nosql-where-injection
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'A MongoDB `$where` query operator is built from a dynamic value (template literal with interpolation
+    or string concatenation). `$where` evaluates its argument as JavaScript on the database server, so
+    any untrusted data interpolated into it allows server-side JavaScript injection — an attacker can
+    break out of the comparison (e.g. `0'';while(true){}''` or `1''; return 1==''1`) to run arbitrary
+    JS, bypass the filter, or hang the server. Never build `$where` from input: use typed scalar comparisons
+    ({ field: Number(x) }) or standard query operators ($gt, $eq), and cast inputs to their expected type.
+    If `$where` is unavoidable, allow only a fixed, parameter-free expression.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - express
+    - mongodb
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/where/#security
+    - https://owasp.org/www-community/Testing_for_NoSQL_injection
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern: '{..., $where: `...${...}...`}'
+    - pattern: '{..., $where: $A + $B}'
+    - pattern: '{..., $where: $A + $B + $C}'

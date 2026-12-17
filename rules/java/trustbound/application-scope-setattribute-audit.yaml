@@ -1,0 +1,111 @@
+rules:
+- id: vygl.java.trustbound.application-scope-setattribute-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated HTTP request data is promoted into a broad trust
+    boundary — the ServletContext (application scope, shared across all sessions), a JSP PageContext SESSION/APPLICATION
+    scope, a Spring session-scoped RequestAttributes store, or a PortletSession. Raw untrusted input written
+    into these trusted, long-lived, shared stores is later read back as if it were safe (CWE-501 Trust
+    Boundary Violation, FindSecBugs TRUST_BOUNDARY_VIOLATION). Validate against a strict allowlist/format
+    before storing, type-convert/canonicalize the value, or store a server-derived value instead of the
+    raw request string. Prefer keeping untrusted data in request scope.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    - jsp
+    - spring
+    - portlet
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://find-sec-bugs.github.io/bugs.htm#TRUST_BOUNDARY_VIOLATION
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.trustbound.application-scope-setattribute
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: technology
+      keys:
+      - spring
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\borg\.springframework\b).*\z
+  pattern-sinks:
+  - pattern: (javax.servlet.ServletContext $APP).setAttribute(...)
+  - pattern: (jakarta.servlet.ServletContext $APP).setAttribute(...)
+  - pattern: $REQ.getServletContext().setAttribute(...)
+  - pattern: $SVL.getServletContext().setAttribute(...)
+  - pattern: $CFG.getServletContext().setAttribute(...)
+  - pattern: getServletContext().setAttribute(...)
+  - pattern: (javax.servlet.jsp.PageContext $PC).setAttribute($K, $V, $SCOPE)
+  - pattern: (jakarta.servlet.jsp.PageContext $PC).setAttribute($K, $V, $SCOPE)
+  - pattern: $PC.setAttribute($K, $V, javax.servlet.jsp.PageContext.SESSION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, javax.servlet.jsp.PageContext.APPLICATION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, jakarta.servlet.jsp.PageContext.SESSION_SCOPE)
+  - pattern: $PC.setAttribute($K, $V, jakarta.servlet.jsp.PageContext.APPLICATION_SCOPE)
+  - pattern: (org.springframework.web.context.request.RequestAttributes $RA).setAttribute(...)
+  - pattern: (org.springframework.web.context.request.ServletRequestAttributes $RA).setAttribute(...)
+  - pattern: (javax.portlet.PortletSession $PS).setAttribute(...)
+  - pattern: (javax.portlet.PortletSession $PS).setAttribute($K, $V, $SCOPE)
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Integer.valueOf(...)
+  - pattern: Long.parseLong(...)
+  - pattern: Long.valueOf(...)
+  - pattern: Double.parseDouble(...)
+  - pattern: Boolean.parseBoolean(...)
+  - pattern: $ENUM.valueOf(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().getValidInput(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().isValidInput(...)
+  - pattern: $V.getValidInput(...)
+  - pattern: $V.isValidInput(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.state-var-default-visibility
+    languages: [solidity]
+    severity: INFO
+    message: >-
+      A security-sensitive state variable (owner / admin / balances / a secret
+      or key) is declared without an explicit visibility specifier and defaults
+      to `internal`. Relying on the implicit default obscures intent, and naming
+      a field "secret"/"password"/"privateKey" reveals it is on-chain and
+      therefore world-readable regardless of visibility. Declare visibility
+      explicitly and never store secrets in contract storage.
+    metadata:
+      cwe:
+        - "CWE-710: Improper Adherence to Coding Standards"
+        - "CWE-767: Access to Critical Private Variable via Public Method"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-108"
+        - "https://cwe.mitre.org/data/definitions/710.html"
+      vygl_provenance: net-new
+    pattern-regex: '^\s*(?:address|mapping\([^)]*\)|bytes32|uint256|uint)\s+(?:owner|admin|balances|secret|password|privateKey)\s*;'

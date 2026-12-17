@@ -1,0 +1,462 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-path-traversal
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Next.js route handler / API route (`searchParams`, `req.query`,
+    route `params`, `request.json()`) flows into a filesystem path. An attacker can use `../` sequences
+    or absolute paths to read or write files outside the intended directory (path traversal / arbitrary
+    file read/write/delete). Resolve the path and verify it stays within an allowed base directory, and
+    reject any input containing path separators or `..`.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://nextjs.org/docs/app/building-your-application/routing/route-handlers
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: $REQ.nextUrl.searchParams.$F
+          - pattern: await $REQ.json()
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export default async function $H($REQ, $RES) { ... }
+              - pattern-inside: export default function $H($REQ, $RES) { ... }
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+          # TypeScript: a first parameter typed as an HTTP request is a request whatever
+          # it is called (`(r: Request, w: Response) => ...`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+              - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $REQT
+                regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+          # A handler is also recognised by its other parameters: a conventionally named
+          # response/reply second parameter or a Koa-style `next` second parameter (unless the
+          # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+          # third parameter.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+              - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+            - metavariable-regex:
+                metavariable: $NEXT
+                regex: ^_?next$
+          # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+          - patterns:
+            - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+            - metavariable-regex:
+                metavariable: $HTYPE
+                regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+          # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+              - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[...]
+      - pattern: new URL($REQ.url).searchParams.get(...)
+      - patterns:
+        - pattern-either:
+          - pattern-inside: export async function $METHOD($REQ, $CTX) { ... }
+          - pattern-inside: export function $METHOD($REQ, $CTX) { ... }
+        - metavariable-regex:
+            metavariable: $METHOD
+            regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+        - pattern-either:
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.params[...]
+      - patterns:
+        - pattern: $PARAMS.get(...)
+        - metavariable-regex:
+            metavariable: $PARAMS
+            regex: ^(params|searchParams|urlSearchParams|queryParams)$
+  pattern-sanitizers:
+  # Containment guard: a path that has been prefix-checked against its base directory
+  # (`startsWith`, `path.relative`) or rejected for `..`, with an early exit, is no longer
+  # attacker-steered. This is the fix the rule message recommends.
+  - patterns:
+    - pattern-either:
+      # A prefix test contains the path only when it is applied to a canonicalised path
+      # (path.resolve/join/normalize, fs.realpath): `name.startsWith("uploads/")` on raw
+      # input still admits `uploads/../../etc/passwd`.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... throw $EXC; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... return ...; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... return; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) throw $EXC;
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) return;
+              ...
+        - pattern-either:
+          - pattern-inside: |
+              $V = $CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = $PATHMOD.$CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = await $CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = await $PATHMOD.$CANONFN(...)
+              ...
+        - metavariable-regex:
+            metavariable: $CANONFN
+            regex: ^(?:resolve|join|normalize|realpath|realpathSync)$
+        # The prefix test must come after the canonicalisation: a raw value tested first and
+        # canonicalised afterwards (`if (!p.startsWith(dir)) return; p = path.resolve(p)`)
+        # still admits `dir/../../etc/passwd`.
+        - pattern-not-inside: |
+            if (<... !$V.startsWith(...) ...>) $EXITSTMT
+            ...
+            $V = $RECANON
+            ...
+      # Rejecting `..` stops relative traversal only. The value is contained where it is
+      # then joined under a base (`path.join` keeps an absolute segment under the base);
+      # passed to `path.resolve` or straight to fs it can still be an absolute path.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... throw $EXC; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... return ...; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... return; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) throw $EXC;
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) return;
+              ...
+        - pattern-either:
+          - pattern-inside: $PATHMOD.join(...)
+          - pattern-inside: join(...)
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... throw $EXC; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... return ...; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... return; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) throw $EXC;
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) return;
+          ...
+    - pattern: $V
+  - pattern: path.basename(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: fs.readFile($P, ...)
+      - pattern: fs.readFileSync($P, ...)
+      - pattern: fs.writeFile($P, ...)
+      - pattern: fs.writeFileSync($P, ...)
+      - pattern: fs.appendFile($P, ...)
+      - pattern: fs.appendFileSync($P, ...)
+      - pattern: fs.open($P, ...)
+      - pattern: fs.openSync($P, ...)
+      - pattern: fs.createReadStream($P, ...)
+      - pattern: fs.createWriteStream($P, ...)
+      - pattern: fs.readdir($P, ...)
+      - pattern: fs.readdirSync($P, ...)
+      - pattern: fs.opendir($P, ...)
+      - pattern: fs.stat($P, ...)
+      - pattern: fs.statSync($P, ...)
+      - pattern: fs.lstat($P, ...)
+      - pattern: fs.lstatSync($P, ...)
+      - pattern: fs.access($P, ...)
+      - pattern: fs.accessSync($P, ...)
+      - pattern: fs.unlink($P, ...)
+      - pattern: fs.unlinkSync($P, ...)
+      - pattern: fs.rm($P, ...)
+      - pattern: fs.rmSync($P, ...)
+      - pattern: fs.rmdir($P, ...)
+      - pattern: fs.rmdirSync($P, ...)
+      - pattern: fs.rename($P, ...)
+      - pattern: fs.renameSync($P, ...)
+      - pattern: fs.copyFile($P, ...)
+      - pattern: fs.mkdir($P, ...)
+      - pattern: fs.mkdirSync($P, ...)
+      - pattern: fs.realpath($P, ...)
+      - pattern: fs.realpathSync($P, ...)
+      - pattern: fs.readlink($P, ...)
+      - pattern: fs.chmod($P, ...)
+      - pattern: fs.chown($P, ...)
+      - pattern: fs.utimes($P, ...)
+      - pattern: fs.promises.readFile($P, ...)
+      - pattern: fs.promises.writeFile($P, ...)
+      - pattern: fs.promises.appendFile($P, ...)
+      - pattern: fs.promises.open($P, ...)
+      - pattern: fs.promises.readdir($P, ...)
+      - pattern: fs.promises.stat($P, ...)
+      - pattern: fs.promises.lstat($P, ...)
+      - pattern: fs.promises.unlink($P, ...)
+      - pattern: fs.promises.rm($P, ...)
+      - pattern: fs.promises.rmdir($P, ...)
+      - pattern: fs.promises.mkdir($P, ...)
+      - pattern: fs.promises.rename($P, ...)
+      - pattern: fs.promises.copyFile($P, ...)
+      - pattern: fs.promises.realpath($P, ...)
+      - pattern: readFile($P, ...)
+      - pattern: readFileSync($P, ...)
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: path.join($BASE, $P)
+      - pattern: path.resolve($BASE, $P)
+    # `path.join/resolve(base, input)` whose result is then containment-checked is the
+    # recommended fix, not the vulnerability. (A `..` test on the joined result is not
+    # a guard: join/resolve have already collapsed the `..` segments.)
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) { ... throw $EXC; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) throw $EXC;
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) return ...;
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... !$GUARDED.startsWith(...) ...>) return;
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) { ... throw $EXC; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) { ... return ...; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) { ... return; ... }
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) throw $EXC;
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) return ...;
+    - pattern-not-inside: |
+        $GUARDED = path.$JOINFN($BASE, $P)
+        ...
+        if (<... path.relative(..., $GUARDED) ...>) return;
+    - focus-metavariable: $P
+  # fs sinks: `.open/.link/.access/.rm(...)` also exist on window, XHR, dialogs and
+  # arbitrary services, so the receiver must be the fs module (by name or import).
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+    - metavariable-regex:
+        metavariable: $FS
+        regex: (?i)^(?:.*\.)?\w*(?:fs|fsp|fse|fsx|promises)\w*$
+    - focus-metavariable: $P
+  # Method names that only denote a filesystem operation (`readFileSync`,
+  # `createReadStream`, `unlink`, `mkdir` ...) are sinks on any receiver: an fs module
+  # that was injected, dynamically imported or wrapped (`this.files`, `storage`, memfs).
+  # Only the ambiguous names (open/stat/access/rm/rename/link/truncate) need the binding.
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $FS.$FSMETH($P, ...)
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:appendFile|appendFileSync|createReadStream|createWriteStream|mkdir|mkdirSync|readFile|readFileSync|rmSync|statSync|unlink|unlinkSync|writeFile|writeFileSync)$
+      - patterns:
+        - pattern: $FS.promises.$FSMETH($P, ...)
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:readFile|writeFile)$
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+    - pattern-either:
+      - pattern-inside: |
+          import * as $FS from "$FSMOD"
+          ...
+      - pattern-inside: |
+          import $FS from "$FSMOD"
+          ...
+      - pattern-inside: |
+          import { ..., promises as $FS, ... } from "$FSMOD"
+          ...
+      - pattern-inside: |
+          $FS = require("$FSMOD")
+          ...
+      - pattern-inside: |
+          $FS = require("$FSMOD").promises
+          ...
+    - metavariable-regex:
+        metavariable: $FSMOD
+        regex: ^(?:node:)?(?:fs|fs/promises|fs-extra|graceful-fs)$
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

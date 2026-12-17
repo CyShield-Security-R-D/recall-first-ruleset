@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.typescript.react.insecure-http-request
+    languages: [typescript]
+    severity: WARNING
+    message: >-
+      An HTTP request is made to a cleartext `http://` URL using `fetch` or
+      `axios`. Traffic sent over plain HTTP is unencrypted and can be read or
+      modified by any on-path attacker (rogue Wi-Fi, malicious proxy, compromised
+      router), exposing session tokens, credentials, and other sensitive data and
+      enabling response tampering. Always use `https://` for remote endpoints so
+      the connection is authenticated and encrypted with TLS.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [react, typescript]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Protection_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: fetch($URL, ...)
+          # axios itself
+          - patterns:
+              - pattern: axios.$M($URL, ...)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(get|post|put|patch|delete|head|options)$
+          # ...or an axios instance bound by assignment. A bare
+          # $HTTP.get($URL, ...) receiver matches any object with a get/post
+          # method (Playwright's APIRequestContext, cache wrappers, routers),
+          # so the receiver has to be tied back to axios.create().
+          - patterns:
+              - pattern: $HTTP.$M($URL, ...)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: ^(get|post|put|patch|delete|head|options)$
+              - pattern-either:
+                  - pattern-inside: |
+                      $HTTP = axios.create(...)
+                      ...
+                  - pattern-inside: |
+                      const $HTTP = axios.create(...)
+                      ...
+                  - pattern-inside: |
+                      let $HTTP = axios.create(...)
+                      ...
+                  - pattern-inside: |
+                      var $HTTP = axios.create(...)
+                      ...
+          - patterns:
+              - pattern: "axios({ ..., url: $URL, ... })"
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^['"`]http://(?!localhost|127\.0\.0\.1).*['"`]$

@@ -1,0 +1,174 @@
+# Real-CVE ground truth, Go -- second batch. See SCHEMA.md for the method.
+# `vuln_commit` is parents[0] of `fix_commit` (read off the commit object with
+# `git rev-parse <fix>^1`; three of these fixes are merge commits, where a
+# date-ordered feed would hand back the already-patched branch). Every
+# `files[].lines` was re-read out of the file AT vuln_commit and asserted to
+# contain the claimed pre-fix expression.
+corpus: cve-go-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2023-27475
+    repo: https://github.com/gookit/goutil
+    vuln_commit: 965e4f0cd348b6576ef1fe2b4226a388269e619a
+    fix_commit: d7b94fede71f018f129f7d21feb58c895d28dadc
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: fsutil/operate.go
+        lines: [320, 334]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "Unzip() now rejects any zip entry whose name contains '..' before joining it to the target directory"
+    source: "https://github.com/gookit/goutil/commit/d7b94fede71f018f129f7d21feb58c895d28dadc"
+
+  - id: CVE-2023-28105
+    repo: https://github.com/dablelv/go-huge-util
+    vuln_commit: 4c79264b871c6efe61b09a20a6516395e9f078c6
+    fix_commit: 0e308b0fac8973e6fa251b0ab095cdc5c1c0956b
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: zip/unzip.go
+        lines: [30, 49]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "unzipFile() now anchors each entry name at the filesystem root and strips the leading separator, so '../' components are cleaned away before the join"
+    source: "https://github.com/dablelv/go-huge-util/commit/0e308b0fac8973e6fa251b0ab095cdc5c1c0956b"
+
+  - id: CVE-2023-30625
+    repo: https://github.com/rudderlabs/rudder-server
+    vuln_commit: 725e9e75860df8ea872b0802481dc32116160738
+    fix_commit: 0d061ff2d8c16845179d215bf8012afceba12a30
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: router/failed-events-manager.go
+        lines: [97, 98, 99]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed every taskRunID-derived table name through getSqlSafeTablename(), which quotes the identifier and doubles embedded quotes"
+    source: "https://github.com/rudderlabs/rudder-server/commit/0d061ff2d8c16845179d215bf8012afceba12a30"
+
+  - id: CVE-2024-2029
+    repo: https://github.com/mudler/localai
+    vuln_commit: c1966af2cf1d9664aa858cf2c858a2f6d308a51e
+    fix_commit: 31a4c9c9d3abc58de2bdc5305419181c8b33eb1c
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: backend/go/transcribe/transcript.go
+        lines: [14, 15, 24]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced sh(string) with runCommand([]string), so ffmpeg is spawned as an argv vector and the caller-supplied src/dst never reach a shell"
+    source: "https://github.com/mudler/localai/commit/31a4c9c9d3abc58de2bdc5305419181c8b33eb1c"
+
+  - id: CVE-2024-39909
+    repo: https://github.com/openclarity/kubeclarity
+    vuln_commit: 5f6b411161100c15196c8149c0b1df5537c88a05
+    fix_commit: 1d1178840703a72d9082b7fc4aea0a3326c5d294
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: backend/pkg/database/id_view.go
+        lines: [79, 80]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the OR filter to gorm placeholders -- tx.Or(\"? = ? AND ? is not null\", ...) -- so the REST-supplied id is bound, not formatted"
+    source: "https://github.com/openclarity/kubeclarity/commit/1d1178840703a72d9082b7fc4aea0a3326c5d294"
+
+  - id: CVE-2024-55885
+    repo: https://github.com/beego/beego
+    vuln_commit: bb72dc27ac3970e51d38ee52fc3dc1465ae25b9d
+    fix_commit: e7fa4835f71f47ab1d13afd638cebf661800d5a4
+    cwe: 328
+    class: weak-crypto
+    severity: medium
+    files:
+      - path: client/cache/file.go
+        lines: [126, 128, 148]
+    sink_note: "cache filename derived from an MD5 of the key"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "derived the file-cache filename from sha256 instead of md5, so a collision can no longer make two distinct cache keys share one file"
+    source: "https://github.com/beego/beego/commit/e7fa4835f71f47ab1d13afd638cebf661800d5a4"
+
+  - id: CVE-2024-29028
+    repo: https://github.com/usememos/memos
+    vuln_commit: 125c9c92eb07a8d5dad61f5c2322f46ebc7aaff1
+    fix_commit: 6ffc09d86a1302c384ef085aa70c7bddb3ce7ba9
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: api/v1/http_getter.go
+        lines: [32, 40]
+    sast_detectable: false
+    reason_if_not: "the annotated line calls a project helper, getter.GetHTMLMeta(), in another package; the actual outbound http.Get lives there. An intrafile rule sees only a call to an ordinary function and has no way to know it is an HTTP client, so the request-param -> fetch flow is invisible here."
+    fix_summary: "removed the unauthenticated /o/get/httpmeta endpoint and its handler outright rather than trying to filter the destination"
+    source: "https://github.com/usememos/memos/commit/6ffc09d86a1302c384ef085aa70c7bddb3ce7ba9"
+
+  - id: CVE-2025-48949
+    repo: https://github.com/navidrome/navidrome
+    vuln_commit: 175964b17a8bdd092e59b91d99cd81b61506b837
+    fix_commit: b19d5f0d3e079639904cac95735228f445c798b6
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: persistence/artist_repository.go
+        lines: [132]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "roleFilter() now checks the role against the model.AllRoles map and returns an always-false predicate for anything else, so the ?role= value can no longer reach the formatted JSON path"
+    source: "https://github.com/navidrome/navidrome/commit/b19d5f0d3e079639904cac95735228f445c798b6"
+
+  - id: CVE-2025-53632
+    repo: https://github.com/ctfer-io/chall-manager
+    vuln_commit: 33d71763f4b8401d6cd6fca30afc8afc8a3837d5
+    fix_commit: 47d188fda5e3f86285e820f12ad9fb6f9930662c
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: pkg/scenario/io.go
+        lines: [53, 86]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added sanitizeArchivePath(), which requires the joined path to stay under filepath.Clean(dest) before the scenario zip entry is written"
+    source: "https://github.com/ctfer-io/chall-manager/commit/47d188fda5e3f86285e820f12ad9fb6f9930662c"
+
+  - id: CVE-2025-54379
+    repo: https://github.com/lf-edge/ekuiper
+    vuln_commit: a1e08fd357ff2517dd96d18539caadfb9d283091
+    fix_commit: 72c4918744934deebf04e324ae66933ec089ebd3
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: internal/pkg/store/sql/sqlTs.go
+        lines: [42, 162]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "validated the table name with isValidTableName() before it is formatted into the statement, and stopped re-passing the whole query text as a bind argument to Exec/QueryRow"
+    source: "https://github.com/lf-edge/ekuiper/commit/72c4918744934deebf04e324ae66933ec089ebd3"
+
+  - id: CVE-2025-61141
+    repo: https://github.com/sqls-server/sqls
+    vuln_commit: efe7f66d16e9479e242d3876c2a4a878ee190568
+    fix_commit: 468a23fc89af89f632cc023a10c031e4bc781797
+    cwe: 77
+    class: command-injection
+    severity: high
+    files:
+      - path: main.go
+        lines: [175, 176, 180, 182]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "openEditor() now spawns exec.Command(program, args...) directly instead of joining the arguments into one string handed to sh -c / cmd /c"
+    source: "https://github.com/sqls-server/sqls/commit/468a23fc89af89f632cc023a10c031e4bc781797"

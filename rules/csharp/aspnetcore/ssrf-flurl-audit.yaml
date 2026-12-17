@@ -1,0 +1,160 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-flurl-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A URL taken from untrusted HTTP request input flows into a Flurl
+    HTTP call, enabling Server-Side Request Forgery (SSRF). Flurl''s fluent API lets user-controlled strings
+    become the entire request URL. Validate the target host/scheme against a strict allow-list before
+    issuing any outbound Flurl request.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - flurl
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://flurl.dev/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.aspnetcore.ssrf-flurl
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - flurl
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $URL.GetAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.GetStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.GetBytesAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.GetStreamAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.GetJsonAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.GetJsonAsync<$T>(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PostAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PostJsonAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PostStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PostMultipartAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PostUrlEncodedAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PutAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PutJsonAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PutStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PatchAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PatchJsonAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.PatchStringAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.DeleteAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.HeadAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.OptionsAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+      - patterns:
+        - pattern: $URL.SendAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bFlurl\b).*\z
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: new Url(...)
+      - pattern: new FlurlClient(...)
+    - pattern-not: new Url("...")
+    - pattern-not: new FlurlClient("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.rust.web.jwt-no-signature-validation
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      JWT validation is disabled (jsonwebtoken `Validation` with
+      `insecure_disable_signature_validation()` or `validate_exp = false`, or
+      decoding with `DecodingKey` derived from an empty/dummy secret). An
+      attacker can forge tokens and impersonate users. Always verify the
+      signature with the real key and keep expiry validation on.
+    metadata:
+      cwe:
+        - "CWE-347: Improper Verification of Cryptographic Signature"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [auth, jwt]
+      technology: [rust, jsonwebtoken]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/347.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $V.insecure_disable_signature_validation()
+      - pattern: |
+          $V.validate_exp = false

@@ -1,0 +1,115 @@
+rules:
+- id: vygl.python.pymongo.regex-operator-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a MongoDB `$regex` query operator (or a bson.Regex / re.compile
+    pattern used as a query value). An attacker who controls the pattern can craft a catastrophically-backtracking
+    expression to cause denial of service (ReDoS), or use anchors and wildcards to bypass intended prefix/equality
+    matching and enumerate data. Escape the user input with re.escape() before embedding it in a regex,
+    or match with an exact scalar value instead of $regex.
+  metadata:
+    cwe:
+    - 'CWE-1333: Inefficient Regular Expression Complexity'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    - dos
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/regex/
+    - https://cwe.mitre.org/data/definitions/1333.html
+    - https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pymongo
+
+          ...
+
+          '
+      - pattern-inside: 'from pymongo import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import bson
+
+          ...
+
+          '
+      - pattern-inside: 'from bson import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import motor
+
+          ...
+
+          '
+      - pattern-inside: 'from motor import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.get_json(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.body
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: await request.json()
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: re.escape(...)
+    - pattern: int(...)
+    - pattern: float(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: '{..., "$regex": $R, ...}'
+    - pattern: '{"$regex": $R}'
+    - pattern: bson.Regex($R, ...)
+    - pattern: Regex($R, ...)
+    - pattern: '{..., "$regex": re.compile($R, ...), ...}'
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

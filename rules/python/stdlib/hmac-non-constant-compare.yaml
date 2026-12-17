@@ -1,0 +1,51 @@
+rules:
+- id: vygl.python.stdlib.hmac-non-constant-compare
+  languages:
+  - python
+  severity: WARNING
+  message: 'A secret, MAC, signature, or token is compared with the ordinary == / != operator (one side is an hmac/hashlib digest, a request header, or a variable named like mac / signature / token / secret / expected_*). String / bytes equality short-circuits on the first differing byte, leaking how many leading bytes matched through timing and enabling a byte-by-byte forgery attack. Use a constant-time comparison: hmac.compare_digest() or secrets.compare_digest().'
+  metadata:
+    cwe:
+    - 'CWE-208: Observable Timing Discrepancy'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/208.html
+    - https://docs.python.org/3/library/hmac.html#hmac.compare_digest
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import hmac
+
+        ...
+
+        '
+    - pattern-inside: 'from hmac import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: hmac.new(...).digest() == $X
+    - pattern: $X == hmac.new(...).digest()
+    - pattern: hmac.new(...).hexdigest() == $X
+    - pattern: $X == hmac.new(...).hexdigest()
+    - patterns:
+      - pattern-either:
+        - pattern: $A == $B
+        - pattern: $A != $B
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i)^(.*_)?(mac|hmac|signature|sig|digest|token|secret|expected|expected_\w+|expected_?mac|expected_?sig)$
+    - patterns:
+      - pattern-either:
+        - pattern: request.headers[$H] == $SECRET
+        - pattern: $SECRET == request.headers[$H]
+        - pattern: request.headers.get(...) == $SECRET
+        - pattern: $SECRET == request.headers.get(...)

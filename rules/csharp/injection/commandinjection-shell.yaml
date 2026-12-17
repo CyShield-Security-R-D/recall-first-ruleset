@@ -1,0 +1,75 @@
+rules:
+- id: vygl.csharp.injection.commandinjection-shell
+  languages:
+  - csharp
+  severity: ERROR
+  message: A command line built at run time is handed to a shell interpreter (cmd.exe /C, powershell -Command,
+    sh/bash -c). The shell re-parses the whole string, so any metacharacter in an interpolated value
+    (&, |, ;, backticks, $(...), quotes) starts a second command. Start the target executable directly with
+    UseShellExecute = false and pass each value through ProcessStartInfo.ArgumentList; if a shell is unavoidable,
+    pass only constant command text.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - dotnet
+    references:
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.argumentlist
+    - https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    # shell named in the same call / initializer as the dynamic command line
+    - patterns:
+      - pattern-either:
+        - pattern: Process.Start("$SHELL", $ARGS)
+        - pattern: System.Diagnostics.Process.Start("$SHELL", $ARGS)
+        - pattern: new ProcessStartInfo("$SHELL", $ARGS)
+        - pattern: new System.Diagnostics.ProcessStartInfo("$SHELL", $ARGS)
+      - focus-metavariable: $ARGS
+    - patterns:
+      - pattern-either:
+        - pattern-inside: 'new ProcessStartInfo { ..., FileName = "$SHELL", ... }'
+        - pattern-inside: 'new ProcessStartInfo(...) { ..., FileName = "$SHELL", ... }'
+        - pattern-inside: 'new System.Diagnostics.ProcessStartInfo { ..., FileName = "$SHELL", ... }'
+        - pattern-inside: 'new System.Diagnostics.ProcessStartInfo(...) { ..., FileName = "$SHELL", ... }'
+        - pattern-inside: 'new ProcessStartInfo("$SHELL", ...) { ... }'
+        - pattern-inside: 'new System.Diagnostics.ProcessStartInfo("$SHELL", ...) { ... }'
+        - pattern-inside: 'new Process { ..., StartInfo = { ..., FileName = "$SHELL", ... }, ... }'
+      - pattern: Arguments = $ARGS
+      - focus-metavariable: $ARGS
+    # shell assigned to the same ProcessStartInfo in the same block
+    - patterns:
+      - pattern-either:
+        - pattern-inside: |
+            $PSI.FileName = "$SHELL";
+            ...
+        - pattern-inside: |
+            $PSI = new ProcessStartInfo("$SHELL", ...);
+            ...
+        - pattern-inside: |
+            $T $PSI = new ProcessStartInfo("$SHELL", ...);
+            ...
+        - pattern-inside: |
+            var $PSI = new ProcessStartInfo("$SHELL", ...);
+            ...
+        - pattern-inside: |
+            $T $PSI = new ProcessStartInfo { ..., FileName = "$SHELL", ... };
+            ...
+        - pattern-inside: |
+            var $PSI = new ProcessStartInfo { ..., FileName = "$SHELL", ... };
+            ...
+      - pattern: $PSI.Arguments = $ARGS;
+      - focus-metavariable: $ARGS
+  - metavariable-regex:
+      metavariable: $SHELL
+      regex: (?i)^(.*[\\/])?(cmd|powershell|pwsh|sh|bash|zsh|dash|ksh)(\.exe)?$
+  - pattern-not: '"..."'

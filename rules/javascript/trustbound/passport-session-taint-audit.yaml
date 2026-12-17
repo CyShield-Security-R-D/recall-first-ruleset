@@ -1,0 +1,147 @@
+rules:
+- id: vygl.javascript.trustbound.passport-session-taint-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data is passed directly to Passport''s done()
+    callback, req.login(), or stored in req.user, which causes raw, attacker-controlled values to be placed
+    into the authenticated session / user object. Subsequent code trusts req.user for authorization, allowing
+    an attacker to supply privileged fields (role, isAdmin, permissions) and escalate access (CWE-501
+    Trust Boundary Violation). Authenticate against a database record and build the user object exclusively
+    from the verified principal — never from request inputs.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - express
+    - passport
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.passportjs.org/concepts/authentication/strategies/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.passport-session-taint
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - express
+      - passport
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers|passport|passport-[^'"]+|@nestjs/passport|koa-passport|@fastify/passport)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $DONE(null, $TAINT, ...)
+    - pattern-either:
+      - pattern-inside: (..., $DONE) => { ... }
+      - pattern-inside: function $VERIFY(..., $DONE) { ... }
+    - pattern-either:
+      - pattern-inside: 'require("=~/^passport(-.+)?$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from "=~/^passport(-.+)?$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from "=~/^passport(-.+)?$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from "=~/^passport(-.+)?$/"
+
+          ...
+
+          '
+    - focus-metavariable: $TAINT
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $REQ.login($TAINT, ...)
+        - pattern-not: $REQ.$VYGLM((...) => ..., ...)
+        - pattern-not: $REQ.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $REQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $REQ.logIn($TAINT, ...)
+        - pattern-not: $REQ.$VYGLM((...) => ..., ...)
+        - pattern-not: $REQ.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $REQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - focus-metavariable: $TAINT
+  - patterns:
+    - pattern: $REQ.user = $TAINT
+    - pattern-not: $VREQ.session.user = $TAINT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

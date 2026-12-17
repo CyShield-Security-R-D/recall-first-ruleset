@@ -1,0 +1,105 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.state-update-after-external-call
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A storage mapping/array element is written AFTER an external low-level
+      call (.call / .call{value:}). This violates the checks-effects-interactions
+      pattern: the callee can re-enter the function before state is updated and
+      drain funds (classic reentrancy, SWC-107 / the DAO hack). Update all state
+      before making the external call, or guard the function with a nonReentrant
+      mutex. Note: to avoid matching post-call writes to function-local scalars,
+      this rule intentionally requires a subscripted (storage-shaped) write
+      target, so a reentrancy that only updates a bare scalar state variable is
+      not reported here.
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://cwe.mitre.org/data/definitions/841.html"
+        - "https://consensys.github.io/smart-contract-best-practices/attacks/reentrancy/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # --- value-bearing tuple-return call ---
+          - pattern: |
+              ($OK, $RET) = $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] = $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K][$K2] = $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] += $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] -= $NEWVAL;
+          # --- value-bearing statement-position call ---
+          - pattern: |
+              $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] = $NEWVAL;
+          - pattern: |
+              $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K][$K2] = $NEWVAL;
+          - pattern: |
+              $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] += $NEWVAL;
+          - pattern: |
+              $TARGET.call{value: $V}($DATA);
+              ...
+              $STATE[$K] -= $NEWVAL;
+          # --- value-less tuple-return call ---
+          - pattern: |
+              ($OK, $RET) = $TARGET.call($DATA);
+              ...
+              $STATE[$K] = $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call($DATA);
+              ...
+              $STATE[$K][$K2] = $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call($DATA);
+              ...
+              $STATE[$K] += $NEWVAL;
+          - pattern: |
+              ($OK, $RET) = $TARGET.call($DATA);
+              ...
+              $STATE[$K] -= $NEWVAL;
+          # --- value-less statement-position call ---
+          - pattern: |
+              $TARGET.call($DATA);
+              ...
+              $STATE[$K] = $NEWVAL;
+          - pattern: |
+              $TARGET.call($DATA);
+              ...
+              $STATE[$K][$K2] = $NEWVAL;
+          - pattern: |
+              $TARGET.call($DATA);
+              ...
+              $STATE[$K] += $NEWVAL;
+          - pattern: |
+              $TARGET.call($DATA);
+              ...
+              $STATE[$K] -= $NEWVAL;
+      # a nonReentrant mutex makes the ordering safe (state cannot be re-entered)
+      - pattern-not-inside: "function $F(...) nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M { ... }"
+      - pattern-not-inside: "function $F(...) $M1 $M2 nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M1 nonReentrant $M2 { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M1 $M2 { ... }"

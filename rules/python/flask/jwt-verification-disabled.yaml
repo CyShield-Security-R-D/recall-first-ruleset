@@ -1,0 +1,47 @@
+rules:
+- id: vygl.python.flask.jwt-verification-disabled
+  languages:
+  - python
+  severity: ERROR
+  message: 'A JWT is decoded with signature verification disabled or weakened: verify=False, options={"verify_signature": False}, algorithms=["none"], or jwt.decode() called without an algorithms= allowlist (which lets an attacker pick the algorithm, enabling alg=none and HS/RS confusion attacks). An attacker can forge tokens and impersonate any user. Always call jwt.decode(token, key, algorithms=["HS256"]) (or the specific expected algorithm) with verification enabled, and never accept "none".'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - authentication
+    technology:
+    - python
+    - flask
+    - jwt
+    - pyjwt
+    references:
+    - https://pyjwt.readthedocs.io/en/stable/usage.html
+    - https://cwe.mitre.org/data/definitions/347.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jwt.decode(..., verify=False, ...)
+    - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+    - pattern: jwt.decode(..., algorithms=["none"], ...)
+    - pattern: jwt.decode(..., algorithms="none", ...)
+    - pattern: jwt.decode(..., algorithms=["none", ...], ...)
+    - patterns:
+      - pattern: jwt.decode($TOK, $KEY)
+      - pattern-not: jwt.decode($TOK, $KEY, algorithms=...)
+    - patterns:
+      - pattern: jwt.decode($TOK)

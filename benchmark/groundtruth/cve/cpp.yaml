@@ -1,0 +1,153 @@
+# Real-CVE ground truth, C and C++. See SCHEMA.md for the method.
+# `vuln_commit` is parents[0] of `fix_commit`, read off the commit object (two of
+# these are merge commits, where a date-ordered feed would hand back the already
+# patched fix branch instead). `files[].lines` are line numbers AS THEY EXIST AT
+# vuln_commit and were re-read out of the file at that commit.
+#
+# Scope note: C/C++ CVEs are dominated by use-after-free, type confusion and
+# arithmetic mistakes that no pattern or intrafile-taint rule can see. This file
+# deliberately concentrates on the classes a pattern SAST *can* see -- unbounded
+# copies (strcpy/sprintf/scanf), non-constant format strings, shell execution --
+# and records two honest misses so the corpus documents its own ceiling.
+corpus: cve-cpp
+generated: 2026-09-17
+entries:
+  - id: CVE-2025-64031
+    repo: https://github.com/libarchive/libarchive
+    vuln_commit: a6d47272af796f88b8d956d04b098b4dcef3fcb9
+    fix_commit: 53e85224536a73600f6920f692c9d38e16753bd9
+    cwe: 122
+    class: buffer-overflow
+    severity: medium
+    files:
+      - path: libarchive/archive_write_add_filter_gzip.c
+        lines: [244, 245, 246]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the gzip writer no longer strcpy()s the caller-supplied original-filename into the fixed 10-byte-offset header buffer; an over-long name is now ignored and the FNAME flag is only set when the name fits"
+    source: "https://github.com/libarchive/libarchive/commit/53e85224536a73600f6920f692c9d38e16753bd9"
+
+  - id: CVE-2023-42800
+    repo: https://github.com/moonlight-stream/moonlight-common-c
+    vuln_commit: 02b7742f4d19631024bd766bd2bb76715780004e
+    fix_commit: 24750d4b748fefa03d09fcfd6d45056faca354e0
+    cwe: 787
+    class: buffer-overflow
+    severity: high
+    files:
+      - path: src/RtspConnection.c
+        lines: [779]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the unbounded strcpy of the host-supplied RTSP session URL into the fixed rtspTargetUrl buffer with PltSafeStrcpy(dst, sizeof(dst), src) plus an explicit NUL terminator"
+    source: "https://github.com/moonlight-stream/moonlight-common-c/commit/24750d4b748fefa03d09fcfd6d45056faca354e0"
+
+  - id: CVE-2026-27821
+    repo: https://github.com/gpac/gpac
+    vuln_commit: bec127d3da178bbaecfc6456d83ec60c22544f4a
+    fix_commit: 9bd7137fded2db40de61a2cf3045812c8741ec52
+    cwe: 787
+    class: buffer-overflow
+    severity: high
+    files:
+      - path: src/filters/dmx_nhml.c
+        lines: [804]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded the copy of the xmlHeaderEnd attribute value into the fixed szXmlHeaderEnd array with strncpy(..., GF_ARRAY_LENGTH(szXmlHeaderEnd)-1) plus an explicit terminator (the same commit also guards the strchr() NULL deref in nhml_sample_from_xml)"
+    source: "https://github.com/gpac/gpac/commit/9bd7137fded2db40de61a2cf3045812c8741ec52"
+
+  - id: CVE-2026-71979
+    repo: https://github.com/indilib/indi
+    vuln_commit: 3220880734c86daa9f626fea011c231850f5d1f6
+    fix_commit: 96bbd7f564bbb128a129019e44eadd40dd49cff9
+    cwe: 121
+    class: buffer-overflow
+    severity: high
+    files:
+      - path: libs/indicore/lilxml.cpp
+        lines: [1086, 1155]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded every sprintf(ynot, ...) in lilxml.cpp to snprintf(ynot, XML_ERROR_SIZE, ...) and raised the caller-side error buffers that were smaller than the 1024-byte contract, so an oversized attribute or tag name from an unauthenticated indiserver client can no longer overflow the caller's stack buffer"
+    source: "https://github.com/indilib/indi/commit/96bbd7f564bbb128a129019e44eadd40dd49cff9"
+
+  - id: CVE-2023-34095
+    repo: https://github.com/OpenPrinting/cpdb-libs
+    vuln_commit: 85555fba64d34f53a2fce099b0488904cc48ed35
+    fix_commit: f181bd1f14757c2ae0f17cc76dc20421a40f30b7
+    cwe: 120
+    class: buffer-overflow
+    severity: high
+    files:
+      - path: cpdb/cpdb-frontend.c
+        lines: [394]
+      - path: tools/cpdb-text-frontend.c
+        lines: [162, 326, 375]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every unbounded \"%s\" conversion in the fscanf()/scanf() calls that parse backend files and command lines with \"%1023s\", matching the 1024-byte destination buffers"
+    source: "https://github.com/OpenPrinting/cpdb-libs/commit/f181bd1f14757c2ae0f17cc76dc20421a40f30b7"
+
+  - id: CVE-2026-68553
+    repo: https://github.com/coturn/coturn
+    vuln_commit: 1383f9df27be4dac02018d83ab3ded0972cbe234
+    fix_commit: 8fa38032bb4751e11e072d65a8eca3c06c950979
+    cwe: 134
+    class: format-string
+    severity: high
+    files:
+      - path: src/apps/relay/hiredis_libevent2.c
+        lines: [202, 203, 210]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the Redis key -- which embeds the attacker-controlled STUN USERNAME/REALM -- is no longer baked into rm.format and handed to redisAsyncCommand() as the format string; command, key and value are now passed as data arguments to a constant \"%s %s %s\" format"
+    source: "https://github.com/coturn/coturn/commit/8fa38032bb4751e11e072d65a8eca3c06c950979"
+
+  - id: CVE-2026-41113
+    repo: https://github.com/sagredo-dev/qmail
+    vuln_commit: 06b79b3860c92b58d2e2b677138f0ffa03dd213b
+    fix_commit: 749f607f6885e3d01b36f2647d7a1db88f1ef741
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: qmail-remote.c
+        lines: [412, 413]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the /bin/touch popen() entirely: tls_quit() now calls create_notlshost_file(), which length-checks and validates partner_fqdn with is_valid_fqdn(), lower-cases it, builds the path with snprintf() and creates the file with open()"
+    source: "https://github.com/sagredo-dev/qmail/commit/749f607f6885e3d01b36f2647d7a1db88f1ef741"
+
+  - id: CVE-2026-41445
+    repo: https://github.com/mborgerding/kissfft
+    vuln_commit: 39c9781711ac53fab6d2034ace6c3aedadae6599
+    fix_commit: 8a8e66e33d692bad1376fe7904d87d767730537f
+    cwe: 190
+    class: integer-overflow
+    severity: high
+    files:
+      - path: kiss_fftndr.c
+        lines: [37, 45, 50]
+    sink_note: "int arithmetic, later malloc(memneeded)"
+    sast_detectable: false
+    reason_if_not: "nothing at the annotated lines is a dangerous expression. The defect is that dimOther and dimReal are int, so the product wraps before it is widened to size_t; the allocation two statements later reads malloc(memneeded), which is textually correct. Flagging it requires integer-width and range reasoning across three assignments, which a pattern rule cannot do and an intrafile-taint rule does not model."
+    fix_summary: "widened dimOther/prod() to size_t, cast (dimReal+2) to size_t in the product, and added an explicit divide-back overflow check before the allocation"
+    source: "https://github.com/mborgerding/kissfft/commit/8a8e66e33d692bad1376fe7904d87d767730537f"
+
+  - id: CVE-2017-12588
+    repo: https://github.com/rsyslog/rsyslog
+    vuln_commit: fab2e391187c598ea1009122039e83b5894b826f
+    fix_commit: 062d0c671a29f7c6f7dff4a2f1f35df375bbb30b
+    cwe: 134
+    class: format-string
+    severity: medium
+    files:
+      - path: contrib/imzmq3/imzmq3.c
+        lines: [406, 416]
+      - path: contrib/omzmq3/omzmq3.c
+        lines: [245, 252]
+    sast_detectable: false
+    reason_if_not: "zsocket_connect()/zsocket_bind() are czmq functions that happen to take a printf-style format string; nothing in the call text says so. A pattern rule keyed on the known variadic-format family (printf/syslog/snprintf/...) does not fire, and recognising it needs a per-library format-attribute table -- this is a -Wformat-security class finding, not a taint finding."
+    fix_summary: "passed the configuration-supplied description as a \"%s\" argument instead of as the format string in all four zsocket_bind/zsocket_connect calls of the zmq3 input and output modules"
+    source: "https://github.com/rsyslog/rsyslog/commit/062d0c671a29f7c6f7dff4a2f1f35df375bbb30b"

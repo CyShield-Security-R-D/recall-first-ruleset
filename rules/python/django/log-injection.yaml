@@ -1,0 +1,82 @@
+rules:
+- id: vygl.python.django.log-injection
+  languages:
+  - python
+  severity: INFO
+  mode: taint
+  message: Untrusted request data is interpolated directly into a log message (via an f-string, concatenation,
+    or %-formatting building the message argument). An attacker can inject newlines to forge log entries
+    (log injection) or, in the %-format case, trigger format-string issues. Pass user values as logging
+    arguments instead - logger.info("user=%s", value) - so the logging framework keeps them out of the
+    format string, and strip CR/LF.
+  metadata:
+    cwe:
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - log-injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/Log_Injection
+    - https://cwe.mitre.org/data/definitions/117.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.data.get(...)
+    - pattern: request.query_params.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.META.get(...)
+    - pattern: request.COOKIES.get(...)
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.POST.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $LOG.info($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: $LOG.warning($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: $LOG.error($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: $LOG.debug($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: $LOG.exception($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: $LOG.critical($MSG)
+      - focus-metavariable: $MSG
+    - patterns:
+      - pattern: logging.$LVL($MSG)
+      - focus-metavariable: $MSG
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

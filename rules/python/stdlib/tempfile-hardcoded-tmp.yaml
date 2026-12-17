@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.python.stdlib.tempfile-hardcoded-tmp
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A hard-coded world-writable temp path ("/tmp/...", "/var/tmp/...", or
+      "/dev/shm/...") is opened or created. Predictable names in a shared directory
+      enable symlink attacks and time-of-check/time-of-use races where another
+      local user pre-creates or swaps the file. Use the tempfile module
+      (tempfile.NamedTemporaryFile, tempfile.mkstemp, or tempfile.gettempdir() with
+      a randomized name) so the path is unpredictable and created safely.
+    metadata:
+      cwe:
+        - "CWE-377: Insecure Temporary File"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [python]
+      references:
+        - "https://cwe.mitre.org/data/definitions/377.html"
+        - "https://docs.python.org/3/library/tempfile.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: open($PATH, ...)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: open($PATH)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: os.open($PATH, ...)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: os.mkdir($PATH, ...)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: os.mkdir($PATH)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: os.makedirs($PATH, ...)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)
+          - patterns:
+              - pattern: os.makedirs($PATH)
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: ^["'](/tmp/|/var/tmp/|/dev/shm/)

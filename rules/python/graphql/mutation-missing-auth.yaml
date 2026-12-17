@@ -1,0 +1,106 @@
+rules:
+  - id: vygl.python.graphql.mutation-missing-auth
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A GraphQL mutation (graphene Mutation.mutate / strawberry @mutation /
+      ariadne mutation resolver) performs a state change without any visible
+      authentication or authorization guard (no @login_required /
+      @permission_required / @staff_member_required decorator, no
+      permission_classes, and no info.context user/permission check). GraphQL has
+      no per-endpoint auth — every mutation must enforce its own access control.
+      Add an auth decorator, permission_classes, or an explicit
+      info.context.user / current_user check before mutating data.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [access-control, authorization]
+      technology: [python, graphql, graphene, strawberry, ariadne]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+      vygl_provenance: net-new
+    patterns:
+      # GraphQL context: the module imports a GraphQL library, or the function is a
+      # method of a class deriving from a GraphQL schema base (project-local re-exports).
+      - pattern-either:
+        - patterns:
+          - pattern-either:
+            - pattern-inside: |
+                import $GATEMOD
+                ...
+            - pattern-inside: |
+                from $GATEMOD import $GATEANY
+                ...
+          - metavariable-regex:
+              metavariable: $GATEMOD
+              regex: ^(graphene\w*|strawberry\w*|ariadne\w*|graphql\w*|tartiflette|flask_graphql)(\..*)?$
+        - patterns:
+          - pattern-inside: |
+              class $GATECLS(..., $GATEBASE, ...):
+                  ...
+          - metavariable-regex:
+              metavariable: $GATEBASE
+              regex: ^(\w+\.)*\w*(ObjectType|Mutation|Subscription|ClientIDMutation)$
+      - pattern-either:
+          - pattern: |
+              def mutate(self, $INFO, ...):
+                  ...
+          - pattern: |
+              def mutate(self, $INFO):
+                  ...
+          - patterns:
+              - pattern-inside: |
+                  @strawberry.mutation
+                  def $F(...):
+                      ...
+              - pattern: |
+                  def $F(...):
+                      ...
+      # Skip when an auth decorator is applied
+      - pattern-not: |
+          @$DEC
+          def mutate(...):
+              ...
+      - pattern-not: |
+          @login_required
+          def $F(...):
+              ...
+      - pattern-not: |
+          @permission_required(...)
+          def $F(...):
+              ...
+      - pattern-not: |
+          @staff_member_required
+          def $F(...):
+              ...
+      - pattern-not: |
+          @strawberry.mutation(permission_classes=[...])
+          def $F(...):
+              ...
+      # Skip when the body checks the user / permission
+      - pattern-not: |
+          def $F(...):
+              ...
+              $INFO.context.user
+              ...
+      - pattern-not: |
+          def $F(...):
+              ...
+              $INFO.context["request"].user
+              ...
+      - pattern-not: |
+          def $F(...):
+              ...
+              if not $U.is_authenticated:
+                  ...
+              ...
+      - pattern-not: |
+          def $F(...):
+              ...
+              current_user
+              ...

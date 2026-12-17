@@ -1,0 +1,89 @@
+rules:
+- id: vygl.java.hibernate.session-createfilter-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted data flows into the second (HQL fragment) argument of Hibernate `Session.createFilter(collection,
+    hql)` built with concatenation. The fragment is appended to a generated HQL query against the collection,
+    so attacker input can inject HQL/SQL. Use a bound filter parameter (`createFilter(coll, "where x =
+    :x").setParameter("x", value)`) instead of concatenating values into the filter string.
+  metadata:
+    cwe:
+    - 'CWE-564: SQL Injection: Hibernate'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - hibernate
+    references:
+    - https://docs.jboss.org/hibernate/orm/5.4/javadocs/org/hibernate/Session.html#createFilter-java.lang.Object-java.lang.String-
+    - https://cwe.mitre.org/data/definitions/564.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RT $FN(..., String $P, ...) { ... }
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., @$ANNO $TY $P, ...) { ... }
+      - pattern-inside: $RT $FN(..., @$ANNO(...) $TY $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|RequestPart|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.lang.Integer.parseInt(...)
+  - pattern: java.lang.Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: (org.hibernate.Session $S).createFilter($COLL, $Q)
+    - focus-metavariable: $Q
+    - pattern-not: (org.hibernate.Session $S).createFilter($COLL, "...")

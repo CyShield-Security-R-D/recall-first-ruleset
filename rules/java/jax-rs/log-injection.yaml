@@ -1,0 +1,89 @@
+rules:
+- id: vygl.java.jax-rs.log-injection
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) is written to an application log (slf4j / Log4j / java.util.logging) without neutralizing
+    newlines. An attacker can inject CR/LF to forge log entries, spoof other users' activity, or break
+    log-parsing tooling (log injection / forging). Strip or encode CR/LF before logging request input,
+    or log it as a separate structured field rather than concatenating it into the message.
+  metadata:
+    cwe:
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://owasp.org/www-community/attacks/Log_Injection
+    - https://cwe.mitre.org/data/definitions/117.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # Annotated handler parameter, bound through the method signature (the parenthesised
+    # typed-metavariable form with an annotation does not parse in the production engine).
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.HeaderParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.CookieParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.HeaderParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.CookieParam(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.slf4j.Logger $L).info($MSG, ...)
+      - pattern: (org.slf4j.Logger $L).warn($MSG, ...)
+      - pattern: (org.slf4j.Logger $L).error($MSG, ...)
+      - pattern: (org.slf4j.Logger $L).debug($MSG, ...)
+      - pattern: (java.util.logging.Logger $L).info($MSG)
+      - pattern: (java.util.logging.Logger $L).warning($MSG)
+      - pattern: $L.info($MSG + ...)
+      - pattern: $L.error($MSG + ...)
+      - pattern: $L.warn($MSG + ...)
+    - focus-metavariable: $MSG
+    - pattern-not: $L.$M("...")
+    - pattern-not: $L.$M("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

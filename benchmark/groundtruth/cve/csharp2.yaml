@@ -1,0 +1,292 @@
+# Real-CVE ground truth, C# / .NET (second tranche). See SCHEMA.md for the method.
+# Disjoint from csharp.yaml: no CVE id and no project is repeated.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# parents[0] of `fix_commit` (read off the commit object with `git log -1 --format=%P`,
+# never the atom feed, which orders merge parents by date). `files[].lines` are line
+# numbers AS THEY EXIST AT vuln_commit and were re-read out of the raw file at that
+# commit, not inferred from the diff header alone.
+corpus: cve-csharp-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2021-23407
+    repo: https://github.com/trannamtrung1st/elFinder.Net.Core
+    vuln_commit: c84b4b2d8b456e21c4d6899170699cc37be2b73c
+    fix_commit: 5498c8a86b76ef089cfbd7ef8be014b61fa11c73
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: elFinder.Net.Core/elFinder.Net.Drivers.FileSystem/Helpers/PathHelper.cs
+        lines: [7, 9]
+      - path: elFinder.Net.Core/elFinder.Net.Drivers.FileSystem/Extensions/IDirectoryExtensions.cs
+        lines: [25]
+    sink_note: "paths[1] is the client-supplied target name"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the params-array GetFullPath(basePath, path) helper with a single-path overload plus a SafelyCombine() that re-checks containment, so a client-supplied name containing '..' or a rooted path can no longer escape the volume root"
+    source: "https://github.com/trannamtrung1st/elFinder.Net.Core/commit/5498c8a86b76ef089cfbd7ef8be014b61fa11c73"
+
+  - id: CVE-2021-23415
+    repo: https://github.com/mguinness/elFinder.AspNet
+    vuln_commit: 8f2690712bd6cf417d897d70f734d6e972cf0071
+    fix_commit: 675049b39284a9e84f0915c71d688da8ebc7d720
+    cwe: 22
+    class: zip-slip
+    severity: high
+    files:
+      - path: elFinder.AspNet/Drivers/FileSystem/FileSystemDriver.cs
+        lines: [229, 230]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolved each archive entry with Path.GetFullPath() and threw NotSupportedException when the result leaves rootPath, in both ExtractAsync() and the rename path"
+    source: "https://github.com/mguinness/elFinder.AspNet/commit/675049b39284a9e84f0915c71d688da8ebc7d720"
+
+  - id: CVE-2021-32841
+    repo: https://github.com/icsharpcode/SharpZipLib
+    vuln_commit: a0e96de70b5264f4c919b09253b1522bc7a221cc
+    fix_commit: 5c3b293de5d65b108e7f2cd0ea8f81c1b8273f78
+    cwe: 22
+    class: path-traversal
+    severity: moderate
+    files:
+      - path: src/ICSharpCode.SharpZipLib/Tar/TarArchive.cs
+        lines: [662]
+    sast_detectable: false
+    reason_if_not: "the pre-fix code already had a containment check; the defect is that it compared the FULL file path (not its directory) against destDir, so a tar entry naming a specialised path could still land outside. A pattern or intrafile-taint rule sees a guarded extraction before and after and cannot judge the guard's arithmetic"
+    fix_summary: "compared Path.GetDirectoryName(Path.GetFullPath(destFile)) against destDir instead of the file path itself when rejecting traversing tar entries"
+    source: "https://github.com/icsharpcode/SharpZipLib/commit/5c3b293de5d65b108e7f2cd0ea8f81c1b8273f78"
+
+  - id: GHSA-6q65-j4jw-9cg8
+    repo: https://github.com/riganti/dotvvm
+    vuln_commit: af6b59d5723b3c86a25bc5f0a7be3e7ce4120c0c
+    fix_commit: 68db0110beeda4e8e4be1b7c4e480ef876895bb5
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/Framework/Framework/ResourceManagement/LocalResourceUrlManager.cs
+        lines: [103]
+    sink_note: "name comes straight from the resource URL"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added IsAllowedFileName() to TryLoadAlternativeFile(), rejecting names that start with '.', contain a path separator or an invalid filename char, and requiring a .map suffix"
+    source: "https://github.com/riganti/dotvvm/commit/68db0110beeda4e8e4be1b7c4e480ef876895bb5"
+
+  - id: GHSA-h39g-6x3c-7fq9
+    repo: https://github.com/xoofx/zio
+    vuln_commit: 287a781a1a736443637bc56e5779eb8c58ae66a6
+    fix_commit: c8c2f5328e50c1e7ab8c5c405fe70e0bd35f4782
+    cwe: 22
+    class: path-traversal
+    severity: low
+    files:
+      - path: src/Zio/FileSystems/SubFileSystem.cs
+        lines: [75, 76]
+    sast_detectable: false
+    reason_if_not: "the join is Zio's own UPath '/' operator, not a System.IO path API, and the defect is that ToRelative() leaves unresolved '..' segments in place. There is no filesystem sink on the annotated line for a pattern rule to key on"
+    fix_summary: "made ConvertPathToDelegate() verify with IsInDirectory(SubPath, true) that the joined path is still inside the sub-filesystem root, throwing UnauthorizedAccessException otherwise"
+    source: "https://github.com/xoofx/zio/commit/c8c2f5328e50c1e7ab8c5c405fe70e0bd35f4782"
+
+  - id: CVE-2021-23758
+    repo: https://github.com/michaelschwarz/Ajax.NET-Professional
+    vuln_commit: 2e242304e712f436b68dbc14a2d91ce46f607262
+    fix_commit: b0e63be5f0bb20dfce507cb8a1a9568f6e73de57
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: AjaxPro/JSON/JavaScriptDeserializer.cs
+        lines: [215]
+    sink_note: "type is resolved from the client-supplied JSON __type field"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "gated Activator.CreateInstance() behind configurable JsonDeserializationCustomTypesAllowed/Denied lists so a request cannot instantiate an arbitrary type"
+    source: "https://github.com/michaelschwarz/Ajax.NET-Professional/commit/b0e63be5f0bb20dfce507cb8a1a9568f6e73de57"
+
+  - id: CVE-2022-23535
+    repo: https://github.com/mbdavid/LiteDB
+    vuln_commit: 6d9ac6237ff8cae104a3c57a8de4ec55b4506e87
+    fix_commit: d72c6774e6a13de2cfcd7d477d3575efeb75c8f2
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: LiteDB/Client/Mapper/BsonMapper.Deserialize.cs
+        lines: [170]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolved the BSON `_type` name into a separate variable and rejected it with DataTypeNotAssignable unless the declared type is assignable from it, instead of trusting the stored type name"
+    source: "https://github.com/mbdavid/LiteDB/commit/d72c6774e6a13de2cfcd7d477d3575efeb75c8f2"
+
+  - id: CVE-2022-39256
+    repo: https://github.com/Orckestra/C1-CMS-Foundation
+    vuln_commit: 07dae80b1646abce552b197fa8c7f5c45074e5a7
+    fix_commit: af856ab5a62d19acf6aea1b1f4c6c3c4985c9446
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: Composite/Core/Serialization/CompositeSerializationBinder.cs
+        lines: [48]
+    sast_detectable: false
+    reason_if_not: "the SerializationBinder allowlist already existed; the defect is that it was not applied recursively to the generic type arguments of a supported generic type. That is an allowlist-completeness fix, not a change to a deserialization sink"
+    fix_summary: "made the binder recurse through generic type arguments (VerityTypeIsSupported) so a supported generic wrapper cannot smuggle an unsupported type argument"
+    source: "https://github.com/Orckestra/C1-CMS-Foundation/commit/af856ab5a62d19acf6aea1b1f4c6c3c4985c9446"
+
+  - id: CVE-2021-4248
+    repo: https://github.com/kapetan/dns
+    vuln_commit: 6cb35e4481fb9ee5a0b5879f1816eda42fa49c74
+    fix_commit: cf7105aa2aae90d6656088fe5a8ee1d5730773b6
+    cwe: 330
+    class: weak-crypto
+    severity: critical
+    files:
+      - path: DNS/Protocol/Request.cs
+        lines: [9, 44]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "generated the DNS transaction ID from RandomNumberGenerator (RNGCryptoServiceProvider) instead of System.Random, so the ID can no longer be predicted and used to spoof responses"
+    source: "https://github.com/kapetan/dns/commit/cf7105aa2aae90d6656088fe5a8ee1d5730773b6"
+
+  - id: CVE-2025-49015
+    repo: https://github.com/couchbase/couchbase-net-client
+    vuln_commit: 6dd6409127df8c6a989eb436b31cf59876dbf126
+    fix_commit: 04d1679b2178f922036be6e595b3d91f972c5ba3
+    cwe: 297
+    class: weak-crypto
+    severity: moderate
+    files:
+      - path: src/Couchbase/Core/IO/Authentication/X509/CertificateFactory.cs
+        lines: [101, 103]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted the ValidatorWithIgnoreNameMismatch/WithoutNameMismatch remote-certificate callbacks that masked SslPolicyErrors.RemoteCertificateNameMismatch, so hostname verification can no longer be silently disabled"
+    source: "https://github.com/couchbase/couchbase-net-client/commit/04d1679b2178f922036be6e595b3d91f972c5ba3"
+
+  - id: CVE-2024-23838
+    repo: https://github.com/TrueLayer/truelayer-dotnet
+    vuln_commit: 9bf4120a355b1da8f2622b5c9bbe6b084b06cb91
+    fix_commit: 75e436ed5360faa73d6e7ce3a9903a3c49505e3e
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: src/TrueLayer/Payments/PaymentsApi.cs
+        lines: [88]
+      - path: src/TrueLayer/PaymentsProviders/PaymentsApi.cs
+        lines: [32]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added a Guard.NotAnUrl() check on the payment/provider id and switched the request URI construction to a base-preserving Uri.Append() extension, so an id that looks like a URL can no longer redirect the outbound call"
+    source: "https://github.com/TrueLayer/truelayer-dotnet/commit/75e436ed5360faa73d6e7ce3a9903a3c49505e3e"
+
+  - id: CVE-2026-26118
+    repo: https://github.com/microsoft/mcp
+    vuln_commit: d9aef3500f77cd8f26841bb05ce022953b7dc55d
+    fix_commit: 804ff60293206c4d8e832f772097238561bf2c34
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: tools/Azure.Mcp.Tools.Kusto/src/Services/KustoClient.cs
+        lines: [15]
+    sink_note: "caller-supplied cluster URI reaches the Kusto connection string builder unvalidated"
+    sast_detectable: false
+    reason_if_not: "the fix is a destination allowlist of known Kusto/ADX domain suffixes; the annotated line is a primary-constructor field assignment with no request sink on it, and the completeness of a domain allowlist is not pattern-decidable"
+    fix_summary: "added s_validKustoDomainSuffixes and validated the caller-supplied cluster URI against it (and the equivalent check in ResourceHealthService) before building the connection"
+    source: "https://github.com/microsoft/mcp/commit/804ff60293206c4d8e832f772097238561bf2c34"
+
+  - id: CVE-2022-0159
+    repo: https://github.com/orchardcms/orchardcore
+    vuln_commit: b015cc2eadbd0ecde0cab10f5680f28dfa2286d3
+    fix_commit: 4da927d39a49138527c30db09c962ff706f95202
+    cwe: 79
+    class: xss
+    severity: moderate
+    files:
+      - path: src/OrchardCore.Modules/OrchardCore.Contents/Views/Admin/Create.cshtml
+        lines: [13]
+      - path: src/OrchardCore.Modules/OrchardCore.Contents/Views/Admin/Edit.cshtml
+        lines: [13]
+      - path: src/OrchardCore.Modules/OrchardCore.Contents/Controllers/AdminController.cs
+        lines: [141]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped Html.Raw() around the content-type display name in the create/edit titles and stopped wrapping the display name in a LocalizedString (which was rendered unencoded) when building the creatable-types SelectList"
+    source: "https://github.com/orchardcms/orchardcore/commit/4da927d39a49138527c30db09c962ff706f95202"
+
+  - id: CVE-2022-29362
+    repo: https://github.com/SeriaWei/ZKEACMS
+    vuln_commit: 53109ba58bbeac75074583ec261732772ed1ecc5
+    fix_commit: 833c5460dc5c6152092f6ad54b8b832870a59903
+    cwe: 79
+    class: xss
+    severity: moderate
+    files:
+      - path: src/ZKEACMS/Common/Service/NavigationService.cs
+        lines: [30]
+    sink_note: "navigation item title/url persisted without sanitisation"
+    sast_detectable: false
+    reason_if_not: "this is stored XSS: the fix adds a Santize() call before persisting, but the annotated line is a repository Add() and the rendering sink is in a Razor view in another file, so neither a pattern rule nor intrafile taint can connect source to sink"
+    fix_summary: "injected IHtmlSanitizer into NavigationService and sanitised each navigation entity in Add/AddRange/Update before it is stored"
+    source: "https://github.com/SeriaWei/ZKEACMS/commit/833c5460dc5c6152092f6ad54b8b832870a59903"
+
+  - id: CVE-2023-44390
+    repo: https://github.com/mganss/HtmlSanitizer
+    vuln_commit: 0b8b5d111900ffa2cf0a7d24095ee4e20721c137
+    fix_commit: ab29319866c020f0cc11e6b92228cd8039196c6e
+    cwe: 79
+    class: xss
+    severity: moderate
+    files:
+      - path: src/HtmlSanitizer/HtmlSanitizer.cs
+        lines: [464]
+    sast_detectable: false
+    reason_if_not: "this is an mXSS bypass of the sanitizer itself: the defect is that literal-text nodes (style/noembed/noframes in foreign content) were re-serialised without escaping, which is a parser-round-trip property, not an injection sink on any line"
+    fix_summary: "made DoSanitize() HTML-escape '<' and '>' inside every element flagged NodeFlags.LiteralText, so a raw-text container can no longer break out during re-serialisation"
+    source: "https://github.com/mganss/HtmlSanitizer/commit/ab29319866c020f0cc11e6b92228cd8039196c6e"
+
+  - id: CVE-2023-31285
+    repo: https://github.com/serenity-is/Serenity
+    vuln_commit: b3e333adf9466458847c18e2240d970553308fe4
+    fix_commit: f54e9bfcf8ceb7f26f81a7362349bc1f63251d92
+    cwe: 79
+    class: xss
+    severity: moderate
+    files:
+      - path: src/Serenity.Net.Core/ComponentModel/Upload/UploadOptions.cs
+        lines: [102, 103]
+    sast_detectable: false
+    reason_if_not: "an upload-extension denylist-completeness fix: .html/.htm/.cshtml and extensionless files were missing, so an uploaded file could be served back as HTML. The annotated line is a string constant, not a sink"
+    fix_summary: "added '.', '.cshtml', '.htm' and '.html' to the default upload extension blacklist so uploaded files can no longer be served as HTML"
+    source: "https://github.com/serenity-is/Serenity/commit/f54e9bfcf8ceb7f26f81a7362349bc1f63251d92"
+
+  - id: CVE-2026-59861
+    repo: https://github.com/microsoft/kiota
+    vuln_commit: 5958d6280724046a906717eff7fc9a5d27c3a9b0
+    fix_commit: fee1b648bb4394ba7ba72de9c0ce4f2a0bad0cb6
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: src/Kiota.Builder/Writers/Ruby/CodeMethodWriter.cs
+        lines: [93, 99, 127]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced SanitizeDoubleQuote() (which only escapes the quote character) with RubyConventionService.SanitizeRubyDoubleQuoteLiteral() everywhere an OpenAPI-supplied string is interpolated into a generated Ruby double-quoted literal, so backslashes and #{} interpolation can no longer break out"
+    source: "https://github.com/microsoft/kiota/commit/fee1b648bb4394ba7ba72de9c0ce4f2a0bad0cb6"
+
+  - id: CVE-2026-59859
+    repo: https://github.com/microsoft/kiota
+    vuln_commit: 165b07e3e4924d0fb648d52215884f98033574fe
+    fix_commit: 5e2a211ac4261988fbdc72c3b268596ea8837b87
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: src/Kiota.Builder/Writers/Php/CodeEnumWriter.cs
+        lines: [51]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced SanitizeDoubleQuote() with PhpConventionService.SanitizePhpDoubleQuoteLiteral() at every point where an OpenAPI-supplied string is interpolated into a generated PHP double-quoted literal, so backslash and ${} sequences can no longer escape the literal"
+    source: "https://github.com/microsoft/kiota/commit/5e2a211ac4261988fbdc72c3b268596ea8837b87"

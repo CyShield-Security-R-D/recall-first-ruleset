@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.rust.tls.openssl-ctx-verify-disabled
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      An OpenSSL TLS context disables peer certificate verification. Calling
+      `set_verify(SSL_VERIFY_NONE)`, `set_verify(SslVerifyMode::NONE)` or
+      `set_verify(SslVerifyMode::empty())` on an `SslContextBuilder` /
+      `SslConnectorBuilder` (including via a chained accessor such as
+      `builder_mut()`/`ssl_context_mut()`) tells the client to accept ANY
+      certificate the server presents. This defeats TLS authentication and
+      exposes the connection to man-in-the-middle attacks. Use
+      `SslVerifyMode::PEER` and trust a proper CA chain instead.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [tls]
+      technology: [rust, openssl]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://docs.rs/openssl/latest/openssl/ssl/struct.SslVerifyMode.html"
+        - "https://docs.rs/openssl/latest/openssl/ssl/struct.SslContextBuilder.html#method.set_verify"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $CTX.set_verify(SSL_VERIFY_NONE)
+      - pattern: $CTX.set_verify(SslVerifyMode::NONE)
+      - pattern: $CTX.set_verify(openssl::ssl::SslVerifyMode::NONE)
+      - pattern: $CTX.set_verify(SslVerifyMode::empty())
+      - pattern: $CTX.set_verify(openssl::ssl::SslVerifyMode::empty())

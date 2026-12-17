@@ -1,0 +1,78 @@
+rules:
+- id: vygl.csharp.injection.command-injection-cliwrap-audit
+  languages:
+  - csharp
+  severity: WARNING
+  message: 'AUDIT TIER (low confidence). Untrusted input flows into CliWrap (Cli.Wrap / WithArguments
+    raw-string overload) or Medallion.Shell (Command.Run), enabling OS command injection. The raw-string
+    WithArguments(string) overload is NOT auto-escaped — an attacker can inject arbitrary arguments or
+    commands. Use WithArguments(IEnumerable<string>) for CliWrap, or pass a fixed exe with a validated
+    argument list for Command.Run.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - cliwrap
+    - medallion
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://github.com/Tyrrrz/CliWrap
+    - https://github.com/madelson/MedallionShell
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.command-injection-cliwrap
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - cliwrap
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: CliWrap.Cli.Wrap(...)
+    - pattern: Cli.Wrap(...)
+    - patterns:
+      - pattern: $CMD.WithArguments(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bCliWrap\b|\bMedallion\b).*\z
+    - pattern: Medallion.Shell.Command.Run(...)
+    - pattern: Command.Run(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

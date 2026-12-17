@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.c.integer-overflow.network-length-allocation
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A length or count read straight off the wire (ntohl/ntohs/be32toh/be16toh, i.e.
+      an attacker-controlled protocol field) flows into malloc/realloc/alloca/memcpy
+      or a multiplication used as a size, without validation. Network-supplied length
+      fields are a classic integer-overflow / under-allocation source (CWE-190): the
+      product wraps or the raw value exceeds the buffer, leading to heap overflow on
+      the following copy (CWE-131 / CWE-787). Validate the decoded length against the
+      remaining input size and a hard maximum before allocating or copying.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: ntohl(...)
+      - pattern: ntohs(...)
+      - pattern: be32toh(...)
+      - pattern: be16toh(...)
+      - pattern: be64toh(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: malloc(...)
+              - pattern: realloc(...)
+              - pattern: alloca(...)
+              - pattern: calloc(...)
+              - pattern: memcpy(...)
+              - pattern: memmove(...)

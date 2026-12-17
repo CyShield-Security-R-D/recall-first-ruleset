@@ -1,0 +1,39 @@
+rules:
+- id: vygl.go.net-http.unbounded-request-body
+  languages:
+  - go
+  severity: WARNING
+  message: The request body is read in full with io.ReadAll / ioutil.ReadAll without first wrapping it in http.MaxBytesReader. An attacker can stream an arbitrarily large body and exhaust server memory (uncontrolled resource consumption / DoS). Wrap the body with http.MaxBytesReader(w, r.Body, limit) (or set Server.MaxHeaderBytes and a body limit) before reading it.
+  metadata:
+    cwe:
+    - 'CWE-400: Uncontrolled Resource Consumption'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - denial-of-service
+    - audit
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/400.html
+    - https://pkg.go.dev/net/http#MaxBytesReader
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: io.ReadAll($R.Body)
+    - pattern: ioutil.ReadAll($R.Body)
+  - pattern-not-inside: '$R.Body = http.MaxBytesReader(...)
+
+      ...
+
+      '

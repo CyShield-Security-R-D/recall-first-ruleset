@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.java.struts.dynamic-method-invocation-enabled
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Struts Dynamic Method Invocation (DMI) is being enabled programmatically
+      (`setDynamicMethodInvocation(true)` / `struts.enable.DynamicMethodInvocation`
+      = true). DMI lets a request select which action method runs via the
+      `method:`/`!method` URL syntax, expanding the attack surface and historically
+      enabling OGNL-based RCE (S2-032). Leave DMI disabled and route methods
+      explicitly in your action configuration.
+    metadata:
+      cwe:
+        - "CWE-749: Exposed Dangerous Method or Function"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, struts, struts2]
+      references:
+        - "https://cwiki.apache.org/confluence/display/WW/S2-032"
+        - "https://cwe.mitre.org/data/definitions/749.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $X.setDynamicMethodInvocation(true)
+      - pattern: $X.setDynamicMethodInvocation("true")
+      - patterns:
+          - pattern: $X.setProperty("struts.enable.DynamicMethodInvocation", $V)
+          - metavariable-regex:
+              metavariable: $V
+              regex: ^"?true"?$
+      - patterns:
+          - pattern: $X.put("struts.enable.DynamicMethodInvocation", $V)
+          - metavariable-regex:
+              metavariable: $V
+              regex: ^"?true"?$

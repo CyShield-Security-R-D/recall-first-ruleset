@@ -1,0 +1,81 @@
+rules:
+- id: vygl.java.jax-rs.jndi-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) flows into a JNDI lookup (InitialContext.lookup / Context.lookup / lookupLink). An attacker
+    can supply an attacker-controlled JNDI URL (ldap:// / rmi://) to trigger remote class loading and
+    achieve remote code execution. Never perform a JNDI lookup using a name derived from request input;
+    restrict lookups to a fixed allow-list of names.
+  metadata:
+    cwe:
+    - 'CWE-74: Improper Neutralization of Special Elements in Output Used by a Downstream Component (''Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    - jndi
+    references:
+    - https://cwe.mitre.org/data/definitions/74.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # Annotated handler parameter, bound through the method signature (the parenthesised
+    # typed-metavariable form with an annotation does not parse in the production engine).
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.HeaderParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.HeaderParam(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.naming.Context $C).lookup(...)
+      - pattern: (javax.naming.InitialContext $C).lookup(...)
+      - pattern: (javax.naming.Context $C).lookupLink(...)
+      - pattern: $CTX.lookup($NAME)
+    - pattern-not: $CTX.lookup("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

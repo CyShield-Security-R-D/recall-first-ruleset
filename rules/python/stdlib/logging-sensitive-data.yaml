@@ -1,0 +1,56 @@
+rules:
+  - id: vygl.python.stdlib.logging-sensitive-data
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A value whose name suggests a secret (password, token, API key, private key,
+      session, credential, cookie, SSN, credit card, etc.) or a raw request
+      headers / form object is passed to a logging call or print(). Logs are
+      frequently shipped to aggregators, retained, and read by many people, so
+      writing secrets to them is sensitive-information exposure. Log a redacted or
+      hashed reference instead of the secret itself, and never log full request
+      headers or bodies.
+    metadata:
+      cwe:
+        - "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [python]
+      references:
+        - "https://cwe.mitre.org/data/definitions/532.html"
+        - "https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: logging.$LVL(..., $SECRET, ...)
+                  - pattern: logging.$LVL(..., $SECRET)
+                  - pattern: $LOG.$LVL(..., $SECRET, ...)
+                  - pattern: $LOG.$LVL(..., $SECRET)
+              - metavariable-regex:
+                  metavariable: $LVL
+                  regex: ^(debug|info|warning|warn|error|critical|exception)$
+              - metavariable-regex:
+                  metavariable: $SECRET
+                  regex: (?i)^(.*[._])?(password|passwd|pwd|secret|token|api_?key|access_?key|private_?key|secret_?key|client_?secret|credential|auth|session|cookie|ssn|credit_?card)s?$
+          - patterns:
+              - pattern-either:
+                  - pattern: print(..., $SECRET, ...)
+                  - pattern: print(..., $SECRET)
+                  - pattern: print($SECRET)
+              - metavariable-regex:
+                  metavariable: $SECRET
+                  regex: (?i)^(.*[._])?(password|passwd|pwd|secret|token|api_?key|access_?key|private_?key|secret_?key|client_?secret|credential|auth|session|cookie|ssn|credit_?card)s?$
+          - patterns:
+              - pattern-either:
+                  - pattern: logging.$LVL(request.headers, ...)
+                  - pattern: logging.$LVL(request.form, ...)
+                  - pattern: $LOG.$LVL(request.headers, ...)
+                  - pattern: $LOG.$LVL(request.form, ...)
+              - metavariable-regex:
+                  metavariable: $LVL
+                  regex: ^(debug|info|warning|warn|error|critical|exception)$

@@ -1,0 +1,84 @@
+rules:
+- id: vygl.python.tornado.ssti-template-string
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into the SOURCE string of a tornado.template.Template(...).
+    Tornado templates execute embedded Python ({% %} blocks and {{ }} expressions), so building the template
+    body itself from request data is server-side template injection (SSTI) — an attacker can execute arbitrary
+    Python on the server. Use a fixed template (loaded from disk or a constant) and pass user data only
+    as a namespace value to generate(), never as the template source.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/attacks/Server_Side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.body
+  pattern-sinks:
+  - pattern-either:
+    - pattern: tornado.template.Template($SRC, ...)
+    - pattern: tornado.template.Template($SRC)
+    - pattern: template.Template($SRC, ...)
+    - pattern: template.Template($SRC)
+    - pattern: Template($SRC, ...)
+    - pattern: Template($SRC)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

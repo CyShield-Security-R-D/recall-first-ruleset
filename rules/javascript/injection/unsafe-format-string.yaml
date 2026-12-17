@@ -1,0 +1,131 @@
+rules:
+- id: vygl.javascript.injection.unsafe-format-string
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'Externally-controlled data flows into the FORMAT STRING (first argument) of a printf-style
+    sink (console.log / console.error / console.warn / console.info / console.debug / util.format / util.formatWithOptions).
+    When the format string is attacker-influenced (directly, via string concatenation, or via a template
+    literal that interpolates untrusted input), attacker-supplied format specifiers (%s, %d, %j, %o, %c,
+    ...) are interpreted at runtime: this can leak adjacent arguments, corrupt or forge log entries, and
+    in some runtimes drive excessive resource use (CWE-134). Pass a CONSTANT format string literal as
+    the first argument and supply untrusted data only as trailing arguments, e.g. console.log("attempt
+    by %s", user).'
+  metadata:
+    cwe:
+    - 'CWE-134: Use of Externally-Controlled Format String'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/134.html
+    - https://nodejs.org/api/util.html#utilformatformat-args
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        # inline route registration: the callback is a handler whatever its parameters are called
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $U.searchParams.get(...)
+  - patterns:
+    - pattern: function $FN($DATA) { ... }
+    - metavariable-regex:
+        metavariable: $DATA
+        regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+    - focus-metavariable: $DATA
+  - pattern-either:
+    - pattern: new URL(...).searchParams.get(...)
+    - pattern: new URLSearchParams(...).get(...)
+    - pattern: process.argv
+    - pattern: process.argv[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: console.log($FMT, $ARG, ...)
+      - pattern: console.error($FMT, $ARG, ...)
+      - pattern: console.warn($FMT, $ARG, ...)
+      - pattern: console.info($FMT, $ARG, ...)
+      - pattern: console.debug($FMT, $ARG, ...)
+      - pattern: util.format($FMT, $ARG, ...)
+      - pattern: util.formatWithOptions($OPTS, $FMT, $ARG, ...)
+    - focus-metavariable: $FMT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

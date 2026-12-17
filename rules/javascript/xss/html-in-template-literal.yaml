@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.javascript.xss.html-in-template-literal
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      An ES6 template literal contains raw HTML markup together with one or more
+      interpolated `${...}` expressions. Building HTML this way is a common
+      Cross-Site Scripting (XSS) sink: the interpolated values are concatenated
+      directly into the markup with no HTML-entity escaping, so if any of them
+      carries attacker-influenced data it can break out of the surrounding
+      element or attribute and inject script. When the resulting string later
+      reaches a markup-interpreting sink (innerHTML / outerHTML assignment,
+      insertAdjacentHTML, document.write, jQuery .html()/$(), res.send(), etc.)
+      the injected payload executes. Do not hand-assemble HTML in template
+      strings. Build nodes with document.createElement and set user data via
+      textContent, use a template engine with autoescaping, or run the assembled
+      string through DOMPurify.sanitize() before it reaches an HTML sink.
+    metadata:
+      cwe:
+        - "CWE-116: Improper Encoding or Escaping of Output"
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [xss, audit]
+      technology: [javascript]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/116.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      # An interpolated template literal with at least one interpolation that is
+      # not, as a whole, a single call to an HTML escaping function (the regex
+      # balances parentheses so `escapeHtml(a) + raw(b)` is not trusted;
+      # encodeURI is not trusted: it leaves `javascript:` URLs intact). ($INTERP binds either
+      # to the expression or to the whole `${...}` wrapper, hence the optional
+      # `${` in the regex.)
+      - pattern: "`...${$INTERP}...`"
+      - metavariable-regex:
+          metavariable: $INTERP
+          regex: '^(?!(?:\$\{\s*)?(?:[\w$]+\.)*(?:DOMPurify\.sanitize|[sS]anitize(?:Html|HTML|Text|Markup|Input)?|[eE]scape(?:Html|HTML|_html|Xml|XML|Attr|Attribute|Markup|Text|Entities)?|encodeURIComponent|he\.encode|htmlEscape|htmlEncode)\s*\((?:[^()`]|\((?:[^()`]|\([^()`]*\))*\))*\)\s*\}?$)'
+      # ... whose text contains a real HTML element tag: a known HTML element
+      # name (HTML or inline SVG, which browsers script just the same)
+      # followed by whitespace, `/` or `>`. Namespaced XML (`<w:t>`,
+      # `<c:pt>`: OOXML/DrawingML builders that never reach an HTML parser) and
+      # TypeScript generics inside the interpolation (`${f(x as Record<string,
+      # unknown>)}`) are not HTML tags. The trailing group consumes up to the last
+      # `>` of the literal so that one literal yields one finding.
+      - pattern-regex: '</?(?:a|abbr|article|aside|audio|b|blockquote|body|br|button|canvas|code|details|div|em|embed|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|label|li|link|main|meta|nav|object|ol|option|p|pre|script|section|select|small|span|strong|style|summary|svg|table|tbody|td|textarea|th|thead|title|tr|u|ul|video|g|path|rect|circle|ellipse|line|polyline|polygon|text|tspan|defs|use|image|mask|clipPath|linearGradient|radialGradient|stop|filter|foreignObject|symbol|marker|pattern|animate)(?:\s[^`<>]*)?/?>(?:[^`]*>)?'

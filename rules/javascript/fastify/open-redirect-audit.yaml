@@ -1,0 +1,126 @@
+rules:
+- id: vygl.javascript.fastify.open-redirect-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data flows into reply.redirect() (or
+    a Location header). An attacker can supply an absolute URL to redirect victims to a malicious site
+    (open redirect, used for phishing and OAuth token theft). Validate the target against an allowlist
+    of paths/hosts, or only allow relative paths that start with a single ''/''.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.open-redirect
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - fastify
+    vygl_audit_sink_refinements:
+      builtin-shape: 3
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:fastify|@fastify/[^'"]+|fastify-[^'"]+)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $REPLY.redirect($URL)
+        - pattern-not: $REPLY.$VYGLM((...) => ..., ...)
+        - pattern-not: $REPLY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $REPLY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $REPLY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $REPLY.redirect($CODE, $URL)
+        - pattern-not: $REPLY.$VYGLM((...) => ..., ...)
+        - pattern-not: $REPLY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $REPLY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $REPLY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $REPLY.redirect($URL, $CODE)
+        - pattern-not: $REPLY.$VYGLM((...) => ..., ...)
+        - pattern-not: $REPLY.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $REPLY.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $REPLY
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: $REPLY.header("location", $URL)
+      - pattern: $REPLY.header("Location", $URL)
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: $REPLY.redirect($URL)
+          - pattern: $REPLY.redirect($CODE, $URL)
+          - pattern: $REPLY.redirect($URL, $CODE)
+          - pattern: $REPLY.header("location", $URL)
+          - pattern: $REPLY.header("Location", $URL)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: ^[`'"](/[^/\\`'"$]|https?://[^/`'"$]+/)
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

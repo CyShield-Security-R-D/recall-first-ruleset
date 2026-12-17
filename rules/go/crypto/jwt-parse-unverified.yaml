@@ -1,0 +1,42 @@
+rules:
+- id: vygl.go.crypto.jwt-parse-unverified
+  languages:
+  - go
+  severity: ERROR
+  message: |
+    This JWT is decoded with `Parser.ParseUnverified`, which parses the token
+    WITHOUT validating its cryptographic signature. The returned claims are
+    therefore untrusted: an attacker can forge or tamper with the payload (for
+    example, set an `admin` or `role` claim, or extend `exp`) and the token will
+    still be parsed successfully.
+
+    `ParseUnverified` is intended only for inspecting claims you have already
+    verified through another channel, never for making security decisions such
+    as authentication or authorization.
+
+    To verify authenticity, use a parsing method that takes a key function and
+    checks the signature, e.g. `Parser.Parse`, `Parser.ParseWithClaims`, or the
+    top-level `jwt.Parse` / `jwt.ParseWithClaims`, supplying a `Keyfunc` that
+    returns the expected signing key and asserting the expected algorithm.
+  pattern-either:
+  - pattern: $P.ParseUnverified(...)
+  - pattern: (*jwt.Parser).ParseUnverified(...)
+  metadata:
+    shortDescription: JWT parsed without signature verification (ParseUnverified)
+    category: security
+    confidence: HIGH
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - jwt-go
+    cwe:
+    - 'CWE-345: Insufficient Verification of Data Authenticity'
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    references:
+    - https://pkg.go.dev/github.com/golang-jwt/jwt/v5#Parser.ParseUnverified
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://auth0.com/blog/critical-vulnerabilities-in-json-web-token-libraries/
+    vygl_provenance: net-new

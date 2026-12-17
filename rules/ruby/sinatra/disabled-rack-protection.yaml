@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.ruby.sinatra.disabled-rack-protection
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Sinatra's Rack::Protection middleware is disabled (disable :protection) or
+      individual protections are turned off (e.g. except: :session_hijacking,
+      :http_origin, :remote_token). Rack::Protection defends against CSRF,
+      session hijacking, clickjacking, and host-header attacks; disabling it
+      removes those defenses. Keep protection enabled and configure specific
+      defenses explicitly rather than disabling them wholesale.
+    metadata:
+      cwe:
+        - "CWE-1173: Improper Use of Validation Framework"
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, csrf]
+      technology: [ruby, sinatra, rack]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: disable :protection
+          - pattern: 'set :protection, false'
+          - pattern: 'set :protection, except: [...]'
+          - pattern: 'set :protection, :except => [...]'
+          - pattern: 'use Rack::Protection, except: [...]'

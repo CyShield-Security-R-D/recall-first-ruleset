@@ -1,0 +1,138 @@
+schema: vygl.spec/1
+id: vygl.typescript.nextjs.route-handler-ssrf
+rule: rules/typescript/nextjs/route-handler-ssrf.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: Next.js App Router route handlers (export async function GET/POST/...) and Pages API routes
+    that make server-side HTTP requests.
+  languages:
+  - typescript
+  frameworks:
+  - name: nextjs
+    detect:
+      imports:
+      - from\s+[\"']next(/[\w/-]+)?[\"']
+      - require\(\s*[\"']next(/[\w/-]+)?[\"']\s*\)
+      manifests:
+        npm:
+        - next
+    versions:
+      tested: []
+      notes:
+      - Not executed; route-handler exports and NextRequest.nextUrl.searchParams taken from the Next.js
+        documentation.
+  libraries:
+  - axios
+  - got
+  - undici
+observation:
+  statement: In a file importing next (or next-auth), inside an exported route handler (GET/POST/... taking
+    the request) or a Pages API (req, res) handler, request.nextUrl.searchParams.get(), new URL(request.url).searchParams.get(),
+    await request.json()/text(), or req.query/body/headers/cookies flows into the URL argument of a server-side
+    HTTP call (fetch, node-fetch, axios (call, get/post/put/delete/patch/head/options, request(config)),
+    undici fetch/request/stream/pipeline, got (call and methods), http(s).get/request, request, superagent,
+    needle, phin, ky, wreck). A value guarded by `if (!ALLOW.has(new URL(u).hostname)) {...}` or `.includes(...)`
+    is sanitised.
+  location: The outbound call.
+  bindings:
+    $URL: The URL argument.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: established
+  resolved_by: []
+  note: Exported route handlers of the App Router and Pages API handlers receive the client request.
+- ref: ssrf#destination-control
+  on_match: partially-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The URL argument is tainted.
+- ref: ssrf#reaches-network-request
+  on_match: established
+  resolved_by:
+  - client-config
+  note: Every sink performs a request.
+context:
+- id: destination-construction
+  question: Which part of the URL does the untrusted value control?
+  why: Only control of scheme, host or port makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $URL
+  - kind: flow-steps
+- id: validation
+  question: Is the URL parsed and its hostname compared exactly against an allow-list before the call,
+    with redirects disabled or re-validated?
+  why: Exact parsed-host allow-lists are effective; prefix and name-based checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: fetch and axios follow redirects by default.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: partially-recognized
+  idioms:
+  - if (!ALLOWED.has(new URL(u).hostname)) { return ... }
+  note: Only the negated has()/includes() guard on new URL(u).hostname is recognised; other allow-list
+    shapes are reported.
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#scheme-check-only
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: Address checks do not stop taint.
+limitations:
+- kind: false-positive
+  statement: Allow-lists written in other shapes (e.g. hostname extracted first, then [...].includes(host))
+    are reported.
+  test: knowledge/tests/vygl.typescript.nextjs.route-handler-ssrf/shapes.ts (PATCH)
+- kind: scope
+  statement: Middleware rewrites and Server Actions are covered by other catalog rules, not this one.
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/typescript/nextjs/route-handler-ssrf.tsx
+  semantic:
+  - knowledge/tests/vygl.typescript.nextjs.route-handler-ssrf/shapes.ts
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://nextjs.org/docs/app/building-your-application/routing/route-handlers
+  research:
+  - docs/research/typescript.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 (Next.js itself
+    not executed).
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

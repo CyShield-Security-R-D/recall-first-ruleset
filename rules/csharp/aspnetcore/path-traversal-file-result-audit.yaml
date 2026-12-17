@@ -1,0 +1,276 @@
+rules:
+- id: vygl.csharp.aspnetcore.path-traversal-file-result-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data (query string, form field, route
+    value, header, cookie, or upload filename) flows into a filesystem sink without a containment check,
+    enabling path-traversal attacks. An attacker can supply "../" sequences or absolute paths to read,
+    write, or delete files outside the intended directory. Canonicalize the combined path with Path.GetFullPath
+    and verify it starts with the expected root (including a trailing directory separator) before performing
+    any file I/O, or map an opaque identifier to a fixed server-side path.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.io.path.getfullpath
+    - https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.aspnetcore.path-traversal-file-result
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: rule
+      keys:
+      - fileprovider
+    vygl_audit_sinks_owned_by:
+      vygl.csharp.path.pathtraversal-audit: 57
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Path.GetFileName(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: '$T $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: 'var $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: '$D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-inside: 'if ($COND) throw $EX;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) break;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; break; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; break; }
+
+          ...
+
+          '
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$D.StartsWith(...)'
+          - pattern: $D.StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern: $P
+    - pattern-either:
+      - pattern-inside: 'if ($COND) throw $EX;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; throw $EX; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) return ...;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; return ...; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) continue;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; continue; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) break;
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; break; }
+
+          ...
+
+          '
+      - pattern-inside: 'if ($COND) { $S1; $S2; break; }
+
+          ...
+
+          '
+    - pattern-not-inside: if ($COND) $BODY
+    - metavariable-pattern:
+        metavariable: $COND
+        patterns:
+        - pattern-either:
+          - pattern: '!$IO.GetFullPath($P).StartsWith(...)'
+          - pattern: $IO.GetFullPath($P).StartsWith(...) == false
+        - pattern-not-inside: $A && $B
+        - pattern-not-inside: '$A ? $B : $C'
+  - patterns:
+    - pattern-either:
+      - pattern: $P
+      - pattern: $D
+    - pattern-either:
+      - pattern-inside: '$T $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: 'var $D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+      - pattern-inside: '$D = $IO.GetFullPath($P);
+
+          ...
+
+          '
+    - pattern-inside:
+        patterns:
+        - pattern-either:
+          - pattern: if ($D.StartsWith(...)) $THEN
+          - pattern: if ($D.StartsWith(...)) $THEN; else $ELSE;
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN
+          - pattern: if ($D.StartsWith(...) && $OTHER) $THEN; else $ELSE;
+        - focus-metavariable: $THEN
+  pattern-sinks:
+  - pattern-either:
+    - pattern: File.WriteAllTextAsync(...)
+    - pattern: File.WriteAllBytesAsync(...)
+    - pattern: File.WriteAllLines(...)
+    - pattern: File.WriteAllLinesAsync(...)
+    - pattern: File.AppendAllTextAsync(...)
+    - pattern: File.AppendAllLinesAsync(...)
+    - pattern: File.AppendText(...)
+    - pattern: File.Replace(...)
+    - pattern: new PhysicalFileResult(...)
+    - patterns:
+      - pattern: $E.GetFileInfo(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b).*\z
+    - patterns:
+      - pattern: $RESP.WriteFile(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b).*\z
+    - patterns:
+      - pattern: $RESP.TransmitFile(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b).*\z
+    - patterns:
+      - pattern: $SERVER.MapPath(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b).*\z
+    - pattern: XmlDocument.Load(...)
+    - patterns:
+      - pattern: $XD.Load(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bI?FileProvider\b|\bPhysicalFileProvider\b|\bI(?:Web)?Host(?:ing)?Environment\b|\bMicrosoft\.Extensions\.FileProviders\b|\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttp(?:Context|Response|Server)(?:Utility)?(?:Base)?\b|\bX(?:ml)?Document\b).*\z
+    - pattern: XDocument.Load(...)

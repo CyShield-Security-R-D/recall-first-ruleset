@@ -1,0 +1,185 @@
+rules:
+- id: vygl.javascript.koa.reflected-xss-ctx-body
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Koa request data is written into the response via ctx.body / ctx.response.body (or
+    ctx.res.write/ctx.res.end, or an unescaped ctx.render template via koa-views) without escaping. When
+    the response Content-Type is text/html (e.g. ctx.type = 'html' or a string body Koa defaults to text/html)
+    this is reflected Cross-Site Scripting (XSS). Escape/encode the value for the HTML context (e.g. escape-html),
+    render via an auto-escaping template engine, or return a JSON/structured body with a non-HTML Content-Type.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/cors''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-send''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-bodyparser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-static''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-session''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-views''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.query
+          - pattern: $CTX.querystring
+          - pattern: $CTX.request.query.$F
+          - pattern: $CTX.request.query
+          - pattern: $CTX.request.body.$F
+          - pattern: $CTX.request.body
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.params.$F
+          - pattern: $CTX.headers.$F
+          - pattern: $CTX.header.$F
+          - pattern: $CTX.request.headers.$F
+          - pattern: $CTX.request.get($H)
+          - pattern: $CTX.get($H)
+          - pattern: $CTX.cookies.get($N)
+          - pattern: $CTX.path
+          - pattern: $CTX.originalUrl
+          - pattern: $CTX.url
+          - pattern: $CTX.ip
+          - pattern: $CTX.request.ip
+          - pattern: $CTX.socket.remoteAddress
+  pattern-sanitizers:
+  - pattern: escapeHtml(...)
+  - pattern: encodeURIComponent(...)
+  - pattern: escape(...)
+  - pattern: $E.escape(...)
+  - pattern: $E.encode(...)
+  - pattern: $E.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $HE.encode(...)
+  - pattern: $LODASH.escape(...)
+  - pattern: $VALIDATOR.escape(...)
+  - pattern: xss(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.body = $V
+      - pattern: $CTX.response.body = $V
+    - focus-metavariable: $V
+    - pattern-not-inside: '$CTX.type = "=~/(?i)^(?!\.?x?html?$|\.?svg$|\.?xml$|text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml).+/";
+
+        ...
+
+        '
+    - pattern-not-inside: '$CTX.set("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/");
+
+        ...
+
+        '
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.res.write(...)
+      - pattern: $CTX.res.end(...)
+    - pattern-not: $CTX.res.write("...")
+    - pattern-not: $CTX.res.end("...")
+    - pattern-not: $CTX.res.end()
+    - pattern-not-inside: '$CTX.type = "=~/(?i)^(?!\.?x?html?$|\.?svg$|\.?xml$|text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml).+/";
+
+        ...
+
+        '
+    - pattern-not-inside: '$CTX.set("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/");
+
+        ...
+
+        '
+  - pattern: $CTX.render($V, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

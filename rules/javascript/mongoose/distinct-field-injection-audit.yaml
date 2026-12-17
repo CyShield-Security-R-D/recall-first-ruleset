@@ -1,0 +1,117 @@
+rules:
+- id: vygl.javascript.mongoose.distinct-field-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is used as the filter argument of a Mongoose
+    distinct() or count() / countDocuments() call. As with find(), the filter is a BSON object, so a user-supplied
+    object such as {"$ne": null} becomes a query operator and lets an attacker enumerate values across
+    all documents regardless of the intended scope (NoSQL operator injection / information disclosure).
+    Cast the filter values to scalar types or build the filter from validated fields rather than passing
+    raw request data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/api/model.html#Model.distinct()
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mongoose.distinct-field-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - mongoose
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:mongoose|mongodb|@nestjs/mongoose|@typegoose/[^'"]+|monk|mongojs|mongoist)['"]|\bmongoose\.(?:model|Schema|connect|connection|createConnection|Types|models|startSession|isValidObjectId)\b|\.(?:findById(?:And\w+)?|findOneAnd(?:Update|Delete|Replace|Remove)|countDocuments|estimatedDocumentCount|insertMany|bulkWrite|lean|populate)\s*\(|['"]?\$(?:where|regex|ne|gt|gte|lt|lte|in|nin|or|and|expr|set|push|pull|inc|elemMatch)['"]?\s*:).*\z
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: sanitize(...)
+  - pattern: mongoSanitize.sanitize(...)
+  - pattern: mongoSanitize(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $M.distinct($FIELD, $FILTER, ...)
+        - pattern-not: $M.$VYGLM((...) => ..., ...)
+        - pattern-not: $M.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $M.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $M
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $M.count($FILTER, ...)
+        - pattern-not: $M.$VYGLM((...) => ..., ...)
+        - pattern-not: $M.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $M.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $M
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $VRECV.$VMETH((...) => ..., ...)
+    - pattern-not: $VRECV.$VMETH(function (...) { ... }, ...)
+    - focus-metavariable: $FILTER
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

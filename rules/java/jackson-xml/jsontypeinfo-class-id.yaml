@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.java.jackson-xml.jsontypeinfo-class-id
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A Jackson @JsonTypeInfo annotation uses use = Id.CLASS or Id.MINIMAL_CLASS, which embeds the
+      fully-qualified Java class name in the serialized XML/JSON and lets the deserializer
+      instantiate whatever class the document names. On attacker-controlled input this is equivalent
+      to default typing and enables gadget-chain remote code execution. Use use = Id.NAME with an
+      explicit @JsonSubTypes allowlist of the concrete subtypes you expect, never Id.CLASS.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [java, jackson]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://github.com/FasterXML/jackson-databind/issues/1599"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.CLASS, ...)"
+          - pattern: "@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.MINIMAL_CLASS, ...)"
+          - pattern: "@JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, ...)"
+          - pattern: "@JsonTypeInfo(use = JsonTypeInfo.Id.MINIMAL_CLASS, ...)"
+          - pattern: "@JsonTypeInfo(use = Id.CLASS, ...)"
+          - pattern: "@JsonTypeInfo(use = Id.MINIMAL_CLASS, ...)"

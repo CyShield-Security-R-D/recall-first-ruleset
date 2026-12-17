@@ -1,0 +1,42 @@
+rules:
+- id: vygl.c.dangerous-api.random-fd-exhaustion
+  languages:
+  - c
+  severity: WARNING
+  message: |
+    A file descriptor for a randomness source (e.g. "/dev/urandom" or
+    "/dev/random") is read without verifying the return value of read().
+    A partial or short read can silently leave the buffer with fewer
+    random bytes than requested, weakening any key/nonce derived from it,
+    and unbounded reopen/read loops can exhaust file descriptors or
+    block on entropy. Capture the read() return value and ensure the full
+    requested length was obtained (e.g. bytes_read == sizeof(buf)) before
+    using the data, or prefer getrandom()/arc4random_buf().
+  patterns:
+  - pattern-inside: |
+      $FD = open($DEV, ...);
+      ...
+  - pattern: read($FD, ...);
+  - metavariable-pattern:
+      metavariable: $DEV
+      pattern-either:
+      - pattern: '"/dev/urandom"'
+      - pattern: '"/dev/random"'
+  - pattern-not: $RET = read($FD, ...);
+  metadata:
+    cwe:
+    - 'CWE-774: Allocation of File Descriptors or Handles Without Limits or Throttling'
+    - 'CWE-252: Unchecked Return Value'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - dangerous-api
+    technology:
+    - c
+    references:
+    - https://cwe.mitre.org/data/definitions/774.html
+    - https://man7.org/linux/man-pages/man2/getrandom.2.html
+    - https://man7.org/linux/man-pages/man4/random.4.html
+    vygl_provenance: net-new

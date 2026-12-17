@@ -1,0 +1,94 @@
+rules:
+- id: vygl.java.hibernate.session-dowork-statement-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data flows into a raw JDBC `Statement.execute*/addBatch(...)`
+    call whose SQL is built by concatenation. Code that drops to JDBC via Hibernate''s `Session.doWork`/`doReturningWork`
+    still owns SQL-injection risk: the database receives the concatenated string verbatim. Use a `PreparedStatement`
+    with `?` placeholders and `setString/setInt(...)` instead of concatenating values into the SQL.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - hibernate
+    - jdbc
+    references:
+    - https://docs.oracle.com/javase/8/docs/api/java/sql/Statement.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.hibernate.session-dowork-statement-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - hibernate
+    vygl_audit_sinks_owned_by:
+      vygl.java.jdbc.statement-sqli-audit: 9
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.hibernate|jakarta\.persistence|javax\.persistence)\b).*\z
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.lang.Integer.parseInt(...)
+  - pattern: java.lang.Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.Connection $CN).prepareStatement($Q, ...)
+      - pattern: (java.sql.Connection $CN).prepareStatement($Q)
+      - pattern: (java.sql.Connection $CN).prepareCall($Q)
+    - focus-metavariable: $Q
+    - pattern-not: $ST.$M("...")
+    - pattern-not: $ST.$M("...", ...)

@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.rust.rust-stdlib.hardcoded-crypto-key
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      A cryptographic key, IV, or nonce is constructed from a hardcoded byte
+      array or string literal and handed to a cipher / MAC / KDF. A static key
+      embedded in the binary can be extracted by anyone with the artifact, and a
+      fixed IV/nonce breaks the security of stream and AEAD ciphers (nonce
+      reuse). Derive keys from a secret loaded at runtime (env / KMS / KDF) and
+      generate IVs/nonces from a CSPRNG per message.
+    metadata:
+      cwe:
+        - "CWE-321: Use of Hard-coded Cryptographic Key"
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/321.html"
+        - "https://cwe.mitre.org/data/definitions/329.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: Key::from_slice(b"...")
+          - pattern: Nonce::from_slice(b"...")
+          - pattern: GenericArray::from_slice(b"...")
+          - pattern: $CIPHER::new_from_slice(b"...")
+          - pattern: $CIPHER::new(b"...".into())
+          - pattern: Aes256Gcm::new_from_slice(b"...")
+          - pattern: Hmac::<$H>::new_from_slice(b"...")
+          - pattern: $C::new(Key::from_slice(b"..."))
+          - pattern-regex: '\b(Key|Nonce|Iv|GenericArray)(::<[^>]+>)?::from_slice\(b"[^"]+"\)'
+      - pattern-not-regex: 'from_slice\(b""\)'

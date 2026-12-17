@@ -1,0 +1,51 @@
+rules:
+- id: vygl.c.security.unchecked-ret-setuid-seteuid
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Improper Authorization
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://lwn.net/Articles/451985/
+    - https://www.usenix.org/legacy/events/sec02/full_papers/chen/chen.pdf
+    - https://www.openwall.com/lists/oss-security/2023/12/30/4
+    cwe:
+    - CWE-252
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-unchecked-ret-setuid-seteuid
+    vygl_license: MIT
+  message: The software does not check the return value from a method or function,
+    which can prevent it from detecting unexpected states and conditions. If the program
+    calls a function to drop privileges but  does not check the return code to ensure
+    that privileges were  successfully dropped, then the program will continue to
+    operate with  the higher privileges.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern: $FUN(...)
+  - metavariable-pattern:
+      metavariable: $FUN
+      pattern-either:
+      - pattern: setuid
+      - pattern: seteuid
+  - pattern-not-inside: $_ = $FUN(...)
+  - pattern-not-inside: <... $FUN(...) == $_ ...>
+  - pattern-not-inside: <... $_ == $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) != $_ ...>
+  - pattern-not-inside: <... $_ != $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) < $_ ...>
+  - pattern-not-inside: <... $_ > $FUN(...) ...>
+  - pattern-not-inside: <... !$FUN(...) ...>
+  - pattern-not-inside: return $FUN(...);

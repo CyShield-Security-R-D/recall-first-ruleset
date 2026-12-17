@@ -1,0 +1,56 @@
+rules:
+- id: vygl.typescript.react.open-redirect-location-assign
+  languages:
+  - typescript
+  severity: WARNING
+  message: A non-constant value is assigned to `window.location` / `location.href` or passed to `location.assign`/`location.replace`. When the destination comes from props, query parameters, or fetched data, an attacker can drive the victim to an arbitrary external site (open redirect) or to a `javascript:` URL (DOM XSS). Validate the target against an allow-list of internal paths or hosts before navigating, or use the router's typed navigation (`useNavigate`) with relative paths only.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: window.location = $URL
+    - pattern: window.location.href = $URL
+    - pattern: location.href = $URL
+    - pattern: window.location.assign($URL)
+    - pattern: window.location.replace($URL)
+    - pattern: location.assign($URL)
+    - pattern: location.replace($URL)
+  - pattern-not: window.location = "..."
+  - pattern-not: window.location.href = "..."
+  - pattern-not: location.href = "..."
+  - pattern-not: window.location.assign("...")
+  - pattern-not: window.location.replace("...")
+  - pattern-not: location.assign("...")
+  - pattern-not: location.replace("...")
+  # A template literal or concatenation that starts with a fixed same-origin path
+  # segment (`/admin/...${x}`, "/search?q=" + x) or a query/fragment prefix cannot
+  # leave the origin. A bare "/" prefix is still reported: "/" + "/evil.example"
+  # is protocol-relative.
+  - metavariable-regex:
+      metavariable: $URL
+      regex: (?s)^(?!`?(?:/[A-Za-z0-9_~-]|[?#])[^`]*`?$)(?!(["'])(?:/[A-Za-z0-9_~-]|[?#])[^"'\\]*\1\s*\+).*$

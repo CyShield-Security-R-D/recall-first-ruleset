@@ -1,0 +1,128 @@
+rules:
+- id: vygl.typescript.nestjs.undici-raw-socket-ssrf
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a low-level network connection sink: `undici.request`/`undici.fetch`/`new
+    undici.Client`/`new undici.Pool`, `net.connect`/`net.createConnection`, or `tls.connect`. These sinks
+    establish raw TCP/TLS connections to an attacker-controlled host, enabling Server-Side Request Forgery
+    (SSRF) and internal network probing. Validate and allowlist the target host and port before connecting.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - typescript
+    - node
+    - undici
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://undici.nodejs.org/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: req.query
+        - pattern: req.query[...]
+        - pattern: req.query.$F
+        - pattern: req.body
+        - pattern: req.body[...]
+        - pattern: req.body.$F
+        - pattern: req.params
+        - pattern: req.params.$F
+        - pattern: req.headers[...]
+        - pattern: req.cookies[...]
+        - pattern: await request.json()
+        - pattern: request.nextUrl.searchParams.get(...)
+        - pattern: ctx.query.$F
+        - pattern: ctx.request.body.$F
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.request($URL)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: undici.fetch($URL)
+      - pattern: new undici.Client($URL, ...)
+      - pattern: new undici.Client($URL)
+      - pattern: new undici.Pool($URL, ...)
+      - pattern: new undici.Pool($URL)
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: net.connect($HOST, ...)
+      - pattern: net.createConnection($HOST, ...)
+      - pattern: tls.connect($PORT, $HOST, ...)
+    - focus-metavariable: $HOST
+  - patterns:
+    - pattern-either:
+      - pattern: 'net.connect({ host: $HOST2, ... })'
+      - pattern: 'net.createConnection({ host: $HOST2, ... })'
+      - pattern: 'tls.connect({ host: $HOST2, ... })'
+    - focus-metavariable: $HOST2
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(assertAllowedUrl|assertAllowedHost|ensureAllowedUrl|ensureAllowedHost|validateUrl|validateTargetUrl|validateHost|checkUrl|checkHost|sanitizeUrl|safeUrl|toAllowedUrl|resolveAllowedUrl)$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

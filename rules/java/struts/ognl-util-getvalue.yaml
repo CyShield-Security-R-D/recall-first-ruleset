@@ -1,0 +1,85 @@
+rules:
+- id: vygl.java.struts.ognl-util-getvalue
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is passed as the OGNL expression argument to `OgnlUtil` / raw `Ognl`
+    evaluation (`getValue`, `setValue`, `compileAndExecute`, `Ognl.getValue`, `Ognl.parseExpression`).
+    OGNL has full access to the JVM, so evaluating attacker-controlled expressions yields remote code
+    execution (the same primitive abused by CVE-2018-11776 / CVE-2020-17530). Never compile or evaluate
+    OGNL built from user input.
+  metadata:
+    cwe:
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - struts
+    - struts2
+    - ognl
+    references:
+    - https://securitylab.github.com/research/ognl-apache-struts-exploit-CVE-2018-11776/
+    - https://cwe.mitre.org/data/definitions/917.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: com.opensymphony.xwork2.ActionContext.getContext().getParameters().get(...)
+  - patterns:
+    - pattern: org.apache.struts2.ServletActionContext.getRequest().$M(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $O.getValue($EXPR, ...)
+      - pattern: $O.setValue($EXPR, ...)
+      - pattern: $O.compileAndExecute($EXPR, ...)
+      - pattern: $O.callMethod($EXPR, ...)
+      - pattern: ognl.Ognl.getValue($EXPR, ...)
+      - pattern: ognl.Ognl.setValue($EXPR, ...)
+      - pattern: ognl.Ognl.parseExpression($EXPR)
+      - pattern: Ognl.getValue($EXPR, ...)
+      - pattern: Ognl.parseExpression($EXPR)
+    - focus-metavariable: $EXPR
+    - pattern-not: $O.getValue("...", ...)
+    - pattern-not: $O.setValue("...", ...)
+    - pattern-not: $O.compileAndExecute("...", ...)

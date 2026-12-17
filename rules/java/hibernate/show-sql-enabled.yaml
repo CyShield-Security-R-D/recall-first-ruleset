@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.hibernate.show-sql-enabled
+    languages: [java]
+    severity: INFO
+    message: >-
+      Hibernate `hibernate.show_sql` is enabled. This logs every generated SQL
+      statement (and, with `format_sql`/`use_sql_comments`, bound context) to the
+      application log. In production this leaks schema details and query patterns to
+      anyone with log access and adds overhead. Disable `show_sql` in production and
+      rely on a dedicated SQL log category at the appropriate level when debugging.
+    patterns:
+      - pattern-either:
+          - pattern: $P.setProperty("hibernate.show_sql", "true")
+          - pattern: $P.put("hibernate.show_sql", "true")
+          - pattern: $C.setProperty(org.hibernate.cfg.Environment.SHOW_SQL, "true")
+    metadata:
+      cwe:
+        - "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, hibernate]
+      references:
+        - "https://docs.jboss.org/hibernate/orm/current/userguide/html_single/Hibernate_User_Guide.html#configurations-logging"
+        - "https://cwe.mitre.org/data/definitions/532.html"
+        - "https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/"
+      vygl_provenance: net-new

@@ -1,0 +1,79 @@
+rules:
+- id: vygl.python.stdlib.hashlib-weak-hash
+  languages:
+  - python
+  severity: WARNING
+  message: A broken or risky hash algorithm is used (hashlib.md5 / md4 / sha1 / ripemd160, hashlib.new with a weak algorithm name, hmac.new with a weak digestmod, or crypt.crypt which uses DES). These are unsuitable for any security purpose such as signatures, integrity checks, password storage, or token generation. Use SHA-256 or SHA-3 for integrity, an HMAC with a SHA-2 digest for message authentication, and a dedicated password hash (Argon2id, scrypt, or PBKDF2-HMAC-SHA256) for credentials. If the hash is genuinely non-security (e.g. a cache key), set usedforsecurity=False to document that.
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/hashlib.html
+    - https://cwe.mitre.org/data/definitions/327.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import hashlib
+
+        ...
+
+        '
+    - pattern-inside: 'from hashlib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import hmac
+
+        ...
+
+        '
+    - pattern-inside: 'from hmac import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import crypt
+
+        ...
+
+        '
+    - pattern-inside: 'from crypt import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: hashlib.md5(...)
+    - pattern: hashlib.md4(...)
+    - pattern: hashlib.sha1(...)
+    - pattern: hashlib.sha(...)
+    - pattern: hashlib.ripemd160(...)
+    - patterns:
+      - pattern: hashlib.new($ALGO, ...)
+      - metavariable-regex:
+          metavariable: $ALGO
+          regex: (?i)^["'](md[245]|sha1|sha|ripemd160)["']$
+    - patterns:
+      - pattern: hmac.new(..., digestmod=$DM, ...)
+      - metavariable-pattern:
+          metavariable: $DM
+          patterns:
+          - pattern-either:
+            - pattern: hashlib.md5
+            - pattern: hashlib.sha1
+            - pattern: '"md5"'
+            - pattern: '''md5'''
+            - pattern: '"sha1"'
+            - pattern: '''sha1'''
+    - pattern: crypt.crypt(...)
+  - pattern-not: hashlib.$ALGO(..., usedforsecurity=False, ...)
+  - pattern-not: hashlib.new(..., usedforsecurity=False, ...)

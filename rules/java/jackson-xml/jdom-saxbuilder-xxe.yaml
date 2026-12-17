@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.jackson-xml.jdom-saxbuilder-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A JDOM org.jdom2.input.SAXBuilder builds a document without disabling DOCTYPE declarations.
+      SAXBuilder resolves external entities by default, so parsing untrusted XML enables XML
+      External Entity (XXE) attacks: file disclosure, SSRF, and denial of service. Before calling
+      build(), call setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) and
+      disable external-general-entities / external-parameter-entities.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, jdom, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $BUILDER = new org.jdom2.input.SAXBuilder();
+          ...
+      - pattern: $BUILDER.build(...)
+      - pattern-not-inside: |
+          $BUILDER.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+          ...

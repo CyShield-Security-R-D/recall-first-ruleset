@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.ssl.ssl-context-set-ciphers
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application calls `SSLContext.set_ciphers(...)`, overriding the secure
+    default cipher suite selection of the `ssl` module with a hand-picked
+    cipher string. Manually pinning ciphers frequently re-enables weak or
+    legacy algorithms (e.g. RC4, 3DES, DES, NULL, EXPORT or anonymous Diffie-Hellman
+    suites) and silently disables forward secrecy, resulting in inadequate
+    encryption strength on the TLS connection.
+
+    Prefer the library defaults. `ssl.create_default_context()` already selects
+    a strong, well-maintained cipher list and will track security improvements
+    across Python releases. If you must restrict ciphers, scope the change as
+    narrowly as possible and avoid weak suites.
+
+    Example of relying on secure defaults instead of calling `set_ciphers`:
+    ```
+    import ssl
+
+    context = ssl.create_default_context()
+    # do NOT call context.set_ciphers(...) — keep the secure defaults
+    print(context.get_ciphers())
+    ```
+
+    For more information on the ssl module see:
+    - https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_ciphers
+  metadata:
+    shortDescription: Inadequate encryption strength via manual TLS cipher selection
+    security-severity: Medium
+    category: security
+    subcategory:
+    - crypto
+    - audit
+    technology:
+    - python
+    - ssl
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: LOW
+    references:
+    - https://docs.python.org/3/library/ssl.html#ssl.SSLContext.set_ciphers
+    - https://cwe.mitre.org/data/definitions/326.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern: $CTX.set_ciphers(...)
+    - pattern: ssl.SSLContext(...).set_ciphers(...)
+    - pattern: ssl.create_default_context(...).set_ciphers(...)

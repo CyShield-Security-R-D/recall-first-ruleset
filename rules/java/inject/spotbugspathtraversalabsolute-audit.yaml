@@ -1,0 +1,463 @@
+rules:
+- id: vygl.java.inject.spotbugspathtraversalabsolute-audit
+  languages:
+  - java
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $MAP.put(..., $X)
+    from: $X
+    to: $MAP
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: $STR = String.format(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $STR = String.join(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) return;
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.normalize().startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) return;
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.toRealPath(...).startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) return;
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.$M(...).normalize().startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(toPath|toAbsolutePath|getAbsoluteFile|toFile)$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) { ... throw $EX; ...
+          }
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) { ... return ...; ...
+          }
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) return;
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.$M(...).$M2(...).normalize().startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(toPath|toAbsolutePath|getAbsoluteFile|toFile)$
+    - metavariable-regex:
+        metavariable: $M2
+        regex: ^(toPath|toAbsolutePath|getAbsoluteFile|toFile)$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) return;
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.normalize().$M(...).startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(toAbsolutePath|toRealPath)$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) return;
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.toRealPath(...).$M(...).startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(toAbsolutePath|toRealPath)$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) { ... return ...; ...
+          }
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) return;
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.getCanonicalFile().toPath().startsWith(...) ...>) continue;
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) throw $EX;
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... return ...; ...
+          }
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) return ...;
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... return; ... }
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) return;
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.getCanonicalPath().startsWith($BASE + $SEP) ...>) continue;
+    - metavariable-regex:
+        metavariable: $SEP
+        regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.startsWith(...) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.startsWith(...) ...>) throw $EX;
+      - pattern: if (<... !$P.startsWith(...) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.startsWith(...) ...>) return ...;
+      - pattern: if (<... !$P.startsWith(...) ...>) { ... return; ... }
+      - pattern: if (<... !$P.startsWith(...) ...>) return;
+      - pattern: if (<... !$P.startsWith(...) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.startsWith(...) ...>) continue;
+    - pattern-inside: '$P = $DEF;
+
+        ...
+
+        '
+    - metavariable-regex:
+        metavariable: $DEF
+        regex: (?s)^[^?]*(\.normalize\(\)(\.toAbsolutePath\(\))?|\.toRealPath\([^()]*\)|\.getCanonicalFile\(\)\.toPath\(\))$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) throw $EX;
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) { ... return ...; ... }
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) return ...;
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) { ... return; ... }
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) return;
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) { ... continue; ... }
+      - pattern: if (<... !$P.startsWith($BASE + $SEP) ...>) continue;
+    - pattern-inside: '$P = $DEF;
+
+        ...
+
+        '
+    - metavariable-regex:
+        metavariable: $DEF
+        regex: (?s)^(new\s+(java\.io\.)?File\(.*\)|[^+?]*)\.getCanonicalPath\(\)$
+    - metavariable-regex:
+        metavariable: $SEP
+        regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: $CHECK(..., $P, ...);
+      - pattern: this.$CHECK(..., $P, ...);
+      - pattern: $CLS.$CHECK(..., $P, ...);
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    $V = $DEF;\n    ...\n\
+            \    if (<... !$V.startsWith(...) ...>) { ... throw $EX; ... }\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $DEF
+            regex: (?s)^[^?]*(\.normalize\(\)(\.toAbsolutePath\(\))?|\.toRealPath\([^()]*\)|\.getCanonicalFile\(\)\.toPath\(\))$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    $V = $DEF;\n    ...\n\
+            \    if (<... !$V.startsWith(...) ...>) throw $EX;\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $DEF
+            regex: (?s)^[^?]*(\.normalize\(\)(\.toAbsolutePath\(\))?|\.toRealPath\([^()]*\)|\.getCanonicalFile\(\)\.toPath\(\))$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    $V = $DEF;\n    ...\n\
+            \    if (<... !$V.startsWith($BASE + $SEP) ...>) { ... throw $EX; ... }\n    ...\n  }\n  ...\n\
+            }\n"
+        - metavariable-regex:
+            metavariable: $DEF
+            regex: (?s)^(new\s+(java\.io\.)?File\(.*\)|[^+?]*)\.getCanonicalPath\(\)$
+        - metavariable-regex:
+            metavariable: $SEP
+            regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    $V = $DEF;\n    ...\n\
+            \    if (<... !$V.startsWith($BASE + $SEP) ...>) throw $EX;\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $DEF
+            regex: (?s)^(new\s+(java\.io\.)?File\(.*\)|[^+?]*)\.getCanonicalPath\(\)$
+        - metavariable-regex:
+            metavariable: $SEP
+            regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.$CANON(...).startsWith(...)\
+            \ ...>) { ... throw $EX; ... }\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $CANON
+            regex: ^(normalize|toRealPath)$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.$CANON(...).startsWith(...)\
+            \ ...>) throw $EX;\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $CANON
+            regex: ^(normalize|toRealPath)$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.$CANON(...).$M1(...).startsWith(...)\
+            \ ...>) { ... throw $EX; ... }\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $CANON
+            regex: ^(normalize|toRealPath|getCanonicalFile)$
+        - metavariable-regex:
+            metavariable: $M1
+            regex: ^(toPath|toAbsolutePath|toRealPath)$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.$CANON(...).$M1(...).startsWith(...)\
+            \ ...>) throw $EX;\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $CANON
+            regex: ^(normalize|toRealPath|getCanonicalFile)$
+        - metavariable-regex:
+            metavariable: $M1
+            regex: ^(toPath|toAbsolutePath|toRealPath)$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.getCanonicalPath().startsWith($BASE\
+            \ + $SEP) ...>) { ... throw $EX; ... }\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $SEP
+            regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+      - patterns:
+        - pattern-inside: "class $CLS {\n  ...\n  $RT $CHECK(...) {\n    ...\n    if (<... !$O.getCanonicalPath().startsWith($BASE\
+            \ + $SEP) ...>) throw $EX;\n    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $SEP
+            regex: ^((java\.io\.)?File\.separator(Char)?|"(/|\\\\)"|'(/|\\\\)'|\w*(?i:sep(arator)?)\w*|(java\.nio\.file\.)?FileSystems\.getDefault\(\)\.getSeparator\(\))$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  - by-side-effect: true
+    patterns:
+    - pattern-either:
+      - pattern: $CHECK(..., $P, ...);
+      - pattern: $O.$CHECK(..., $P, ...);
+    - metavariable-regex:
+        metavariable: $CHECK
+        regex: ^(?!\w*(Exist|Readable|Writable|Null|Empty|Blank|Length|Permission|Argument|State))(validate|check|verify|ensure|assert|require|prevent|reject|guard)\w*(Traversal|ZipSlip|Slip|Within|Inside|Contained|Containment|Sandbox|(Safe|Secure)\w*(Path|File|Entry)|(Path|File|Entry)\w*(Safe|Secure))\w*$
+    - metavariable-regex:
+        metavariable: $P
+        regex: ^(this\.)?\w+$
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-inside: '$U = new java.net.URI($VAR)
+
+        '
+    - pattern-either:
+      - pattern-inside: new java.io.File($U)
+      - pattern-inside: java.nio.file.Paths.get($U)
+    - pattern: $VAR
+  - patterns:
+    - pattern-inside: new java.io.RandomAccessFile($INPUT,...)
+    - pattern: $INPUT
+  - pattern: new java.io.FileReader(...)
+  - pattern: new java.io.FileWriter(...)
+  - pattern: new java.io.PrintStream(...)
+  - pattern: new java.io.PrintWriter(...)
+  - pattern: new javax.activation.FileDataSource(...)
+  - pattern: new java.io.FileInputStream(...)
+  - pattern: new java.io.FileOutputStream(...)
+  - pattern: new java.io.File(...)
+  - pattern: java.nio.file.Paths.get(...)
+  - pattern: java.nio.file.Path.of(...)
+  - pattern: (java.nio.file.FileSystem $FS).getPath(...)
+  - pattern: java.io.File.createTempFile(...)
+  - pattern: java.io.File.createTempDirectory(...)
+  - pattern: java.nio.file.Files.createTempFile(...)
+  - pattern: java.nio.file.Files.createTempDirectory(...)
+  - pattern: java.nio.file.Files.readAllBytes(...)
+  - pattern: java.nio.file.Files.readAllLines(...)
+  - pattern: java.nio.file.Files.readString(...)
+  - pattern: java.nio.file.Files.lines(...)
+  - pattern: java.nio.file.Files.newInputStream(...)
+  - pattern: java.nio.file.Files.newOutputStream(...)
+  - pattern: java.nio.file.Files.newBufferedReader(...)
+  - pattern: java.nio.file.Files.newBufferedWriter(...)
+  - pattern: java.nio.file.Files.write(...)
+  - pattern: java.nio.file.Files.writeString(...)
+  - pattern: java.nio.file.Files.copy(...)
+  - pattern: java.nio.file.Files.move(...)
+  - pattern: java.nio.file.Files.delete(...)
+  - pattern: java.nio.file.Files.deleteIfExists(...)
+  - pattern: java.nio.file.Files.createFile(...)
+  - pattern: java.nio.file.Files.createDirectory(...)
+  - pattern: java.nio.file.Files.createDirectories(...)
+  - pattern: java.nio.file.Files.newByteChannel(...)
+  - pattern: java.nio.channels.FileChannel.open(...)
+  - pattern: org.apache.commons.io.FileUtils.readFileToString(...)
+  - pattern: org.apache.commons.io.FileUtils.openInputStream(...)
+  - pattern: org.apache.commons.io.FileUtils.copyFile(...)
+  - pattern: com.google.common.io.Files.toByteArray(...)
+  - patterns:
+    - pattern: $SRC.$METHOD(...)
+    - metavariable-pattern:
+        metavariable: $SRC
+        pattern-either:
+        - pattern: getClass()
+        - pattern: getClass().getClassLoader()
+        - pattern: (ClassLoader $C)
+        - pattern: (Class $C)
+        - pattern: $CLZ.getClassLoader()
+    - metavariable-pattern:
+        metavariable: $METHOD
+        pattern-either:
+        - pattern: getResourceAsStream
+        - pattern: getResource
+  - patterns:
+    - pattern-inside: new java.io.FileWriter($PATH, ...)
+    - pattern: $PATH
+  - patterns:
+    - pattern-inside: new java.io.FileOutputStream($PATH, ...)
+    - pattern: $PATH
+  message: "AUDIT TIER (low confidence). The application dynamically constructs file or path information.\
+    \ If the path\ninformation comes from user input, it could be abused to read sensitive files,\naccess\
+    \ other users' data, or aid in exploitation to gain further system access.\n\nUser input should never\
+    \ be used in constructing paths or files for interacting\nwith the filesystem. This includes filenames\
+    \ supplied by user uploads or downloads.\nIf possible, consider hashing user input or replacing it\
+    \ with unique values and\nuse `Path.resolve` to resolve and validate the path information\nprior to\
+    \ processing any file functionality.\n\nExample using `Path.resolve` and not allowing direct user\
+    \ input:\n```\n// Class to store our user data along with a randomly generated file name\npublic static\
+    \ class UserData {\n    private String userFileNameUnsafe;\n    private String fileName;\n    public\
+    \ UserData(String userFileName) {\n        this.userFileNameUnsafe = userFileName;\n        // Generate\
+    \ a random ID for the filename\n        this.fileName = UUID.randomUUID().toString();\n    }\n   \
+    \ public String getUserFileNameUnsafe() { return userFileNameUnsafe; };\n    public String getFileName()\
+    \ { return fileName; };\n}\n\npublic static void main(String[] args) throws Exception {\n    // User\
+    \ input, saved only as a reference\n    UserData userData = new UserData(\"..\\\\test.txt\");\n  \
+    \  // Restrict all file processing to this directory only\n    String base = \"/var/app/restricted\"\
+    ;\n    Path basePath = Paths.get(base);\n    // Resolve the full path, but only use our random generated\
+    \ filename\n    Path fullPath = basePath.resolve(userData.getFileName());\n    // verify the path\
+    \ is contained within our basePath\n    if (!fullPath.startsWith(base)) {\n        throw new Exception(\"\
+    Invalid path specified!\");\n    }\n    // process / work with file\n}\n```\n\nFor more information\
+    \ on path traversal issues see OWASP:\nhttps://owasp.org/www-community/attacks/Path_Traversal\nThe\
+    \ value reaching this sink arrives as a function parameter and is not validated in this file. Whether\
+    \ it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the\
+    \ callers before acting on this finding."
+  metadata:
+    shortDescription: Improper limitation of a pathname to a restricted directory ('Path Traversal')
+    security-severity: Medium
+    technology:
+    - java
+    category: security
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A5:2017-Broken Access Control
+    - A01:2021-Broken Access Control
+    confidence: LOW
+    vygl_provenance: net-new
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: java_inject_rule-SpotbugsPathTraversalAbsolute
+    vygl_license: MIT
+    subcategory:
+    - audit
+    vygl_audit_tier_of: vygl.java.inject.spotbugspathtraversalabsolute
+    vygl_audit_gate:
+      kind: none
+      reason: sinks are fully-qualified or typed JDK APIs (java.io, java.nio, Runtime, ProcessBuilder,
+        javax.naming, OGNL)
+  severity: WARNING

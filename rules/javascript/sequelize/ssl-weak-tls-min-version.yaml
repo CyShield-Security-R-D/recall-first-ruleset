@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.javascript.sequelize.ssl-weak-tls-min-version
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      The Sequelize connection pins the TLS floor to a deprecated protocol by
+      setting dialectOptions.ssl.minVersion to 'TLSv1' or 'TLSv1.1'. These
+      protocol versions are obsolete and contain known cryptographic weaknesses
+      (e.g. weak cipher suites and downgrade attacks); an attacker on the network
+      can force the database connection down to a breakable protocol and recover
+      credentials or query data. Set ssl.minVersion to 'TLSv1.2' (or 'TLSv1.3')
+      so the driver refuses weaker protocols.
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [audit]
+      technology: [javascript, sequelize]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://nodejs.org/api/tls.html#tlsconnectoptions-callback"
+        - "https://cwe.mitre.org/data/definitions/326.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: 'ssl: { ... }'
+      - pattern-either:
+          - pattern: "minVersion: 'TLSv1'"
+          - pattern: 'minVersion: "TLSv1"'
+          - pattern: "minVersion: 'TLSv1.1'"
+          - pattern: 'minVersion: "TLSv1.1"'

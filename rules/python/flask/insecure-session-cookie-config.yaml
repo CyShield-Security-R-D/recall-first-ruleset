@@ -1,0 +1,50 @@
+rules:
+- id: vygl.python.flask.insecure-session-cookie-config
+  languages:
+  - python
+  severity: WARNING
+  message: 'The Flask session/remember cookie is configured insecurely: SESSION_COOKIE_SECURE or SESSION_COOKIE_HTTPONLY is set to False, SESSION_COOKIE_SAMESITE is None/"None", or the Flask-Login REMEMBER_COOKIE_* equivalents are disabled. This lets the session cookie travel over plaintext HTTP, be read by JavaScript, or be attached to cross-site requests, exposing it to interception, XSS theft, and CSRF. Set SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True, and SESSION_COOKIE_SAMESITE="Lax" (or "Strict").'
+  metadata:
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    - misconfiguration
+    technology:
+    - python
+    - flask
+    references:
+    - https://flask.palletsprojects.com/en/stable/config/#SESSION_COOKIE_SECURE
+    - https://cwe.mitre.org/data/definitions/614.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.config["SESSION_COOKIE_SECURE"] = False
+    - pattern: $APP.config["SESSION_COOKIE_HTTPONLY"] = False
+    - pattern: $APP.config["SESSION_COOKIE_SAMESITE"] = None
+    - pattern: $APP.config["SESSION_COOKIE_SAMESITE"] = "None"
+    - pattern: $APP.config["REMEMBER_COOKIE_SECURE"] = False
+    - pattern: $APP.config["REMEMBER_COOKIE_HTTPONLY"] = False
+    - pattern: $APP.config.update(..., SESSION_COOKIE_SECURE=False, ...)
+    - pattern: $APP.config.update(..., SESSION_COOKIE_HTTPONLY=False, ...)
+    - pattern: $APP.config.update(..., SESSION_COOKIE_SAMESITE=None, ...)
+    - pattern: $APP.config.update(..., SESSION_COOKIE_SAMESITE="None", ...)
+    - pattern: $APP.config.update(..., REMEMBER_COOKIE_SECURE=False, ...)
+    - pattern: $APP.config.from_mapping(..., SESSION_COOKIE_SECURE=False, ...)
+    - pattern: $APP.config.from_mapping(..., SESSION_COOKIE_HTTPONLY=False, ...)

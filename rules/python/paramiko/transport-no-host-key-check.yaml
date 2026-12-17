@@ -1,0 +1,83 @@
+rules:
+- id: vygl.python.paramiko.transport-no-host-key-check
+  languages:
+  - python
+  severity: WARNING
+  message: A low-level paramiko Transport is connected and authenticated without ever verifying the server host key. Unlike SSHClient, Transport performs no host key check on its own, so a man-in-the-middle can impersonate the server and capture credentials or session data. After connecting, call transport.get_remote_server_key() and compare it against a pinned/known key, or use SSHClient with load_system_host_keys() and RejectPolicy.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://docs.paramiko.org/en/stable/api/transport.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$T = paramiko.Transport(...)
+
+        ...
+
+        $T.connect(...)
+
+        '
+    - pattern: '$T = paramiko.Transport(...)
+
+        ...
+
+        $T.auth_password(...)
+
+        '
+    - pattern: '$T = paramiko.Transport(...)
+
+        ...
+
+        $T.auth_publickey(...)
+
+        '
+    - pattern: '$T = Transport(...)
+
+        ...
+
+        $T.connect(...)
+
+        '
+  - pattern-not-inside: '$T = paramiko.Transport(...)
+
+      ...
+
+      $T.get_remote_server_key(...)
+
+      ...
+
+      '
+  - pattern-not-inside: '$T = Transport(...)
+
+      ...
+
+      $T.get_remote_server_key(...)
+
+      ...
+
+      '

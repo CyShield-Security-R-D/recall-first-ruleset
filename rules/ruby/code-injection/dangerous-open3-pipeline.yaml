@@ -1,0 +1,65 @@
+rules:
+  - id: vygl.ruby.code-injection.dangerous-open3-pipeline
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Open3.pipeline (or pipeline_r / pipeline_w / pipeline_rw / pipeline_start)
+      is invoked with a command stage built dynamically via string interpolation,
+      %-format, sprintf/format, or string concatenation rather than from constant
+      literals. Each string stage of an Open3 pipeline is handed to the shell, so
+      when any portion of a stage is assembled from a variable an attacker who
+      controls that value can inject shell metacharacters (";", "|", "$(...)",
+      "&&", backticks) and run arbitrary commands. Pass every stage as an array of
+      literal program + separate argument elements (e.g.
+      Open3.pipeline(["lpr", "-P", printer])) so no shell is spawned, and validate
+      any externally supplied value against an allow-list before using it.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [code-injection]
+      technology: [ruby]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.ruby-lang.org/en/master/Open3.html#method-c-pipeline"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      # An Open3 pipeline sink. All five pipeline variants spawn shell stages.
+      - pattern-either:
+          - pattern: Open3.pipeline(...)
+          - pattern: Open3::pipeline(...)
+          - pattern: Open3.pipeline_r(...)
+          - pattern: Open3::pipeline_r(...)
+          - pattern: Open3.pipeline_w(...)
+          - pattern: Open3::pipeline_w(...)
+          - pattern: Open3.pipeline_rw(...)
+          - pattern: Open3::pipeline_rw(...)
+          - pattern: Open3.pipeline_start(...)
+          - pattern: Open3::pipeline_start(...)
+      # Only flag when at least one stage is built dynamically. Pipelines whose
+      # stages are all literal strings / literal-element arrays (the safe "ok"
+      # cases) are not matched. We require an interpolated string, a %-format,
+      # sprintf/format, or a "+" concatenation somewhere in the arguments.
+      - pattern-either:
+          - pattern: Open3.$M(..., "...#{...}...", ...)
+          - pattern: Open3::$M(..., "...#{...}...", ...)
+          - pattern: Open3.$M(..., [..., "...#{...}...", ...], ...)
+          - pattern: Open3::$M(..., [..., "...#{...}...", ...], ...)
+          - pattern: Open3.$M(..., $FMT % $VALS, ...)
+          - pattern: Open3::$M(..., $FMT % $VALS, ...)
+          - pattern: Open3.$M(..., [..., $FMT % $VALS, ...], ...)
+          - pattern: Open3::$M(..., [..., $FMT % $VALS, ...], ...)
+          - pattern: Open3.$M(..., $A + $B, ...)
+          - pattern: Open3::$M(..., $A + $B, ...)
+          - pattern: Open3.$M(..., [..., $A + $B, ...], ...)
+          - pattern: Open3::$M(..., [..., $A + $B, ...], ...)
+          - pattern: Open3.$M(..., sprintf(...), ...)
+          - pattern: Open3::$M(..., sprintf(...), ...)
+          - pattern: Open3.$M(..., format(...), ...)
+          - pattern: Open3::$M(..., format(...), ...)

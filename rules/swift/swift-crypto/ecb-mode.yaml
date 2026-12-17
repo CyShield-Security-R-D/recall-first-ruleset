@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.swift.swift-crypto.ecb-mode
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      Block cipher is used in ECB mode (kCCOptionECBMode). ECB encrypts identical
+      plaintext blocks to identical ciphertext blocks, leaking structure and
+      enabling block-swapping attacks. Use an authenticated mode with a random IV
+      (AES.GCM from CryptoKit) instead of ECB.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [swift, commoncrypto]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: CCOptions(kCCOptionECBMode)
+      - pattern: kCCOptionECBMode
+      - pattern-regex: 'kCCOptionECBMode'

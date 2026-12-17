@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.c.integer-overflow.alloca-tainted-size
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An attacker-influenced value (from argv/getenv/atoi/strtol/recv-derived data)
+      flows into the size argument of alloca/__builtin_alloca. alloca moves the stack
+      pointer by an unchecked amount and cannot fail gracefully: a huge or negative
+      (wrapped to huge) size jumps the stack past its guard page, enabling a
+      stack-clash / stack-overflow memory-corruption primitive (CWE-770 / CWE-789).
+      Use a bounded fixed-size stack buffer, or heap allocation with malloc plus an
+      explicit free and a validated size, for attacker-controlled lengths.
+    metadata:
+      cwe:
+        - "CWE-789: Memory Allocation with Excessive Size Value"
+        - "CWE-770: Allocation of Resources Without Limits or Throttling"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/789.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM05-C.+Avoid+large+stack+allocations"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: getenv(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: alloca($SZ)
+              - pattern: __builtin_alloca($SZ)
+          - focus-metavariable: $SZ

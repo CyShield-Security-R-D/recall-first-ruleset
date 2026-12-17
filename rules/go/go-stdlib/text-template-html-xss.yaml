@@ -1,0 +1,52 @@
+rules:
+  - id: vygl.go.go-stdlib.text-template-html-xss
+    languages: [go]
+    severity: ERROR
+    message: >-
+      A `text/template` template is being executed directly into an
+      `http.ResponseWriter`. Unlike `html/template`, the `text/template`
+      package performs no contextual auto-escaping, so any
+      attacker-controlled values rendered by the template are emitted verbatim
+      and can break out into HTML/JS, producing a cross-site scripting (XSS)
+      vulnerability. Render HTML responses with the `html/template` package
+      instead, which escapes values according to their HTML/JS/URL context.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [xss]
+      technology: [go, text/template]
+      references:
+        - "https://pkg.go.dev/text/template"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          import "text/template"
+          ...
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $T, ... := template.New(...).Parse($SRC)
+                  ...
+              - pattern: $T.Execute($W, ...)
+          - patterns:
+              - pattern-inside: |
+                  $T, ... := template.New(...).Parse($SRC)
+                  ...
+              - pattern: $T.ExecuteTemplate($W, ...)
+      - metavariable-type:
+          metavariable: $W
+          type: http.ResponseWriter
+      - metavariable-pattern:
+          metavariable: $SRC
+          patterns:
+            - pattern-regex: "<[a-zA-Z/]"
+      # The recommended mitigation applied at the sink: text/template's own
+      # HTML escaper is used on the rendered value.
+      - pattern-not: $T.Execute($W, template.HTMLEscapeString(...))
+      - pattern-not: $T.ExecuteTemplate($W, $NAME, template.HTMLEscapeString(...))

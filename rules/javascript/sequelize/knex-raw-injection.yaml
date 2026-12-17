@@ -1,0 +1,179 @@
+rules:
+- id: vygl.javascript.sequelize.knex-raw-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into knex.raw() / .whereRaw() / .havingRaw() / .orderByRaw()
+    as a concatenated or template-literal string. Knex emits raw fragments verbatim, so attacker-controlled
+    input becomes executable SQL (SQL injection). Pass the dynamic value through a positional or named
+    binding instead: knex.raw(''id = ?'', [id]) or .whereRaw(''id = :id'', { id }), and keep the SQL text
+    a fixed constant.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - knex
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://knexjs.org/guide/raw.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''knex'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from ''knex''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from ''knex''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from ''knex''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.headers[$K]
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.cookies[$K]
+          - pattern: $REQ.get(...)
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: ^_?(?:ctx|context|\w*Ctx|\w*Context)\d*$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$VERB(..., ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $CTX.request.body
+          - pattern: $CTX.request.body.$F
+          - pattern: $CTX.query
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $K.raw($SQL, ...)
+      - pattern: $K.raw($SQL)
+      - pattern: $Q.whereRaw($SQL, ...)
+      - pattern: $Q.whereRaw($SQL)
+      - pattern: $Q.orWhereRaw($SQL, ...)
+      - pattern: $Q.orWhereRaw($SQL)
+      - pattern: $Q.havingRaw($SQL)
+      - pattern: $Q.orHavingRaw($SQL)
+      - pattern: $Q.orderByRaw($SQL)
+      - pattern: $Q.groupByRaw($SQL)
+      - pattern: $Q.joinRaw($SQL)
+      - pattern: $Q.fromRaw($SQL)
+    - pattern-not: $K.raw("...", ...)
+    - pattern-not: $K.raw("...")
+    - pattern-not: $Q.whereRaw("...", ...)
+    - pattern-not: $Q.whereRaw("...")
+    - pattern-not: $Q.orWhereRaw("...", ...)
+    - pattern-not: $Q.orWhereRaw("...")
+    - pattern-not: $Q.havingRaw("...")
+    - pattern-not: $Q.orHavingRaw("...")
+    - pattern-not: $Q.orderByRaw("...")
+    - pattern-not: $Q.groupByRaw("...")
+    - pattern-not: $Q.joinRaw("...")
+    - pattern-not: $Q.fromRaw("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

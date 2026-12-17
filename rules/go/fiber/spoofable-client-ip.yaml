@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.go.fiber.spoofable-client-ip
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Fiber is configured to derive the client IP from a forwarded header
+      (EnableIPValidation / ProxyHeader: "X-Forwarded-For" or "X-Real-IP") WITHOUT
+      enabling trusted-proxy enforcement (EnableTrustedProxyCheck is absent or false, and
+      no TrustedProxies list is set). Any client can then set that header to spoof their
+      source IP, defeating IP allow-lists, rate limits, and audit logs. Set
+      EnableTrustedProxyCheck: true and populate TrustedProxies with your load balancer
+      addresses so c.IP() only trusts the forwarded header from known proxies.
+    metadata:
+      cwe:
+        - "CWE-348: Use of Less Trusted Source"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [go, fiber]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/348.html"
+        - "https://docs.gofiber.io/api/fiber#config"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              fiber.Config{..., ProxyHeader: "X-Forwarded-For", ...}
+          - pattern: |
+              fiber.Config{..., ProxyHeader: "X-Real-IP", ...}
+          - pattern: |
+              fiber.Config{..., ProxyHeader: fiber.HeaderXForwardedFor, ...}
+      - pattern-not: |
+          fiber.Config{..., EnableTrustedProxyCheck: true, ...}

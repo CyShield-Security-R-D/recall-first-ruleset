@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.go.gorilla.session-cookie-missing-secure
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A gorilla/sessions session is configured via `sessions.Options` without
+      `Secure: true`. The resulting session cookie is therefore sent over plaintext
+      HTTP as well as HTTPS, allowing a network attacker to intercept it and hijack
+      the authenticated session (CWE-614). Either the `Secure` field is omitted
+      (it defaults to false) or it is explicitly set to false. Set `Secure: true`
+      on the `sessions.Options` so the session cookie is only transmitted over TLS.
+    metadata:
+      cwe:
+        - "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [go, gorilla-sessions]
+      references:
+        - "https://cwe.mitre.org/data/definitions/614.html"
+        - "https://pkg.go.dev/github.com/gorilla/sessions#Options"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: 'sessions.Options{...}'
+      - pattern-not: 'sessions.Options{..., Secure: true, ...}'

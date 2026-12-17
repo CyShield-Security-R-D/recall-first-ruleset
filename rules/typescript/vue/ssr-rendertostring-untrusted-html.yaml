@@ -1,0 +1,133 @@
+rules:
+- id: vygl.typescript.vue.ssr-rendertostring-untrusted-html
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Vue server-side rendering app whose output is built from
+    raw HTML (`createSSRApp` with a user-derived `template`, or untrusted markup concatenated into the
+    SSR `renderToString` result). The Vue SSR pipeline does not sanitize raw template HTML, so the attacker-controlled
+    string is reflected into the server-rendered page, yielding Cross-Site Scripting (XSS) and possible
+    server-side template injection. Render user data through bound props/text interpolation in a fixed
+    template, and sanitize any HTML with a vetted sanitizer before it reaches the SSR output.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/guide/scaling-up/ssr.html
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue/server-renderer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''@vue/runtime-core'')
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: req.query[...]
+        - pattern: req.params[...]
+        - pattern: req.body[...]
+        - pattern: req.query
+        - pattern: req.body
+        - pattern: ctx.query[...]
+        - pattern: ctx.params[...]
+      - patterns:
+        - pattern: $REQ.headers[...]
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: (?i)^(req|request|ctx)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: 'createSSRApp({ ..., template: $X, ... })'
+    - pattern: 'renderToString($APP, { ..., template: $X, ... })'
+    - pattern: $RES.send(`...${$X}...`)
+    - pattern: $RES.end(`...${$X}...`)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: sanitizeHtml(...)
+    - pattern: escapeHtml(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

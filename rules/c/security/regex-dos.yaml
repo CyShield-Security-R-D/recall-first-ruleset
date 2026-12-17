@@ -1,0 +1,58 @@
+rules:
+- id: vygl.c.security.regex-dos
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Denial-of-Service (DoS)
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://semgrep.dev/docs/writing-rules/metavariable-analysis
+    - https://github.com/semgrep/semgrep/pull/4672
+    cwe:
+    - CWE-1333
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-regex-dos
+    vygl_license: MIT
+  message: The software uses a regular expression with an inefficient, possibly exponential
+    worst-case computational complexity that consumes excessive CPU cycles. Poorly
+    constructed regular expressions that exhibit exponential runtime when fed specifically
+    crafted inputs can cause RegEx denial of service (ReDoS).
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern-either:
+    - pattern: $FUN($_, $REGEX, $_)
+    - pattern: '$STRING = $REGEX;
+
+        ...
+
+        <... $FUN($_, $STRING, $_) ...>;
+
+        '
+  - metavariable-pattern:
+      metavariable: $FUN
+      pattern-either:
+      - pattern: regcomp
+      - pattern: regncomp
+      - pattern: regwcomp
+      - pattern: regwncomp
+      - pattern: regcomp_l
+      - pattern: regncomp_l
+      - pattern: regwcomp_l
+      - pattern: regwncomp_l
+  - metavariable-analysis:
+      analyzer: redos
+      metavariable: $REGEX
+  - focus-metavariable: $REGEX

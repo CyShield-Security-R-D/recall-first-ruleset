@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          # repair examples use the built-in test runner, type stripping and node:sqlite
+          node-version: "22"
+
+      - name: Install tooling
+        # Pin the test engine: semgrep's --test semantics and matching behavior
+        # change across releases, so an unpinned bump can flip CI without a repo
+        # change. Bump deliberately. The package (pyyaml, jsonschema) plus pytest;
+        # flask/fastapi/httpx only because the Python repair examples' tests import them.
+        run: pip install -e '.[dev]' 'semgrep==1.165.0' flask fastapi httpx
+
+      - name: Install opengrep (prod engine)
+        # Vygl's worker runs opengrep with --taint-intrafile; validating only
+        # under semgrep lets a rule that breaks under opengrep ship green.
+        env:
+          OPENGREP_VERSION: v1.25.0
+        run: |
+          curl -sL -o "$HOME/.local/bin/opengrep" \
+            "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_manylinux_x86"
+          chmod +x "$HOME/.local/bin/opengrep"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/opengrep" --version
+
+      - name: Lint rules (structural + metadata + naming + fixtures)
+        run: python ingest/lint.py rules
+
+      - name: NOTICE up to date
+        run: python ingest/gen_notice.py --check
+
+      - name: Licence gate (MIT release; attribution of rules and test files taken from upstream)
+        run: python ingest/licence_check.py
+
+      - name: Version manifest up to date
+        run: python ingest/gen_version.py --check
+
+      - name: Rule tests (strict)
+        run: semgrep --test --strict --config rules rules
+
+      - name: Prod-parity (opengrep --taint-intrafile must load every rule not known-unloadable)
+        # Exactly how production invokes the engine. Fails on any rule opengrep
+        # cannot load that is not recorded in ingest/known-unloadable-opengrep.txt.
+        run: make parity PARITY_ENGINE="$HOME/.local/bin/opengrep"
+
+      - name: Knowledge contracts and cross-references
+        run: python -m vygl_rules knowledge check
+
+      - name: Reviewed pack identity and validation record
+        run: make pack-check
+
+      - name: Generated documentation up to date
+        run: python -m vygl_rules docs --check
+
+      - name: Tooling tests (engine tests use the installed opengrep)
+        run: python -m pytest -q tests
+
+      - name: Reviewed pack semantic tests on both engines
+        # Re-executes what packs/reviewed/validation.json records. The committed record
+        # was produced with semgrep 1.177.0; this step shows whether the CI pin agrees.
+        run: python -m vygl_rules pack test --no-write

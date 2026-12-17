@@ -1,0 +1,40 @@
+rules:
+- id: vygl.java.cookie.cookiesetsecurefalse
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    A servlet `Cookie` is explicitly configured with `setSecure(false)`, which
+    disables the `Secure` attribute. Without the `Secure` attribute the cookie is
+    transmitted over unencrypted HTTP connections, exposing its value (often a
+    session identifier) to network attackers performing eavesdropping or
+    man-in-the-middle attacks.
+
+    Set the `Secure` flag to `true` so the browser only sends the cookie over
+    HTTPS:
+    ```
+    Cookie cookie = new Cookie("name", "value");
+    cookie.setSecure(true);
+    ```
+  patterns:
+  - pattern-either:
+    - pattern: $C.setSecure(false);
+    - pattern: $C.setSecure(Boolean.FALSE);
+  - pattern-not: $C.setSecure(true);
+  metadata:
+    shortDescription: Sensitive cookie set with Secure attribute disabled
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - java
+    - servlet
+    references:
+    - https://cwe.mitre.org/data/definitions/614.html
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    vygl_provenance: net-new

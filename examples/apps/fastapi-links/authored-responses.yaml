@@ -1,0 +1,34 @@
+note: >-
+  Hand-written responses in the structured.v1 format for demonstrating the verifier
+  protocol offline. NOT model outputs.
+responses:
+  vygl.python.fastapi.ssrf-outbound-request@app.py:21:
+    conditions:
+      - {ref: ssrf#attacker-control, status: established, evidence: [ev-1, ev-2], quote: "", rationale: "url is a query parameter of a routed function."}
+      - {ref: ssrf#destination-control, status: established, evidence: [ev-4], quote: "", rationale: "The whole URL is client-supplied and used as-is."}
+      - {ref: ssrf#reaches-network-request, status: established, evidence: [ev-4], quote: "", rationale: "httpx.get performs the request."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The preview endpoint fetches an arbitrary client-supplied URL.
+  vygl.python.fastapi.ssrf-outbound-request@app.py:27:
+    conditions:
+      - {ref: ssrf#attacker-control, status: contradicted, evidence: [ev-2, ev-3], quote: "async def audit(event: dict, settings: Settings = Depends(get_settings)):", rationale: "The URL comes from a Depends() settings provider with a constant default, not from the request."}
+      - {ref: ssrf#destination-control, status: unresolved, evidence: [], quote: "", rationale: "not needed"}
+      - {ref: ssrf#reaches-network-request, status: established, evidence: [ev-4], quote: "", rationale: "requests.post"}
+    mitigations: []
+    verdict: not_vulnerable
+    missing_context: ["Whether any deployment overrides Settings.audit_webhook from untrusted input."]
+    confidence: medium
+    rationale: The rule treats the injected settings object as a request parameter.
+  vygl.python.fastapi.ssrf-outbound-request@app.py:32:
+    conditions:
+      - {ref: ssrf#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "user_id is a path parameter."}
+      - {ref: ssrf#reaches-network-request, status: established, evidence: [ev-4], quote: "", rationale: "httpx.get"}
+    mitigations:
+      - {ref: ssrf#fixed-origin, effective: "yes", evidence: [ev-4], quote: 'return httpx.get("https://api.partner.example.com/users/" + quote(user_id, safe="")).json()', rationale: "Constant origin ending in '/', the value is percent-encoded with safe=''."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The client controls only an encoded path segment on a fixed origin.

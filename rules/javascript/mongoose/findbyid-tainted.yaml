@@ -1,0 +1,130 @@
+rules:
+- id: vygl.javascript.mongoose.findbyid-tainted
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted request data flows into findById / findByIdAndUpdate / findByIdAndDelete. Mongoose
+    casts the id with the schema''s _id type, but if the field is loosely typed (Mixed) or the value is
+    an object, an attacker can pass {"$ne": null} or {"$gt": ""} as the id and have it interpreted as
+    a query operator rather than a single document lookup (NoSQL injection / broken object-level authorization).
+    Cast the id to a String or wrap it in mongoose.Types.ObjectId() and reject non-string values before
+    the lookup.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/api/model.html#Model.findById()
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: mongoose.Types.ObjectId(...)
+  - pattern: new mongoose.Types.ObjectId(...)
+  - pattern: sanitize(...)
+  - pattern: mongoSanitize.sanitize(...)
+  - pattern: mongoSanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.findById($ID, ...)
+    - pattern: $M.findByIdAndDelete($ID, ...)
+    - pattern: $M.findByIdAndRemove($ID, ...)
+    focus-metavariable: $ID
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,127 @@
+rules:
+  - id: vygl.scala.scala-stdlib.reflection-eval-injection
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a runtime code-evaluation / reflection sink
+      (scala.reflect ToolBox `eval` / `compile` / `parse`, or
+      `Class.forName(...).newInstance`). Compiling or instantiating
+      attacker-controlled strings allows arbitrary code execution. Never feed
+      request data to a ToolBox or reflective constructor; resolve behavior
+      through a fixed allowlist of trusted types instead.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-470: Use of Externally-Controlled Input to Select Classes or Code ('Unsafe Reflection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, jvm, reflection]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.scala-lang.org/overviews/reflection/overview.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getHeader|getParameter)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # eval / compile / parse are generic names (Json.parse, LocalDate.parse, Pattern.compile):
+              # the receiver must be named for a reflection toolbox, interpreter or script engine.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $TB.eval(...)
+                      - pattern: $TB.compile(...)
+                      - pattern: $TB.parse($SRC)
+                  - metavariable-regex:
+                      metavariable: $TB
+                      regex: ^(.*\.)?((?i:\w*(toolbox|interpreter|imain|scriptengine|compiler)\w*)|tb|repl|engine|\w*(Tb|Repl|Engine))(\(.*\))?$
+              # ... or a value built as a toolbox / script engine, whatever it is called.
+              - patterns:
+                  - pattern: $TB.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(eval|compile)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $TB = $MIR.mkToolBox(...)
+                          ...
+                      - pattern-inside: |
+                          val $TB = $MGR.getEngineByName(...)
+                          ...
+                      - pattern-inside: |
+                          val $TB = $MGR.getEngineByExtension(...)
+                          ...
+                      - pattern-inside: |
+                          val $TB = $MGR.getEngineByMimeType(...)
+                          ...
+                      - pattern-inside: |
+                          var $TB = $MIR.mkToolBox(...)
+                          ...
+                      - pattern-inside: |
+                          var $TB = $MGR.getEngineByName(...)
+                          ...
+                      - pattern-inside: |
+                          var $TB = $MGR.getEngineByExtension(...)
+                          ...
+                      - pattern-inside: |
+                          var $TB = $MGR.getEngineByMimeType(...)
+                          ...
+                      # the REPL interpreter constructed directly
+                      - pattern-inside: |
+                          val $TB = new IMain(...)
+                          ...
+                      - pattern-inside: |
+                          val $TB = new scala.tools.nsc.interpreter.IMain(...)
+                          ...
+              # ... or the engine looked up and used in one expression.
+              - pattern: $MGR.getEngineByName(...).eval(...)
+              - pattern: $MGR.getEngineByExtension(...).eval(...)
+              - pattern: $MGR.getEngineByMimeType(...).eval(...)
+              # ... or a script engine / toolbox / interpreter by declared type.
+              - patterns:
+                  - pattern: $TB.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(eval|compile)$
+                  - metavariable-type:
+                      metavariable: $TB
+                      types: [ScriptEngine, javax.script.ScriptEngine, Compilable, javax.script.Compilable, IMain, scala.tools.nsc.interpreter.IMain, ToolBox]
+              - patterns:
+                  - pattern: $TB.$VERB($SRC)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(parse)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $TB = $MIR.mkToolBox(...)
+                          ...
+              - pattern: Class.forName($C).newInstance()
+              - pattern: Class.forName($C)

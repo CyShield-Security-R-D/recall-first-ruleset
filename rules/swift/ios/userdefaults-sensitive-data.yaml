@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.swift.ios.userdefaults-sensitive-data
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A credential or other secret is being persisted to UserDefaults under a
+      sensitive key (token / password / secret / apiKey / etc.). UserDefaults is
+      stored as an unencrypted plist in the app sandbox and is included in device
+      and iTunes backups, so secrets written there are recoverable in cleartext.
+      Store credentials in the Keychain with an appropriate accessibility class
+      instead.
+    metadata:
+      cwe:
+        - "CWE-312: Cleartext Storage of Sensitive Information"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [storage]
+      technology: [swift, ios, userdefaults]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06d-Testing-Data-Storage/"
+        - "https://cwe.mitre.org/data/definitions/312.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: 'UserDefaults.standard.set($V, forKey: $K)'
+          - pattern: '$UD.set($V, forKey: $K)'
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(password|passwd|token|secret|api[_-]?key|auth|credential|session|private[_-]?key|jwt|refresh).*

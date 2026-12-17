@@ -1,0 +1,128 @@
+rules:
+- id: vygl.python.requests.urlopen-unverified-context
+  languages:
+  - python
+  severity: ERROR
+  message: An urllib.request.urlopen call is given an SSL context that does not verify certificates (ssl._create_unverified_context(), or a context with check_hostname disabled / verify_mode set to CERT_NONE). This silently accepts any certificate, allowing a man-in-the-middle to impersonate the server. Use ssl.create_default_context() (which verifies by default) and remove the check_hostname / verify_mode overrides.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - urllib
+    - ssl
+    references:
+    - https://docs.python.org/3/library/ssl.html#ssl._create_unverified_context
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: urllib.request.urlopen(..., context=ssl._create_unverified_context(...), ...)
+    - patterns:
+      - pattern: urllib.request.urlopen(..., context=$CTX, ...)
+      - pattern-either:
+        - pattern-inside: '$CTX = ssl._create_unverified_context(...)
+
+            ...
+
+            '
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.check_hostname = False
+
+            ...
+
+            '
+        - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+            ...
+
+            $CTX.verify_mode = ssl.CERT_NONE
+
+            ...
+
+            '

@@ -1,0 +1,174 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-laravel
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into a Laravel session store (session()->put(), $request->session()->put(),
+    session()->flash(), Session::put(), or the session() helper array form), crossing the trust boundary.
+    Session data is typically treated as server-trusted by downstream code. An attacker who controls session
+    keys like `role`, `is_admin`, or `user_id` can escalate privileges or inject second-order payloads.
+    Validate and canonicalize all request-derived values before storage, or store only server-derived
+    values (e.g. Auth::id()).
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - laravel
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://laravel.com/docs/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->only(...)
+        - pattern: $REQ->except(...)
+        - pattern: $REQ->json(...)
+        - pattern: $REQ->header(...)
+        - pattern: $REQ->cookie(...)
+        - pattern: $REQ->route(...)
+        - pattern: $REQ->segment(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->only(...)
+        - pattern: $REQ->except(...)
+        - pattern: $REQ->json(...)
+        - pattern: $REQ->header(...)
+        - pattern: $REQ->cookie(...)
+        - pattern: $REQ->route(...)
+        - pattern: $REQ->segment(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->input(...)
+        - pattern: $REQ->get(...)
+        - pattern: $REQ->query(...)
+        - pattern: $REQ->post(...)
+        - pattern: $REQ->all()
+        - pattern: $REQ->only(...)
+        - pattern: $REQ->except(...)
+        - pattern: $REQ->json(...)
+        - pattern: $REQ->header(...)
+        - pattern: $REQ->cookie(...)
+        - pattern: $REQ->route(...)
+        - pattern: $REQ->segment(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: (bool)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: $REQ->validate(...)
+  - pattern: $REQ->validated()
+  - pattern: Validator::make(...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: session()->put(...)
+    - pattern: session()->push(...)
+    - pattern: session()->flash(...)
+    - pattern: session()->now(...)
+    - pattern: session()->reflash(...)
+    - pattern: session([...])
+    - pattern: $REQ->session()->put(...)
+    - pattern: $REQ->session()->push(...)
+    - pattern: $REQ->session()->flash(...)
+    - pattern: $REQ->session()->now(...)
+    - pattern: Session::put(...)
+    - pattern: Session::push(...)
+    - pattern: Session::flash(...)
+    - pattern: Session::now(...)
+    # session-store methods only on a receiver that names a session; set() / put() /
+    # write() on a free receiver also matched response header bags, caches and registries
+    - patterns:
+      - pattern-either:
+        - pattern: $SESSION->put(...)
+        - pattern: $SESSION->push(...)
+        - pattern: $SESSION->flash(...)
+        - pattern: $SESSION->now(...)
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?is)^(.*(->|::))?(\$?\w*sess(ion)?\w*(\(.*\))?|\w+\(\s*['"][\w.\\]*session\w*['"]\s*\)|\$?\w*\[\s*['"]session['"]\s*\])$
+    # ... or on a local that was assigned the session, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $SESSION->put(...)
+        - pattern: $SESSION->push(...)
+        - pattern: $SESSION->flash(...)
+        - pattern: $SESSION->now(...)
+      - pattern-inside: |
+          $SESSION = $SESSSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $SESSSRC
+          regex: (?is)^(.*(->|::))?(\$?\w*sess(ion)?\w*(\(.*\))?|\w+\(\s*['"][\w.\\]*session\w*['"]\s*\)|\$?\w*\[\s*['"]session['"]\s*\])$
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,77 @@
+rules:
+- id: vygl.ruby.activerecord.connection-execute-tainted
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a raw connection execution method (`connection.execute`,
+    `exec_query`, `exec_update`, `exec_delete`, `select_all`, `select_value`). These run the SQL string
+    verbatim, so interpolated or concatenated user input is a SQL injection. Use `exec_query(sql, "Q",
+    binds)` with bind parameters.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - activerecord
+    references:
+    - https://rails-sqli.org/
+    - https://api.rubyonrails.org/classes/ActiveRecord/ConnectionAdapters/DatabaseStatements.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $C.execute(...)
+    - pattern: $C.exec_query(...)
+    - pattern: $C.exec_update(...)
+    - pattern: $C.exec_delete(...)
+    - pattern: $C.exec_insert(...)
+    - pattern: $C.exec_insert_all(...)
+    - pattern: $C.insert(...)
+    - pattern: $C.update(...)
+    - pattern: $C.delete(...)
+    - pattern: $C.select_all(...)
+    - pattern: $C.select_one(...)
+    - pattern: $C.select_value(...)
+    - pattern: $C.select_values(...)
+    - pattern: $C.select_rows(...)
+    - pattern: $C.query(...)
+    - pattern: $C.query_value(...)
+    - pattern: $C.query_values(...)
+    - pattern: $C.execute_batch(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

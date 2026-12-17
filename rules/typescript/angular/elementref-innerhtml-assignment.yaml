@@ -1,0 +1,112 @@
+rules:
+- id: vygl.typescript.angular.elementref-innerhtml-assignment
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input is written to `ElementRef.nativeElement.innerHTML` (or `.outerHTML`). Assigning
+    to `innerHTML` on the native element bypasses Angular's template sanitization entirely and renders
+    attacker-controlled markup, causing Cross-Site Scripting (XSS). Prefer Angular data binding (`[innerHTML]`,
+    which auto-sanitizes) or the `Renderer2`/text-content APIs; if raw HTML is unavoidable, sanitize it
+    with `DomSanitizer.sanitize(SecurityContext.HTML, value)` first.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://angular.io/guide/security#direct-use-of-the-dom-apis-and-explicit-sanitization-calls
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@angular/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/common/http''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/platform-browser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/router''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.route.snapshot.queryParams[...]
+        - pattern: this.route.snapshot.paramMap.get(...)
+        - pattern: this.route.snapshot.queryParamMap.get(...)
+        - pattern: this.route.snapshot.params[...]
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: window.location.hash
+        - pattern: window.location.search
+        - pattern: document.referrer
+        - pattern: window.name
+        - pattern: localStorage.getItem(...)
+        - pattern: sessionStorage.getItem(...)
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+      - patterns:
+        - pattern: $XHR.responseText
+        - metavariable-regex:
+            metavariable: $XHR
+            regex: (?i)^(xhr|req|request|xmlhttp\w*|.*xhr|.*request)$
+      - patterns:
+        - pattern: $MSG.data
+        - metavariable-regex:
+            metavariable: $MSG
+            regex: (?i)^\$?(e|ev|evt|msg|.*event|.*message)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REF.nativeElement.innerHTML = $X
+    - pattern: $REF.nativeElement.outerHTML = $X
+    - pattern: $REF.nativeElement.insertAdjacentHTML(...)
+    - pattern: $EL.innerHTML = $X
+    - pattern: $EL.outerHTML = $X
+    - pattern: $EL.insertAdjacentHTML(...)
+  pattern-sanitizers:
+  - pattern: $S.sanitize(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,127 @@
+rules:
+- id: vygl.javascript.mongoose.query-where-builder-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is passed as the field name to a Mongoose
+    query builder method (where(field) / sort(obj) / select(obj)). When the attacker controls which field
+    is filtered, sorted, or projected, they can read fields the endpoint never intended to expose (e.g.
+    a password hash via select), enumerate hidden columns, or sort on indexed secrets to infer values
+    (information disclosure / mass disclosure). Restrict the field name to an explicit allowlist of permitted
+    columns before passing it to the query builder.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-639: Authorization Bypass Through User-Controlled Key'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/queries.html
+    - https://cwe.mitre.org/data/definitions/639.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mongoose.query-where-builder-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - mongoose
+    vygl_audit_sink_refinements:
+      builtin-shape: 4
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:mongoose|mongodb|@nestjs/mongoose|@typegoose/[^'"]+|monk|mongojs|mongoist)['"]|\bmongoose\.(?:model|Schema|connect|connection|createConnection|Types|models|startSession|isValidObjectId)\b|\.(?:findById(?:And\w+)?|findOneAnd(?:Update|Delete|Replace|Remove)|countDocuments|estimatedDocumentCount|insertMany|bulkWrite|lean|populate)\s*\(|['"]?\$(?:where|regex|ne|gt|gte|lt|lte|in|nin|or|and|expr|set|push|pull|inc|elemMatch)['"]?\s*:).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $M.where($FIELD)
+        - pattern-not: $M.$VYGLM((...) => ..., ...)
+        - pattern-not: $M.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $M.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $M
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $Q.where($FIELD)
+        - pattern-not: $Q.$VYGLM((...) => ..., ...)
+        - pattern-not: $Q.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $Q.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $Q
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $Q.sort($FIELD)
+        - pattern-not: $Q.$VYGLM((...) => ..., ...)
+        - pattern-not: $Q.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $Q.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $Q
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $Q.select($FIELD)
+        - pattern-not: $Q.$VYGLM((...) => ..., ...)
+        - pattern-not: $Q.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $Q.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $Q
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern-not: $VRECV.$VMETH((...) => ..., ...)
+    - pattern-not: $VRECV.$VMETH(function (...) { ... }, ...)
+    - focus-metavariable: $FIELD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

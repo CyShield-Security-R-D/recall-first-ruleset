@@ -1,0 +1,67 @@
+rules:
+  - id: vygl.javascript.mysql.format-identifier-injection
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A mysql/mysql2 SqlString.format() template is built by concatenation /
+      template literal, or a connection.escapeId() result is spliced into a
+      concatenated query/execute clause. mysql.format() only escapes the VALUES in
+      its second argument - the SQL text in the first argument is emitted
+      verbatim, and escapeId() escapes a single identifier but does NOT make a
+      hand-built clause safe (the surrounding concatenation is still injectable).
+      Building the format() template or an ORDER BY / WHERE clause from dynamic
+      input is a SQL-injection vector. Keep the SQL/format template a fixed
+      constant and pass dynamic values as the ?-placeholder array argument.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [javascript, mysql, mysql2]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://github.com/mysqljs/mysql#escaping-query-identifiers"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # `.format()` is also util.format, moment().format, Intl formatters ...:
+          # the receiver must be the mysql/sqlstring module or a connection.
+          - patterns:
+              - pattern-either:
+                  - pattern: $M.format($A + $B, ...)
+                  - pattern: $M.format(`...${$X}...`, ...)
+              - pattern-either:
+                  - pattern-inside: |
+                      $M = require("=~/^(mysql|mysql2|mysql2\/promise|promise-mysql|sqlstring)$/")
+                      ...
+                  - pattern-inside: |
+                      import $M from "=~/^(mysql|mysql2|mysql2\/promise|promise-mysql|sqlstring)$/"
+                      ...
+                  - pattern-inside: |
+                      import * as $M from "=~/^(mysql|mysql2|mysql2\/promise|promise-mysql|sqlstring)$/"
+                      ...
+                  - patterns:
+                      - pattern: $M.format(...)
+                      - metavariable-regex:
+                          metavariable: $M
+                          regex: (?i)^(?:this\.)?_?(?:\w*sql\w*|\w*(?:conn|connection|pool|db))$
+          - patterns:
+              - pattern-either:
+                  - pattern: $C.query($ARG, ...)
+                  - pattern: $C.query($ARG)
+                  - pattern: $C.execute($ARG, ...)
+                  - pattern: $C.execute($ARG)
+              - metavariable-pattern:
+                  metavariable: $ARG
+                  patterns:
+                    - pattern-either:
+                        - pattern: <... $M.escapeId(...) + $REST ...>
+                        - pattern: <... $PRE + $M.escapeId(...) ...>
+                        - pattern: "`...${$M.escapeId(...)}...`"
+                    - pattern-not: $C2.escapeId(...)
+      - pattern-not: JSON.format(...)
+      - pattern-not: String.format(...)

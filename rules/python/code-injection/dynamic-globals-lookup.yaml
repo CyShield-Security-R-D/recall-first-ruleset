@@ -1,0 +1,64 @@
+rules:
+- id: vygl.python.code-injection.dynamic-globals-lookup
+  languages:
+  - python
+  severity: ERROR
+  message: |
+    The application resolves a name out of the module/function global or local
+    namespace using a dynamically-computed key (e.g. `globals()[user_key]`,
+    `locals().get(user_key)` or `func.__globals__[user_key]`). When the key is
+    derived from untrusted input, an adversary can reach arbitrary functions,
+    classes and built-ins that are in scope, then invoke them. This is a form of
+    static code injection / unsafe reflection (CWE-96): the attacker effectively
+    selects which code path executes, frequently leading to remote code
+    execution, authentication bypass or open redirect.
+
+    Do not look up callables by an attacker-controlled string. Instead, map the
+    untrusted value through an explicit allow-list of permitted operations:
+
+        DISPATCH = {"list": list_items, "show": show_item}
+        handler = DISPATCH.get(user_key)
+        if handler is None:
+            raise BadRequest("unknown action")
+        return handler(request)
+
+    Never index `globals()`, `locals()`, `vars()` or `__globals__` with a value
+    that originates from a request parameter, header, file or other external
+    source.
+  patterns:
+  - pattern-either:
+    - pattern: globals()[$KEY]
+    - pattern: locals()[$KEY]
+    - pattern: vars()[$KEY]
+    - pattern: globals().get($KEY, ...)
+    - pattern: locals().get($KEY, ...)
+    - pattern: vars().get($KEY, ...)
+    - pattern: $F.__globals__[$KEY]
+    - pattern: $F.__globals__.get($KEY, ...)
+  - pattern-not: globals()["..."]
+  - pattern-not: locals()["..."]
+  - pattern-not: vars()["..."]
+  - pattern-not: globals().get("...", ...)
+  - pattern-not: locals().get("...", ...)
+  - pattern-not: vars().get("...", ...)
+  - pattern-not: $F.__globals__["..."]
+  - pattern-not: $F.__globals__.get("...", ...)
+  - pattern-not: globals()["..." + ...]
+  - pattern-not: locals()["..." + ...]
+  - pattern-not: vars()["..." + ...]
+  metadata:
+    cwe:
+    - "CWE-96: Improper Neutralization of Directives in Statically Saved Code ('Static Code Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/functions.html#globals
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/96.html
+    vygl_provenance: net-new

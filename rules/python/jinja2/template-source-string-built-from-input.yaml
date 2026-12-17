@@ -1,0 +1,65 @@
+rules:
+- id: vygl.python.jinja2.template-source-string-built-from-input
+  languages:
+  - python
+  severity: WARNING
+  message: A Jinja2 template is compiled from a string that is assembled at runtime via f-string, string concatenation, %-formatting, or str.format(). Interpolating values directly into template SOURCE — even with a constant prefix — means any attacker-influenced value can inject template syntax ({{...}}, {%...%}) and lead to Server-Side Template Injection (RCE / secret disclosure). The classic PoC is Template("Hello " + name + "!").render(). Keep template source as a fixed literal and pass dynamic data only through render() context variables.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server_Side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.sandbox import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jinja2.Template(f"...", ...)
+    - pattern: Template(f"...", ...)
+    - pattern: $ENV.from_string(f"...", ...)
+    - pattern: jinja2.Template("..." + $X, ...)
+    - pattern: jinja2.Template($X + "...", ...)
+    - pattern: Template("..." + $X, ...)
+    - pattern: Template($X + "...", ...)
+    - pattern: $ENV.from_string("..." + $X, ...)
+    - pattern: $ENV.from_string($X + "...", ...)
+    - pattern: jinja2.Template("...".format(...), ...)
+    - pattern: Template("...".format(...), ...)
+    - pattern: $ENV.from_string("...".format(...), ...)
+    - pattern: jinja2.Template("..." % $X, ...)
+    - pattern: Template("..." % $X, ...)
+    - pattern: $ENV.from_string("..." % $X, ...)
+  - pattern-not: jinja2.Template("...", ...)
+  - pattern-not: Template("...", ...)
+  - pattern-not: $ENV.from_string("...", ...)

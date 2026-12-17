@@ -1,0 +1,113 @@
+rules:
+  - id: vygl.kotlin.ktor.command-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Ktor request data (query/path parameters, headers, or body)
+      flows into an OS command execution sink (Runtime.exec, ProcessBuilder,
+      Apache Commons Exec / zt-exec, the kotlin-process helper, or a Groovy
+      String.execute()). This allows arbitrary command execution on the
+      server. Never pass request-controlled strings to a shell (`sh -c`,
+      `bash -c`, `cmd /c`); use a fixed program plus an argument list and
+      strictly allow-list any dynamic value.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [kotlin, ktor]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://ktor.io/docs/server-requests.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              # Route / path / query parameters
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getAll(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.queryParameters.getAll(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getAll(...)
+              - pattern: $CALL.request.rawQueryParameters[...]
+              # Path segments
+              - pattern: $CALL.request.path()
+              - pattern: $CALL.request.uri
+              # Headers / cookies
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.headers.get(...)
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.request.cookies[...]
+              - pattern: $CALL.request.cookies.get(...)
+              # Request body
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText()
+              - pattern: $CALL.receiveParameters()
+              - pattern: $CALL.receiveStream()
+              - pattern: $CALL.receiveChannel()
+              - pattern: $CALL.receiveNullable<$T>()
+    pattern-propagators:
+      - pattern: $SB.append($X)
+        from: $X
+        to: $SB
+      - pattern: $S.plus($X)
+        from: $X
+        to: $S
+      - pattern: listOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: arrayOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: $LIST.add($X)
+        from: $X
+        to: $LIST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # java.lang.Runtime.exec — every overload
+              - pattern: Runtime.getRuntime().exec(...)
+              - pattern: $RT.exec(...)
+              # java.lang.ProcessBuilder — constructor + builder methods + pipeline
+              - pattern: ProcessBuilder(...)
+              - pattern: java.lang.ProcessBuilder(...)
+              - pattern: $PB.command(...)
+              - pattern: $PB.start(...)
+              - pattern: ProcessBuilder.startPipeline(...)
+              # Apache Commons Exec
+              - pattern: CommandLine.parse(...)
+              - pattern: $CL.addArgument(...)
+              - pattern: $CL.addArguments(...)
+              - pattern: $EX.execute($CL, ...)
+              # zt-exec
+              - pattern: ProcessExecutor(...)
+              - pattern: $PE.command(...)
+              - pattern: $PE.commandSplit(...)
+              # kotlin-process
+              - pattern: process(...)
+              # Groovy-style String.execute() / common runCommand helpers
+              - pattern: $S.execute(...)
+              - pattern: $S.runCommand(...)
+              - pattern: $S.runShellCommand(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt()
+              - pattern: $X.toLong()
+              - pattern: $X.toDouble()
+              - pattern: $X.toBoolean()
+              - pattern: $X.toIntOrNull()
+              - pattern: $X.toLongOrNull()

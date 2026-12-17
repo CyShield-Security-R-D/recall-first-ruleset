@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.graphql.introspection-enabled
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'The Apollo / GraphQL server explicitly enables schema introspection. In production, introspection lets attackers download the full schema (types, fields, mutations, deprecated fields) and map your entire attack surface. Disable introspection in production (introspection: process.env.NODE_ENV !== ''production'') or gate it behind authentication.'
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://www.apollographql.com/docs/apollo-server/api/apollo-server/
+    - https://cwe.mitre.org/data/definitions/200.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new ApolloServer({..., introspection: true, ...})'
+    - pattern: '{..., introspection: true, ..., playground: true, ...}'
+    - pattern: 'new GraphQLServer({..., introspection: true, ...})'

@@ -1,0 +1,66 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.state-update-after-transfer-send
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      A state variable is updated AFTER an address.transfer() or address.send().
+      Although these forward only 2300 gas today, that stipend is not
+      guaranteed across hard forks and is enough for the recipient to emit an
+      event or revert, and the ordering still violates
+      checks-effects-interactions. Update state before transferring value
+      (SWC-107). Note: the post-transfer write must be a subscripted
+      (storage-shaped) target; a bare scalar state write is not reported.
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://consensys.github.io/smart-contract-best-practices/attacks/reentrancy/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $T.transfer($AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $T.transfer($AMT);
+              ...
+              $STATE[$K] += $NEW;
+          - pattern: |
+              $T.transfer($AMT);
+              ...
+              $STATE[$K] -= $NEW;
+          - pattern: |
+              $T.transfer($AMT);
+              ...
+              delete $STATE[$K];
+          - pattern: |
+              $T.send($AMT);
+              ...
+              $STATE[$K] = $NEW;
+          - pattern: |
+              $T.send($AMT);
+              ...
+              $STATE[$K] += $NEW;
+          - pattern: |
+              $T.send($AMT);
+              ...
+              $STATE[$K] -= $NEW;
+          - pattern: |
+              $T.send($AMT);
+              ...
+              delete $STATE[$K];
+      # a nonReentrant mutex makes the ordering safe (state cannot be re-entered)
+      - pattern-not-inside: "function $F(...) nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M { ... }"
+      - pattern-not-inside: "function $F(...) $M1 $M2 nonReentrant { ... }"
+      - pattern-not-inside: "function $F(...) $M1 nonReentrant $M2 { ... }"
+      - pattern-not-inside: "function $F(...) nonReentrant $M1 $M2 { ... }"

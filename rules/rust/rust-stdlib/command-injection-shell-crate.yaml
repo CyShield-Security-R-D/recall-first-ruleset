@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.rust.rust-stdlib.command-injection-shell-crate
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (CLI args, environment variables, or stdin) flows into a
+      third-party shell-execution API that runs a command string through the
+      system shell — `subprocess::Exec::shell(...)`, `duct_sh::sh(...)`,
+      `duct_sh::sh_dangerous(...)`, or `execute::shell(...)`. These helpers hand
+      the string to `/bin/sh -c` (or `cmd /C`), so shell metacharacters in
+      attacker input enable arbitrary command execution. Build the command with
+      a non-shell builder (`Exec::cmd` / `duct::cmd` / `Command`) passing user
+      data as discrete, validated arguments instead.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [rust, subprocess, duct, execute]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://docs.rs/subprocess/latest/subprocess/struct.Exec.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: args().nth(...)
+          - pattern: std::env::args_os().nth(...)
+          - pattern: env::args_os().nth(...)
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+          - pattern: std::env::var_os(...)
+          - pattern: env::var_os(...)
+          # Standard input handle (chained reads flow via taint propagation)
+          - pattern: std::io::stdin()
+          - pattern: io::stdin()
+          # named stdin handle: `let stdin = io::stdin(); stdin.read_line(..)`
+          - patterns:
+              - pattern-either:
+                  - pattern: $STDIN.read_line(...)
+                  - pattern: $STDIN.read_to_string(...)
+                  - pattern: $STDIN.lines()
+              - metavariable-regex:
+                  metavariable: $STDIN
+                  regex: ^stdin$
+    pattern-sinks:
+      - pattern-either:
+          - pattern: subprocess::Exec::shell($X)
+          - pattern: Exec::shell($X)
+          - pattern: duct_sh::sh($X)
+          - pattern: duct_sh::sh_dangerous($X)
+          - pattern: sh_dangerous($X)
+          - pattern: execute::shell($X)
+          - pattern: shell($X)

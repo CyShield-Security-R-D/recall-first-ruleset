@@ -1,0 +1,188 @@
+schema: vygl.spec/1
+id: vygl.python.flask.ssrf-requests
+rule: rules/python/flask/ssrf-requests.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: Python code reading Flask request accessors and making outbound calls with requests, httpx,
+    urllib, urllib3, aiohttp or clients held on self.
+  languages:
+  - python
+  frameworks:
+  - name: flask
+    detect:
+      imports:
+      - ^\s*(from\s+flask(\.\w+)*\s+import\b|import\s+flask\b)
+      manifests:
+        pip:
+        - flask
+        - Flask
+    versions:
+      tested:
+      - 3.1.3
+      notes:
+      - 'Sources are Flask request accessors (args, form, values, json, get_json, data, cookies, headers,
+        view_args); checked on Flask 3.1.3. The rule has no import gate: any object named `request` with
+        these attributes is a source.'
+  - name: requests
+    role: library
+    detect:
+      imports:
+      - ^\s*(import\s+requests\b|from\s+requests\s+import\b)
+      manifests:
+        pip:
+        - requests
+    versions:
+      tested:
+      - 2.32.5
+      notes:
+      - requests follows redirects for GET/POST by default (allow_redirects=True, checked on 2.32.5);
+        httpx does not (follow_redirects=False, checked on 0.28.1).
+  libraries:
+  - requests
+  - httpx
+  - urllib
+  - urllib3
+  - aiohttp
+observation:
+  statement: 'A value from a Flask request accessor flows into an outbound call: requests.<get|post|put|delete|head|patch|options>/request,
+    httpx.<method>/request/stream, urllib.request.urlopen/Request/urlretrieve, urllib3.request, aiohttp.ClientSession().<method>,
+    or a client held on self or bound locally from those modules. The whole call is the sink, so a tainted
+    body or header is reported as well as a tainted URL.'
+  location: The outbound call expression.
+  bindings:
+    $URL: The URL argument, when the sink pattern binds it.
+  engine_scope: Intra-file taint; opengrep --taint-intrafile follows same-file helpers.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: A request accessor was read; routing is not checked.
+- ref: ssrf#destination-control
+  on_match: not-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The whole call is the sink; the tainted value may be only in the body or a path segment.
+- ref: ssrf#reaches-network-request
+  on_match: established
+  resolved_by:
+  - client-config
+  note: Every sink performs a network request.
+context:
+- id: handler-routing
+  question: Is the function a Flask route (or registered with add_url_rule)?
+  why: Request accessors are attacker-controlled while serving a request.
+  retrieve:
+  - kind: decorators
+  - kind: route-registration
+  checks:
+  - id: flask-route-decorator
+    kind: regex-present
+    item_kinds:
+    - decorators
+    pattern: ^\s*@\s*[\w.]+\.(route|get|post|put|patch|delete)\s*\(
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: A route decorator makes the request accessor attacker-controlled.
+  - id: flask-url-rule
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: add_url_rule\([^)]*view_func\s*=\s*{function}\b
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: The function is registered with add_url_rule.
+- id: destination-construction
+  question: 'Which part of the URL does the untrusted value control: scheme, host or port, or only an
+    encoded path or query on a fixed origin?'
+  why: Only control of the destination makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the destination checked against an exact parsed-host allow-list before the call, and is
+    the checked value the one requested?
+  why: Exact allow-lists are effective; prefix, scheme-only or IP-parse checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: requests follows redirects by default; an allowed host that redirects re-opens the issue.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: not-recognized
+  note: Allow-list checks do not stop taint; checked calls are still reported.
+- ref: ssrf#fixed-origin
+  rule_handling: not-recognized
+  idioms:
+  - requests.get("https://api.example.org/users/" + quote(u, safe=""))
+  note: Encoded path segments on a constant origin are reported.
+- ref: ssrf#server-side-mapping
+  rule_handling: not-recognized
+  note: Mapped URLs are reported.
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#scheme-check-only
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: Address checks do not stop taint.
+limitations:
+- kind: false-positive
+  statement: A tainted request body sent to a constant URL is reported (the whole call is the sink).
+  test: knowledge/tests/vygl.python.flask.ssrf-requests/shapes.py (tainted_body_fixed_url)
+- kind: false-positive
+  statement: Allow-listed and fixed-origin requests are reported.
+  test: knowledge/tests/vygl.python.flask.ssrf-requests/shapes.py (allowlisted, fixed_origin)
+- kind: false-negative
+  statement: Route parameters received as view arguments are not sources.
+  test: knowledge/tests/vygl.python.flask.ssrf-requests/shapes.py (route_param_host)
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/python/flask/ssrf-requests.py
+  semantic:
+  - knowledge/tests/vygl.python.flask.ssrf-requests/shapes.py
+  probes:
+  - probes/pc_flask_ssrf-requests.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://requests.readthedocs.io/en/latest/user/quickstart/#redirection-and-history
+  research:
+  - docs/research/python.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 against the
+    fixture, shapes and the receiver-binding probe.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.tainted-container-index
+    languages: [cpp]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An attacker-controlled value is used as an index into a std::vector /
+      std::array / std::string via operator[], which performs NO bounds checking.
+      An out-of-range index reads or writes out of bounds (undefined behavior,
+      memory disclosure, or corruption). Use .at() for bounds-checked access, or
+      validate the index against .size() before indexing.
+    metadata:
+      cwe:
+        - "CWE-125: Out-of-bounds Read"
+        - "CWE-787: Out-of-bounds Write"
+        - "CWE-129: Improper Validation of Array Index"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/129.html"
+        - "https://en.cppreference.com/w/cpp/container/vector/operator_at"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: std::stoi(...)
+              - pattern: std::stol(...)
+              - pattern: std::stoull(...)
+              - pattern: std::atoi(...)
+              - pattern: atoi(...)
+      - by-side-effect: true
+        patterns:
+          - pattern: std::cin >> $IDX
+          - focus-metavariable: $IDX
+    pattern-sinks:
+      - patterns:
+          - pattern: $CONTAINER[$IDX]
+          - focus-metavariable: $IDX
+          - pattern-not: $ARR["..."]

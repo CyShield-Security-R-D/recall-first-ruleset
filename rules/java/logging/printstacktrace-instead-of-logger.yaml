@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.logging.printstacktrace-instead-of-logger
+    languages: [java]
+    severity: INFO
+    message: >-
+      Throwable.printStackTrace() with no argument writes the full stack trace
+      to System.err, bypassing the application's logging framework. This leaks
+      internal class names, file paths, and query fragments to console/container
+      stdout (information exposure), is invisible to log aggregation and
+      alerting, and can fill disk. Use the logger instead, e.g.
+      log.error("operation failed", ex).
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+        - "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [information-disclosure, audit]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/209.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/java/ERR02-J.+Prevent+exceptions+while+logging+data"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $E.printStackTrace()
+      - pattern-not: $E.printStackTrace($ARG)

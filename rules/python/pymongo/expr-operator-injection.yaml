@@ -1,0 +1,79 @@
+rules:
+- id: vygl.python.pymongo.expr-operator-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a MongoDB `$expr` query operator. `$expr` evaluates an aggregation
+    expression inside a query, so a user-controlled value lets an attacker inject arbitrary aggregation
+    operators — including `$function` (server-side JavaScript), cross-field comparisons, and expensive
+    expressions that cause DoS. The expression tree passed to $expr must be built from validated, type-coerced
+    values, never from a raw request body.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/expr/
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/www-community/Injection_Flaws
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.get_json(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: await request.json()
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bool(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: '{..., "$expr": $E, ...}'
+    - pattern: '{"$expr": $E}'
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

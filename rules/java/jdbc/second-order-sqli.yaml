@@ -1,0 +1,115 @@
+rules:
+- id: vygl.java.jdbc.second-order-sqli
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: A value read from a JDBC ResultSet is concatenated into another SQL string and executed on
+    a Statement. Data already stored in the database can be attacker-controlled, so re-using it to build
+    dynamic SQL leads to second-order (stored) SQL injection. Re-parameterize the second query with a
+    PreparedStatement and bind the ResultSet value with setXxx.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jdbc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.ResultSet $RS).getString(...)
+      - pattern: (java.sql.ResultSet $RS).getObject(...)
+      - pattern: (java.sql.ResultSet $RS).getNString(...)
+      - pattern: (java.sql.ResultSet $RS).getNClob(...)
+      - pattern: (java.sql.ResultSet $RS).getClob(...)
+      - pattern: (java.sql.ResultSet $RS).getCharacterStream(...)
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: $PS.setString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.Statement $S).executeQuery($Q)
+      - pattern: (java.sql.Statement $S).executeUpdate($Q)
+      - pattern: (java.sql.Statement $S).executeUpdate($Q, ...)
+      - pattern: (java.sql.Statement $S).execute($Q)
+      - pattern: (java.sql.Statement $S).execute($Q, ...)
+      - pattern: (java.sql.Statement $S).executeLargeUpdate($Q)
+      - pattern: (java.sql.Statement $S).addBatch($Q)
+      - pattern: (java.sql.Connection $C).prepareStatement($Q, ...)
+      - pattern: (java.sql.Connection $C).prepareStatement($Q)
+      - pattern: (java.sql.Connection $C).prepareCall($Q)
+      - pattern: (java.sql.Connection $C).nativeSQL($Q)
+      - pattern: $EM.createQuery($Q, ...)
+      - pattern: $EM.createQuery($Q)
+      - pattern: $EM.createNativeQuery($Q, ...)
+      - pattern: $EM.createNativeQuery($Q)
+      - pattern: $H.createNativeQuery($Q)
+      - pattern: $H.createSQLQuery($Q)
+      - pattern: $H.createQuery($Q)
+      - pattern: $T.queryForList($Q, ...)
+      - pattern: $T.queryForObject($Q, ...)
+      # query / update are generic names (MessageDigest.update, Checksum.update, a cache's
+      # query): the receiver must be a JDBC template, bound by type where the declaration is
+      # visible (Spring JDBC, Commons DbUtils QueryRunner), otherwise by a receiver name that says
+      # JDBC / template / SQL / DAO / db / runner.
+      - patterns:
+        - pattern-either:
+          - pattern: $T.update($Q, ...)
+        - metavariable-pattern:
+            metavariable: $T
+            pattern-either:
+            - pattern: (org.springframework.jdbc.core.JdbcTemplate $JDBCX)
+            - pattern: (org.springframework.jdbc.core.JdbcOperations $JDBCX)
+            - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $JDBCX)
+            - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations $JDBCX)
+            - pattern: (JdbcTemplate $JDBCX)
+            - pattern: (JdbcOperations $JDBCX)
+            - pattern: (NamedParameterJdbcTemplate $JDBCX)
+            - pattern: (org.apache.commons.dbutils.QueryRunner $JDBCX)
+            - pattern: (QueryRunner $JDBCX)
+            - pattern-regex: (?i)jdbc|template|sql|dao|(^|[._])db|database|runner|(^|[._])qr$
+    - focus-metavariable: $Q
+    - pattern-not: $S.$M("...")
+    - pattern-not: $S.$M("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

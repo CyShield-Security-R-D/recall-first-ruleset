@@ -1,0 +1,117 @@
+rules:
+  - id: vygl.python.xxe.lxml-imported-parse-fromstring
+    languages: [python]
+    severity: WARNING
+    message: >-
+      XML is parsed with lxml via a from-imported reference (e.g.
+      `from lxml import etree; etree.parse(f)`, `from lxml import objectify`, or
+      `from lxml.etree import fromstring`). lxml resolves entities and (in
+      versions before 5.0) external entities by default, so untrusted XML can
+      trigger billion-laughs entity-expansion denial of service, local-file
+      disclosure, or SSRF (XXE). Parse untrusted XML with defusedxml.lxml, or
+      pass an explicit parser configured with resolve_entities=False,
+      no_network=True, and load_dtd=False.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [python, lxml]
+      references:
+        - "https://lxml.de/FAQ.html#how-do-i-use-lxml-safely-as-a-web-service-endpoint"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#python"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: lxml.etree.$F(...)
+          - pattern: lxml.objectify.$F(...)
+          # `try: from lxml import etree / except ImportError: <stdlib fallback>`: the
+          # name is bound to lxml whenever lxml is installed, but the two competing
+          # imports defeat name resolution, so match the name inside such a module.
+          - patterns:
+              - pattern-either:
+                  - pattern: etree.$F(...)
+                  - pattern: objectify.$F(...)
+              - pattern-either:
+                  - pattern-inside: |
+                      try:
+                          ...
+                          from lxml import $LXNAME
+                          ...
+                      except $LXERR:
+                          ...
+                      ...
+                  - pattern-inside: |
+                      try:
+                          ...
+                          import lxml.etree as etree
+                          ...
+                      except $LXERR:
+                          ...
+                      ...
+                  - pattern-inside: |
+                      try:
+                          ...
+                      except $LXERR:
+                          ...
+                          from lxml import $LXNAME
+                          ...
+                      ...
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(parse|fromstring|XML|iterparse)$
+      - pattern-not: lxml.$M.$F("...", ...)
+      # A parser built with resolve_entities=False is the documented lxml hardening: the
+      # parse call that receives it (inline or through a variable) does not expand entities.
+      # Only the call that receives the hardened parser is exempt. A parser that also turns
+      # on DTD loading/validation or network access (load_dtd=True, dtd_validation=True,
+      # no_network=False) still fetches external DTDs and is not treated as hardened, nor is
+      # a parser variable that is rebuilt after the hardened assignment.
+      - pattern-not:
+          patterns:
+          - pattern-either:
+            - pattern: $XXA.$XXF(..., parser=$XXP, ...)
+            - pattern: $XXA.$XXF($XXS, $XXP, ...)
+            - pattern: $XXF(..., parser=$XXP, ...)
+            - pattern: $XXF($XXS, $XXP, ...)
+          - metavariable-pattern:
+              metavariable: $XXP
+              patterns:
+              - pattern-either:
+                - pattern: $XXM.XMLParser(..., resolve_entities=False, ...)
+                - pattern: XMLParser(..., resolve_entities=False, ...)
+              - pattern-not: $XXC(..., no_network=False, ...)
+              - pattern-not: $XXC(..., load_dtd=True, ...)
+              - pattern-not: $XXC(..., dtd_validation=True, ...)
+      - pattern-not:
+          patterns:
+          - pattern-either:
+            - pattern: $XXA.$XXF(..., parser=$XXP, ...)
+            - pattern: $XXA.$XXF($XXS, $XXP, ...)
+            - pattern: $XXF(..., parser=$XXP, ...)
+            - pattern: $XXF($XXS, $XXP, ...)
+          - pattern-inside: |
+              $XXP = $XXCTOR(..., resolve_entities=False, ...)
+              ...
+          - metavariable-regex:
+              metavariable: $XXCTOR
+              regex: ^(\w+\.)*XMLParser$
+          - pattern-not-inside: |
+              $XXP = $XXCTOR(..., no_network=False, ...)
+              ...
+          - pattern-not-inside: |
+              $XXP = $XXCTOR(..., load_dtd=True, ...)
+              ...
+          - pattern-not-inside: |
+              $XXP = $XXCTOR(..., dtd_validation=True, ...)
+              ...
+          - pattern-not-inside: |
+              $XXP = $XXCTOR(..., resolve_entities=False, ...)
+              ...
+              $XXP = $XXOTHER
+              ...
+      - pattern-not: lxml.etree.iterparse(..., resolve_entities=False, ...)

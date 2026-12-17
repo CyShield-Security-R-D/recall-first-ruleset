@@ -1,0 +1,90 @@
+rules:
+  - id: vygl.rust.rust-stdlib.zip-slip-extraction
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An entry name taken from inside an archive (zip/tar/gzip) is joined onto the
+      extraction directory and written to disk without validating that the result
+      stays inside that directory. A malicious archive can embed `../` components
+      or absolute paths (the "Zip Slip" vulnerability) to write files anywhere the
+      process can reach, including overwriting binaries or configuration. Use the
+      zip crate's `enclosed_name()`, reject entry names containing `..` or
+      absolute prefixes, or canonicalize the destination and confirm it is still
+      under the target dir before extracting.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [rust, rust-stdlib, zip, tar, flate2]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://security.snyk.io/research/zip-slip-vulnerability"
+        - "https://docs.rs/zip/latest/zip/read/struct.ZipFile.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # zip / tar archive-entry accessors, anchored to a conventionally
+          # named archive entry so this is not "any .name()/.path()".
+          - patterns:
+              - pattern-either:
+                  # zip crate entry accessors
+                  - pattern: $ENTRY.name()
+                  - pattern: $ENTRY.name_raw()
+                  - pattern: $ENTRY.mangled_name()
+                  # tar / generic entry path accessors
+                  - pattern: $ENTRY.path()
+                  - pattern: $ENTRY.path_bytes()
+                  - pattern: $ENTRY.header().path()
+                  - pattern: $ENTRY.header().path_bytes()
+                  - pattern: $ENTRY.header().link_name()
+              - metavariable-regex:
+                  metavariable: $ENTRY
+                  regex: ^(entry|e|file|zip_entry|zipfile|zip|tar_entry|item|f|header)$
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $ENTRY.enclosed_name()
+          - pattern: $P.canonicalize()
+          - pattern: std::fs::canonicalize(...)
+          - pattern: fs::canonicalize(...)
+          - pattern: validate_entry(...)
+          - pattern: sanitize_path(...)
+          - pattern: sanitize_filename::sanitize(...)
+    pattern-sinks:
+      - pattern-either:
+          # path construction joining the tainted entry onto a base dir
+          - pattern: $OUTDIR.join($DST)
+          - pattern: $BASE.join($DST)
+          - pattern: Path::new($BASE).join($DST)
+          - pattern: std::path::Path::new($BASE).join($DST)
+          - pattern: PathBuf::from($DST)
+          - pattern: std::path::PathBuf::from($DST)
+          # std::fs write/create on the tainted destination
+          - pattern: std::fs::File::create($DST)
+          - pattern: std::fs::File::create_new($DST)
+          - pattern: File::create($DST)
+          - pattern: File::create_new($DST)
+          - pattern: std::fs::write($DST, ...)
+          - pattern: fs::write($DST, ...)
+          - pattern: std::fs::create_dir($DST)
+          - pattern: std::fs::create_dir_all($DST)
+          - pattern: fs::create_dir($DST)
+          - pattern: fs::create_dir_all($DST)
+          - pattern: std::fs::copy(..., $DST)
+          - pattern: fs::copy(..., $DST)
+          - pattern: std::fs::hard_link(..., $DST)
+          - pattern: std::fs::soft_link(..., $DST)
+          - pattern: std::os::unix::fs::symlink(..., $DST)
+          # OpenOptions builder
+          - pattern: $OPTS.open($DST)
+          # tokio / async-std extraction
+          - pattern: tokio::fs::write($DST, ...)
+          - pattern: tokio::fs::File::create($DST)
+          - pattern: tokio::fs::create_dir_all($DST)
+          - pattern: async_std::fs::write($DST, ...)
+          - pattern: async_std::fs::File::create($DST)

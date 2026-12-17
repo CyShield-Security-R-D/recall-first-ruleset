@@ -1,0 +1,46 @@
+rules:
+- id: vygl.python.fastapi.jinja2-autoescape-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: 'A jinja2.Environment is created without autoescaping enabled. A raw jinja2.Environment defaults to autoescape=False, so every variable rendered in an HTML template is emitted unescaped, turning ordinary template variables into reflected/stored XSS sinks. Enable autoescaping explicitly: Environment(autoescape=True) or Environment(autoescape=select_autoescape()). (FastAPI''s Jinja2Templates enables it for you; a hand-rolled Environment does not.)'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    - misconfiguration
+    technology:
+    - python
+    - fastapi
+    - jinja2
+    references:
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://jinja.palletsprojects.com/en/stable/api/#autoescaping
+    - https://owasp.org/www-community/attacks/xss/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jinja2.Environment(autoescape=False, ...)
+    - pattern: Environment(autoescape=False, ...)
+    - patterns:
+      - pattern-either:
+        - pattern: jinja2.Environment(...)
+        - pattern: Environment(...)
+      - pattern-not: jinja2.Environment(..., autoescape=$A, ...)
+      - pattern-not: Environment(..., autoescape=$A, ...)

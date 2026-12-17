@@ -1,0 +1,139 @@
+rules:
+- id: vygl.typescript.mysql.query-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a mysql / mysql2 `connection.query(...)`,
+    `connection.execute(...)`, `pool.query(...)`, or `pool.execute(...)` call as a concatenated or template-interpolated
+    SQL string. Both drivers execute the SQL text verbatim, so attacker-controlled input becomes executable
+    SQL (SQL injection). Keep the SQL text a fixed constant and pass every dynamic value through the driver''s
+    built-in placeholder mechanism: `.query(''SELECT * FROM users WHERE id = ?'', [id])` (mysql) or `.execute(''SELECT
+    * FROM users WHERE id = ?'', [id])` (mysql2).
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - mysql
+    - mysql2
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/mysqljs/mysql#escaping-query-values
+    - https://github.com/sidorares/node-mysql2#using-prepared-statements
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/mysql/query-injection.yaml
+    vygl_audit_tier_of: vygl.typescript.mysql.query-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - mysql
+    vygl_audit_sink_refinements:
+      builtin-shape: 4
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:mysql|mysql2|mysql2/promise|promise-mysql|mariadb)['"]).*\z
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: Number.parseFloat(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $CONN.query($SQL, ...)
+        - pattern-not: $CONN.$VYGLM((...) => ..., ...)
+        - pattern-not: $CONN.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $CONN.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $CONN
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $CONN.execute($SQL, ...)
+        - pattern-not: $CONN.$VYGLM((...) => ..., ...)
+        - pattern-not: $CONN.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $CONN.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $CONN
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $POOL.query($SQL, ...)
+        - pattern-not: $POOL.$VYGLM((...) => ..., ...)
+        - pattern-not: $POOL.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $POOL.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $POOL
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - patterns:
+        - pattern: $POOL.execute($SQL, ...)
+        - pattern-not: $POOL.$VYGLM((...) => ..., ...)
+        - pattern-not: $POOL.$VYGLM(function (...) { ... }, ...)
+        - pattern-not: $POOL.$VYGLM(function $VYGLF(...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $POOL
+            regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+      - pattern: $CONN.promise().query($SQL, ...)
+      - pattern: $CONN.promise().execute($SQL, ...)
+    - pattern-not: $CONN.query("...", ...)
+    - pattern-not: $CONN.execute("...", ...)
+    - pattern-not: $POOL.query("...", ...)
+    - pattern-not: $POOL.execute("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

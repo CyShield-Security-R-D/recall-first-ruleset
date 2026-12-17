@@ -1,0 +1,118 @@
+rules:
+  - id: vygl.c.c-memory.double-free-conditional
+    languages: [c]
+    severity: ERROR
+    message: >-
+      The same pointer is passed to free() twice in the same scope without being
+      reassigned or set to NULL in between. Freeing an already-freed pointer corrupts the
+      allocator's metadata and is a well-known primitive for heap exploitation. Free each
+      block exactly once and set the pointer to NULL immediately after free so an
+      accidental second free becomes a harmless no-op.
+    metadata:
+      cwe:
+        - "CWE-415: Double Free"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/415.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM30-C.+Do+not+access+freed+memory"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          free($P);
+          ...
+          free($P);
+      - pattern-not: |
+          free($P);
+          ...
+          $P = $NEW;
+          ...
+          free($P);
+      # The cleanup-label idiom: an unconditional return directly in front of a label
+      # ends the straight-line path, so a free() after the label is on another exit path
+      # (reached by goto from before the first free()), not a second free.
+      - pattern-not:
+          patterns:
+          - pattern-either:
+            - pattern: |
+                free($P);
+                ...
+                return $RV;
+                $LBL: free($P);
+            - pattern: |
+                free($P);
+                ...
+                return $RV;
+                $LBL: $LS;
+                ...
+                free($P);
+            - pattern: |
+                free($P);
+                ...
+                return $RV;
+                $LBL: $LS;
+                ...
+                $LBL2: free($P);
+            - pattern: |
+                free($P);
+                ...
+                return;
+                $LBL: free($P);
+            - pattern: |
+                free($P);
+                ...
+                return;
+                $LBL: $LS;
+                ...
+                free($P);
+            - pattern: |
+                free($P);
+                ...
+                return;
+                $LBL: $LS;
+                ...
+                $LBL2: free($P);
+          # ... unless a goto sits between the two calls (the label is then reachable
+          # after the first free) ...
+          - pattern-not: |
+              free($P);
+              ...
+              goto $G;
+              ...
+              free($P);
+          # ... or the return in front of the label is nested in a conditional or loop,
+          # so execution can fall through into the label.
+          - pattern-not: |
+              free($P);
+              ...
+              if ($C) ...
+              $LBL: $LS;
+              ...
+          - pattern-not: |
+              free($P);
+              ...
+              while ($C) ...
+              $LBL: $LS;
+              ...
+          - pattern-not: |
+              free($P);
+              ...
+              for (...) ...
+              $LBL: $LS;
+              ...
+          - pattern-not: |
+              free($P);
+              ...
+              do $S; while ($C);
+              $LBL: $LS;
+              ...
+          - pattern-not: |
+              free($P);
+              ...
+              switch ($C) { case $K: ... }
+              $LBL: $LS;
+              ...

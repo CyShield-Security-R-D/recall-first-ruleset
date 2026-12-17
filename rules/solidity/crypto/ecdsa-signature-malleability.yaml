@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.solidity.crypto.ecdsa-signature-malleability
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A signature is verified with the low-level ecrecover precompile or
+      OpenZeppelin's ECDSA.recover without any guard against signature
+      malleability. For every valid ECDSA signature (r, s, v) there exists a
+      second, equally valid signature (r, n - s, v ^ 1) where n is the curve
+      order. An attacker who observes one signature can therefore forge a
+      distinct second signature for the SAME message without the private key.
+      If that signature (or its hash) is used as a replay-protection nonce,
+      processed-flag key, or commitment, the malleable twin bypasses the check
+      and enables replay or double-spend. Reject upper-range s values
+      (s > secp256k1n/2) and v not in {27,28}, or use a vetted library that
+      performs this check internally (e.g. OpenZeppelin ECDSA.tryRecover from a
+      version >= 4.7.3, which reverts on malleable input).
+    metadata:
+      cwe:
+        - "CWE-347: Improper Verification of Cryptographic Signature"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [solidity, ethereum, openzeppelin]
+      references:
+        - "https://swcregistry.io/docs/SWC-117"
+        - "https://docs.openzeppelin.com/contracts/4.x/api/utils#ECDSA"
+        - "https://cwe.mitre.org/data/definitions/347.html"
+      vygl_provenance: net-new
+    patterns:
+      # The raw ecrecover precompile is the real malleability risk. Library
+      # helpers named ECDSA.recover (OpenZeppelin's) already reject upper-range
+      # s-values internally, so flagging them is a false positive — the canonical
+      # safe API. This rule now targets only raw ecrecover.
+      - pattern: ecrecover(...)
+      # ...unless the enclosing function first rejects malleable s-values
+      # (s > secp256k1n/2), which is exactly OZ ECDSA's guard and the correct fix.
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            if (uint256($S) > $MAX) { ... }
+            ...
+          }
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require(uint256($S) <= $MAX, ...);
+            ...
+          }

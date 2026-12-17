@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.java.java-crypto.weak-message-digest
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A cryptographically broken hash function (MD2, MD4, MD5, or SHA-1) is
+      requested from MessageDigest.getInstance. These algorithms are vulnerable
+      to collision attacks and must not be used for signatures, certificates, or
+      integrity checks. Use SHA-256 or SHA-3 instead; for password hashing use a
+      dedicated KDF such as PBKDF2, bcrypt, scrypt, or Argon2.
+    metadata:
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/328.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: java.security.MessageDigest.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: ^(MD2|MD4|MD5|SHA|SHA-1|SHA1)$

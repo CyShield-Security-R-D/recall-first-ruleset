@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.ruby.rails.mass-assignment
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Mass assignment without strong-parameter filtering. permit! whitelists
+      every attribute, and passing params (or request data) straight into
+      new/create/update/assign_attributes lets an attacker set protected columns
+      such as admin or role. Use params.require(:model).permit(:a, :b) with an
+      explicit attribute allow-list.
+    patterns:
+      - pattern-either:
+          - pattern: params.permit!
+          - pattern: params.require(...).permit!
+          - pattern: $M.new(params[...])
+          - pattern: $M.create(params[...])
+          - pattern: $M.create!(params[...])
+          - pattern: $O.update(params[...])
+          - pattern: $O.update_attributes(params[...])
+          - pattern: $O.assign_attributes(params[...])
+          - pattern: $O.attributes = params[...]
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mass-assignment]
+      technology: [ruby, rails, activerecord]
+      references:
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://guides.rubyonrails.org/action_controller_overview.html#strong-parameters"
+      vygl_provenance: net-new

@@ -1,0 +1,123 @@
+rules:
+- id: vygl.java.trustbound.session-setattribute-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated HTTP request data is written directly into the HttpSession
+    (HttpSession.setAttribute / putValue, request.getSession([true]).setAttribute). Storing raw untrusted
+    input in the trusted session store mixes untrusted and trusted data, leading developers to later treat
+    the value as safe (CWE-501 Trust Boundary Violation, FindSecBugs TRUST_BOUNDARY_VIOLATION). Validate
+    the value against a strict allowlist/format BEFORE storing it (e.g. ESAPI Validator.isValidInput,
+    Bean Validation), type-convert/canonicalize it into a typed value, or store a server-derived/looked-up
+    value instead of the raw request string.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    - jsp
+    - spring
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://find-sec-bugs.github.io/bugs.htm#TRUST_BOUNDARY_VIOLATION
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.trustbound.session-setattribute
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: technology
+      keys:
+      - spring
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\borg\.springframework\b).*\z
+  pattern-sinks:
+  - pattern: (javax.servlet.http.HttpSession $S).setAttribute(...)
+  - pattern: (javax.servlet.http.HttpSession $S).putValue(...)
+  - pattern: (jakarta.servlet.http.HttpSession $S).setAttribute(...)
+  - pattern: (jakarta.servlet.http.HttpSession $S).putValue(...)
+  - pattern: $REQ.getSession().setAttribute(...)
+  - pattern: $REQ.getSession(...).setAttribute(...)
+  - pattern: $REQ.getSession().putValue(...)
+  - pattern: $REQ.getSession(...).putValue(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $SESS.setAttribute(...)
+      - pattern: $SESS.putValue(...)
+    - metavariable-regex:
+        metavariable: $SESS
+        regex: ^(.*\.)?((?i:\w*session\w*)|(?i:sess)\w*|\w*Sess)(\(.*\))?$
+  - patterns:
+    - pattern-either:
+      - pattern: $SESS.setAttribute(...)
+      - pattern: $SESS.putValue(...)
+    - pattern-inside: '$SESS = $R.getSession(...);
+
+        ...
+
+        '
+  - patterns:
+    - pattern: $ATTRS.setAttribute($K, $V, $SCOPE)
+    - metavariable-regex:
+        metavariable: $SCOPE
+        regex: ^(.*\.)?SCOPE_(GLOBAL_)?SESSION$
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Integer.valueOf(...)
+  - pattern: Long.parseLong(...)
+  - pattern: Long.valueOf(...)
+  - pattern: Double.parseDouble(...)
+  - pattern: Boolean.parseBoolean(...)
+  - pattern: $ENUM.valueOf(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().getValidInput(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().isValidInput(...)
+  - pattern: $V.getValidInput(...)
+  - pattern: $V.isValidInput(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

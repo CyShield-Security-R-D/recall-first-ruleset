@@ -1,0 +1,138 @@
+rules:
+- id: vygl.javascript.fastify.prototype-pollution
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Untrusted Fastify request data is recursively merged or assigned into an object using an unsafe
+    merge/extend (lodash.merge, Object.assign of the raw body, or a custom deep-merge). If the input contains
+    __proto__ / constructor / prototype keys, an attacker can pollute Object.prototype (prototype pollution),
+    leading to DoS, property injection, or RCE. Validate against a JSON schema, reject those keys, or
+    use a null-prototype target.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - prototype-pollution
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/1321.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+          - patterns:
+            # shorthand declaration: fastify.get(path, { schema, handler }) and route-level hook keys
+            - pattern-either:
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: ($REQ, $REP, ...) => { ... }, ... })'
+              - pattern-inside: '$F.$M($PATH, { ..., $HK: function ($REQ, $REP, ...) { ... }, ... })'
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+            - metavariable-regex:
+                metavariable: $HK
+                regex: '^(handler|preHandler|preValidation|onRequest|preParsing|preSerialization|onSend)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($REQ, $REP) => { ... }
+              - pattern-inside: ($REQ, $REP) => { ... }
+              - pattern-inside: async ($REQ, $REP, ...) => { ... }
+              - pattern-inside: ($REQ, $REP, ...) => { ... }
+              - pattern-inside: async function ($REQ, $REP) { ... }
+              - pattern-inside: function ($REQ, $REP) { ... }
+              - pattern-inside: async function $H($REQ, $REP) { ... }
+              - pattern-inside: function $H($REQ, $REP) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($REQ, $REP) => { ... }
+              - pattern-inside: ($REQ, $REP) => { ... }
+              - pattern-inside: async ($REQ, $REP, ...) => { ... }
+              - pattern-inside: ($REQ, $REP, ...) => { ... }
+              - pattern-inside: async function ($REQ, $REP) { ... }
+              - pattern-inside: function ($REQ, $REP) { ... }
+              - pattern-inside: async function $H($REQ, $REP) { ... }
+              - pattern-inside: function $H($REQ, $REP) { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $REP
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+              - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+              - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param|addHook)$'
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    # the merged-in SOURCE object carries the __proto__ key; a tainted target does not
+    - pattern-either:
+      - pattern: $_.merge($DST, $SRC)
+      - pattern: $_.mergeWith($DST, $SRC, ...)
+      - pattern: $_.defaultsDeep($DST, $SRC)
+      - pattern: $_.extend($DST, $SRC)
+      - pattern: Object.assign($DST, $SRC)
+      - pattern: merge($DST, $SRC)
+      - pattern: deepMerge($DST, $SRC)
+    - focus-metavariable: $SRC
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

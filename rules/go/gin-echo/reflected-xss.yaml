@@ -1,0 +1,127 @@
+rules:
+- id: vygl.go.gin-echo.reflected-xss
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin/Echo request data is written into an HTML/string response via c.String, c.HTML,
+    c.Data, or fmt.Fprintf on the response writer with a text/html or unspecified content type. These
+    helpers do NOT auto-escape, so an attacker can inject HTML/JavaScript that executes in the victim's
+    browser (reflected XSS). Render untrusted data through an auto-escaping html/template view (c.HTML
+    with a template), set a non-HTML content type for raw echoes, or escape the value with html.EscapeString
+    before writing it.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.GetQuery(...)
+          - pattern: $C.QueryArray(...)
+          - pattern: $C.QueryMap(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.DefaultPostForm(...)
+          - pattern: $C.GetPostForm(...)
+          - pattern: $C.PostFormArray(...)
+          - pattern: $C.PostFormMap(...)
+          - pattern: $C.GetHeader(...)
+          - pattern: $C.Cookie(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.QueryParams(...)
+          - pattern: $C.FormValue(...)
+          - pattern: $C.FormParams(...)
+          - pattern: $C.ParamValues()
+          - pattern: $C.Request().Header.Get(...)
+  pattern-sanitizers:
+  - pattern: html.EscapeString(...)
+  - pattern: template.HTMLEscapeString(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: $P.Sanitize(...)
+  - pattern: $P.SanitizeBytes(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.String($CODE, $FMT, $ARG, ...)
+        - focus-metavariable: $ARG
+      - patterns:
+        - pattern: $C.HTML($CODE, $HTML)
+        - focus-metavariable: $HTML
+      - patterns:
+        - pattern: $C.HTMLBlob($CODE, $B)
+        - focus-metavariable: $B
+      - patterns:
+        - pattern: $C.Data($CODE, "text/html", $B)
+        - focus-metavariable: $B
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

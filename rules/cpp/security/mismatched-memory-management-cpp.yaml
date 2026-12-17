@@ -1,0 +1,199 @@
+rules:
+- id: vygl.cpp.security.mismatched-memory-management-cpp
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: LOW
+    impact: MEDIUM
+    technology:
+    - cpp
+    references:
+    - https://github.com/struct/mms
+    - https://docs.microsoft.com/en-us/cpp/sanitizers/asan-error-examples
+    cwe:
+    - CWE-762
+    owasp:
+    - A06:2025 - Insecure Design
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-mismatched-memory-management-cpp
+    vygl_license: MIT
+  message: The software attempts to return a memory resource to the system, but it
+    calls a release function that is not compatible with the function that was originally
+    used to allocate that resource in the same function (new with free(), malloc()
+    with delete, new[] with delete, new with delete[], or delete of a local array).
+  severity: INFO
+  languages:
+  - cpp
+  pattern-either:
+  # new / new[]  ->  free()
+  - patterns:
+    - pattern: free($P)
+    - pattern-either:
+      - pattern-inside: |
+          $P = new $X;
+          ...
+      - pattern-inside: |
+          $T *$P = new $X;
+          ...
+      - pattern-inside: |
+          $T $P = new $X;
+          ...
+      - pattern-inside: |
+          $P = new $X(...);
+          ...
+      - pattern-inside: |
+          $T *$P = new $X(...);
+          ...
+      - pattern-inside: |
+          $T $P = new $X(...);
+          ...
+    # the pointer was (re)assigned from the malloc family in the same scope
+    - pattern-not-inside:
+        patterns:
+        - pattern: |
+            $P = <... $A1(...) ...>;
+            ...
+        - metavariable-regex:
+            metavariable: $A1
+            regex: ^(std::)?(malloc|calloc|realloc|strdup|strndup|aligned_alloc)$
+  # malloc family  ->  delete / delete[]
+  - patterns:
+    - pattern-either:
+      - pattern: delete($P)
+      - pattern: delete[]($P)
+    - pattern-either:
+      - pattern-inside: |
+          $P = <... $ALLOC(...) ...>;
+          ...
+      - pattern-inside: |
+          $T *$P = <... $ALLOC(...) ...>;
+          ...
+      - pattern-inside: |
+          $T $P = <... $ALLOC(...) ...>;
+          ...
+    - metavariable-regex:
+        metavariable: $ALLOC
+        regex: ^(std::)?(malloc|calloc|realloc|strdup|strndup|aligned_alloc)$
+    # the pointer was (re)assigned from a new-expression in the same scope
+    - pattern-not-inside: |
+        $P = new $Z;
+        ...
+    - pattern-not-inside: |
+        $P = new $Z(...);
+        ...
+    - pattern-not-inside: |
+        $P = new $Z[$M];
+        ...
+  # new[]  ->  delete
+  - patterns:
+    - pattern: delete($P)
+    - pattern-either:
+      - pattern-inside: |
+          $P = new $X[$N];
+          ...
+      - pattern-inside: |
+          $T *$P = new $X[$N];
+          ...
+      - pattern-inside: |
+          $T $P = new $X[$N];
+          ...
+    # the pointer was re-pointed at a single object in the same scope
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: |
+              $P = new $Z;
+              ...
+          - pattern: |
+              $P = new $Z(...);
+              ...
+        - pattern-not: |
+            $P = new $Y[$M];
+            ...
+  # new  ->  delete[]
+  - patterns:
+    - pattern: delete[]($P)
+    - pattern-either:
+      - pattern-inside: |
+          $P = new $X;
+          ...
+      - pattern-inside: |
+          $T *$P = new $X;
+          ...
+      - pattern-inside: |
+          $T $P = new $X;
+          ...
+      - pattern-inside: |
+          $P = new $X(...);
+          ...
+      - pattern-inside: |
+          $T *$P = new $X(...);
+          ...
+      - pattern-inside: |
+          $T $P = new $X(...);
+          ...
+    - pattern-not-inside: |
+        $P = new $Y[$M];
+        ...
+    - pattern-not-inside: |
+        $T3 *$P = new $Y[$M];
+        ...
+    - pattern-not-inside: |
+        $T3 $P = new $Y[$M];
+        ...
+    - pattern-not-inside: |
+        $P = new (...) $Y[$M];
+        ...
+    - pattern-not-inside: |
+        $T3 *$P = new (...) $Y[$M];
+        ...
+    - pattern-not-inside: |
+        $T3 $P = new (...) $Y[$M];
+        ...
+  # local array (directly or through an alias)  ->  delete / delete[]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          $T $ARR[$N];
+          ...
+      - pattern-inside: |
+          $T $ARR[$N] = $INIT;
+          ...
+    - pattern-either:
+      - pattern: delete($ARR)
+      - pattern: delete[]($ARR)
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              $P = $ARR;
+              ...
+          - pattern-inside: |
+              $T2 $P = $ARR;
+              ...
+          - pattern-inside: |
+              $T2 *$P = $ARR;
+              ...
+        - pattern-either:
+          - pattern: delete($P)
+          - pattern: delete[]($P)
+        # the alias was re-pointed at heap memory on the path to the delete
+        - pattern-not-inside: |
+            $P = new $Z;
+            ...
+        - pattern-not-inside: |
+            $P = new $Z(...);
+            ...
+        - pattern-not-inside: |
+            $P = new (...) $Z;
+            ...
+        - pattern-not-inside: |
+            $P = new (...) $Z(...);
+            ...
+        # "small buffer on the stack, big one on the heap" idiom
+        - pattern-not-inside: if (<... $P != $ARR ...>) ...
+        - pattern-not-inside: if (<... $ARR != $P ...>) ...

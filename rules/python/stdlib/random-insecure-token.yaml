@@ -1,0 +1,146 @@
+rules:
+- id: vygl.python.stdlib.random-insecure-token
+  languages:
+  - python
+  severity: WARNING
+  message: 'The random module is a deterministic Mersenne-Twister PRNG and is not cryptographically secure: its output is predictable once a few values are observed. Using random.random / randint / choice / choices / getrandbits / randbytes / shuffle / gauss / uniform, a seeded random.Random() instance, or uuid.uuid1 / uuid.uuid3 (which encode the host MAC and timestamp) to generate passwords, tokens, OTPs, session IDs, salts, or nonces lets an attacker recover or predict the secret. This rule reports a weak-PRNG call only where the surrounding code shows a security purpose: the value is bound to a security-named variable, attribute, dictionary key, keyword argument, function or class, it builds a random string with "".join(...), or it feeds hashlib / hmac. Use the secrets module (secrets.token_bytes / token_hex / choice / randbelow), os.urandom, or uuid.uuid4 for any security-sensitive value.'
+  metadata:
+    cwe:
+    - 'CWE-330: Use of Insufficiently Random Values'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/random.html
+    - https://docs.python.org/3/library/secrets.html
+    - https://cwe.mitre.org/data/definitions/330.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import random
+
+        ...
+
+        '
+    - pattern-inside: 'from random import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import uuid
+
+        ...
+
+        '
+    - pattern-inside: 'from uuid import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: random.random(...)
+    - pattern: random.randint(...)
+    - pattern: random.randrange(...)
+    - pattern: random.getrandbits(...)
+    - pattern: random.randbytes(...)
+    - pattern: random.choice(...)
+    - pattern: random.choices(...)
+    - pattern: random.sample(...)
+    - pattern: random.shuffle(...)
+    - pattern: random.gauss(...)
+    - pattern: random.uniform(...)
+    - pattern: random.triangular(...)
+    - pattern: random.betavariate(...)
+    - pattern: random.seed(...)
+    - pattern: random.Random(...).$M(...)
+    - pattern: uuid.uuid1(...)
+    - pattern: uuid.uuid3(...)
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern-inside: |
+            def $NAME(...):
+                ...
+        - pattern-inside: |
+            class $NAME(...):
+                ...
+        - pattern-inside: $NAME = ...
+        - pattern-inside: $OBJ.$NAME = ...
+        - pattern-inside: $NAME += ...
+        - pattern-inside: $OBJ.$NAME += ...
+        - pattern-inside: $D["$NAME"] = ...
+        - patterns:
+          - pattern-inside: $CALL(..., $NAME=$VAL, ...)
+          - metavariable-pattern:
+              metavariable: $VAL
+              pattern-either:
+              - pattern: <... random.$FN(...) ...>
+              - pattern: <... uuid.$FN(...) ...>
+        - patterns:
+          - pattern-inside: '{..., "$NAME": $VAL, ...}'
+          - metavariable-pattern:
+              metavariable: $VAL
+              pattern-either:
+              - pattern: <... random.$FN(...) ...>
+              - pattern: <... uuid.$FN(...) ...>
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(passw|pwd|passphrase|secret|token|otp|nonce|salt|session|csrf|xsrf|api_?key|(access|private|signing|encryption|crypto|master|hmac|aes)_?key|auth(?!or)|verif|reset|activat|invit|captcha|credential|signature|cookie|mfa|2fa|recovery_?code|backup_?code|security_?code|confirm\w*_?code|(sms|email|login|access|one_?time|temp(orary)?)_?code|^code$|(?<![a-zA-Z])pin(?![a-z])|(?<![a-zA-Z])iv(?![a-z])|(?<![a-zA-Z])pass$).*
+    - patterns:
+      - pattern-not: random.seed(...)
+      - pattern-either:
+        - pattern-inside: '"".join(...)'
+        - pattern-inside: hashlib.$H(...)
+        - pattern-inside: hmac.new(...)
+        - pattern-inside: hmac.digest(...)
+        - pattern-inside: $RESP.set_cookie(...)
+    # The random characters are collected in a list first and joined afterwards.
+    - patterns:
+      - pattern-inside: $CHARS = [... for $I in ...]
+      - pattern-either:
+        - pattern-inside: |
+            $CHARS = ...
+            ...
+            return <... "".join($CHARS) ...>
+        - pattern-inside: |
+            $CHARS = ...
+            ...
+            $JOINED = <... "".join($CHARS) ...>
+    # Raw key material: random bytes / bits bound to a name that is, or ends in, "key".
+    - patterns:
+      - pattern-either:
+        - pattern: random.randbytes(...)
+        - pattern: random.getrandbits(...)
+      - pattern-either:
+        - pattern-inside: $KEYNAME = ...
+        - pattern-inside: $OBJ.$KEYNAME = ...
+      - metavariable-regex:
+          metavariable: $KEYNAME
+          regex: (?i)^(.*_)?key$
+    # A fixed-width all-digits code (randint(100000, 999999), randrange(10**5, 10**6))
+    # is the one-time-code idiom whatever the variable is called.
+    - patterns:
+      - pattern-either:
+        - pattern: random.randint($LO, $HI)
+        - pattern: random.randrange($LO, $HI)
+      - metavariable-regex:
+          metavariable: $LO
+          regex: ^(10{3,7}|10\s*\*\*\s*[3-7])$
+      - metavariable-regex:
+          metavariable: $HI
+          regex: ^(9{4,8}|10{4,8}|10\s*\*\*\s*[4-8])$
+    # The zero-padded spelling of the same idiom, six digits or more:
+    # str(randint(0, 999999)).zfill(6), "%06d" % randrange(10**6).
+    - patterns:
+      - pattern-either:
+        - pattern: random.randint(0, $HI0)
+        - pattern: random.randrange(0, $HI0)
+        - pattern: random.randrange($HI0)
+      - metavariable-regex:
+          metavariable: $HI0
+          regex: ^(9{6,8}|10{6,8}|10\s*\*\*\s*[6-8])$

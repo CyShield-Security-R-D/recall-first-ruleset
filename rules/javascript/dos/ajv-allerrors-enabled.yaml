@@ -1,0 +1,86 @@
+rules:
+- id: vygl.javascript.dos.ajv-allerrors-enabled
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'The Ajv JSON schema validator was instantiated with `allErrors: true`. When this
+
+    option is enabled, Ajv collects every validation error for a given input instead of
+
+    failing fast on the first error. An attacker can craft a payload that violates many
+
+    constraints at once, forcing Ajv to allocate and aggregate a large number of error
+
+    objects. Against deeply nested or array-heavy schemas this leads to excessive CPU
+
+    and memory consumption (Uncontrolled Resource Consumption / Denial of Service).
+
+
+    The Ajv documentation itself warns that `allErrors` should not be used in production
+
+    for untrusted input because it is a security risk. Remove the option (Ajv defaults to
+
+    `allErrors: false`, failing on the first error) or set it explicitly to `false`:
+
+
+    ```
+
+    const ajv = new Ajv({ allErrors: false });
+
+    ```
+
+
+    Only enable `allErrors` for trusted inputs (e.g. validating your own configuration at
+
+    startup), never on request-derived data.
+
+    '
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''ajv'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''ajv''
+
+        ...
+
+        '
+    - pattern-inside: 'import {...} from ''ajv''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''ajv''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new Ajv({..., allErrors: true, ...})'
+    - pattern: 'new $AJV.Ajv({..., allErrors: true, ...})'
+    - patterns:
+      - pattern: new Ajv($OPTS)
+      - pattern-inside: '$OPTS = {..., allErrors: true, ...};
+
+          ...
+
+          '
+  metadata:
+    shortDescription: Ajv instantiated with allErrors enabled
+    cwe:
+    - 'CWE-400: Uncontrolled Resource Consumption'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - javascript
+    - ajv
+    references:
+    - https://ajv.js.org/options.html#allerrors
+    - https://cwe.mitre.org/data/definitions/400.html
+    vygl_provenance: net-new

@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.java.jax-rs.resteasy-wildcard-consumes
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A JAX-RS / RESTEasy resource method is annotated @Consumes with a wildcard
+      media type ("*/*" or MediaType.WILDCARD). A wildcard @Consumes lets the
+      RESTEasy runtime pick ANY registered MessageBodyReader to deserialize the
+      request body — including providers backed by native Java serialization
+      (SerializableProvider) — based solely on the attacker-supplied
+      Content-Type header. An attacker can therefore send a serialized gadget
+      chain and trigger deserialization, leading to remote code execution
+      (CVE-2016-7050 class). Restrict @Consumes to the exact, data-only media
+      type the endpoint actually parses (e.g. @Consumes(MediaType.APPLICATION_JSON))
+      and never accept "*/*".
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+        - "A8:2017-Insecure Deserialization"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [java, jax-rs, resteasy, jersey]
+      references:
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://access.redhat.com/security/cve/cve-2016-7050"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "@javax.ws.rs.Consumes($MT)"
+          - pattern: "@jakarta.ws.rs.Consumes($MT)"
+          - pattern: "@Consumes($MT)"
+          - pattern: "@javax.ws.rs.Consumes({$MT})"
+          - pattern: "@jakarta.ws.rs.Consumes({$MT})"
+          - pattern: "@Consumes({$MT})"
+      - metavariable-pattern:
+          metavariable: $MT
+          pattern-either:
+            - pattern: '"*/*"'
+            - pattern: MediaType.WILDCARD
+            - pattern: javax.ws.rs.core.MediaType.WILDCARD
+            - pattern: jakarta.ws.rs.core.MediaType.WILDCARD

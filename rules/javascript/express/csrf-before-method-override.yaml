@@ -1,0 +1,47 @@
+rules:
+- id: vygl.javascript.express.csrf-before-method-override
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+  - pattern: '$CSRF.csrf()
+
+      ...
+
+      $MO.methodOverride()
+
+      '
+  message: The Express CSRF middleware is registered BEFORE the methodOverride middleware. Because methodOverride rewrites the HTTP verb (e.g. turning a POST into a DELETE) based on a request body field, header, or query parameter, registering it after csrf means the CSRF check runs against the original method and is bypassed for the overridden verb. An attacker can submit a CSRF-protected state-changing request that csrf never validates. Register methodOverride BEFORE csrf so the CSRF protection sees and validates the effective HTTP method.
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - express
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/352.html
+    - https://github.com/expressjs/method-override
+    vygl_provenance: net-new

@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-rsa-padding
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      RSA encryption is used with no padding or with PKCS#1 v1.5 padding
+      (SecKeyAlgorithm.rsaEncryptionRaw / .rsaEncryptionPKCS1, or the legacy
+      SecKeyEncrypt with kSecPaddingNone / kSecPaddingPKCS1). Raw RSA is
+      deterministic and malleable, and PKCS#1 v1.5 is vulnerable to Bleichenbacher
+      padding-oracle attacks. Use OAEP
+      (.rsaEncryptionOAEPSHA256) for encryption and PSS for signatures.
+    metadata:
+      cwe:
+        - "CWE-780: Use of RSA Algorithm without OAEP"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [swift, security-framework]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/780.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: SecKeyAlgorithm.rsaEncryptionRaw
+      - pattern: SecKeyAlgorithm.rsaEncryptionPKCS1
+      - pattern: .rsaEncryptionRaw
+      - pattern: .rsaEncryptionPKCS1
+      - pattern: kSecPaddingNone
+      - pattern: kSecPaddingPKCS1

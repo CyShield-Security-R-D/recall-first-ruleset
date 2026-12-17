@@ -1,0 +1,87 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-smtpclient-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A mail relay host or port taken from untrusted HTTP request input
+    flows into SmtpClient configuration, enabling Server-Side Request Forgery (SSRF) through the SMTP
+    scheme. An attacker can redirect outbound email through an arbitrary server to exfiltrate mail contents,
+    probe internal services, or use the server as an open relay. Hardcode the SMTP host in configuration
+    and never accept it from user-supplied input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - smtp
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.net.mail.smtpclient
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.aspnetcore.ssrf-smtpclient
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: technology
+      keys:
+      - smtp
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new SmtpClient(...)
+      - patterns:
+        - pattern: $SMTP.Host = ...
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSmtpClient\b|\bSystem\.Net\.Mail\b|\bMailKit\b).*\z
+      - patterns:
+        - pattern: $SMTP.Connect(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSmtpClient\b|\bSystem\.Net\.Mail\b|\bMailKit\b).*\z
+      - patterns:
+        - pattern: $SMTP.ConnectAsync(...)
+        - pattern-inside:
+            pattern-regex: (?ms)\A.*(?:\bSmtpClient\b|\bSystem\.Net\.Mail\b|\bMailKit\b).*\z
+    - pattern-not: new SmtpClient("...")
+    - pattern-not: new SmtpClient("...", ...)
+    - pattern-not: $SMTP.Host = "..."
+    - pattern-not: $SMTP.Connect("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

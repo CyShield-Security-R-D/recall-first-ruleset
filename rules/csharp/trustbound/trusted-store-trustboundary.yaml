@@ -1,0 +1,156 @@
+rules:
+- id: vygl.csharp.trustbound.trusted-store-trustboundary
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: 'Unvalidated request data flows into a trusted store that downstream code reads as authoritative:
+    HttpContext.Items, HttpApplicationState (Application[]), IMemoryCache / Cache, TempData, or ClaimsIdentity.AddClaim.
+    An attacker can inject arbitrary values that are later trusted as server-generated (e.g. a role claim,
+    a cache entry, a cross-request TempData flag). Validate the value before storing it, or store only
+    server-derived data (principal claims, server-generated IDs).'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trustbound
+    technology:
+    - csharp
+    - aspnetcore
+    - aspnet
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://cheatsheetseries.owasp.org/cheatsheets/DotNet_Security_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Headers.$M(...)
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.Cookies.$M(...)
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Path
+      - pattern: $REQ.QueryString
+      - pattern: $REQ.Body
+      - pattern: $CTX.Request.Query[...]
+      - pattern: $CTX.Request.Query.$M(...)
+      - pattern: $CTX.Request.Form[...]
+      - pattern: $CTX.Request.Headers[...]
+      - pattern: $CTX.Request.Cookies[...]
+      - pattern: $CTX.Request.RouteValues[...]
+      - pattern: $CTX.Request.Path
+      - pattern: $CTX.Request.Body
+      - pattern: $CTX.Request.QueryString[...]
+      - pattern: $CTX.Request.QueryString.Get(...)
+      - pattern: $CTX.Request.Form.Get(...)
+      - pattern: $CTX.Request.Params[...]
+      - pattern: $CTX.Request["..."]
+    - pattern-either:
+      - pattern-inside: $RT $M(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: $RT $M(..., HttpContext $CTX, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; HttpContext $CTX = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: 'class $C : PageModel { ... }'
+      - pattern-inside: 'class $C : Page { ... }'
+      - pattern-inside: 'class $C : System.Web.UI.Page { ... }'
+      - pattern-inside: 'class $C : IHttpHandler { ... }'
+  - pattern-either:
+    - pattern: Request.QueryString[...]
+    - pattern: Request.QueryString.Get(...)
+    - pattern: Request.Form[...]
+    - pattern: Request.Form.Get(...)
+    - pattern: Request.Params[...]
+    - pattern: Request.Headers[...]
+    - pattern: Request.Cookies[...]
+    - pattern: Request["..."]
+    - pattern: Request.ServerVariables[...]
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $CTX.Items[...] = $V
+        - pattern: $CTX.Items.Add(...)
+      - metavariable-regex:
+          metavariable: $CTX
+          regex: (?i)^(.*[._])?(http)?(context|ctx)(\.Current)?$
+    - patterns:
+      - pattern-either:
+        - pattern: $STORE.Add(...)
+        - pattern: $STORE[...] = $V
+        - pattern: $STORE.Set(...)
+      - metavariable-regex:
+          metavariable: $STORE
+          regex: (?i)^(.*[._])?((http)?application(state)?|tempdata)$
+    - patterns:
+      - pattern-either:
+        - pattern: $CACHE.Set(...)
+        - pattern: $CACHE.SetString(...)
+        - pattern: $CACHE.Insert(...)
+        - pattern: $CACHE.Add($K, $V, $POLICY, ...)
+        - pattern: $CACHE[...] = $V
+      - metavariable-regex:
+          metavariable: $CACHE
+          regex: (?i)^(.*[._])?\w*cache(\.Default)?$
+    - pattern: (HttpApplicationState $APP).Add(...)
+    - pattern: (HttpApplicationState $APP)[...] = $V
+    - pattern: (IMemoryCache $CACHE).Set(...)
+    - pattern: (MemoryCache $CACHE).Set(...)
+    - pattern: (MemoryCache $CACHE).Add(...)
+    - pattern: (ObjectCache $CACHE).Set(...)
+    - pattern: (ObjectCache $CACHE).Add(...)
+    - pattern: (IDistributedCache $CACHE).Set(...)
+    - pattern: (IDistributedCache $CACHE).SetString(...)
+    - pattern: (IDistributedCache $CACHE).SetStringAsync(...)
+    - pattern: (IDistributedCache $CACHE).SetAsync(...)
+    - pattern: (ITempDataDictionary $TD)[...] = $V
+    - pattern: $IDENTITY.AddClaim(new Claim(...))
+    - pattern: $IDENTITY.AddClaims(...)
+    - pattern: new Claim(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: int.TryParse(...)
+      - pattern: long.TryParse(...)
+      - pattern: double.TryParse(...)
+      - pattern: Guid.TryParse(...)
+      - pattern: bool.TryParse(...)
+      - pattern: Enum.TryParse(...)
+      - pattern: User.FindFirst(...)
+      - pattern: User.FindFirstValue(...)
+      - pattern: $PRINCIPAL.FindFirst(...)
+      - pattern: $PRINCIPAL.FindFirstValue(...)
+      - pattern: Regex.IsMatch(...)
+      - pattern: System.Text.RegularExpressions.Regex.IsMatch(...)
+      - pattern: ModelState.IsValid
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

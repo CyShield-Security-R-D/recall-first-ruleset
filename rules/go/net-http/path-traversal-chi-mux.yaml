@@ -1,0 +1,314 @@
+rules:
+- id: vygl.go.net-http.path-traversal-chi-mux
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A URL path parameter extracted by chi.URLParam, chi.URLParamFromCtx, gorilla/mux mux.Vars,
+    or a fasthttp ctx.UserValue flows into a filesystem path without sanitization. An attacker can supply
+    "../" sequences in a wildcard route segment to read or write files outside the intended directory
+    (path traversal). Use filepath.IsLocal (Go 1.20+) to reject traversal sequences, or validate with
+    filepath.Clean and a base-prefix check.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - go
+    - chi
+    - gorilla-mux
+    - fasthttp
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  options:
+    taint_assume_safe_indexes: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-chi/chi/v5"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-chi/chi"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/gorilla/mux"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/valyala/fasthttp"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: chi.URLParam(...)
+        - pattern: chi.URLParamFromCtx(...)
+        - pattern: mux.Vars($R)[...]
+        - pattern: mux.Vars(...)
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($CTX *fasthttp.RequestCtx) { ... }
+
+              '
+          - pattern-inside: 'func($CTX *fasthttp.RequestCtx) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($CTX *fasthttp.RequestCtx) { ... }
+
+              '
+        - pattern: $CTX.UserValue(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: filepath.Base(...)
+  - pattern: path.Base(...)
+  - pattern: securejoin.SecureJoin(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $RPKG.Join(string(filepath.Separator), $P)
+      - pattern: $RPKG.Join("/", $P)
+      - pattern: $RPKG.Clean("/" + $P)
+      - pattern: $RPKG.Clean(string(filepath.Separator) + $P)
+    - metavariable-regex:
+        metavariable: $RPKG
+        regex: ^(filepath|path)$
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $FS.$FN($ROOTED, ...)
+          - pattern: '$RV := $ROOTED
+
+              ...
+
+              $FS.$FN($RV, ...)
+
+              '
+          - pattern: http.ServeFile($W, $RQ, $ROOTED)
+          - pattern: '$RV := $ROOTED
+
+              ...
+
+              http.ServeFile($W, $RQ, $RV)
+
+              '
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(os|ioutil|template|http)$
+        - metavariable-regex:
+            metavariable: $ROOTED
+            regex: ^(filepath|path)\.(Join\((string\(filepath\.Separator\)|"/"),|Clean\((string\(filepath\.Separator\)|"/")\s*\+)
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || strings.Contains($V, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || strings.Contains($V, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if strings.Contains($V, \"..\") || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || strings.Contains($V, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  panic(...)\n}\n...\n"
+    - pattern-either:
+      - pattern-inside: "$V := $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V = $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V, $CERR := $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V, $CERR = $CPKG.$CF(...)\n...\n"
+    - metavariable-regex:
+        metavariable: $CPKG
+        regex: ^(filepath|path|securejoin)$
+    - metavariable-regex:
+        metavariable: $CF
+        regex: ^(Join|Clean|Abs|EvalSymlinks|SecureJoin)$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  panic(...)\n}\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "if strings.HasPrefix($V, $BASE) {\n  ...\n}\n"
+        - pattern-either:
+          - pattern-inside: '$V := $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V = $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V, $CERR := $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V, $CERR = $CPKG.$CF(...)
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $CPKG
+            regex: ^(filepath|path|securejoin)$
+        - metavariable-regex:
+            metavariable: $CF
+            regex: ^(Join|Clean|Abs|EvalSymlinks|SecureJoin)$
+      - pattern-inside: "if filepath.IsLocal($V) {\n  ...\n}\n"
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !$VFN(..., $V, ...) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !$VFN(..., $V, ...) {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|ext|suffix|type|mime|size|length|format|image|content|token|auth|user|perm|owner|exist|utf|ascii|json|email|url|host))[^.]*(within|inside|subpath|subdir|issub|contain|traversal|islocal|(safe|secure|saniti[sz]e|valid|allowed)[^.]*(path|file|dir|name|folder|root|base)|(path|file|dir|name|folder|root|base)[^.]*(safe|secure|saniti[sz]e|valid|allowed))[^.]*$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK, $ERR := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif !$OK || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$OK := $VFN(..., $V, ...)\n...\nif $CA || !$OK {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|ext|suffix|type|mime|size|length|format|image|content|token|auth|user|perm|owner|exist|utf|ascii|json|email|url|host))[^.]*(within|inside|subpath|subdir|issub|contain|traversal|islocal|(safe|secure|saniti[sz]e|valid|allowed)[^.]*(path|file|dir|name|folder|root|base)|(path|file|dir|name|folder|root|base)[^.]*(safe|secure|saniti[sz]e|valid|allowed))[^.]*$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $ERR := $VFN(..., $V, ...); $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$ERR := $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$ERR = $VFN(..., $V, ...)\nif $ERR != nil {\n  ...\n  panic(...)\n}\n...\n"
+    - metavariable-regex:
+        metavariable: $VFN
+        regex: (?i)^(?!(strings|bytes|utf8|unicode|slices|maps|regexp|json|xml|html|url|strconv|govalidator|validator|validation)\.)(.*\.)?(?![^.]*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated|ext|suffix|type|mime|size|length|format|image|content|token|auth|user|perm|owner|exist|utf|ascii|json|email|url|host))[^.]*(within|inside|subpath|subdir|issub|contain|traversal|islocal|(safe|secure|saniti[sz]e|valid|allowed)[^.]*(path|file|dir|name|folder|root|base)|(path|file|dir|name|folder|root|base)[^.]*(safe|secure|saniti[sz]e|valid|allowed))[^.]*$
+  - patterns:
+    - pattern: $SFN(...)
+    - metavariable-regex:
+        metavariable: $SFN
+        regex: (?i)^(?!.*(unsafe|insecure|invalid|unsaniti|unescape|unquote|unvalidated))(.*\.)?[^.]*(saniti[sz]e|secure|safe)[^.]*(path|join|filename|file|dir)[^.]*$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.Open(...)
+    - pattern: os.OpenFile(...)
+    - pattern: os.ReadFile(...)
+    - pattern: os.WriteFile(...)
+    - pattern: os.Create(...)
+    - pattern: os.Stat(...)
+    - pattern: os.Lstat(...)
+    - pattern: os.Remove(...)
+    - pattern: os.RemoveAll(...)
+    - pattern: os.Rename(...)
+    - pattern: os.Mkdir(...)
+    - pattern: os.MkdirAll(...)
+    - pattern: os.Chmod(...)
+    - pattern: os.Chown(...)
+    - pattern: os.Symlink(...)
+    - pattern: os.Link(...)
+    - pattern: ioutil.ReadFile(...)
+    - pattern: ioutil.WriteFile(...)
+    - pattern: http.ServeFile(...)
+    - pattern: template.ParseFiles(...)
+    - pattern: template.ParseGlob(...)
+    - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

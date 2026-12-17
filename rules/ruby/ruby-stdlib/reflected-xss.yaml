@@ -1,0 +1,139 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.reflected-xss
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is written into an HTTP response body (Rack response, CGI output, WEBrick
+    response, ERB result, response.write/body, $stdout/STDOUT) without HTML escaping. The value is reflected
+    to the browser, enabling reflected cross-site scripting (XSS). HTML-escape the value with CGI.escapeHTML
+    / ERB::Util.html_escape / Rack::Utils.escape_html, or use a template engine with automatic escaping.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017 - Cross-Site Scripting (XSS)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - ruby
+    - rack
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://semgrep.dev/docs/cheat-sheets/rails-xss
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.GET
+    - pattern: request.POST
+    - pattern: request.update_param(...)
+    - pattern: request.body.read(...)
+    - pattern: request.body_stream
+    - patterns:
+      - pattern-either:
+        - pattern: $CGI[...]
+        - pattern: $CGI.params[...]
+        - pattern: $CGI.params[...].first
+      - metavariable-regex:
+          metavariable: $CGI
+          regex: ^@?_?cgi$
+    - pattern: cgi[...]
+    - pattern: cgi.params[...]
+    - pattern: env["QUERY_STRING"]
+    - pattern: env["PATH_INFO"]
+    - pattern: env["REQUEST_URI"]
+    - pattern: env["HTTP_REFERER"]
+    - pattern: env["HTTP_USER_AGENT"]
+    - pattern: env["HTTP_COOKIE"]
+    - pattern: env["HTTP_X_FORWARDED_FOR"]
+    - pattern: env[...]
+    - pattern: request.query_string
+    - pattern: request.path_info
+    - pattern: request.path
+    - pattern: request.fullpath
+    - pattern: request.url
+    - pattern: request.referer
+    - pattern: request.referrer
+    - pattern: request.user_agent
+    - pattern: request.host
+    - pattern: request.host_with_port
+    - pattern: request.get_header(...)
+    - pattern: request.env[...]
+    - pattern: request.headers[...]
+    - pattern: request.headers.fetch(...)
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+    - pattern: session[...]
+    - pattern: flash[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $RES.write(...)
+    - pattern: $RES.body = [...]
+    - pattern: $RES.body = ...
+    - pattern: $RES.body=(...)
+    - pattern: $RES.<<(...)
+    - pattern: $RES.body << ...
+    - pattern: $RES.write_body(...)
+    - pattern: '[$CODE, $H, [...]]'
+    - pattern: Rack::Response.new([...], ...)
+    - pattern: Rack::Response.new(...)
+    - pattern: ERB.new(...).result(...)
+    - pattern: ERB.new(...).result_with_hash(...)
+    - pattern: Erubi::Engine.new(...).src
+    - pattern: $OUT.puts(...)
+    - pattern: $OUT.print(...)
+    - pattern: $OUT.printf(...)
+    - pattern: $OUT.write(...)
+    - pattern: $OUT.<<(...)
+    - pattern: $OUT.print_html(...)
+    - pattern: STDOUT.puts(...)
+    - pattern: STDOUT.print(...)
+    - pattern: STDOUT.printf(...)
+    - pattern: STDOUT.write(...)
+    - pattern: STDOUT.<<(...)
+    - pattern: $stdout.puts(...)
+    - pattern: $stdout.print(...)
+    - pattern: $stdout.printf(...)
+    - pattern: $stdout.write(...)
+    - pattern: $stdout.<<(...)
+    - pattern: print(...)
+    - pattern: puts(...)
+    - pattern: $CGI.out { ... }
+    - pattern: cgi.out { ... }
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: CGI.escapeHTML(...)
+    - pattern: CGI.escape_html(...)
+    - pattern: ERB::Util.html_escape(...)
+    - pattern: ERB::Util.html_escape_once(...)
+    - pattern: ERB::Util.h(...)
+    - pattern: Rack::Utils.escape_html(...)
+    - pattern: h(...)
+    - pattern: html_escape(...)
+    - pattern: HtmlEntities.new.encode(...)
+    - pattern: $X.to_i
+    - pattern: $X.to_f
+    - pattern: Integer(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

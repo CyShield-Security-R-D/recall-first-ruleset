@@ -1,0 +1,77 @@
+rules:
+- id: vygl.go.trustbound.beego-session-taint
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Beego request data (c.GetString / c.Input().Query / c.Ctx.Input.Param / c.ParseForm)
+    is stored directly into the Beego session via c.SetSession(name, tainted) without validation. The
+    session is a high-trust store; values read back are treated as authoritative for identity, role, or
+    authorization decisions (CWE-501 trust-boundary violation). Validate the request value with an allowlist,
+    strconv parse, or regexp match, or derive the stored value from a server-side lookup, before calling
+    c.SetSession.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary-violation
+    technology:
+    - go
+    - beego
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://beego.wiki/docs/mvc/controller/session/
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: 'func ($C *$CTRL) $MTH() { ... }
+
+        '
+    - metavariable-regex:
+        metavariable: $CTRL
+        regex: ^.*Controller$
+    - pattern-either:
+      - pattern: $C.GetString(...)
+      - pattern: $C.GetStrings(...)
+      - pattern: $C.GetInt(...)
+      - pattern: $C.Input().Query(...)
+      - pattern: $C.Ctx.Input.Param(...)
+      - pattern: $C.Ctx.Input.Query(...)
+      - pattern: $C.Ctx.Request.FormValue(...)
+      - pattern: $C.Ctx.Request.Header.Get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: strconv.Atoi(...)
+  - patterns:
+    - pattern: strconv.ParseInt(...)
+  - patterns:
+    - pattern: strconv.ParseFloat(...)
+  - patterns:
+    - pattern: strconv.ParseBool(...)
+  - patterns:
+    - pattern: strconv.ParseUint(...)
+  - patterns:
+    - pattern: $M[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern: $C.SetSession($NAME, $VAL)
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

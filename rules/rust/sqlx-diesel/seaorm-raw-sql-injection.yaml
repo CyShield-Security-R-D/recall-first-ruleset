@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.seaorm-raw-sql-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted string flows into SeaORM's raw-SQL escape hatch
+      (Statement::from_string / from_sql_and_values without placeholders, or a
+      raw .query()/.execute() string). Interpolated values are not parameterized,
+      causing SQL injection (CWE-89). Use Statement::from_sql_and_values with
+      bound Values, or build the query through SeaORM's entity / query builder
+      API.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, sea-orm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://www.sea-ql.org/SeaORM/docs/advanced-query/custom-select/"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: Statement::from_string(...)
+          - pattern: sea_orm::Statement::from_string(...)
+          - pattern: Statement::from_sql_and_values(...)
+          - pattern: sea_orm::Statement::from_sql_and_values(...)
+          - pattern: $T::find_by_statement(...)
+          - pattern: $T::from_raw_sql(...)
+          - pattern: JsonValue::find_by_statement(...)

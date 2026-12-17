@@ -1,0 +1,88 @@
+rules:
+- id: vygl.java.jdbc.prepared-statement-concat-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into the SQL string passed to Connection.prepareStatement
+    / prepareCall. Building the query text by concatenation defeats the purpose of a PreparedStatement
+    — the placeholder protection only applies to values bound with setXxx, not to text already interpolated
+    into the SQL. This is SQL injection. Use static `?` placeholders and bind the value with PreparedStatement.setString/setInt.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - jdbc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.jdbc.prepared-statement-concat
+    vygl_audit_gate:
+      kind: none
+      reason: sinks are typed java.sql / JdbcTemplate receivers; canonical ungated owner of the JDBC statement
+        sinks
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.Connection $C).prepareStatement($Q, ...)
+      - pattern: (java.sql.Connection $C).prepareStatement($Q)
+      - pattern: (java.sql.Connection $C).prepareCall($Q, ...)
+      - pattern: (java.sql.Connection $C).prepareCall($Q)
+      - pattern: (java.sql.Connection $C).nativeSQL($Q)
+    - focus-metavariable: $Q
+    - pattern-not: $C.$M("...")
+    - pattern-not: $C.$M("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,77 @@
+rules:
+- id: vygl.java.thymeleaf.fragment-selector-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: 'A view name containing a Thymeleaf fragment selector (`template :: fragment`) is assembled
+    from untrusted request data. Thymeleaf parses the part after `::` as a fragment expression and the
+    template part as a template name, so attacker-controlled fragment selectors enable Server-Side Template
+    Injection and rendering of arbitrary fragments. Build the fragment reference only from constants or
+    a validated allow-list.'
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern: $PRE + $FRAG
+    - focus-metavariable: $FRAG
+    - metavariable-regex:
+        metavariable: $PRE
+        regex: .*::.*
+  - patterns:
+    - pattern: $FRAG + $POST
+    - focus-metavariable: $FRAG
+    - metavariable-regex:
+        metavariable: $POST
+        regex: .*::.*
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://www.thymeleaf.org/doc/tutorials/3.0/usingthymeleaf.html#fragments
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

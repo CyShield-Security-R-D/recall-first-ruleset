@@ -1,0 +1,52 @@
+rules:
+- id: vygl.php.php-stdlib.header-crlf-injection
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into a response header set with setcookie() or header() for a
+    non-Location header. If the value contains CR/LF sequences an attacker can inject additional headers
+    or split the response (HTTP response splitting), enabling cache poisoning and reflected XSS. Validate/encode
+    the value, strip "\r" and "\n", or use a typed API (setcookie with structured options) and never place
+    raw request data into a header line.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sanitizers:
+  - pattern: urlencode(...)
+  - pattern: str_replace(["\r", "\n"], ...)
+  - pattern: str_replace(['\r', '\n'], ...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: setcookie($NAME, $VALUE)
+    - pattern: setcookie($NAME, $VALUE, ...)
+    - pattern: 'header("X-Custom: " . $VALUE)'
+    - pattern: 'header($HDR . ": " . $VALUE)'
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

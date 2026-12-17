@@ -1,0 +1,125 @@
+rules:
+- id: vygl.python.graphql.resolver-code-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver / mutation argument flows into a dynamic code or template-evaluation sink
+    (eval, exec, compile, pickle.loads, yaml.load without SafeLoader, jinja2 Template render, or __import__).
+    GraphQL arguments are attacker-controlled, so this enables remote code execution. Never evaluate request
+    data as code; parse it with a safe, structured parser (json.loads, yaml.safe_load) and look values
+    up in an explicit allowlist.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - rce
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # GraphQL context: the module imports a GraphQL library, or the resolver is a
+    # method of a class deriving from a GraphQL schema base (project-local re-exports).
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              import $GATEMOD
+              ...
+          - pattern-inside: |
+              from $GATEMOD import $GATEANY
+              ...
+        - metavariable-regex:
+            metavariable: $GATEMOD
+            regex: ^(graphene\w*|strawberry\w*|ariadne\w*|graphql\w*|tartiflette|flask_graphql)(\..*)?$
+      - patterns:
+        - pattern-inside: |
+            class $GATECLS(..., $GATEBASE, ...):
+                ...
+        - metavariable-regex:
+            metavariable: $GATEBASE
+            regex: ^(\w+\.)*\w*(ObjectType|Mutation|Subscription|ClientIDMutation)$
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+        - metavariable-regex:
+            metavariable: $FUNC
+            regex: ^resolve_
+        - pattern: $ARG
+      - patterns:
+        - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+        - pattern: $ARG
+      - patterns:
+        - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+        - metavariable-regex:
+            metavariable: $FUNC
+            regex: ^resolve_
+        - pattern: $ARG
+      - patterns:
+        - pattern-either:
+          - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+          - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+          - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+          - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+        - pattern: $ARG
+      - pattern: info.variable_values[...]
+      - patterns:
+        - pattern-either:
+          - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+          - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+        - pattern: $INFO.variable_values[...]
+      - patterns:
+        - pattern-either:
+          - pattern-inside: "def $FUNC(self, $INFO, ..., **$KWARGS):\n    ...\n"
+          - pattern-inside: "def $FUNC($OBJ, $INFO, ..., **$KWARGS):\n    ...\n"
+        - pattern-either:
+          - pattern: $KWARGS[...]
+          - pattern: $KWARGS.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: exec(...)
+    - pattern: compile(...)
+    - pattern: __import__(...)
+    - pattern: pickle.loads(...)
+    - pattern: pickle.load(...)
+    - pattern: cPickle.loads(...)
+    - pattern: yaml.load($DATA)
+    - pattern: yaml.load($DATA, Loader=yaml.Loader)
+    - pattern: yaml.load($DATA, Loader=yaml.FullLoader)
+    - pattern: jinja2.Template(...).render(...)
+    - pattern: Template(...).render(...)
+  pattern-sanitizers:
+  - pattern: ast.literal_eval(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

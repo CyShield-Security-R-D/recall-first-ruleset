@@ -1,0 +1,101 @@
+rules:
+  - id: vygl.swift.swift-sqli.fmdb-raw-sql-taint
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into an FMDB raw-SQL sink (FMDatabase /
+      FMDatabaseQueue executeQuery, executeUpdate, executeStatements, and the
+      especially dangerous printf-style executeQueryWithFormat /
+      executeUpdateWithFormat). When attacker-controlled data is concatenated or
+      string-interpolated into the SQL text instead of being passed as a bound
+      parameter, it becomes SQL injection (CWE-89): the attacker can read or
+      modify arbitrary rows, bypass authorization, or destroy data. Pass values
+      as `?` placeholders together with `withArgumentsInArray:` / `values:`
+      (e.g. `db.executeQuery("... WHERE id = ?", values: [id])`); never build
+      the SQL string from user input, and avoid the WithFormat variants entirely.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, fmdb, sqlite, ios, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://ccgus.github.io/fmdb/html/Classes/FMDatabase.html"
+        - "https://github.com/ccgus/fmdb"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.username/.userInput/.userId/
+      # .searchTerm/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted DB-row columns, so
+      # taint mode degenerated into "raw-SQL sink present". The remaining sources
+      # are canonical iOS/Foundation input APIs rooted at free instances (a
+      # URLRequest header, a URL .query, URLComponents .queryItems, a UITextField/
+      # NSTextField .text/.stringValue, a UISearchBar .searchText, a UserDefaults
+      # .string(forKey:)) with no uniform lexical wrapper to anchor to, and Swift
+      # has no Semgrep metavariable-type support to constrain the receiver.
+      # Precision is enforced by the specific raw-SQL sinks, the parameterized-
+      # overload pattern-nots, and the Int()/UUID()/Set-literal sanitizers;
+      # concrete-rooted sources (CommandLine/ProcessInfo/UserDefaults.standard/
+      # String(contentsOf:)) stay as literal anchors.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField/NSTextField .text/.stringValue,
+        UISearchBar.searchText, UserDefaults.string(forKey:)) have no lexical wrapper to
+        anchor and Swift lacks metavariable-type; precision comes from the raw-SQL sinks,
+        parameterized-overload pattern-nots, and sanitizers. Naming-convention pseudo-
+        sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              - pattern: '$COMP.queryItems?.first(where: ...)?.value'
+              # UI text input
+              - pattern: $TF.text
+              - pattern: $TF.stringValue
+              - pattern: $SC.searchText
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$DB.executeQuery(...)'
+              - pattern: '$DB.executeUpdate(...)'
+              - pattern: '$DB.executeStatements(...)'
+              - pattern: '$DB.executeStatements(..., withResultBlock: ...)'
+              - pattern: '$DB.executeQueryWithFormat(...)'
+              - pattern: '$DB.executeUpdateWithFormat(...)'
+              - pattern: '$DB.executeQuery(format: ...)'
+              - pattern: '$DB.executeUpdate(format: ...)'
+          # Parameterized overloads bind values safely — not a sink.
+          - pattern-not: '$DB.executeQuery(..., withArgumentsIn: ...)'
+          - pattern-not: '$DB.executeQuery(..., values: ...)'
+          - pattern-not: '$DB.executeQuery(..., withParameterDictionary: ...)'
+          - pattern-not: '$DB.executeUpdate(..., withArgumentsIn: ...)'
+          - pattern-not: '$DB.executeUpdate(..., values: ...)'
+          - pattern-not: '$DB.executeUpdate(..., withParameterDictionary: ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Int(...)
+          - pattern: Int64(...)
+          - pattern: 'UUID(uuidString: ...)'
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

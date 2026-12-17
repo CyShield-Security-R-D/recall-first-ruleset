@@ -1,0 +1,102 @@
+rules:
+- id: vygl.javascript.graphql.upload-no-limits
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-upload'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-upload''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: graphqlUploadExpress()
+    - pattern: graphqlUploadKoa()
+    - pattern: graphqlUploadExpress({})
+  - pattern-not: 'graphqlUploadExpress({..., maxFileSize: $S, ...})'
+  - pattern-not: 'graphqlUploadExpress({..., maxFiles: $N, ...})'
+  message: graphql-upload middleware is registered without maxFileSize / maxFiles limits. An attacker can upload arbitrarily large or numerous files through GraphQL multipart requests, exhausting disk and memory (denial of service). Always pass explicit maxFileSize and maxFiles options to the upload middleware.
+  metadata:
+    cwe:
+    - 'CWE-770: Allocation of Resources Without Limits or Throttling'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://github.com/jaydenseric/graphql-upload
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/770.html
+    vygl_provenance: net-new

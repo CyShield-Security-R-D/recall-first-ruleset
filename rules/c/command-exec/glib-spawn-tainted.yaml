@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.c.command-exec.glib-spawn-tainted
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a GLib process-spawning function. The
+      g_spawn_command_line_sync / g_spawn_command_line_async helpers parse the string
+      as a shell-style command line, so tainted data injects extra arguments or
+      commands. Use g_spawn_sync/g_spawn_async with an explicit, validated argv array
+      and a fixed program path instead of the command-line helpers.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-88: Improper Neutralization of Argument Delimiters in a Command ('Argument Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp, glib]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://docs.gtk.org/glib/func.spawn_command_line_sync.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: secure_getenv(...)
+              - pattern: g_getenv(...)
+              - pattern: argv[$I]
+              - pattern: optarg
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: getline(&$BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: snprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: sprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: g_strlcpy($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = g_strdup_printf(..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = g_strconcat($SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = g_strdup($SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: g_spawn_command_line_sync($CMD, ...)
+              - pattern: g_spawn_command_line_async($CMD, ...)
+              - pattern: g_shell_parse_argv($CMD, ...)
+          - focus-metavariable: $CMD

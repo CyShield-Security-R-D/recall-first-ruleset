@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.ruby.sinatra.permissive-cors
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      The Access-Control-Allow-Origin header is set to "*" (or reflected from the
+      request) while credentials may be shared. A wildcard origin lets any website
+      read responses from this Sinatra app, and reflecting the Origin together with
+      Access-Control-Allow-Credentials: true defeats the same-origin policy
+      entirely. Restrict the allowed origin to a specific, trusted host.
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, cors]
+      technology: [ruby, sinatra]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/942.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: 'headers["Access-Control-Allow-Origin"] = "*"'
+          - pattern: 'response.headers["Access-Control-Allow-Origin"] = "*"'
+          - pattern: 'response["Access-Control-Allow-Origin"] = "*"'
+          - pattern: 'headers "Access-Control-Allow-Origin" => "*"'
+          - pattern: 'headers["Access-Control-Allow-Origin"] = request.env["HTTP_ORIGIN"]'
+          - pattern: 'headers["Access-Control-Allow-Origin"] = env["HTTP_ORIGIN"]'

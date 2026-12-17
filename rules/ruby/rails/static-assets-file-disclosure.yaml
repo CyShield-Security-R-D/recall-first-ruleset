@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.ruby.rails.static-assets-file-disclosure
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Static asset serving is enabled at the application layer
+      (config.serve_static_assets = true, config.serve_static_files = true,
+      or config.public_file_server.enabled = true). Letting the Rails app serve
+      files out of the public/ tree turns the application into a file server: a
+      crafted request path can disclose files that were never meant to be public,
+      and it bypasses front-end (nginx/Apache/CDN) access controls and caching.
+      In production, serve static files from a hardened web server / CDN and keep
+      this disabled, or scope public_file_server to an explicit, vetted directory.
+    patterns:
+      - pattern-either:
+          - pattern: $CONFIG.serve_static_assets = true
+          - pattern: $CONFIG.serve_static_files = true
+          - pattern: $CONFIG.public_file_server.enabled = true
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://guides.rubyonrails.org/configuring.html#configuring-middleware"
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+      vygl_provenance: net-new

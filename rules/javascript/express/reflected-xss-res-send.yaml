@@ -1,0 +1,249 @@
+rules:
+- id: vygl.javascript.express.reflected-xss-res-send
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Express request data is written directly into an HTML response via res.send() / res.write()
+    / res.end() / res.sendDate / res.jsonp() (or reflected through res.render()) without escaping. When
+    the response Content-Type is text/html this is reflected Cross-Site Scripting (XSS). Escape/encode
+    the value for the HTML context (e.g. with escape-html, he.encode, lodash.escape, validator.escape,
+    or DOMPurify), render through an auto-escaping template engine, or return JSON with res.json() and
+    a correct Content-Type.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''express-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^express(-.+)?$/")
+
+          ...
+
+          '
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '^_?req(uest)?$'
+        - metavariable-regex:
+            metavariable: $RES
+            regex: '^_?res(ponse)?$'
+      - patterns:
+        # an inline route registration is framework evidence by itself
+        - pattern-either:
+          - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      - patterns:
+        # router.route(path).get(h).post(h): the handler is the only argument
+        - pattern-either:
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+        - metavariable-regex:
+            metavariable: $RM
+            regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: function $H($ERR, $REQ, $RES, $NEXT) { ... }
+              - pattern-inside: ($ERR, $REQ, $RES, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          - patterns:
+            # router.route(path).get(h).post(h): the handler is the only argument
+            - pattern-either:
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+            - metavariable-regex:
+                metavariable: $RM
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES) => { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+              # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+          - pattern: $REQ.cookies
+          - pattern: $REQ.originalUrl
+          - pattern: $REQ.path
+          - pattern: $REQ.hostname
+          - pattern: $REQ.ip
+          - pattern: $REQ.url
+          - pattern: $REQ.get($H)
+          - pattern: $REQ.header($H)
+          - pattern: $REQ.socket.remoteAddress
+          - pattern: $REQ.raw.query.$F
+          - pattern: $REQ.raw.params.$F
+          - pattern: $REQ.raw.body.$F
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  - pattern: escapeHtml(...)
+  - pattern: escape(...)
+  - pattern: $E.escape(...)
+  - pattern: $E.encode(...)
+  - pattern: $E.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $HE.encode(...)
+  - pattern: $LODASH.escape(...)
+  - pattern: $V.escape(...)
+  - pattern: $VALIDATOR.escape(...)
+  - pattern: xss(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.send(...)
+      - pattern: $RES.write(...)
+      - pattern: $RES.end(...)
+      - pattern: $RES.jsonp(...)
+      - pattern: $RES.render($V, ...)
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: var $H = function ($REQ, $RES, ...) { ... }
+          - pattern-inside: var $H = ($REQ, $RES, ...) => { ... }
+          - pattern-inside: var $H = async ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$M(..., function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M(..., async function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M(..., ($REQ, $RES, ...) => { ... })
+          - pattern-inside: $APP.$M(..., async ($REQ, $RES, ...) => { ... })
+          # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+          - pattern-inside: $APP.$M(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+          - pattern-inside: $APP.$M(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+          - pattern-inside: $APP.$M(..., function ($ERR, $REQ, $RES, $NEXT) { ... })
+          - pattern-inside: $APP.$M(..., ($ERR, $REQ, $RES, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+    - pattern-not: $RES.send("...")
+    - pattern-not: $RES.write("...")
+    - pattern-not: $RES.end("...")
+    - pattern-not: $RES.end()
+    - pattern-not: $RES.jsonp("...")
+    - pattern-not-inside: '$RES.setHeader("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/")
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.set("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/")
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.header("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/")
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.append("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/")
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.writeHead($CODE, {..., "=~/(?i)^content-type$/": "=~/(?i)^(?!text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)[a-z]+\/.+/", ...})
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.type("=~/(?i)^(?!\.?x?html?$|\.?svg$|\.?xml$|text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)/")
+
+        ...
+
+        '
+    - pattern-not-inside: '$RES.contentType("=~/(?i)^(?!\.?x?html?$|\.?svg$|\.?xml$|text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml)/")
+
+        ...
+
+        '
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

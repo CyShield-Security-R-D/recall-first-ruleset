@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.kotlin.android.trust-all-certs
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A custom X509TrustManager implements checkServerTrusted (or
+      getAcceptedIssuers) with an empty body, accepting every certificate
+      without validation. This disables TLS server-authentication entirely and
+      exposes the app to trivial man-in-the-middle interception of all traffic.
+      Use the platform default trust manager and, for pinning, the Network
+      Security Configuration or OkHttp's CertificatePinner.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+        - "M5: Insecure Communication"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto, mobile]
+      technology: [kotlin, android, tls]
+      references:
+        - "https://developer.android.com/privacy-and-security/security-ssl"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: |
+          override fun checkServerTrusted(...) {
+          }
+      - pattern: |
+          override fun checkClientTrusted(...) {
+          }
+      - pattern: |
+          fun checkServerTrusted(...) {
+          }

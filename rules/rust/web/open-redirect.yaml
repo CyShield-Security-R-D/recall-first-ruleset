@@ -1,0 +1,49 @@
+rules:
+  - id: vygl.rust.web.open-redirect
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An HTTP redirect Location is built from untrusted request data without
+      validation. This allows open-redirect / phishing attacks (e.g.
+      `?next=//evil.com`). Restrict redirect targets to a relative-path or
+      host allowlist before issuing the redirect.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [open-redirect]
+      technology: [rust, actix-web, axum]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/601.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+          - pattern-either:
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: validate_redirect(...)
+          - pattern: safe_local_path(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $R.append_header(("Location", $URL))
+              - pattern: $R.insert_header(("Location", $URL))
+              - pattern: Redirect::to($URL)
+              - pattern: Redirect::temporary($URL)
+              - pattern: axum::response::Redirect::to($URL)
+              - pattern: axum::response::Redirect::temporary($URL)
+          - focus-metavariable: $URL

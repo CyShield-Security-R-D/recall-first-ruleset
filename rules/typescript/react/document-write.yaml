@@ -1,0 +1,40 @@
+rules:
+- id: vygl.typescript.react.document-write
+  languages:
+  - typescript
+  severity: ERROR
+  message: Use of `document.write()` / `document.writeln()` parses its argument as raw HTML. When the argument is not a constant string it commonly carries user-controlled data (props, state, URL, fetched content) and yields DOM-based Cross-Site Scripting. `document.write` is also discouraged in React because it bypasses the virtual DOM. Render content through JSX, or build the node with `textContent`/`createElement` and sanitize any HTML with DOMPurify before insertion.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/DOM_Based_XSS
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.mozilla.org/en-US/docs/Web/API/Document/write
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: document.write(...)
+    - pattern: document.writeln(...)
+  - pattern-not: document.write("...")
+  - pattern-not: document.writeln("...")

@@ -1,0 +1,365 @@
+rules:
+- id: vygl.typescript.nestjs.path-traversal-fs
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Request data (controller `@Body`/`@Query`/`@Param`/`@Headers`/`@Req`) flows into a filesystem
+    path used by `fs`/`fs/promises`, `res.sendFile`, or `res.download`. Without normalization an attacker
+    can use `../` sequences to read or write files outside the intended directory (path traversal). Resolve
+    the path with `path.resolve(baseDir, name)` and verify the result is still inside `baseDir` (e.g.
+    `resolved.startsWith(baseDir + path.sep)`) before touching the filesystem. Never pass raw user input
+    as the first argument to `path.join`/`path.resolve` when the result flows to an fs sink.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - typescript
+    - nestjs
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nestjs/path-traversal-fs.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, $REST) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, $REST) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, $REST) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, $REST) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC) { ... }
+        - focus-metavariable: $SRC
+  pattern-sanitizers:
+  # Containment guard: a path that has been prefix-checked against its base directory
+  # (`startsWith`, `path.relative`) or rejected for `..`, with an early exit, is no longer
+  # attacker-steered. This is the fix the rule message recommends.
+  - patterns:
+    - pattern-either:
+      # A prefix test contains the path only when it is applied to a canonicalised path
+      # (path.resolve/join/normalize, fs.realpath): `name.startsWith("uploads/")` on raw
+      # input still admits `uploads/../../etc/passwd`.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... throw $EXC; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... return ...; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) { ... return; ... }
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) throw $EXC;
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !$V.startsWith(...) ...>) return;
+              ...
+        - pattern-either:
+          - pattern-inside: |
+              $V = $CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = $PATHMOD.$CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = await $CANONFN(...)
+              ...
+          - pattern-inside: |
+              $V = await $PATHMOD.$CANONFN(...)
+              ...
+        - metavariable-regex:
+            metavariable: $CANONFN
+            regex: ^(?:resolve|join|normalize|realpath|realpathSync)$
+        # The prefix test must come after the canonicalisation: a raw value tested first and
+        # canonicalised afterwards (`if (!p.startsWith(dir)) return; p = path.resolve(p)`)
+        # still admits `dir/../../etc/passwd`.
+        - pattern-not-inside: |
+            if (<... !$V.startsWith(...) ...>) $EXITSTMT
+            ...
+            $V = $RECANON
+            ...
+      # Rejecting `..` stops relative traversal only. The value is contained where it is
+      # then joined under a base (`path.join` keeps an absolute segment under the base);
+      # passed to `path.resolve` or straight to fs it can still be an absolute path.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... throw $EXC; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... return ...; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) { ... return; ... }
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) throw $EXC;
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... $V.includes("..") ...>) return;
+              ...
+        - pattern-either:
+          - pattern-inside: $PATHMOD.join(...)
+          - pattern-inside: join(...)
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... throw $EXC; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... return ...; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) { ... return; ... }
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) throw $EXC;
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... path.relative(..., $V) ...>) return;
+          ...
+    - pattern: $V
+  - pattern: path.basename(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.sendFile($P, ...)
+      - pattern: $RES.download($P, ...)
+    - focus-metavariable: $P
+  # fs sinks: `.open/.link/.access/.rm(...)` also exist on window, XHR, dialogs and
+  # arbitrary services, so the receiver must be the fs module (by name or import).
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.open($P, ...)
+      - pattern: $FS.openSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.readdir($P, ...)
+      - pattern: $FS.readdirSync($P, ...)
+      - pattern: $FS.opendir($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.lstat($P, ...)
+      - pattern: $FS.lstatSync($P, ...)
+      - pattern: $FS.access($P, ...)
+      - pattern: $FS.accessSync($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.rmdir($P, ...)
+      - pattern: $FS.rmdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.renameSync($P, ...)
+      - pattern: $FS.copyFile($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.realpath($P, ...)
+      - pattern: $FS.realpathSync($P, ...)
+      - pattern: $FS.readlink($P, ...)
+      - pattern: $FS.readlinkSync($P, ...)
+      - pattern: $FS.symlink($P, ...)
+      - pattern: $FS.symlinkSync($P, ...)
+      - pattern: $FS.link($P, ...)
+      - pattern: $FS.linkSync($P, ...)
+      - pattern: $FS.truncate($P, ...)
+      - pattern: $FS.truncateSync($P, ...)
+      - pattern: $FS.chmod($P, ...)
+      - pattern: $FS.chmodSync($P, ...)
+      - pattern: $FS.chown($P, ...)
+      - pattern: $FS.chownSync($P, ...)
+      - pattern: $FS.utimes($P, ...)
+      - pattern: $FS.utimesSync($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+      - pattern: $FS.promises.appendFile($P, ...)
+      - pattern: $FS.promises.open($P, ...)
+      - pattern: $FS.promises.readdir($P, ...)
+      - pattern: $FS.promises.stat($P, ...)
+      - pattern: $FS.promises.lstat($P, ...)
+      - pattern: $FS.promises.unlink($P, ...)
+      - pattern: $FS.promises.rm($P, ...)
+      - pattern: $FS.promises.rmdir($P, ...)
+      - pattern: $FS.promises.mkdir($P, ...)
+      - pattern: $FS.promises.rename($P, ...)
+      - pattern: $FS.promises.copyFile($P, ...)
+      - pattern: $FS.promises.realpath($P, ...)
+    - metavariable-regex:
+        metavariable: $FS
+        regex: (?i)^(?:.*\.)?\w*(?:fs|fsp|fse|fsx|promises)\w*$
+    - focus-metavariable: $P
+  # Method names that only denote a filesystem operation (`readFileSync`,
+  # `createReadStream`, `unlink`, `mkdir` ...) are sinks on any receiver: an fs module
+  # that was injected, dynamically imported or wrapped (`this.files`, `storage`, memfs).
+  # Only the ambiguous names (open/stat/access/rm/rename/link/truncate) need the binding.
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $FS.$FSMETH($P, ...)
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:accessSync|appendFile|appendFileSync|chmod|chmodSync|chown|chownSync|copyFile|createReadStream|createWriteStream|linkSync|lstat|lstatSync|mkdir|mkdirSync|openSync|opendir|readFile|readFileSync|readdir|readdirSync|readlink|readlinkSync|realpath|realpathSync|renameSync|rmSync|rmdir|rmdirSync|statSync|symlink|symlinkSync|truncateSync|unlink|unlinkSync|utimes|utimesSync|writeFile|writeFileSync)$
+      - patterns:
+        - pattern: $FS.promises.$FSMETH($P, ...)
+        - metavariable-regex:
+            metavariable: $FSMETH
+            regex: ^(?:appendFile|copyFile|lstat|mkdir|open|readFile|readdir|realpath|rename|rm|rmdir|stat|unlink|writeFile)$
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.open($P, ...)
+      - pattern: $FS.openSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.readdir($P, ...)
+      - pattern: $FS.readdirSync($P, ...)
+      - pattern: $FS.opendir($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.lstat($P, ...)
+      - pattern: $FS.lstatSync($P, ...)
+      - pattern: $FS.access($P, ...)
+      - pattern: $FS.accessSync($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.rmdir($P, ...)
+      - pattern: $FS.rmdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.renameSync($P, ...)
+      - pattern: $FS.copyFile($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.realpath($P, ...)
+      - pattern: $FS.realpathSync($P, ...)
+      - pattern: $FS.readlink($P, ...)
+      - pattern: $FS.readlinkSync($P, ...)
+      - pattern: $FS.symlink($P, ...)
+      - pattern: $FS.symlinkSync($P, ...)
+      - pattern: $FS.link($P, ...)
+      - pattern: $FS.linkSync($P, ...)
+      - pattern: $FS.truncate($P, ...)
+      - pattern: $FS.truncateSync($P, ...)
+      - pattern: $FS.chmod($P, ...)
+      - pattern: $FS.chmodSync($P, ...)
+      - pattern: $FS.chown($P, ...)
+      - pattern: $FS.chownSync($P, ...)
+      - pattern: $FS.utimes($P, ...)
+      - pattern: $FS.utimesSync($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+      - pattern: $FS.promises.appendFile($P, ...)
+      - pattern: $FS.promises.open($P, ...)
+      - pattern: $FS.promises.readdir($P, ...)
+      - pattern: $FS.promises.stat($P, ...)
+      - pattern: $FS.promises.lstat($P, ...)
+      - pattern: $FS.promises.unlink($P, ...)
+      - pattern: $FS.promises.rm($P, ...)
+      - pattern: $FS.promises.rmdir($P, ...)
+      - pattern: $FS.promises.mkdir($P, ...)
+      - pattern: $FS.promises.rename($P, ...)
+      - pattern: $FS.promises.copyFile($P, ...)
+      - pattern: $FS.promises.realpath($P, ...)
+    - pattern-either:
+      - pattern-inside: |
+          import * as $FS from "$FSMOD"
+          ...
+      - pattern-inside: |
+          import $FS from "$FSMOD"
+          ...
+      - pattern-inside: |
+          import { ..., promises as $FS, ... } from "$FSMOD"
+          ...
+      - pattern-inside: |
+          $FS = require("$FSMOD")
+          ...
+      - pattern-inside: |
+          $FS = require("$FSMOD").promises
+          ...
+    - metavariable-regex:
+        metavariable: $FSMOD
+        regex: ^(?:node:)?(?:fs|fs/promises|fs-extra|graceful-fs)$
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

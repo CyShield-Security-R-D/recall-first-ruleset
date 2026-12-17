@@ -1,0 +1,53 @@
+rules:
+- id: vygl.typescript.nestjs.cors-wildcard-origin
+  languages:
+  - typescript
+  severity: WARNING
+  message: 'Cross-Origin Resource Sharing (CORS) is enabled with an untrusted / wildcard origin. Enabling CORS via `NestFactory.create(App, {cors: true})`, `NestFactory.create(App, {cors: {origin: "*"}})`, a bare `app.enableCors()` (which defaults to reflecting any origin), or a controller/route `@Header("Access-Control-Allow-Origin", "*")` lets any website read responses from this API. Replace the wildcard / boolean `true` with an explicit allowlist of trusted origins (a string, array of strings, or an origin-validating callback).'
+  metadata:
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - typescript
+    - nestjs
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/942.html
+    - https://docs.nestjs.com/security/cors
+    - https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'NestFactory.create($MOD, {..., cors: true, ...})'
+    - pattern: 'NestFactory.create($MOD, {..., cors: {..., origin: "*", ...}, ...})'
+    - pattern: $APP.enableCors()
+    - pattern: '$APP.enableCors({..., origin: "*", ...})'
+    - pattern: Header("Access-Control-Allow-Origin", "*")
+    - pattern: Header("access-control-allow-origin", "*")

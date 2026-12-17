@@ -1,0 +1,138 @@
+rules:
+- id: vygl.java.servlet-jsp.ldap-injection-getparameter
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into an LDAP search filter, base DN, or lookup/bind operation
+    (DirContext / InitialLdapContext / LdapContext / Spring LdapTemplate). An attacker can inject filter
+    metacharacters (e.g. "*", ")(") to bypass authentication or enumerate directory entries (LDAP injection).
+    Both the filter AND the base DN are injectable. Escape the value with an LDAP filter encoder (org.owasp.esapi
+    Encoder.encodeForLDAP / encodeForDN, or org.springframework.ldap.support.LdapEncoder.filterEncode
+    / nameEncode) or use the parameterized search(name, filterExpr, Object[] filterArgs, ...) overload
+    with {0}-style placeholders.
+  metadata:
+    cwe:
+    - 'CWE-90: Improper Neutralization of Special Elements used in an LDAP Query (''LDAP Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - servlet
+    - jsp
+    - ldap
+    - jndi
+    - spring-ldap
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/90.html
+    - https://owasp.org/www-community/attacks/LDAP_Injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.naming.directory.DirContext $CTX).search(...)
+      - pattern: (javax.naming.directory.InitialDirContext $CTX).search(...)
+      - pattern: (javax.naming.ldap.LdapContext $CTX).search(...)
+      - pattern: (javax.naming.ldap.InitialLdapContext $CTX).search(...)
+      - pattern: (javax.naming.directory.DirContext $CTX).lookup(...)
+      - pattern: (javax.naming.Context $CTX).lookup(...)
+      - pattern: (javax.naming.directory.DirContext $CTX).bind(...)
+      - pattern: (javax.naming.directory.DirContext $CTX).rebind(...)
+      - pattern: (javax.naming.directory.DirContext $CTX).modifyAttributes(...)
+      # Generic method names (search / lookup / find / list): the receiver must be an LDAP
+      # client. Bound by type where the declaration is visible to the engine, otherwise by a
+      # receiver name that says LDAP / directory context. A repository's find() or a
+      # registry's lookup() is not an LDAP query.
+      - patterns:
+        - pattern-either:
+          - pattern: $LT.search(...)
+          - pattern: $LT.lookup(...)
+          - pattern: $LT.find(...)
+          - pattern: $LT.findOne(...)
+          - pattern: $LT.list(...)
+        - metavariable-pattern:
+            metavariable: $LT
+            pattern-either:
+            - pattern: (org.springframework.ldap.core.LdapTemplate $LDAPX)
+            - pattern: (org.springframework.ldap.core.LdapOperations $LDAPX)
+            - pattern: (LdapTemplate $LDAPX)
+            - pattern: (LdapOperations $LDAPX)
+            - pattern: (com.unboundid.ldap.sdk.LDAPConnection $LDAPX)
+            - pattern: (com.unboundid.ldap.sdk.LDAPInterface $LDAPX)
+            - pattern: (LDAPConnection $LDAPX)
+            - pattern: (org.apache.directory.ldap.client.api.LdapConnection $LDAPX)
+            - pattern: (LdapConnection $LDAPX)
+            - pattern: (LdapNetworkConnection $LDAPX)
+            - pattern-regex: (?i)^(this\.)?\w*(ldap|dirctx|dircontext|directory)\w*(\(\))?$
+      # search(base, filter, ...) on a directory context or LDAP connection reached through an
+      # accessor or declared out of sight (getContext().search(...), connection.search(...)):
+      # the two-or-more-argument JNDI / SDK signature on a receiver named for a context or
+      # connection.
+      - patterns:
+        - pattern: $LT.search($BASE, $FILTER, ...)
+        - metavariable-regex:
+            metavariable: $LT
+            regex: (?i)^(this\.)?\w*(ctx|context|conn|connection)\w*(\(\))?$
+  pattern-sanitizers:
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForLDAP(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForDN(...)
+  - pattern: $ENC.encodeForLDAP(...)
+  - pattern: $ENC.encodeForDN(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.filterEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.nameEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.encode(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

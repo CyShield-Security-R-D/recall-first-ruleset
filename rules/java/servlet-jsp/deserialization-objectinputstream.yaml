@@ -1,0 +1,79 @@
+rules:
+- id: vygl.java.servlet-jsp.deserialization-objectinputstream
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Data read from an HTTP request (body stream, reader, parameter, header, cookie, query string,
+    or multipart part) is deserialized with ObjectInputStream.readObject() / readUnshared(). Java native
+    deserialization of untrusted input allows attackers to instantiate arbitrary gadget chains and achieve
+    remote code execution. Do not deserialize untrusted data; prefer a safe data format (JSON) with a
+    schema, or constrain types using a hardened ObjectInputFilter / look-ahead deserialization allow-list.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getInputStream(...)
+      - pattern: $REQ.getReader(...)
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getCookies(...)
+      - pattern: $REQ.getQueryString(...)
+      - pattern: $REQ.getPart(...)
+      - pattern: $REQ.getParts(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  pattern-sinks:
+  - pattern: new java.io.ObjectInputStream(...)
+  - pattern: new ObjectInputStream(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

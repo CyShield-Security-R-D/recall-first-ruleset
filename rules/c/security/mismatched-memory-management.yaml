@@ -1,0 +1,80 @@
+rules:
+- id: vygl.c.security.mismatched-memory-management
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: LOW
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://github.com/struct/mms
+    cwe:
+    - CWE-762
+    owasp:
+    - A06:2025 - Insecure Design
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-mismatched-memory-management
+    vygl_license: MIT
+  message: The software attempts to return a memory resource to the system, but it
+    calls a release function that is not compatible with the way that resource was obtained. free() is
+    called on a string literal, on the address of a named object, or on a local array
+    or alloca() block (directly or through an alias).
+  severity: INFO
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  # free() of a string literal
+  - pattern: free("...")
+  # free() of the address of a named object
+  - patterns:
+    - pattern: free(&$OBJ)
+    - metavariable-regex:
+        metavariable: $OBJ
+        regex: ^[A-Za-z_]\w*$
+  # free() of a local array / alloca() block, directly or through an alias
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          $T $ARR[$N];
+          ...
+      - pattern-inside: |
+          $T $ARR[$N] = $INIT;
+          ...
+      - pattern-inside: |
+          $ARR = alloca(...);
+          ...
+      - pattern-inside: |
+          $T $ARR = alloca(...);
+          ...
+      - pattern-inside: |
+          $T *$ARR = alloca(...);
+          ...
+    - pattern-either:
+      - pattern: free($ARR)
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              $P = $ARR;
+              ...
+          - pattern-inside: |
+              $T2 $P = $ARR;
+              ...
+          - pattern-inside: |
+              $T2 *$P = $ARR;
+              ...
+        - pattern: free($P)
+        # the alias was re-pointed at heap memory on the path to the free()
+        - pattern-not-inside: |
+            $P = $ALLOC(...);
+            ...
+        # "small buffer on the stack, big one on the heap" idiom
+        - pattern-not-inside: if (<... $P != $ARR ...>) ...
+        - pattern-not-inside: if (<... $ARR != $P ...>) ...

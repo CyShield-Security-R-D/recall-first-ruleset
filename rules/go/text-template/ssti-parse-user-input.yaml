@@ -1,0 +1,100 @@
+rules:
+- id: vygl.go.text-template.ssti-parse-user-input
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted input flows into a Go template that is then parsed (Parse / ParseFiles / ParseGlob
+    / New(...).Parse). Letting an attacker control the template TEXT itself is Server-Side Template Injection
+    (SSTI): they can reference fields and methods of the data object, and with text/template they can
+    invoke arbitrary registered/builtin functions, leading to data disclosure or remote code execution.
+    Templates must be static, trusted strings; pass user data only as the DATA argument to Execute, never
+    as the template body.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - go
+    - text-template
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://snyk.io/articles/understanding-server-side-template-injection-in-golang/
+    - https://onsecurity.io/article/go-ssti-method-research/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "html/template"
+
+          ...
+
+          '
+      - pattern-inside: 'import "text/template"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern: '($R : *http.Request).FormValue(...)'
+      - pattern: '($R : *http.Request).PostFormValue(...)'
+      - pattern: '($R : *http.Request).URL.Query().Get(...)'
+      - pattern: '($R : *http.Request).Header.Get(...)'
+      - pattern: '($R : *http.Request).PathValue(...)'
+      - pattern: '($R : *http.Request).URL.Query()[...]'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $T.Parse(...)
+      - pattern: $T.ParseFiles(...)
+      - pattern: $T.ParseGlob(...)
+    - pattern-either:
+      - pattern-inside: '$T := template.New(...)
+
+          ...
+
+          '
+      - pattern-inside: '$T = template.New(...)
+
+          ...
+
+          '
+      - pattern-inside: '$T := template.Must(...)
+
+          ...
+
+          '
+      - pattern-inside: '$T = template.Must(...)
+
+          ...
+
+          '
+  - pattern: '($T : *template.Template).Parse(...)'
+  - pattern: '($T : *template.Template).ParseFiles(...)'
+  - pattern: '($T : *template.Template).ParseGlob(...)'
+  - pattern: template.New(...).Parse(...)
+  - pattern: template.Must(template.New(...).Parse(...))
+  - pattern: template.ParseFiles(...)
+  - pattern: template.ParseGlob(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

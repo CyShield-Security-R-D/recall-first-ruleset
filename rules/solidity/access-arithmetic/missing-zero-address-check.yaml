@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.missing-zero-address-check
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      An ownership/admin address is assigned directly from a function parameter
+      without validating it against address(0). Passing the zero address (by
+      mistake or maliciously) permanently bricks ownership-gated functionality
+      or burns control. Validate `require(newOwner != address(0))` before
+      assigning ownership or other critical addresses.
+    metadata:
+      cwe:
+        - "CWE-20: Improper Input Validation"
+        - "CWE-665: Improper Initialization"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [validation]
+      technology: [solidity, ethereum]
+      references:
+        - "https://cwe.mitre.org/data/definitions/20.html"
+        - "https://swcregistry.io/docs/SWC-105"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "function $F(address $A, ...) public { ... owner = $A; ... }"
+          - pattern: "function $F(address $A) public { ... owner = $A; ... }"
+          - pattern: "function $F(address $A) external { ... owner = $A; ... }"
+          - pattern: "function $F(address $A) public $MOD { ... owner = $A; ... }"
+          - pattern: "function $F(address $A) external $MOD { ... owner = $A; ... }"
+          - pattern: "function $F(address $A) public { ... admin = $A; ... }"
+          - pattern: "function $F(address $A) external { ... admin = $A; ... }"
+      - pattern-not: "function $F(address $A, ...) public { ... require($A != address(0), ...); ... }"
+      - pattern-not: "function $F(address $A, ...) public { ... require($A != address(0)); ... }"
+      - pattern-not: "function $F(address $A) public { ... require($A != address(0), ...); ... }"
+      - pattern-not: "function $F(address $A) public { ... require($A != address(0)); ... }"
+      - pattern-not: "function $F(address $A) external { ... require($A != address(0), ...); ... }"
+      - pattern-not: "function $F(address $A) external { ... require($A != address(0)); ... }"
+      - pattern-not: "function $F(address $A) public $MOD { ... require($A != address(0), ...); ... }"
+      - pattern-not: "function $F(address $A) external $MOD { ... require($A != address(0), ...); ... }"

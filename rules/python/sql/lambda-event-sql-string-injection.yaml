@@ -1,0 +1,83 @@
+rules:
+- id: vygl.python.sql.lambda-event-sql-string-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted data from an AWS Lambda (or serverless) `event` payload flows into a SQL string that
+    is built with %-formatting, str.format(), f-strings, or concatenation and then handed to a DB-API
+    execution sink (cursor.execute / executemany / executescript / connection.execute). API Gateway proxy
+    events expose attacker-controlled values under event["body"], event["queryStringParameters"], event["pathParameters"],
+    event["headers"], and event["multiValueQueryStringParameters"]; building the query text from those
+    values is SQL injection even when a separate params tuple is also passed, because the tainted text
+    itself is interpolated into the statement. Pass user values as bound parameters (placeholder ?, %s,
+    :name, or $1) with a constant query string, and never interpolate event data into SQL text.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - aws-lambda
+    - serverless
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://peps.python.org/pep-0249/
+    - https://docs.aws.amazon.com/lambda/latest/dg/python-handler.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: event["queryStringParameters"][...]
+      - pattern: event["multiValueQueryStringParameters"][...]
+      - pattern: event["pathParameters"][...]
+      - pattern: event["headers"][...]
+      - pattern: event["body"]
+      - pattern: event["queryStringParameters"]
+      - pattern: event["pathParameters"]
+      - pattern: event.get("body", ...)
+      - pattern: event.get("body")
+      - pattern: event[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CUR.execute($SQL)
+      - pattern: $CUR.execute($SQL, ...)
+      - pattern: $CUR.executemany($SQL)
+      - pattern: $CUR.executemany($SQL, ...)
+      - pattern: $CUR.executescript($SQL)
+    - pattern-not: $CUR.execute("...")
+    - pattern-not: $CUR.execute("...", ...)
+    - pattern-not: $CUR.executemany("...")
+    - pattern-not: $CUR.executemany("...", ...)
+    - pattern-not: $CUR.executescript("...")
+    - focus-metavariable: $SQL
+  pattern-sanitizers:
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

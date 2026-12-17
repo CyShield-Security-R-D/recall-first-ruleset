@@ -1,0 +1,140 @@
+rules:
+- id: vygl.python.django.response-header-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is written into an HTTP response header (response['Location'], response['Content-Disposition'],
+    an arbitrary response[header] assignment, or set_cookie value). This enables HTTP response header
+    injection / splitting, Content-Disposition filename injection, and open-redirect-via-Location. Validate
+    the value against an allow-list, strip CR/LF, and for Location use url_has_allowed_host_and_scheme().
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.META.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+  pattern-sanitizers:
+  - pattern: url_has_allowed_host_and_scheme(...)
+  - pattern: django.utils.http.url_has_allowed_host_and_scheme(...)
+  - pattern: iri_to_uri(...)
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not django.utils.http.url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n\
+        ...\n"
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP["Location"] = $X
+      - pattern: $RESP["Content-Disposition"] = $X
+      - pattern: $RESP.headers["Location"] = $X
+      - pattern: $RESP.headers["Content-Disposition"] = $X
+    - focus-metavariable: $X
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP[$HDR] = $X
+      - pattern: $RESP.headers[$HDR] = $X
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              $RESP = $CTOR(...)
+              ...
+          - pattern-inside: |
+              $RESP = $MOD.$CTOR(...)
+              ...
+        - metavariable-regex:
+            metavariable: $CTOR
+            regex: ^(\w*[Rr]esponse\w*|redirect|render|render_to_response)$
+      # The response produced by the parent class's view method (class-based views,
+      # DRF views, middleware subclasses), whatever the variable is called.
+      - patterns:
+        - pattern-inside: |
+            $RESP = super().$VIEWM(...)
+            ...
+        - metavariable-regex:
+            metavariable: $VIEWM
+            regex: ^(dispatch|get|post|put|patch|delete|head|options|finalize_response|handle_exception|form_valid|form_invalid|process_response|__call__)$
+    # A request-controlled header name is as dangerous as a request-controlled value.
+    - focus-metavariable:
+      - $X
+      - $HDR
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP[$HDR] = $X
+      - pattern: $RESP.headers[$HDR] = $X
+    - metavariable-regex:
+        metavariable: $RESP
+        regex: (?i)^(\w+\.)?(\w*_)?(resp|response|rsp)$
+    - focus-metavariable:
+      - $X
+      - $HDR
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.set_cookie($X, ...)
+      - pattern: $RESP.set_cookie($N, $X, ...)
+      - pattern: $RESP.set_cookie(..., key=$X, ...)
+      - pattern: $RESP.set_cookie(..., value=$X, ...)
+      - pattern: $RESP.set_cookie(..., domain=$X, ...)
+      - pattern: $RESP.set_cookie(..., path=$X, ...)
+    - focus-metavariable: $X
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

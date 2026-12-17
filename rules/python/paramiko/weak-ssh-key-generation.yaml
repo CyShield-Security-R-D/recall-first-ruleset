@@ -1,0 +1,54 @@
+rules:
+- id: vygl.python.paramiko.weak-ssh-key-generation
+  languages:
+  - python
+  severity: WARNING
+  message: 'A weak SSH key is generated with paramiko: an RSA key smaller than 2048 bits, or a DSA/DSS key (limited to 1024 bits and deprecated/removed from OpenSSH). These key sizes and algorithms do not meet current strength requirements and can be feasibly attacked. Generate RSA keys of at least 2048 bits (3072+ preferred) or use Ed25519 keys.'
+  metadata:
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - weak-cryptography
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/326.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://docs.paramiko.org/en/stable/api/keys.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: $K.generate(bits=$N, ...)
+      - metavariable-comparison:
+          metavariable: $N
+          comparison: $N < 2048
+    - patterns:
+      - pattern: paramiko.RSAKey.generate($N, ...)
+      - metavariable-comparison:
+          metavariable: $N
+          comparison: $N < 2048
+    - patterns:
+      - pattern: RSAKey.generate($N, ...)
+      - metavariable-comparison:
+          metavariable: $N
+          comparison: $N < 2048
+    - pattern: paramiko.DSSKey.generate(...)
+    - pattern: DSSKey.generate(...)

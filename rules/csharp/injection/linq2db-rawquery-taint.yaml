@@ -1,0 +1,75 @@
+rules:
+- id: vygl.csharp.injection.linq2db-rawquery-taint
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a LINQ to DB (linq2db) raw SQL method (DataConnection.Query
+    / Execute) built by string concatenation or interpolation. LINQ to DB executes the command text verbatim,
+    so injected values alter the query logic and can leak or modify data. Use the DataContext LINQ query
+    APIs (which auto-parameterize) or pass values via named DataParameter / @-placeholder bindings; never
+    concatenate request data into the raw SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - linq2db
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://linq2db.github.io/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: Request.QueryString[...]
+      - pattern: Request.Form[...]
+      - pattern: Request[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query<$T>($Q, ...)
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.Execute($Q, ...)
+      - pattern: $DB.ExecuteProc($Q, ...)
+    - pattern-not: $DB.$M("...", ...)
+    - pattern-not: $DB.$M<$T>("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

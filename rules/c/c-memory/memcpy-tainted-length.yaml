@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.c.c-memory.memcpy-tainted-length
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An attacker-controlled value (from recv/read/fgets/argv/getenv) flows into
+      the length argument of memcpy/memmove/bcopy without validation. A length
+      larger than the destination buffer causes a heap or stack buffer overflow
+      (out-of-bounds write). Clamp the copy length to the destination capacity
+      (e.g. min(len, sizeof(dst))) and reject negative/oversized values before copying.
+    metadata:
+      cwe:
+        - "CWE-787: Out-of-bounds Write"
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/787.html"
+        - "https://cwe.mitre.org/data/definitions/120.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: recv(...)
+      - pattern: read(...)
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: memcpy($DST, $SRC, $LEN)
+              - pattern: memmove($DST, $SRC, $LEN)
+              - pattern: bcopy($SRC, $DST, $LEN)
+          - focus-metavariable: $LEN

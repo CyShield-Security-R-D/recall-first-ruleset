@@ -1,0 +1,70 @@
+rules:
+  - id: vygl.php.ssrf.tainted-url-host
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Untrusted request data is concatenated or interpolated directly into the
+      HOST position of an http/https URL (e.g. "https://$_GET[h]/path",
+      'https://'.$_POST['h'].'/path', or sprintf('https://%s/...', $tainted)).
+      Because the attacker controls the authority component, they can redirect
+      the outbound request to internal services, the cloud metadata endpoint
+      (169.254.169.254), or an attacker-controlled host, resulting in
+      server-side request forgery (SSRF). Unlike taint in the path component,
+      a tainted host gives full control of the request destination. Build the
+      URL from a fixed, allowlisted host and only allow user input in a
+      validated path/query component; resolve and block private/link-local IP
+      ranges before connecting.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: HIGH
+      category: security
+      subcategory: [ssrf]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://www.php.net/manual/en/wrappers.http.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # Concatenation: scheme literal ending right before the host, then taint.
+          - pattern: '"http://" . $_GET[...]'
+          - pattern: '"http://" . $_POST[...]'
+          - pattern: '"http://" . $_REQUEST[...]'
+          - pattern: '"http://" . $_COOKIE[...]'
+          - pattern: '"http://" . $_SERVER[...]'
+          - pattern: "'http://' . $_GET[...]"
+          - pattern: "'http://' . $_POST[...]"
+          - pattern: "'http://' . $_REQUEST[...]"
+          - pattern: "'http://' . $_COOKIE[...]"
+          - pattern: "'http://' . $_SERVER[...]"
+          - pattern: '"https://" . $_GET[...]'
+          - pattern: '"https://" . $_POST[...]'
+          - pattern: '"https://" . $_REQUEST[...]'
+          - pattern: '"https://" . $_COOKIE[...]'
+          - pattern: '"https://" . $_SERVER[...]'
+          - pattern: "'https://' . $_GET[...]"
+          - pattern: "'https://' . $_POST[...]"
+          - pattern: "'https://' . $_REQUEST[...]"
+          - pattern: "'https://' . $_COOKIE[...]"
+          - pattern: "'https://' . $_SERVER[...]"
+          # sprintf URL templates where the host (%s) is the first format arg.
+          - patterns:
+              - pattern-either:
+                  - pattern: sprintf($FMT, $TAINT, ...)
+                  - pattern: sprintf($FMT, $TAINT)
+              - metavariable-regex:
+                  metavariable: $FMT
+                  regex: '^["'']https?://%s.*'
+              - metavariable-pattern:
+                  metavariable: $TAINT
+                  patterns:
+                    - pattern-either:
+                        - pattern: $_GET[...]
+                        - pattern: $_POST[...]
+                        - pattern: $_REQUEST[...]
+                        - pattern: $_COOKIE[...]
+                        - pattern: $_SERVER[...]

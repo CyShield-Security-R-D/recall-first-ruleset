@@ -1,0 +1,74 @@
+rules:
+- id: vygl.go.database-sql.gorm-where-concat
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A GORM condition (Where / Or / Not / Having / Order / Group) is built by concatenating a non-literal
+    value with the + operator. GORM interprets these strings as raw SQL, so concatenating variables into
+    them enables SQL injection. Use a placeholder and pass the value as an argument, e.g. db.Where("name
+    = ?", name), so GORM binds it safely.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    - audit
+    technology:
+    - go
+    - gorm
+    references:
+    - https://gorm.io/docs/security.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: '"..." + $X'
+          - pattern: $X + "..."
+        - pattern-not: '"..." + "..."'
+        - metavariable-pattern:
+            metavariable: $X
+            patterns:
+            - pattern-not: '"..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Where($Q, ...)
+      - pattern: $DB.Or($Q, ...)
+      - pattern: $DB.Not($Q, ...)
+      - pattern: $DB.Having($Q, ...)
+      - pattern: $DB.Order($Q, ...)
+      - pattern: $DB.Group($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

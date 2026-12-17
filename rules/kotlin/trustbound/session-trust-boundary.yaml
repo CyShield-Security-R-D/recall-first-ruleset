@@ -1,0 +1,180 @@
+rules:
+  - id: vygl.kotlin.trustbound.session-trust-boundary
+    languages: [kotlin]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted HTTP request data (Servlet/Spring request parameters, headers,
+      cookies, query string, path/URI, request body, or input stream) is stored
+      directly into a server-side trust store such as the HttpSession, the
+      ServletContext, or a Spring SessionStatus/WebSession/RedisOperationsSession
+      attribute map without validation. This is a trust boundary violation
+      (CWE-501): downstream code reads the session attribute and assumes it was
+      placed there by the application, but an attacker fully controls the value
+      (and, with request-supplied keys, the attribute name). This enables session
+      attribute clobbering, privilege escalation, and stored injection into other
+      sinks that trust the session. Validate and canonicalize the value against an
+      allow-list before writing it across the trust boundary into the session.
+    metadata:
+      cwe:
+        - "CWE-501: Trust Boundary Violation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [trust-boundary]
+      technology: [kotlin, spring, servlet, jakarta-servlet, javax-servlet]
+      references:
+        - "https://cwe.mitre.org/data/definitions/501.html"
+        - "https://codeql.github.com/codeql-query-help/java/java-trust-boundary-violation/"
+        - "https://vulncat.fortify.com/en/detail?id=desc.dataflow.java.trust_boundary_violation"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / HttpServletRequest accessors (javax + jakarta), type-anchored
+      - patterns:
+          - pattern: $REQ.$M(...)
+          # Simple type names: a package-qualified name in metavariable-type does not parse for
+          # Kotlin in the production engine (the rule is then skipped at load).
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getParameterValues|getParameterMap|getParameterNames|getHeader|getHeaders|getHeaderNames|getIntHeader|getDateHeader|getCookies|getQueryString|getRequestURI|getRequestURL|getPathInfo|getPathTranslated|getServletPath|getRequestedSessionId|getRemoteUser|getInputStream|getReader|getPart|getParts)$
+      # Servlet Cookie value/name accessors, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $C.getValue(...)
+              - pattern: $C.getName(...)
+          - metavariable-type:
+              metavariable: $C
+              types:
+                - Cookie
+      # Spring MVC WebRequest / NativeWebRequest binding objects, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $WR.getParameter(...)
+              - pattern: $WR.getHeader(...)
+              - pattern: $WR.getHeaderValues(...)
+          - metavariable-type:
+              metavariable: $WR
+              types:
+                - WebRequest
+                - NativeWebRequest
+      # Spring WebFlux ServerRequest, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $SR.queryParam(...)
+              - pattern: $SR.queryParams(...)
+              - pattern: $SR.pathVariable(...)
+              - pattern: $SR.headers(...)
+              - pattern: $SR.cookies(...)
+              - pattern: $SR.bodyToMono(...)
+              - pattern: $SR.bodyToFlux(...)
+          - metavariable-type:
+              metavariable: $SR
+              types:
+                - ServerRequest
+      # Spring controller method parameters that bind untrusted request data
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  fun $F(@RequestParam $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestParam(...) $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestHeader $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestHeader(...) $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@PathVariable $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@PathVariable(...) $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestBody $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestBody(...) $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@CookieValue $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@CookieValue(...) $P: $T, ...) { ... }
+              - pattern: |
+                  fun $F(@RequestParam $P: $T) { ... }
+              - pattern: |
+                  fun $F(@RequestHeader $P: $T) { ... }
+              - pattern: |
+                  fun $F(@PathVariable $P: $T) { ... }
+              - pattern: |
+                  fun $F(@RequestBody $P: $T) { ... }
+              - pattern: |
+                  fun $F(@CookieValue $P: $T) { ... }
+        focus-metavariable: $P
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # Session attribute stores (servlet HttpSession, Spring WebSession, portlet
+              # session). setAttribute / put are also the request-scope, servlet-context and
+              # plain-map setters, so the receiver must be named for a session: request
+              # attributes and the MVC Model are per-request stores, not session state.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $SESSION.setAttribute(...)
+                      - pattern: $SESSION.putValue(...)
+                      - pattern: $SESSION.putAttribute(...)
+                      - pattern: $SESSION.getAttributes().put(...)
+                      - pattern: $SESSION.attributes.put(...)
+                      - pattern: $SESSION.attributes(...)
+                  - metavariable-regex:
+                      metavariable: $SESSION
+                      regex: ^(.*\.)?((?i:\w*session\w*)|(?i:sess)\w*|\w*Sess)(\(.*\))?$
+              # ... or be a session by declared type, whatever it is called.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $SESSION.setAttribute(...)
+                      - pattern: $SESSION.putValue(...)
+                      - pattern: $SESSION.attributes.put(...)
+                  - metavariable-type:
+                      metavariable: $SESSION
+                      types: [HttpSession, WebSession, PortletSession]
+              # ... or a session by construction (val s = request.session), whatever it is called.
+              - patterns:
+                  - pattern-either:
+                      - pattern: $SESSION.setAttribute(...)
+                      - pattern: $SESSION.putValue(...)
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $SESSION = $R.session
+                          ...
+                      - pattern-inside: |
+                          val $SESSION = $R.getSession(...)
+                          ...
+              # Spring RequestAttributes / WebRequest: the three-argument setter writes to the
+              # session only when the scope argument says so.
+              - patterns:
+                  - pattern: $ATTRS.setAttribute($K, $V, $SCOPE)
+                  - metavariable-regex:
+                      metavariable: $SCOPE
+                      regex: ^(.*\.)?SCOPE_(GLOBAL_)?SESSION$
+              # Explicit session-scoped setter of Spring RequestAttributes-style stores
+              - pattern: $STORE.setSessionAttribute(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $V.isValidInput(...)
+              - pattern: $V.isValid(...)
+              - pattern: isValidInput(...)
+              - pattern: validate(...)
+              - pattern: sanitize(...)
+              - pattern: encode(...)
+              - pattern: ESAPI.validator().getValidInput(...)
+              - pattern: $X.toInt()
+              - pattern: $X.toLong()
+              - pattern: $X.toIntOrNull()
+              - pattern: $X.toLongOrNull()
+              - pattern: $X.toBoolean()
+              - pattern: $X.toBooleanStrict()
+              - pattern: UUID.fromString(...)
+              - pattern: $E.valueOf(...)

@@ -1,0 +1,100 @@
+rules:
+  - id: vygl.c.command-exec.win-system-spawn-tainted
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a Windows command-execution call
+      (_wsystem / _system / _spawnl(p) / _wspawnl(p) / _exec(lp)). These run the
+      command through the command processor or resolve it via PATH, allowing OS
+      command injection. Use CreateProcessW with a fixed lpApplicationName and a
+      validated, properly quoted command line, or allow-list the input.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp, windows]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/system-wsystem"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: _wgetenv(...)
+              - pattern: argv[$I]
+              - pattern: wargv[$I]
+              - pattern: __wargv[$I]
+              - pattern: GetCommandLineW(...)
+              - pattern: GetCommandLineA(...)
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: _getws($BUF)
+              - pattern: GetEnvironmentVariableW($N, $BUF, ...)
+              - pattern: GetEnvironmentVariableA($N, $BUF, ...)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: ReadFile($H, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: wcscat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: wcscpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: lstrcatW($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: swprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: _snwprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: sprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: StringCchPrintfW($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: _wsystem($CMD)
+              - pattern: _system($CMD)
+              - pattern: _wspawnl($M, $CMD, ...)
+              - pattern: _wspawnlp($M, $CMD, ...)
+              - pattern: _wspawnlpe($M, $CMD, ...)
+              - pattern: _wspawnv($M, $CMD, ...)
+              - pattern: _wspawnvp($M, $CMD, ...)
+              - pattern: _wspawnvpe($M, $CMD, ...)
+              - pattern: _spawnl($M, $CMD, ...)
+              - pattern: _spawnlp($M, $CMD, ...)
+              - pattern: _spawnlpe($M, $CMD, ...)
+              - pattern: _spawnv($M, $CMD, ...)
+              - pattern: _spawnvp($M, $CMD, ...)
+              - pattern: _spawnvpe($M, $CMD, ...)
+              - pattern: _execl($CMD, ...)
+              - pattern: _execlp($CMD, ...)
+              - pattern: _execlpe($CMD, ...)
+              - pattern: _execv($CMD, ...)
+              - pattern: _execvp($CMD, ...)
+              - pattern: _execvpe($CMD, ...)
+              - pattern: _wexecl($CMD, ...)
+              - pattern: _wexeclp($CMD, ...)
+              - pattern: _wexeclpe($CMD, ...)
+              - pattern: _wexecv($CMD, ...)
+              - pattern: _wexecvp($CMD, ...)
+              - pattern: _wexecvpe($CMD, ...)
+          - focus-metavariable: $CMD

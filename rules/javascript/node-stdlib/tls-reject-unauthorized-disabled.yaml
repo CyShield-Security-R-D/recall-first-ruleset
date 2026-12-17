@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.javascript.node-stdlib.tls-reject-unauthorized-disabled
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      TLS certificate validation is disabled, either by setting
+      rejectUnauthorized:false on an https/tls request or agent, or by setting
+      the NODE_TLS_REJECT_UNAUTHORIZED environment variable to "0". With
+      validation off, the client accepts any certificate, so an active
+      network attacker can transparently man-in-the-middle the connection and
+      read or tamper with the traffic. Leave certificate verification enabled;
+      if you must trust a custom CA, supply it via the `ca` option instead of
+      disabling validation.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [tls]
+      technology: [javascript, node]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://nodejs.org/api/tls.html#tlsconnectoptions-callback"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$OBJ = {..., rejectUnauthorized: false, ...}"
+          - pattern: $X.rejectUnauthorized = false
+          - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+          - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'

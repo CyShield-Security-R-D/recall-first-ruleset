@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.csharp.dapper.simplecrud-conditions-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper.SimpleCRUD helper (GetList / RecordCount / DeleteList) receives a
+      "conditions" WHERE fragment built by string concatenation or interpolation.
+      SimpleCRUD appends this fragment to the generated SQL verbatim, so
+      concatenated input is a SQL injection. Pass the filter values through the
+      anonymous-parameters argument and keep the conditions string static, e.g.
+      GetList<T>("where Name = @Name", new { Name = name }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/ericdc1/Dapper.SimpleCRUD"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.GetList<$T>($A + $B, ...)
+          - pattern: $CONN.GetListAsync<$T>($A + $B, ...)
+          - pattern: $CONN.GetList<$T>($"...", ...)
+          - pattern: $CONN.GetListAsync<$T>($"...", ...)
+          - pattern: $CONN.RecordCount<$T>($A + $B, ...)
+          - pattern: $CONN.RecordCount<$T>($"...", ...)
+          - pattern: $CONN.DeleteList<$T>($A + $B, ...)
+          - pattern: $CONN.DeleteList<$T>($"...", ...)
+      - pattern-not: $CONN.$M("..." + "...", ...)

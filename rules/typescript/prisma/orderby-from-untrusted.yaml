@@ -1,0 +1,104 @@
+rules:
+- id: vygl.typescript.prisma.orderby-from-untrusted
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'An untrusted request value flows into the `orderBy` of a Prisma query. Forwarding an attacker-controlled
+    object as `orderBy` lets the caller sort by arbitrary columns — including relation fields and columns
+    not exposed by the API — which can leak the existence/ordering of sensitive data and, with nested
+    relation ordering, amplify query cost (DoS). Map the incoming sort key through an explicit allow-list
+    to a fixed `{ column: ''asc'' | ''desc'' }` object instead of passing the raw input.'
+  metadata:
+    cwe:
+    - 'CWE-639: Authorization Bypass Through User-Controlled Key'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - access-control
+    technology:
+    - typescript
+    - prisma
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/queries/filtering-and-sorting#sorting
+    - https://cwe.mitre.org/data/definitions/639.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''@prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''.prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''.prisma/client''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|ctx)$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '$M.findMany({..., orderBy: $O, ...})'
+      - pattern: '$M.findFirst({..., orderBy: $O, ...})'
+      - pattern: '$M.groupBy({..., orderBy: $O, ...})'
+    - focus-metavariable: $O
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

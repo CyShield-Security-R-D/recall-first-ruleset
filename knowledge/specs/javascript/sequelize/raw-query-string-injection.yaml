@@ -1,0 +1,179 @@
+schema: vygl.spec/1
+id: vygl.javascript.sequelize.raw-query-string-injection
+rule: rules/javascript/sequelize/raw-query-string-injection.yaml
+class: sql-injection
+revision: 1
+applicability:
+  summary: JavaScript files importing sequelize whose Express- or Koa-style handlers pass SQL text to
+    sequelize.query().
+  languages:
+  - javascript
+  frameworks:
+  - name: sequelize
+    detect:
+      imports:
+      - from\s+[\"']sequelize[\"']
+      - require\(\s*[\"']sequelize[\"']\s*\)
+      manifests:
+        npm:
+        - sequelize
+    versions:
+      tested:
+      - 6.37.8
+      notes:
+      - Installed 6.37.8 in a scratch directory; replacements/bind semantics taken from its documentation
+        (no database was run).
+  - name: express
+    role: library
+    detect:
+      imports:
+      - from\s+[\"']express[\"']
+      - require\(\s*[\"']express[\"']\s*\)
+      manifests:
+        npm:
+        - express
+    versions:
+      tested:
+      - 5.2.1
+      notes:
+      - Handler shape and req.* accessors checked on Express 5.2.1.
+  libraries:
+  - sequelize
+  - express
+  - koa
+observation:
+  statement: In a file importing sequelize, inside any function or arrow function with at least two parameters,
+    treated as (req, res) or a Koa (ctx[, next]) function, a request value (req.body/query/params/headers/cookies/get(),
+    ctx.request.body/query/params) flows into the first argument of <receiver>.query(), when it is not
+    a string literal. Number()/parseInt()/parseFloat() are sanitizers.
+  location: The SQL argument.
+  bindings:
+    $SQL: The SQL argument.
+    $SEQ: The receiver; its type is not checked.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: sql-injection#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Handler shape only.
+- ref: sql-injection#enters-sql-text
+  on_match: established
+  resolved_by: []
+  note: The value reached the SQL text argument; replacements/bind are options, not the first argument.
+- ref: sql-injection#no-effective-neutralization
+  on_match: partially-established
+  resolved_by:
+  - statement-construction
+  note: Numeric conversion is recognised.
+- ref: sql-injection#executed-as-sql
+  on_match: partially-established
+  resolved_by:
+  - receiver-type
+  note: Any receiver's query() matches in a file importing sequelize.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: statement-construction
+  question: Is the untrusted value part of the SQL text, or only a bound value?
+  why: Only values in the statement text can change it.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $SQL
+  - kind: flow-steps
+- id: receiver-type
+  question: Is the receiver a Sequelize instance?
+  why: query() is a common method name.
+  retrieve:
+  - kind: binding-definition
+    binding: $SEQ
+  - kind: imports
+- id: dependency-versions
+  question: Which driver/ORM and framework versions does the project declare?
+  why: Placeholder and escaping semantics are driver-specific.
+  retrieve:
+  - kind: manifest
+mitigations:
+- ref: sql-injection#parameterized-query
+  rule_handling: recognized
+  idioms:
+  - 'sequelize.query("... :name", { replacements: { name } })'
+  note: Literal or constant SQL with replacements is excluded.
+- ref: sql-injection#numeric-coercion
+  rule_handling: recognized
+  note: Number()/parseInt()/parseFloat() are sanitizers.
+- ref: sql-injection#identifier-allowlist
+  rule_handling: not-recognized
+  note: includes()/switch allow-lists do not stop taint.
+- ref: sql-injection#manual-escaping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-negative
+  statement: sequelize.literal() and other raw fragments are not sinks of this rule (the catalog rule
+    vygl.javascript.sequelize.literal-injection covers literal()).
+  test: knowledge/tests/vygl.javascript.sequelize.raw-query-string-injection/shapes.js (literal)
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - sql-injection#bind-parameters
+  - sql-injection#allowlist-identifier
+  - sql-injection#use-query-builder
+  examples: []
+tests:
+  fixture: rules/javascript/sequelize/raw-query-string-injection.js
+  semantic:
+  - knowledge/tests/vygl.javascript.sequelize.raw-query-string-injection/shapes.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/sql-injection.yaml
+  - https://sequelize.org/docs/v6/core-concepts/raw-queries/
+  research:
+  - docs/research/javascript.yaml (CWE-89)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

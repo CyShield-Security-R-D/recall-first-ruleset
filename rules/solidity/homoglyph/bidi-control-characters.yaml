@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.solidity.homoglyph.bidi-control-characters
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      Unicode bidirectional (BiDi) control character detected in the source.
+      Characters such as LRE/RLE/LRO/RLO/LRI/RLI/FSI/PDF/PDI (U+202A-U+202E,
+      U+2066-U+2069) reorder how text is rendered without changing how the
+      compiler parses it. An attacker can use them ("Trojan Source") to hide
+      malicious logic inside comments or string literals so reviewers see code
+      that differs from what is actually compiled — e.g. swapping argument order
+      or smuggling a backdoor past a visual audit. Remove all BiDi control
+      characters and forbid them in CI.
+    metadata:
+      cwe:
+        - "CWE-1007: Insufficient Visual Distinction of Homoglyphs"
+        - "CWE-451: User Interface (UI) Misrepresentation of Critical Information"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: HIGH
+      category: security
+      subcategory: [homoglyph]
+      technology: [solidity, ethereum]
+      references:
+        - "https://trojansource.codes/"
+        - "https://cwe.mitre.org/data/definitions/1007.html"
+        - "https://www.unicode.org/reports/tr9/"
+      vygl_provenance: net-new
+    pattern-regex: '[\x{202A}-\x{202E}\x{2066}-\x{2069}]'

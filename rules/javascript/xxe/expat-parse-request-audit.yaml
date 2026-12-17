@@ -1,0 +1,152 @@
+rules:
+- id: vygl.javascript.xxe.expat-parse-request-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Express request data is fed into a node-expat (libexpat)
+    XML parser via parser.parse()/parser.write(). expat is a SAX parser that can be driven into XML External
+    Entity (XXE) resolution and entity-expansion (billion-laughs) denial of service when fed attacker-controlled
+    XML. Never parse raw request bodies, query, params, headers or cookies as XML with an entity-resolving
+    parser. Disable DTD/external-entity processing, validate the document against a schema, or prefer
+    a non-entity-resolving format (JSON) for untrusted input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - express
+    - node-expat
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing
+    - https://www.npmjs.com/package/node-expat
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.xxe.expat-parse-request
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - express
+      - node-expat
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers|node-expat|libxmljs2?|xml2js|sax|fast-xml-parser|xmldom|@xmldom/xmldom)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: stripDoctype(...)
+    - pattern: sanitizeXml(...)
+    - pattern: $VALIDATOR.validate(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PARSER.parse($XML, ...)
+      - pattern: $PARSER.write($XML, ...)
+    - pattern-either:
+      - pattern-inside: 'import $VYGLIMPORT from ''node-expat''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from ''node-expat''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from ''node-expat''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''node-expat'')
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: '$PARSER = new $CTOR(...)
+
+            ...
+
+            '
+        - metavariable-regex:
+            metavariable: $CTOR
+            regex: ^(?:[\w$]+\.)?Parser$
+      - pattern-inside: '$PARSER = $EXPATMOD.createParser(...)
+
+          ...
+
+          '
+      - patterns:
+        - pattern-inside: "class $VCLS {\n  ...\n  $VM(...) {\n    ...\n    $PARSER = new $CTOR(...);\n\
+            \    ...\n  }\n  ...\n}\n"
+        - metavariable-regex:
+            metavariable: $CTOR
+            regex: ^(?:[\w$]+\.)?Parser$
+      - patterns:
+        - pattern-either:
+          - pattern: new $CTOR(...).parse($XML, ...)
+          - pattern: new $CTOR(...).write($XML, ...)
+        - metavariable-regex:
+            metavariable: $CTOR
+            regex: ^(?:[\w$]+\.)?Parser$
+      - pattern: $EXPATMOD.createParser(...).$VMETH($XML, ...)
+    - pattern-not: $PARSER.parse("...", ...)
+    - pattern-not: $PARSER.write("...", ...)
+    - focus-metavariable: $XML
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

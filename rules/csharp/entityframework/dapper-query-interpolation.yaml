@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.csharp.entityframework.dapper-query-interpolation
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper read method is invoked with a C# interpolated string ($"...") as
+      the SQL command. Unlike EF Core's FromSqlInterpolated, Dapper does NOT
+      parameterize interpolation holes -- the fully expanded string is executed
+      verbatim, so interpolated user input is a SQL injection. Use a static SQL
+      string with @-named parameters and pass values through Dapper's parameter
+      object, e.g. conn.Query<T>("... WHERE Id = @id", new { id }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query($"...", ...)
+          - pattern: $CONN.Query<$T>($"...", ...)
+          - pattern: $CONN.QueryAsync($"...", ...)
+          - pattern: $CONN.QueryAsync<$T>($"...", ...)
+          - pattern: $CONN.QueryFirst<$T>($"...", ...)
+          - pattern: $CONN.QueryFirstAsync<$T>($"...", ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>($"...", ...)
+          - pattern: $CONN.QueryFirstOrDefaultAsync<$T>($"...", ...)
+          - pattern: $CONN.QuerySingle<$T>($"...", ...)
+          - pattern: $CONN.QuerySingleOrDefault<$T>($"...", ...)

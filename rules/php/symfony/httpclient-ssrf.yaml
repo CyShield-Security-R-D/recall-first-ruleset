@@ -1,0 +1,157 @@
+rules:
+- id: vygl.php.symfony.httpclient-ssrf
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the URL of a Symfony HttpClient request ($client->request(METHOD,
+    $url)), a cURL handle, or a stream/file function that performs outbound network I/O. An attacker can
+    point the request at internal services, cloud metadata endpoints (169.254.169.254), or file:// / gopher://
+    schemes (Server-Side Request Forgery). Validate the destination against a strict allowlist of hosts
+    and schemes, resolve and reject private/link-local IP ranges, and forbid redirects to internal addresses
+    before issuing the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://symfony.com/doc/current/http_client.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    # request accessors only on a receiver that names a request object: a *request / *req
+    # variable, property or call, a container lookup by the 'request' service name, or one
+    # of its parameter bags. A free receiver would make any container / cache / collection
+    # ->get() a source
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+        - pattern: $REQ->headers->get(...)
+        - pattern: $REQ->cookies->get(...)
+        - pattern: $REQ->attributes->get(...)
+        - pattern: $REQ->get(...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    # ... or on a parameter whose declared type is a request class, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+        - pattern: $REQ->headers->get(...)
+        - pattern: $REQ->cookies->get(...)
+        - pattern: $REQ->attributes->get(...)
+        - pattern: $REQ->get(...)
+      - pattern-either:
+        - pattern-inside: |
+            function $F(..., $REQTYPE $REQ, ...) { ... }
+        - pattern-inside: |
+            function (..., $REQTYPE $REQ, ...) { ... }
+      - metavariable-regex:
+          metavariable: $REQTYPE
+          regex: (?i)^\\?(\w+\\)*\w*Request(Interface)?$
+    # ... or on a local that was assigned a request object, whatever its name
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ->query->get(...)
+        - pattern: $REQ->request->get(...)
+        - pattern: $REQ->headers->get(...)
+        - pattern: $REQ->cookies->get(...)
+        - pattern: $REQ->attributes->get(...)
+        - pattern: $REQ->get(...)
+      - pattern-inside: |
+          $REQ = $REQSRC;
+          ...
+      - metavariable-regex:
+          metavariable: $REQSRC
+          regex: (?is)^((.*(->|::))?(\$?\w*(request|req)(\(.*\))?|\w+\(\s*['"][\w.\\]*request\w*['"]\s*\)|\$?\w*\[\s*['"]request['"]\s*\])|\\?(\w+\\)*\w*Request::\w+\(.*\))(->(query|request|attributes|cookies|headers|files|server|payload|json\(\)))?$
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+  pattern-sinks:
+  # The destination can also be fixed apart from the request call: a tainted base URL
+  # (a client option array with a base_uri key) is SSRF even when the
+  # URL argument of the call itself is a constant path.
+  - patterns:
+    - pattern-either:
+      - pattern: "[..., 'base_uri' => $BASEARG, ...]"
+      - pattern: "[..., 'baseURI' => $BASEARG, ...]"
+    - focus-metavariable: $BASEARG
+  # A call whose URL / host argument is a string constant has a fixed destination: a
+  # tainted request body, options array, stream mode or context there is not SSRF. The
+  # whole call stays the reported location.
+  - patterns:
+    - pattern-either:
+      - pattern: $CLIENT->request($METHOD, $URLARG, ...)
+      - pattern: $CLIENT->request($METHOD, $URLARG)
+      - pattern: curl_setopt($CH, CURLOPT_URL, $URLARG)
+      - pattern: curl_init($URLARG)
+      - pattern: file_get_contents($URLARG, ...)
+      - pattern: file_get_contents($URLARG)
+      - pattern: fopen($URLARG, ...)
+      - pattern: readfile($URLARG, ...)
+      - pattern: readfile($URLARG)
+      - pattern: get_headers($URLARG, ...)
+      - pattern: get_headers($URLARG)
+      - pattern: fsockopen($URLARG, ...)
+      - pattern: pfsockopen($URLARG, ...)
+      - pattern: stream_socket_client($URLARG, ...)
+      - pattern: stream_socket_client($URLARG)
+    - metavariable-regex:
+        metavariable: $URLARG
+        regex: (?s)^(?!'[^']*'$)(?!"[^"$]*"$).*
+  - pattern-either:
+    - pattern: curl_setopt_array($CH, ...)
+  pattern-sanitizers:
+  # A request value that is URL-encoded, cast to an integer, or placed only in the
+  # value position of a query-string parameter cannot change the scheme, host or
+  # path of the request, so it is not SSRF. A tainted base URL keeps its taint.
+  - pattern: urlencode(...)
+  - pattern: rawurlencode(...)
+  - pattern: http_build_query(...)
+  - pattern: intval(...)
+  - pattern: (int) $X
+  - patterns:
+    - pattern-either:
+      - pattern: |
+          "$PREFIX" . $X
+      - pattern: |
+          $A . "$PREFIX" . $X
+    - metavariable-regex:
+        metavariable: $PREFIX
+        regex: (?s).*[?&][A-Za-z0-9_\[\]%.-]*=$
+    - focus-metavariable: $X
+  - patterns:
+    - pattern-regex: '[?&][A-Za-z0-9_\[\]%.-]*=\{?\$\w+(\[[^\]\n]*\]|->\w+)*\}?'
+  - pattern: filter_var($X, FILTER_VALIDATE_URL, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

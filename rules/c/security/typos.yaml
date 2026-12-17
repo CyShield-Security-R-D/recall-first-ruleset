@@ -1,0 +1,235 @@
+rules:
+- id: vygl.c.security.typos
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Other Security
+    likelihood: LOW
+    impact: LOW
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    cwe:
+    - CWE-480
+    - CWE-481
+    - CWE-482
+    - CWE-483
+    - CWE-705
+    - CWE-561
+    - CWE-1164
+    owasp:
+    - A08:2025 - Software or Data Integrity Failures
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-typos
+    vygl_license: MIT
+  message: The programmer accidentally uses the wrong operator, which changes the
+    application logic in security-relevant ways. This rule also covers some other
+    common typo patterns.
+  severity: INFO
+  languages:
+  - c
+  - cpp
+  options:
+    # '$EXPR == $EXPR' must mean the same expression written twice, not two
+    # expressions that constant propagation resolves to the same value
+    constant_propagation: false
+  pattern-either:
+  - pattern: for ($_ == $_; $_; $_) ...
+  - patterns:
+    - pattern: $CMPL == $CMPR;
+    - pattern-not-inside: return $_;
+    - pattern-not-inside: assert(...);
+    # "E;" also matches statements that merely contain E; keep only the comparison
+    # that is a statement of its own
+    - pattern-not: $CALLEE(...);
+    - pattern-not: $LHS = $RHS;
+    - pattern-not: $DT $LHS = $RHS;
+    - pattern-not: $LHS |= $RHS;
+    - pattern-not: $LHS &= $RHS;
+    - pattern-not: $LHS += $RHS;
+    - pattern-not: $LHS -= $RHS;
+    - pattern-not: $LHS *= $RHS;
+    - pattern-not: $LHS /= $RHS;
+    - pattern-not: $LHS %= $RHS;
+    - pattern-not: $LHS ^= $RHS;
+    - pattern-not: $LHS <<= $RHS;
+    - pattern-not: $LHS >>= $RHS;
+    - pattern-not: $C1 && $C2;
+    - pattern-not: $C1 || $C2;
+    - pattern-not: '$C1 ? $C2 : $C3;'
+  - patterns:
+    - pattern: if (<... $EXPR1 = $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 = $EXPR2) >= $_ ...>) ...
+  # A bitwise operator in a condition is only suspicious between boolean operands
+  # (comparison, logical expression, negation, or two calls); "flags & MASK" is the
+  # ordinary bit test.
+  - patterns:
+    - pattern: if (<... $EXPR1 & $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR1
+        pattern-either:
+        - pattern: $BA == $BB
+        - pattern: $BA != $BB
+        - pattern: $BA < $BB
+        - pattern: $BA <= $BB
+        - pattern: $BA > $BB
+        - pattern: $BA >= $BB
+        - pattern: $BA && $BB
+        - pattern: $BA || $BB
+        - pattern: '!$BA'
+  - patterns:
+    - pattern: if (<... $EXPR1 & $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR2
+        pattern-either:
+        - pattern: $BA == $BB
+        - pattern: $BA != $BB
+        - pattern: $BA < $BB
+        - pattern: $BA <= $BB
+        - pattern: $BA > $BB
+        - pattern: $BA >= $BB
+        - pattern: $BA && $BB
+        - pattern: $BA || $BB
+        - pattern: '!$BA'
+  - patterns:
+    - pattern: if (<... $EXPR1 & $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 & $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR1
+        pattern: $F1(...)
+    - metavariable-pattern:
+        metavariable: $EXPR2
+        pattern: $F2(...)
+  # A bitwise operator in a condition is only suspicious between boolean operands
+  # (comparison, logical expression, negation, or two calls); "flags | MASK" is the
+  # ordinary bit test.
+  - patterns:
+    - pattern: if (<... $EXPR1 | $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR1
+        pattern-either:
+        - pattern: $BA == $BB
+        - pattern: $BA != $BB
+        - pattern: $BA < $BB
+        - pattern: $BA <= $BB
+        - pattern: $BA > $BB
+        - pattern: $BA >= $BB
+        - pattern: $BA && $BB
+        - pattern: $BA || $BB
+        - pattern: '!$BA'
+  - patterns:
+    - pattern: if (<... $EXPR1 | $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR2
+        pattern-either:
+        - pattern: $BA == $BB
+        - pattern: $BA != $BB
+        - pattern: $BA < $BB
+        - pattern: $BA <= $BB
+        - pattern: $BA > $BB
+        - pattern: $BA >= $BB
+        - pattern: $BA && $BB
+        - pattern: $BA || $BB
+        - pattern: '!$BA'
+  - patterns:
+    - pattern: if (<... $EXPR1 | $EXPR2 ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) == $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) != $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) < $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) <= $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) > $_ ...>) ...
+    - pattern-not-inside: if (<... ($EXPR1 | $EXPR2) >= $_ ...>) ...
+    - metavariable-pattern:
+        metavariable: $EXPR1
+        pattern: $F1(...)
+    - metavariable-pattern:
+        metavariable: $EXPR2
+        pattern: $F2(...)
+  # "x | CONSTANT" used directly as a truth value (the whole condition, or an operand
+  # of &&, || or !) is always true: almost certainly "&" was meant.
+  - patterns:
+    - pattern-either:
+      - pattern: if ($EXPR1 | $EXPR2) ...
+      - pattern: if (<... ($EXPR1 | $EXPR2) && $OTHER ...>) ...
+      - pattern: if (<... $OTHER && ($EXPR1 | $EXPR2) ...>) ...
+      - pattern: if (<... ($EXPR1 | $EXPR2) || $OTHER ...>) ...
+      - pattern: if (<... $OTHER || ($EXPR1 | $EXPR2) ...>) ...
+      - pattern: if (<... !($EXPR1 | $EXPR2) ...>) ...
+    - metavariable-regex:
+        metavariable: $EXPR1
+        regex: ^(0[xX][0-9a-fA-F]*[1-9a-fA-F][0-9a-fA-F]*|[1-9][0-9]*|[A-Z][A-Z0-9_]*)[uUlL]*$
+  - patterns:
+    - pattern-either:
+      - pattern: if ($EXPR1 | $EXPR2) ...
+      - pattern: if (<... ($EXPR1 | $EXPR2) && $OTHER ...>) ...
+      - pattern: if (<... $OTHER && ($EXPR1 | $EXPR2) ...>) ...
+      - pattern: if (<... ($EXPR1 | $EXPR2) || $OTHER ...>) ...
+      - pattern: if (<... $OTHER || ($EXPR1 | $EXPR2) ...>) ...
+      - pattern: if (<... !($EXPR1 | $EXPR2) ...>) ...
+    - metavariable-regex:
+        metavariable: $EXPR2
+        regex: ^(0[xX][0-9a-fA-F]*[1-9a-fA-F][0-9a-fA-F]*|[1-9][0-9]*|[A-Z][A-Z0-9_]*)[uUlL]*$
+  - pattern: $_ =+ $_
+  - pattern: ($EXPR && $EXPR)
+  - pattern: ($EXPR || $EXPR)
+  - pattern: ($EXPR == $EXPR)
+  - pattern: ($EXPR != $EXPR)
+  - pattern: ($EXPR < $EXPR)
+  - pattern: ($EXPR <= $EXPR)
+  - pattern: ($EXPR > $EXPR)
+  - pattern: ($EXPR >= $EXPR)
+  - pattern: (char * $_) = '\0'
+  - pattern: (char * $_) == '\0'
+  - pattern: (char * $_) != '\0'
+  - pattern: if (<... strcpy(...) ...>) ...
+  - pattern: if (<... strncpy(...) ...>) ...
+  - pattern: if ($_);
+  - pattern: for ($_; $_; $_);
+  - patterns:
+    - pattern-either:
+      - pattern: $_ $_[$LEN];
+      - pattern: $_ $_[$LEN] = ...;
+    - metavariable-regex:
+        metavariable: $LEN
+        regex: ^0[^xX].*

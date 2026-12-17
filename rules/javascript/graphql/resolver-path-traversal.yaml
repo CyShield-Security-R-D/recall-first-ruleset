@@ -1,0 +1,401 @@
+rules:
+- id: vygl.javascript.graphql.resolver-path-traversal
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver passes its arguments (args / input) into a filesystem path used by fs read/write/delete
+    or res.sendFile. An attacker can supply "../../etc/passwd"-style values to read or write files outside
+    the intended directory (path traversal). Resolve the path against a fixed base directory, reject any
+    path that escapes it (path.resolve + startsWith check), and never pass raw resolver arguments to fs
+    APIs.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: context.request.body.$F
+    - pattern: context.req.query.$F
+  - patterns:
+    # GraphQL resolver signature (parent, args, context, info): the client-supplied
+    # arguments are the SECOND positional parameter. A local variable that merely
+    # happens to be called `args` or `input` is not resolver input.
+    - pattern-either:
+      - patterns:
+        # (parent, args, ...): first parameter named like a resolver parent
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # (x, args, context): third parameter named like a resolver context; `(cmd, args, options)` is not a resolver
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS) { ... }
+          - pattern-inside: function ($PARENT, $ARGS) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # destructured arguments with a context-like third parameter:
+        # posts: (user, { orderBy }, { db }) => ...
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # resolver map: { Query: { field(parent, args) {...} }, User: { posts: (user, args) => ... } }.
+        # Inside a map keyed by a GraphQL type name the second parameter is the
+        # client-supplied arguments whatever the parameters are called.
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, $ARGS, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, $ARGS, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, $ARGS, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, {..., $FLD, ...}, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # destructured arguments: (parent, { input }, ctx)
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => ...
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => { ... }
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # graphql-js rootValue object (graphqlHTTP({ schema, rootValue }), graphql({ ..., rootValue })):
+        # root-level resolvers receive the client-supplied arguments as the FIRST parameter.
+        - pattern-either:
+          - pattern-inside: |
+              $ROOT = {...}
+              ...
+              $GQL(..., {..., rootValue: $ROOT, ...}, ...)
+          - pattern-inside: |
+              $GQL(..., {..., rootValue: {...}, ...}, ...)
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  {..., $GFIELD: ($ARGS, ...) => ..., ...}
+              - pattern-inside: |
+                  {..., $GFIELD: function ($ARGS, ...) { ... }, ...}
+              - pattern-inside: |
+                  {..., $GFIELD($ARGS, ...) { ... }, ...}
+            - pattern-either:
+              - pattern: $ARGS.$F
+              - pattern: $ARGS[...]
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  {..., $GFIELD: ({..., $FLD, ...}, ...) => ..., ...}
+              - pattern-inside: |
+                  {..., $GFIELD: function ({..., $FLD, ...}, ...) { ... }, ...}
+              - pattern-inside: |
+                  {..., $GFIELD({..., $FLD, ...}, ...) { ... }, ...}
+            - pattern-either:
+              - pattern: $FLD
+              - pattern: $FLD.$F
+              - pattern: $FLD[...]
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - patterns:
+    # the value was checked by a containment / dot-dot / allow-list guard that
+    # leaves the function (or throws) when the check fails
+    - pattern-either:
+      - patterns:
+        # a prefix check is containment only on a path that was resolved or
+        # normalised first: `name.startsWith("report_")` on the raw request value
+        # still lets "report_/../../etc/passwd" through
+        - pattern-either:
+          - pattern-inside: |
+              $GP = $GPMOD.$GRES(...);
+              ...
+          - pattern-inside: |
+              $GP = await $GPMOD.$GRES(...);
+              ...
+        - metavariable-regex:
+            metavariable: $GRES
+            regex: '^(resolve|join|normalize|realpath|realpathSync)$'
+        # the prefix must name a directory: startsWith('/'), startsWith('./') or startsWith('')
+        # hold for every absolute / relative path and contain nothing
+        - metavariable-regex:
+            metavariable: $GBASE
+            regex: '(?s)^(?![`''"][./\\]{0,4}[`''"]$).+'
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) throw $GE;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+              ...
+          - patterns:
+            - pattern-inside: |
+                if (<... $GP.startsWith($GBASE, ...) ...>) { ... }
+            - pattern-not-inside: |
+                if (<... !$GP.startsWith($GBASE, ...) ...>) { ... }
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) throw $GE;
+              ...
+        # an allow-list: fully anchored, no path separator, and built from positive
+        # character classes only (`^.+$`, `^\S+$`, `^[^;]+$` validate nothing); a class
+        # that admits a backslash is not an allow-list on Windows
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: '^\^(?!.*((?<!\\)\.[*+{?]|\\[SDW]|\[\^|\\\\))[^/]*\$$'
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+          ...
+    - pattern: $GP
+  - patterns:
+    # rejecting dot-dot does not stop an ABSOLUTE path (`/etc/passwd` has no `..`), so the
+    # checked value is safe only where it is appended under a base directory with
+    # path.join (which, unlike path.resolve, never lets a later segment replace the base).
+    # The comparison must reject on presence: `indexOf("..") === -1` leaves on the clean value.
+    - pattern-either:
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+          ...
+    - pattern: $GPMOD.join($GBASE, ..., $GP, ...)
+  - patterns:
+    # project-local helpers named for what they do: safeJoin, securePath,
+    # sanitizeFilename, resolveWithin, ...
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: '(?i)^(?!.*(unsafe|insecure|unsanitiz|not_?safe|unsecure))(.*(safe|secure|sanitiz).*(path|file|dir|join|name|resolve).*|.*(path|file|dir|join|name|resolve).*(safe|secure|sanitiz).*|(resolve|join|ensure|assert)\w*(within|inside|under)\w*|secure_?filename|sanitize)$'
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $RES.sendFile($SPATH, ...)
+        - pattern: $RES.download($SPATH, ...)
+        - pattern: $RES.render($SPATH, ...)
+      - pattern-not: '$RES.sendFile($SPATH, {..., root: $ROOT, ...}, ...)'
+      - focus-metavariable: $SPATH
+    - patterns:
+      # single-path fs APIs: only the path argument is a traversal sink (the data
+      # written by writeFile/appendFile is not)
+      - pattern-either:
+        - pattern: fs.$FSFN($FSPATH, ...)
+        - pattern: fs.promises.$FSFN($FSPATH, ...)
+      - metavariable-regex:
+          metavariable: $FSFN
+          regex: '^(access|accessSync|appendFile|appendFileSync|chmod|chmodSync|chown|chownSync|createReadStream|createWriteStream|lstat|lstatSync|mkdir|mkdirSync|open|openSync|readFile|readFileSync|readdir|readdirSync|readlink|readlinkSync|realpath|realpathSync|rm|rmSync|rmdir|rmdirSync|stat|statSync|truncate|truncateSync|unlink|unlinkSync|writeFile|writeFileSync|copyFile|copyFileSync|cp|cpSync|rename|renameSync)$'
+      - focus-metavariable: $FSPATH
+    - patterns:
+      # two-path fs APIs: the destination is a path as well
+      - pattern-either:
+        - pattern: fs.$FSFN($FSSRC, $FSPATH, ...)
+        - pattern: fs.promises.$FSFN($FSSRC, $FSPATH, ...)
+      - metavariable-regex:
+          metavariable: $FSFN
+          regex: '^(copyFile|copyFileSync|cp|cpSync|rename|renameSync)$'
+      - focus-metavariable: $FSPATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

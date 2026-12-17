@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.php.code-injection.backtick-shell-exec
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Use of the PHP backtick execution operator (`...`). Backticks are an alias
+      for shell_exec(): the enclosed string is passed to /bin/sh -c and the
+      command's output is returned. Any variable interpolated inside backticks
+      (e.g. `ls $dir` or `ping {$host}`) is expanded into the shell command, so
+      attacker-influenced data enables arbitrary OS command execution (RCE).
+      Backtick usage is also easy to overlook in review because it does not look
+      like a function call. Avoid the backtick operator entirely; if you must
+      shell out, use an explicit call with each dynamic component wrapped in
+      escapeshellarg() and validated against a strict allowlist.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [code-injection]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://www.php.net/manual/en/language.operators.execution.php"
+        - "https://www.php.net/manual/en/function.shell-exec.php"
+      vygl_provenance: net-new
+    pattern: "`...`"

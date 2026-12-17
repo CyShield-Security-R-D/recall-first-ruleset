@@ -1,0 +1,110 @@
+rules:
+- id: vygl.typescript.prisma.raw-unsafe-nestjs-param
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: A NestJS request parameter (`@Query`/`@Param`/`@Body`/`@Headers`) flows into Prisma's `$queryRawUnsafe(...)`
+    / `$executeRawUnsafe(...)`. These methods do not parameterize their SQL string, so the controller
+    argument is injected directly into the query (SQL injection). Use the tagged-template `$queryRaw\`...\``
+    form, or pass the value via the positional parameter list (`$queryRawUnsafe(SQL, value)`), and validate
+    the DTO so only the expected scalar reaches the query.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    - nestjs
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#queryrawunsafe
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''@prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''.prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''.prisma/client''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: function $H(@Query() $SRC, ...) { ... }
+          - pattern: function $H(@Query(...) $SRC, ...) { ... }
+          - pattern: function $H(@Param() $SRC, ...) { ... }
+          - pattern: function $H(@Param(...) $SRC, ...) { ... }
+          - pattern: function $H(@Body() $SRC, ...) { ... }
+          - pattern: function $H(@Body(...) $SRC, ...) { ... }
+          - pattern: function $H(@Headers() $SRC, ...) { ... }
+          - pattern: function $H(@Headers(...) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.$queryRawUnsafe($SQL, ...)
+      - pattern: $DB.$executeRawUnsafe($SQL, ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

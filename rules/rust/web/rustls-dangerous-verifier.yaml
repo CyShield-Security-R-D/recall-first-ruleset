@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.rust.web.rustls-dangerous-verifier
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      The rustls client is reaching into its `dangerous()` configuration to
+      install a custom certificate verifier
+      (`dangerous().set_certificate_verifier(...)`,
+      `DangerousClientConfig { .. }`, or
+      `ClientConfig::dangerous(...)`). Custom verifiers in this code path almost
+      always accept any server certificate, defeating TLS authentication and
+      exposing traffic to man-in-the-middle attacks. Use the default
+      WebPKI/CA-backed verifier, or implement strict validation with proper
+      chain and hostname checks.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [tls]
+      technology: [rust, rustls]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://docs.rs/rustls/latest/rustls/client/danger/index.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $C.dangerous().set_certificate_verifier(...)
+      - pattern: $C.dangerous(...).set_certificate_verifier(...)
+      - pattern: $C.set_certificate_verifier(...)
+      - pattern: $C::dangerous(...)

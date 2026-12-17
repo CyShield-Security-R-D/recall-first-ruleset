@@ -1,0 +1,50 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.sign-algorithm-none
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jsonwebtoken'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jsonwebtoken''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwt.sign(..., {..., algorithm: "none", ...})'
+    - pattern: 'jwt.sign(..., {..., algorithm: ''none'', ...})'
+    - pattern: '$JWT.sign(..., {..., algorithm: "none", ...})'
+    - pattern: '$JWT.sign(..., {..., algorithm: ''none'', ...})'
+  message: 'A JWT is signed with algorithm "none", producing an unsigned token. An unsigned token offers no integrity protection: anyone can alter the claims and the token is still considered well-formed. Sign tokens with a real algorithm (HS256 with a strong secret, or RS256/ES256 with a private key).'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - crypto
+    technology:
+    - javascript
+    - jsonwebtoken
+    references:
+    - https://cwe.mitre.org/data/definitions/347.html
+    - https://github.com/auth0/node-jsonwebtoken#jwtsignpayload-secretorprivatekey-options-callback
+    vygl_provenance: net-new

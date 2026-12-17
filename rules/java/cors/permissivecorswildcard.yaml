@@ -1,0 +1,52 @@
+rules:
+- id: vygl.java.cors.permissivecorswildcard
+  languages:
+  - java
+  severity: ERROR
+  message: |
+    This endpoint sets a permissive `Access-Control-Allow-Origin` CORS response
+    header to a wildcard (`*`), `null`, or a wildcard subdomain pattern
+    (e.g. `*.example.com`). A permissive Cross-Origin Resource Sharing policy
+    instructs browsers to allow untrusted origins to read the response. When the
+    endpoint serves sensitive data, this lets any third-party site issue
+    cross-origin requests and read the response on behalf of the victim.
+
+    The `null` origin is especially dangerous: sandboxed iframes and
+    `data:`/`file:` documents send `Origin: null`, so an attacker can forge it.
+    Wildcard subdomain values like `*.example.com` are not honored literally by
+    browsers and usually indicate a misconfigured reflection of attacker input.
+
+    Remediation: do not hardcode `*`, `null`, or wildcard subdomains for
+    `Access-Control-Allow-Origin`. Echo back only origins validated against an
+    explicit allow-list of trusted domains, and avoid combining a permissive
+    origin with `Access-Control-Allow-Credentials: true`.
+  patterns:
+  - pattern-either:
+    - pattern: $RESP.addHeader("$HEADER", "$ORIGIN")
+    - pattern: $RESP.setHeader("$HEADER", "$ORIGIN")
+    - pattern: $RESP.set("$HEADER", "$ORIGIN")
+    - pattern: $RESP.add("$HEADER", "$ORIGIN")
+    - pattern: $BUILDER.header("$HEADER", "$ORIGIN")
+  - metavariable-regex:
+      metavariable: $HEADER
+      regex: (?i)^access-control-allow-origin$
+  - metavariable-regex:
+      metavariable: $ORIGIN
+      regex: (?i)^(\*|null|\*\..*)$
+  metadata:
+    shortDescription: Permissive CORS policy with hardcoded wildcard or null origin
+    category: security
+    subcategory:
+    - cors
+    confidence: HIGH
+    technology:
+    - java
+    - spring
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - 'A05:2021 - Security Misconfiguration'
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin
+    - https://cwe.mitre.org/data/definitions/942.html
+    vygl_provenance: net-new

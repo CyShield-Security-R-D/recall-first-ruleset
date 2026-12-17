@@ -1,0 +1,51 @@
+rules:
+- id: vygl.typescript.nestjs.missing-guard-on-mutation
+  languages:
+  - typescript
+  severity: WARNING
+  message: A state-changing controller handler (`@Post`/`@Put`/`@Patch`/`@Delete`) has no `@UseGuards(...)` on the method and is not inside a class-level `@UseGuards(...)`. Unauthenticated/unauthorized callers may be able to invoke this mutating endpoint (broken access control). Apply an authentication/ authorization guard at the method or controller level, e.g. `@UseGuards(JwtAuthGuard, RolesGuard)`, or document and enforce why the route is intentionally public.
+  metadata:
+    cwe:
+    - 'CWE-862: Missing Authorization'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - authorization
+    technology:
+    - typescript
+    - nestjs
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/862.html
+    - https://docs.nestjs.com/guards
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern: '@$M(...) $METHOD(...) { ... }'
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^(Post|Put|Patch|Delete)$
+  - pattern-not: '@UseGuards(...) @$M(...) $METHOD(...) { ... }'
+  - pattern-not-inside: '@UseGuards(...) class $C { ... }'

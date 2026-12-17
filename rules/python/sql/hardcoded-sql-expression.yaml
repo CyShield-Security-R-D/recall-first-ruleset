@@ -1,0 +1,183 @@
+rules:
+- id: vygl.python.sql.hardcoded-sql-expression
+  languages:
+  - python
+  message: 'SQL Injection is a critical vulnerability that can lead to data or system compromise. By
+
+    dynamically generating SQL query strings, user input may be able to influence the logic of
+
+    the SQL statement. This could lead to an adversary accessing information they should
+
+    not have access to, or in some circumstances, being able to execute OS functionality or code.
+
+
+    Replace all dynamically generated SQL queries with parameterized queries. In situations where
+
+    dynamic queries must be created, never use direct user input, but instead use a map or
+
+    dictionary of valid values and resolve them using a user supplied key.
+
+
+    For example, some database drivers do not allow parameterized queries for `>` or `<` comparison
+
+    operators. In these cases, do not use a user supplied `>` or `<` value, but rather have the
+
+    user
+
+    supply a `gt` or `lt` value. The alphabetical values are then used to look up the `>` and `<`
+
+    values to be used in the construction of the dynamic query. The same goes for other queries
+
+    where
+
+    column or table names are required but cannot be parameterized.
+
+
+    Example using `PreparedStatement` queries:
+
+    ```
+
+    import sqlite3
+
+
+    # Create a new database (in memory)
+
+    con = sqlite3.connect(":memory:")
+
+    # Get a cursor from the connection
+
+    cur = con.cursor()
+
+    # Create a tuple of the value to be used in the parameterized query
+
+    params = (''user-input'',)
+
+    # execute the statement, passing in the params for the value
+
+    cur.execute("select name from sqlite_master where name = ?", params)
+
+    # work with the result
+
+    result = cur.fetchall()
+
+    ```
+
+
+    For more information on SQL Injection see OWASP:
+
+    https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+
+    '
+  metadata:
+    category: security
+    shortDescription: Improper neutralization of special elements used in an SQL Command ('SQL Injection')
+    security-severity: High
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A1:2017-Injection
+    - A03:2021-Injection
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: python_sql_rule-hardcoded-sql-expression
+    vygl_license: MIT
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: '"$QUERY" % ...
+
+          '
+      - pattern: '"$QUERY".format(...)
+
+          '
+      - pattern: 'f"$QUERY{...}..."
+
+          '
+      - pattern: '"$QUERY" + ...
+
+          '
+      - pattern: '$TMP = "$QUERY"
+
+          ...
+
+          $SQL = $TMP + "..." % ...
+
+          '
+      - pattern: "$SQL = \"$QUERY\"\n...\n$SQL += ...              \n"
+    - metavariable-regex:
+        metavariable: $QUERY
+        regex: (?i)^(SELECT|INSERT|UPDATE|DELETE)\s
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: f"...{$PH}..."
+          - pattern: '"...".format($PH)'
+          - pattern: '"...".format($K=$PH)'
+          - pattern: '"..." % $PH'
+          - pattern: '"..." % ($PH,)'
+          - pattern: '"..." + $PH'
+          - pattern: '"..." + $PH + "..."'
+        - pattern-not: f"...{$A}...{$B}..."
+        - pattern-either:
+          - pattern-inside: |
+              $PH = $SEP.join("$P" * ...)
+              ...
+          - pattern-inside: |
+              $PH = $SEP.join(["$P"] * ...)
+              ...
+          - pattern-inside: |
+              $PH = $SEP.join("$P" for $I in ...)
+              ...
+          - pattern-inside: |
+              $PH = $SEP.join(["$P" for $I in ...])
+              ...
+        - metavariable-regex:
+            metavariable: $P
+            regex: ^(\?|%s)$
+        # ... unless the name was rebuilt from something else before the use.
+        - pattern-not-inside:
+            patterns:
+            - pattern-inside: |
+                $PH = $PHOTHER
+                ...
+            - metavariable-regex:
+                metavariable: $PHOTHER
+                regex: ^(?!.*\.join\(\[?["'](\?|%s)["']).*
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB.execute($Q, ...)
+    - pattern-not:
+        pattern-either:
+        - pattern: $DB.execute("...", ...)
+        - pattern: $DB.execute("$QUERY" % "...", ...)
+        - pattern: $DB.execute("$QUERY" + "...", ...)
+    - pattern-not:
+        patterns:
+        - pattern-either:
+          - pattern: $DB.execute($STMT.$BUILD(...), ...)
+          - pattern: $DB.execute($BUILD(...), ...)
+        - metavariable-regex:
+            metavariable: $BUILD
+            regex: ^(select|insert|update|delete|where|values|filter|filter_by|order_by|group_by|having|limit|offset|returning|select_from|on_conflict_do_update|on_conflict_do_nothing)$
+  severity: WARNING
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

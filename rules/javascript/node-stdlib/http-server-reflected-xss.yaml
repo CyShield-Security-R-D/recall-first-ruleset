@@ -1,0 +1,152 @@
+rules:
+- id: vygl.javascript.node-stdlib.http-server-reflected-xss
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Data parsed from the raw request URL of a Node core http.createServer handler (req.url, or
+    query parameters extracted from it) is written back into the response body via res.write() / res.end()
+    without HTML encoding. If the response Content-Type is text/html this is reflected Cross-Site Scripting
+    (XSS). HTML-encode untrusted values before reflecting them, or respond with a non-HTML Content-Type
+    such as application/json.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://nodejs.org/api/http.html#httpcreateserveroptions-requestlistener
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+      - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+      - pattern-inside: $HTTP.createServer(function $H($REQ, $RES) { ... })
+    - pattern-either:
+      - pattern: $REQ.url
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.socket.remoteAddress
+      - pattern: $U.searchParams.get(...)
+      - pattern: $U.searchParams.getAll(...)
+      - pattern: new URLSearchParams($QS).get(...)
+      - pattern: $Q.query.$F
+      - pattern: $Q.query[$K]
+      - pattern: $Q.pathname
+      - pattern: $Q.search
+      - pattern: $Q.hash
+      - pattern: new URL($REQ.url, ...).searchParams.get(...)
+  pattern-sanitizers:
+  - pattern: escapeHtml(...)
+  - pattern: escape(...)
+  - pattern: $E.escape(...)
+  - pattern: $E.encode(...)
+  - pattern: $E.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $HE.encode(...)
+  - pattern: $LODASH.escape(...)
+  - pattern: $VALIDATOR.escape(...)
+  - pattern: xss(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.write($DATA, ...)
+      - pattern: $RES.end($DATA, ...)
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+      - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(async ($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+      - pattern-inside: $HTTP.createServer(function $H($REQ, $RES) { ... })
+      - pattern-inside: $HTTP.createServer($OPTS, ($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer($OPTS, function ($REQ, $RES) { ... })
+    - pattern-not: $RES.write("...", ...)
+    - pattern-not: $RES.end("...", ...)
+    - pattern-not: $RES.end()
+    # A response explicitly given a Content-Type that browsers do not render as
+    # markup (application/json, text/plain, ...) earlier in the same block is not
+    # reported. Every XML-family type (text/xml, image/svg+xml, application/rss+xml,
+    # application/xhtml+xml, ...) can carry script and is treated like text/html.
+    # A markup Content-Type set in the same block always keeps the finding, so a
+    # JSON default that is later overridden with text/html is still reported.
+    - pattern-either:
+      - pattern-inside: |
+          $RES.setHeader("=~/(?i)^content-type$/", "=~/(?i)^(?:text\/html|text\/xsl|image\/svg|[^;]*xml)/");
+          ...
+      - pattern-inside: |
+          $RES.writeHead($CODE, {..., "=~/(?i)^content-type$/": "=~/(?i)^(?:text\/html|text\/xsl|image\/svg|[^;]*xml)/", ...});
+          ...
+      - pattern-inside: |
+          $RES.writeHead($CODE, $MSG, {..., "=~/(?i)^content-type$/": "=~/(?i)^(?:text\/html|text\/xsl|image\/svg|[^;]*xml)/", ...});
+          ...
+      - patterns:
+        - pattern: $RES.$VWRITE(...)
+        - pattern-not-inside: |
+            $RES.setHeader("=~/(?i)^content-type$/", "=~/(?i)^(?!text\/html|text\/xsl|image\/svg|[^;]*xml)[a-z]+\/.+/");
+            ...
+        - pattern-not-inside: |
+            $RES.writeHead($CODE, {..., "=~/(?i)^content-type$/": "=~/(?i)^(?!text\/html|text\/xsl|image\/svg|[^;]*xml)[a-z]+\/.+/", ...});
+            ...
+        - pattern-not-inside: |
+            $RES.writeHead($CODE, $MSG, {..., "=~/(?i)^content-type$/": "=~/(?i)^(?!text\/html|text\/xsl|image\/svg|[^;]*xml)[a-z]+\/.+/", ...});
+            ...
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

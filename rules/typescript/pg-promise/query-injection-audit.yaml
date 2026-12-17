@@ -1,0 +1,191 @@
+rules:
+- id: vygl.typescript.pg-promise.query-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a pg-promise raw-query method:
+    `db.any(...)`, `db.one(...)`, `db.many(...)`, `db.none(...)`, `db.result(...)`, `db.query(...)`, or
+    `pgp.as.format(sql, values)` with raw `^` or `~` format modifiers. These methods pass the SQL text
+    verbatim to PostgreSQL, so attacker-controlled input concatenated into the query string is SQL injection.
+    Keep the SQL text a constant and pass dynamic values through pg-promise''s parameterization (`$1`,
+    named `$(name)`, or `$<name>` placeholders). Never use `^`/`~` format modifiers on untrusted values
+    — they bypass escaping intentionally.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - pg-promise
+    - postgresql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://vitaly-t.github.io/pg-promise/formatting.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.pg-promise.query-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - pg-promise
+      - pg
+    vygl_audit_sink_refinements:
+      receiver-binding: 16
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:pg-promise|pg|pg-[^'"]+|postgres|@vercel/postgres|@neondatabase/serverless)['"]).*\z
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $DB.any($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.any($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.one($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.one($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.many($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.many($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.none($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.none($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.result($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.result($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.query($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.query($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.oneOrNone($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.oneOrNone($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.manyOrNone($SQL, ...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+      - patterns:
+        - pattern: $DB.manyOrNone($SQL)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^(?:.*\.)?\w*(?:db|database|pgp?|pool|conn(?:ection)?|client|tx|trx|task|t)$
+    - pattern-not: $DB.any("...", ...)
+    - pattern-not: $DB.any("...")
+    - pattern-not: $DB.one("...", ...)
+    - pattern-not: $DB.one("...")
+    - pattern-not: $DB.many("...", ...)
+    - pattern-not: $DB.none("...", ...)
+    - pattern-not: $DB.result("...", ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.query("...")
+    - pattern-not: $DB.oneOrNone("...", ...)
+    - pattern-not: $DB.manyOrNone("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

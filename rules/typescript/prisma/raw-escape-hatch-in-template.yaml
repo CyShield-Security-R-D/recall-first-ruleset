@@ -1,0 +1,43 @@
+rules:
+- id: vygl.typescript.prisma.raw-escape-hatch-in-template
+  languages:
+  - typescript
+  severity: INFO
+  message: A `$queryRaw` / `$executeRaw` tagged template interpolates `Prisma.raw(...)`. `Prisma.raw` opts the interpolated fragment out of parameterization and splices it into the query as literal SQL — it is the one place inside an otherwise-safe tagged template where SQL injection can still occur. Confirm the argument to `Prisma.raw` is a constant or a value chosen from a strict allow-list (e.g. a validated column name or `'ASC' | 'DESC'`), never raw user input. For ordinary values, remove `Prisma.raw` and interpolate the value directly so it is bound as a parameter.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#prismaraw
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - patterns:
+      - pattern: $DB.$M`...${Prisma.raw($ARG)}...`
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+          - pattern: $X
+          - pattern-not: '"..."'
+    - patterns:
+      - pattern: $DB.$M`...${$P.raw($ARG)}...`
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+          - pattern: $X
+          - pattern-not: '"..."'
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^\$(queryRaw|executeRaw)$

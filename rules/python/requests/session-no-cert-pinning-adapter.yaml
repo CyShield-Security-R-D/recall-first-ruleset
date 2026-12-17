@@ -1,0 +1,109 @@
+rules:
+- id: vygl.python.requests.session-no-cert-pinning-adapter
+  languages:
+  - python
+  severity: ERROR
+  message: A urllib3 PoolManager / connection pool disables TLS certificate verification at the transport layer - cert_reqs is set to 'CERT_NONE' (or ssl.CERT_NONE), or assert_hostname=False. urllib3 is the transport underneath requests, so this turns off verification below the requests verify= flag and is easy to miss in review. Any host on the network path can then impersonate the server. Leave cert_reqs at its secure default ('CERT_REQUIRED'), supply a ca_certs bundle, and do not set assert_hostname=False.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - urllib3
+    - requests
+    references:
+    - https://urllib3.readthedocs.io/en/stable/advanced-usage.html#tls-warnings
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: urllib3.PoolManager(..., cert_reqs="CERT_NONE", ...)
+    - pattern: urllib3.PoolManager(..., cert_reqs=ssl.CERT_NONE, ...)
+    - pattern: urllib3.PoolManager(..., assert_hostname=False, ...)
+    - pattern: urllib3.HTTPSConnectionPool(..., cert_reqs="CERT_NONE", ...)
+    - pattern: urllib3.HTTPSConnectionPool(..., cert_reqs=ssl.CERT_NONE, ...)
+    - pattern: urllib3.HTTPSConnectionPool(..., assert_hostname=False, ...)
+    - pattern: urllib3.connectionpool.HTTPSConnectionPool(..., cert_reqs="CERT_NONE", ...)
+    - pattern: urllib3.connectionpool.HTTPSConnectionPool(..., assert_hostname=False, ...)

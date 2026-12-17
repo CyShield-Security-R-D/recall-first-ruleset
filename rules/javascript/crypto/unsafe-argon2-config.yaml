@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.javascript.crypto.unsafe-argon2-config
+    languages: [javascript]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          # Weak Argon2 variant selected explicitly in an options object.
+          - pattern: |
+              { ..., type: argon2.argon2i, ... }
+          - pattern: |
+              { ..., type: argon2.argon2d, ... }
+          - pattern: |
+              { ..., type: $A.argon2i, ... }
+          - pattern: |
+              { ..., type: $A.argon2d, ... }
+      # The recommended, side-channel-resistant variant must NOT be flagged.
+      - pattern-not: |
+          { ..., type: argon2.argon2id, ... }
+      - pattern-not: |
+          { ..., type: $A.argon2id, ... }
+    message: >-
+      An Argon2 hashing configuration selects a weak variant (argon2i or argon2d)
+      instead of the recommended argon2id. argon2d is vulnerable to side-channel
+      (timing/cache) attacks and argon2i is weaker against time-memory trade-off
+      attacks; OWASP and the Argon2 RFC (RFC 9106) recommend argon2id, which
+      combines the resistances of both. When configuring argon2.hash(), set
+      `type: argon2.argon2id` and choose strong work factors (e.g. memoryCost of
+      at least 19 MiB, an explicit timeCost / iteration count, and adequate
+      parallelism) so that stored password hashes require sufficient
+      computational effort to brute-force.
+    metadata:
+      cwe:
+        - "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [javascript, nodejs, argon2]
+      references:
+        - "https://cwe.mitre.org/data/definitions/916.html"
+        - "https://datatracker.ietf.org/doc/html/rfc9106"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+        - "https://www.npmjs.com/package/argon2"
+      vygl_provenance: net-new

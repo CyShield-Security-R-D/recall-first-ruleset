@@ -1,0 +1,149 @@
+rules:
+- id: vygl.javascript.fastify.ssrf-outbound-request-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data is used as the URL of an outbound
+    HTTP request. An attacker can point the server at internal services, cloud metadata endpoints (169.254.169.254),
+    or localhost, causing Server-Side Request Forgery (SSRF). Validate the URL against an allowlist of
+    hosts/schemes before making the request.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/javascript/fastify/ssrf-outbound-request.yaml
+    vygl_audit_tier_of: vygl.javascript.fastify.ssrf-outbound-request
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: pack
+      keys:
+      - fastify
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:fastify|@fastify/[^'"]+|fastify-[^'"]+)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?(?:reply|rep)\s*[:,)]|\(\s*(?:fastify|instance)\s*(?::[^,()=]{1,80})?,\s*_?(?:opts|options)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: axios($URL, ...)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.head($URL, ...)
+      - pattern: axios.options($URL, ...)
+      - pattern: fetch($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.stream($URL, ...)
+      - pattern: undici.pipeline($URL, ...)
+      - pattern: got($URL, ...)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: got.stream($URL, ...)
+      - pattern: http.get($URL, ...)
+      - pattern: http.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: request($URL, ...)
+      - pattern: superagent.get($URL, ...)
+      - pattern: superagent.post($URL, ...)
+      - pattern: superagent.put($URL, ...)
+      - pattern: superagent.delete($URL, ...)
+      - pattern: needle($M, $URL, ...)
+      - pattern: phin($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: wreck.get($URL, ...)
+      - pattern: wreck.request($M, $URL, ...)
+    - pattern-not: axios.get("...", ...)
+    - pattern-not: axios.post("...", ...)
+    - pattern-not: axios.put("...", ...)
+    - pattern-not: axios.delete("...", ...)
+    - pattern-not: axios.request("...")
+    - pattern-not: fetch("...", ...)
+    - pattern-not: fetch("...")
+    - pattern-not: http.get("...", ...)
+    - pattern-not: https.get("...", ...)
+    - pattern-not: http.request("...", ...)
+    - pattern-not: https.request("...", ...)
+    - pattern-not: got("...")
+    - pattern-not: got.get("...")
+    - pattern-not: got.post("...")
+    - pattern-not: undici.request("...")
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: 'axios.request({..., url: $URL, ...}, ...)'
+      - pattern: 'axios.request({..., baseURL: $URL, ...}, ...)'
+    - focus-metavariable: $URL
+  - patterns:
+    - pattern-either:
+      - pattern: axios.request($CFG)
+    - pattern-not: axios.request({...})
+    - focus-metavariable: $CFG
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

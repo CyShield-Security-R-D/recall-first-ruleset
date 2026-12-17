@@ -1,0 +1,51 @@
+rules:
+- id: vygl.typescript.angular.trusted-html-string-concatenation
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'An HTML string assembled by concatenation or template-literal interpolation is passed to `DomSanitizer.bypassSecurityTrustHtml`. Building markup by splicing variables into a string and then bypassing the sanitizer is a classic template-injection / XSS pattern: any interpolated value becomes live HTML. Do not bypass the sanitizer on dynamically built strings. Render values through Angular bindings, or sanitize the final string with `DomSanitizer.sanitize(SecurityContext.HTML, value)` and bind the result without bypassing.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://angular.io/api/platform-browser/DomSanitizer#bypassSecurityTrustHtml
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@angular/common/http''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/platform-browser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/router''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $S.bypassSecurityTrustHtml("..." + $X)
+    - pattern: $S.bypassSecurityTrustHtml($X + "...")
+    - pattern: $S.bypassSecurityTrustHtml(`...${$X}...`)
+  - pattern-not: $S.bypassSecurityTrustHtml(<... $S2.sanitize(SecurityContext.HTML, ...) ...>)
+  - pattern-not: $S.bypassSecurityTrustHtml(<... DOMPurify.sanitize(...) ...>)

@@ -1,0 +1,144 @@
+rules:
+- id: vygl.c.memory.double-free
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://github.com/struct/mms
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    - https://docs.microsoft.com/en-us/cpp/sanitizers/asan-error-examples
+    - https://dustri.org/b/playing-with-weggli.html
+    cwe:
+    - 'CWE-415: Double Free'
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-double-free
+    vygl_license: MIT
+  message: The software calls free() twice on the same memory address, potentially  leading
+    to memory corruption. This corruption can cause the program to  crash or cause
+    two later calls to malloc() to return the same pointer.
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern: '$FREE1($PTR);
+
+      ...
+
+      $FREE2($PTR);
+
+      '
+  - pattern-not: '$FREE1($PTR);
+
+      ...
+
+      $PTR = ...;
+
+      ...
+
+      $FREE2($PTR);
+
+      '
+  # The cleanup-label idiom: an unconditional return directly in front of a label
+  # ends the straight-line path, so a free() after the label is on another exit path
+  # (reached by goto from before the first free()), not a second free.
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return $RV;
+            $LBL: $FREE2($PTR);
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return $RV;
+            $LBL: $LS;
+            ...
+            $FREE2($PTR);
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return $RV;
+            $LBL: $LS;
+            ...
+            $LBL2: $FREE2($PTR);
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return;
+            $LBL: $FREE2($PTR);
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return;
+            $LBL: $LS;
+            ...
+            $FREE2($PTR);
+        - pattern: |
+            $FREE1($PTR);
+            ...
+            return;
+            $LBL: $LS;
+            ...
+            $LBL2: $FREE2($PTR);
+      # ... unless a goto sits between the two calls (the label is then reachable
+      # after the first free) ...
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          goto $G;
+          ...
+          $FREE2($PTR);
+      # ... or the return in front of the label is nested in a conditional or loop,
+      # so execution can fall through into the label.
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          if ($C) ...
+          $LBL: $LS;
+          ...
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          while ($C) ...
+          $LBL: $LS;
+          ...
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          for (...) ...
+          $LBL: $LS;
+          ...
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          do $S; while ($C);
+          $LBL: $LS;
+          ...
+      - pattern-not: |
+          $FREE1($PTR);
+          ...
+          switch ($C) { case $K: ... }
+          $LBL: $LS;
+          ...
+  - metavariable-pattern:
+      metavariable: $FREE1
+      pattern: free
+  - metavariable-pattern:
+      metavariable: $FREE2
+      pattern: free
+  - focus-metavariable: $FREE2

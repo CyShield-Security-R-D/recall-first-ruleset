@@ -1,0 +1,348 @@
+rules:
+- id: vygl.c.dangerous-api.insecure-api-strcpy-strcat
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Dangerous Method or Function
+    likelihood: HIGH
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    cwe:
+    - 'CWE-676: Use of Potentially Dangerous Function'
+    - 'CWE-120: Buffer Copy without Checking Size of Input (''Classic Buffer Overflow'')'
+    - 'CWE-787: Out-of-bounds Write'
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-insecure-api-strcpy-strcat
+    vygl_license: MIT
+  message: A buffer overflow condition exists when a program attempts to put more
+    data in a buffer than it can hold, or when a program attempts to put data in a
+    memory area outside of the boundaries of a buffer.
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern-either:
+    - pattern: strcpy(...)
+    - pattern: stpcpy(...)
+    - pattern: strcat(...)
+    - pattern: wcscpy(...)
+    - pattern: wcpcpy(...)
+    - pattern: wcscat(...)
+    - pattern: _mbscpy(...)
+    - pattern: _mbscat(...)
+    - pattern: strccpy(...)
+    - pattern: strcadd(...)
+    - pattern: streadd(...)
+    - pattern: strecpy(...)
+    - pattern: strtrns(...)
+  - pattern-not: $_($_, "...", ...)
+  # A copy (not a concatenation) whose destination was sized from the source length
+  # plus room for the terminator, or that sits in a branch taken only when the source
+  # length is below a bound, is not reported. Concatenations stay reported: they also
+  # depend on what the destination already holds.
+  # --- destination allocated as strlen(source) + K (optionally times an element size);
+  # --- the size argument must be exactly that, not a larger expression containing it
+  - pattern-not:
+      patterns:
+      - pattern: $F($DST, $SRC)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(strcpy|stpcpy|wcscpy|wcpcpy|_mbscpy)$
+      - metavariable-regex:
+          metavariable: $LEN
+          regex: ^(strlen|wcslen|_mbslen|_mbstrlen)$
+      - pattern-either:
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $LEN($SRC) + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $LEN($SRC) + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., ($LEN($SRC) + $K) * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., ($LEN($SRC) + $K) * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $M * ($LEN($SRC) + $K), ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $M * ($LEN($SRC) + $K), ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $LEN($SRC) + $K1 + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $LEN($SRC) + $K1 + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $K1 + $LEN($SRC) + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $K1 + $LEN($SRC) + $K, ...) ...>;
+            ...
+      # ... and neither the source nor the destination is re-pointed between that and the copy.
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+  # --- same, with the size computed into a variable first
+  - pattern-not:
+      patterns:
+      - pattern: $F($DST, $SRC)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(strcpy|stpcpy|wcscpy|wcpcpy|_mbscpy)$
+      - metavariable-regex:
+          metavariable: $LEN
+          regex: ^(strlen|wcslen|_mbslen|_mbstrlen)$
+      - pattern-either:
+        - pattern-inside: |
+            $N = $LEN($SRC) + $K;
+            ...
+        - pattern-inside: |
+            $T1 $N = $LEN($SRC) + $K;
+            ...
+      - pattern-either:
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $N, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $N, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $N * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $N * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $M * $N, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $M * $N, ...) ...>;
+            ...
+      # ... and neither the source nor the destination is re-pointed between that and the copy.
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+  - pattern-not:
+      patterns:
+      - pattern: $F($DST, $SRC)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(strcpy|stpcpy|wcscpy|wcpcpy|_mbscpy)$
+      - metavariable-regex:
+          metavariable: $LEN
+          regex: ^(strlen|wcslen|_mbslen|_mbstrlen)$
+      - pattern-either:
+        - pattern-inside: |
+            $N = $LEN($SRC);
+            ...
+        - pattern-inside: |
+            $T1 $N = $LEN($SRC);
+            ...
+      - pattern-either:
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $N + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $N + $K, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., ($N + $K) * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., ($N + $K) * $M, ...) ...>;
+            ...
+        - pattern-inside: |
+            $DST = <... $ALLOC(..., $M * ($N + $K), ...) ...>;
+            ...
+        - pattern-inside: |
+            $T *$DST = <... $ALLOC(..., $M * ($N + $K), ...) ...>;
+            ...
+      # ... and neither the source nor the destination is re-pointed between that and the copy.
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $SRC = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+      - pattern-not-inside: |
+          $T3 *$DST = <... $A1(...) ...>;
+          ...
+          $DST = $E;
+          ...
+          $F($DST, $SRC);
+  # --- copy inside the branch taken when the source length is below a bound
+  # --- (whether the bound is the destination's real size is not checked)
+  - pattern-not:
+      patterns:
+      - pattern: $F($DST, $SRC)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(strcpy|stpcpy|wcscpy|wcpcpy|_mbscpy)$
+      - metavariable-regex:
+          metavariable: $LEN
+          regex: ^(strlen|wcslen|_mbslen|_mbstrlen)$
+      - pattern-either:
+        - pattern-inside: if (<... $LEN($SRC) < $MAX ...>) ...
+        - pattern-inside: if (<... $LEN($SRC) <= $MAX ...>) ...
+        - pattern-inside: if (<... $MAX > $LEN($SRC) ...>) ...
+        - pattern-inside: if (<... $MAX >= $LEN($SRC) ...>) ...
+      # The else branch is the opposite case; a negated or OR-ed condition does not
+      # establish the bound; "<= sizeof" leaves no room for the terminator.
+      - pattern-not-inside:
+          patterns:
+          - pattern: 'if ($C) $THEN; else $ELSE;'
+          - focus-metavariable: $ELSE
+      - pattern-not-inside: if (<... $A || $B ...>) ...
+      - pattern-not-inside: if (<... !$X ...>) ...
+      - pattern-not-inside: if (<... $LEN($SRC) <= sizeof(...) ...>) ...
+      - pattern-not-inside: if (<... sizeof(...) >= $LEN($SRC) ...>) ...
+      - pattern-not-inside: if (<... $LEN($SRC) <= sizeof $Z ...>) ...
+      - pattern-not-inside: if (<... sizeof $Z >= $LEN($SRC) ...>) ...
+      # A constant bound larger than the destination array bounds nothing.
+      - pattern-not-inside:
+          patterns:
+          - pattern-inside: |
+              $TA $DST[$SZ];
+              ...
+          - pattern-either:
+            - pattern: if (<... $LEN($SRC) < $LIM ...>) ...
+            - pattern: if (<... $LEN($SRC) <= $LIM ...>) ...
+            - pattern: if (<... $LIM > $LEN($SRC) ...>) ...
+            - pattern: if (<... $LIM >= $LEN($SRC) ...>) ...
+          - metavariable-comparison:
+              comparison: $LIM > $SZ
+      # "<= N" against a destination declared with exactly N elements (literal or
+      # macro) is the same off-by-one as "<= sizeof".
+      - pattern-not-inside:
+          patterns:
+          - pattern-inside: |
+              $TA $DST[$SZ];
+              ...
+          - pattern-either:
+            - pattern: if (<... $LEN($SRC) <= $SZ ...>) ...
+            - pattern: if (<... $SZ >= $LEN($SRC) ...>) ...
+  - pattern-not:
+      patterns:
+      - pattern: $F($DST, $SRC)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(strcpy|stpcpy|wcscpy|wcpcpy|_mbscpy)$
+      - metavariable-regex:
+          metavariable: $LEN
+          regex: ^(strlen|wcslen|_mbslen|_mbstrlen)$
+      - pattern-either:
+        - pattern-inside: |
+            $N = $LEN($SRC);
+            ...
+        - pattern-inside: |
+            $T1 $N = $LEN($SRC);
+            ...
+      - pattern-either:
+        - pattern-inside: if (<... $N < $MAX ...>) ...
+        - pattern-inside: if (<... $N <= $MAX ...>) ...
+        - pattern-inside: if (<... $MAX > $N ...>) ...
+        - pattern-inside: if (<... $MAX >= $N ...>) ...
+      # The else branch is the opposite case; a negated or OR-ed condition does not
+      # establish the bound; "<= sizeof" leaves no room for the terminator.
+      - pattern-not-inside:
+          patterns:
+          - pattern: 'if ($C) $THEN; else $ELSE;'
+          - focus-metavariable: $ELSE
+      - pattern-not-inside: if (<... $A || $B ...>) ...
+      - pattern-not-inside: if (<... !$X ...>) ...
+      - pattern-not-inside: if (<... $N <= sizeof(...) ...>) ...
+      - pattern-not-inside: if (<... sizeof(...) >= $N ...>) ...
+      - pattern-not-inside: if (<... $N <= sizeof $Z ...>) ...
+      - pattern-not-inside: if (<... sizeof $Z >= $N ...>) ...
+      # A constant bound larger than the destination array bounds nothing.
+      - pattern-not-inside:
+          patterns:
+          - pattern-inside: |
+              $TA $DST[$SZ];
+              ...
+          - pattern-either:
+            - pattern: if (<... $N < $LIM ...>) ...
+            - pattern: if (<... $N <= $LIM ...>) ...
+            - pattern: if (<... $LIM > $N ...>) ...
+            - pattern: if (<... $LIM >= $N ...>) ...
+          - metavariable-comparison:
+              comparison: $LIM > $SZ
+      # "<= N" against a destination declared with exactly N elements (literal or
+      # macro) is the same off-by-one as "<= sizeof".
+      - pattern-not-inside:
+          patterns:
+          - pattern-inside: |
+              $TA $DST[$SZ];
+              ...
+          - pattern-either:
+            - pattern: if (<... $N <= $SZ ...>) ...
+            - pattern: if (<... $SZ >= $N ...>) ...

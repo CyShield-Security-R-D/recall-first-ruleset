@@ -1,0 +1,83 @@
+rules:
+- id: vygl.csharp.injection.repodb-rawquery-taint
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a RepoDb raw SQL method (ExecuteQuery / ExecuteNonQuery
+    / ExecuteScalar / ExecuteReader) built by string concatenation or interpolation. RepoDb passes the
+    command text to the database verbatim, so injected values can alter or destroy data. Use RepoDb typed
+    query methods (e.g. connection.QueryAll<T>, connection.Query<T> with QueryField parameters) or pass
+    values via @-named parameters in a constant SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - repodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://repodb.net/reference/rawsql
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: Request.QueryString[...]
+      - pattern: Request.Form[...]
+      - pattern: Request[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CONN.ExecuteQuery($Q, ...)
+      - pattern: $CONN.ExecuteQuery<$T>($Q, ...)
+      - pattern: $CONN.ExecuteQueryAsync($Q, ...)
+      - pattern: $CONN.ExecuteQueryAsync<$T>($Q, ...)
+      - pattern: $CONN.ExecuteNonQuery($Q, ...)
+      - pattern: $CONN.ExecuteNonQueryAsync($Q, ...)
+      - pattern: $CONN.ExecuteScalar($Q, ...)
+      - pattern: $CONN.ExecuteScalar<$T>($Q, ...)
+      - pattern: $CONN.ExecuteScalarAsync($Q, ...)
+      - pattern: $CONN.ExecuteScalarAsync<$T>($Q, ...)
+      - pattern: $CONN.ExecuteReader($Q, ...)
+      - pattern: $CONN.ExecuteReaderAsync($Q, ...)
+    - pattern-not: $CONN.$M("...", ...)
+    - pattern-not: $CONN.$M<$T>("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

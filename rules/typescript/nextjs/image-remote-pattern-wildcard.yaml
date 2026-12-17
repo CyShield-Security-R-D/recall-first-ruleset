@@ -1,0 +1,43 @@
+rules:
+- id: vygl.typescript.nextjs.image-remote-pattern-wildcard
+  languages:
+  - typescript
+  severity: WARNING
+  message: 'The Next.js Image Optimization config allows images from any remote host — `images.domains` containing `"*"`, or `images.remotePatterns` with a wildcard hostname (`hostname: "**"` / `"*"`) or an empty/`"**"` pathname. The `/_next/image` optimizer will then fetch arbitrary attacker-supplied URLs server-side, turning it into an open proxy and an SSRF vector against internal services and cloud metadata. Pin `remotePatterns` to the exact hostnames (and path prefixes) you actually serve images from.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    - configuration
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://nextjs.org/docs/app/api-reference/components/image#remotepatterns
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '{ ..., hostname: "**", ... }'
+    - pattern: '{ ..., hostname: "*", ... }'
+    - pattern: '{ ..., hostname: "**", pathname: "**", ... }'
+    - pattern: 'images = { ..., domains: [..., "*", ...], ... }'
+    - pattern: '{ ..., domains: [..., "*", ...], ... }'
+  - pattern-inside: '{ ..., images: $IMG, ... }'

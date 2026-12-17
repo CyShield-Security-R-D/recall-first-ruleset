@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.scala.scala-stdlib.xxe
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      An XML parser is created without disabling external entities / DTDs
+      (DocumentBuilderFactory, SAXParserFactory, XMLInputFactory, or the
+      scala.xml.XML loader). Parsing attacker-supplied XML allows XML External
+      Entity (XXE) attacks: local file disclosure, SSRF, and denial of service.
+      Disable DOCTYPE declarations
+      (FEATURE_SECURE_PROCESSING / disallow-doctype-decl) before parsing
+      untrusted XML.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [scala, jvm, xml]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $DBF.newDocumentBuilder()
+          - pattern: $SPF.newSAXParser()
+          - pattern: scala.xml.XML.load($SRC)
+          - pattern: scala.xml.XML.loadString($SRC)
+          - pattern: XML.load($SRC)
+          - pattern: XML.loadString($SRC)
+      - pattern-not-inside: |
+          $F.setFeature($FEAT, ...)
+          ...

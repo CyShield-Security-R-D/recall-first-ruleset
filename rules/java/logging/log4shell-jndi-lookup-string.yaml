@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.logging.log4shell-jndi-lookup-string
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A Log4j2 JNDI / environment / system-property lookup expression
+      (${jndi:...}, ${env:...}, ${sys:...}, ${java:...}, ${lower:...}, etc.) is
+      embedded in a Java string literal. Log4j2 message lookup substitution is
+      the root cause of Log4Shell (CVE-2021-44228 / CVE-2021-45046): in
+      vulnerable versions a logged ${jndi:ldap://...} expression triggers a
+      remote class load and arbitrary code execution. Never place lookup
+      expressions in messages, upgrade Log4j2 to >= 2.17.1, and set
+      log4j2.formatMsgNoLookups=true / remove the JndiLookup class.
+    metadata:
+      cwe:
+        - "CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement ('Expression Language Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [java, log4j, log4j2]
+      references:
+        - "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+        - "https://logging.apache.org/log4j/2.x/security.html"
+        - "https://cwe.mitre.org/data/definitions/917.html"
+      vygl_provenance: net-new
+    pattern-regex: '"\$\{(jndi|env|sys|java|lower|upper|main|date|ctx|base64|web|bundle|sd|map|event):'

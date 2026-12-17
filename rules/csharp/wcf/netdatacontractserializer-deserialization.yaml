@@ -1,0 +1,74 @@
+rules:
+- id: vygl.csharp.wcf.netdatacontractserializer-deserialization
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: Untrusted data flows into NetDataContractSerializer.Deserialize/ReadObject. NetDataContractSerializer
+    embeds full .NET type information in the payload and reconstructs whatever type the payload names,
+    so a WCF service or remoting endpoint that deserializes attacker-controlled bytes with it is vulnerable
+    to remote code execution (gadget chains). NetDataContractSerializer cannot be made safe for untrusted
+    input. Use DataContractSerializer with an explicit, restricted set of known types, or System.Text.Json.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - csharp
+    - wcf
+    - dotnet-remoting
+    references:
+    - https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2310
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (System.ServiceModel.Channels.Message $M).GetBody(...)
+      - pattern: (System.ServiceModel.Channels.Message $M).GetBody<$T>(...)
+      - pattern: (System.IO.Stream $S)
+      - pattern: System.Convert.FromBase64String(...)
+      - patterns:
+        - pattern: $REQ.InputStream
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: (?i)^(this\.)?_?(http)?(request|req)$
+      - patterns:
+        - pattern: $CTX.Request.InputStream
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: (?i)^(this\.)?_?(http)?(context|ctx)$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (System.Runtime.Serialization.NetDataContractSerializer $NDCS).Deserialize(...)
+      - pattern: (System.Runtime.Serialization.NetDataContractSerializer $NDCS).ReadObject(...)
+      - pattern: (NetDataContractSerializer $NDCS).Deserialize(...)
+      - pattern: (NetDataContractSerializer $NDCS).ReadObject(...)
+      - pattern: new NetDataContractSerializer().Deserialize(...)
+      - pattern: new NetDataContractSerializer().ReadObject(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

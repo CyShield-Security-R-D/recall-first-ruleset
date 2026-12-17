@@ -1,0 +1,92 @@
+rules:
+- id: vygl.java.thymeleaf.forward-prefix-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A Spring MVC controller builds a `forward:` (or `redirect:`)
+    prefixed view name from untrusted request data. With a Thymeleaf view resolver the remainder of the
+    view name is still parsed as a fragment expression, so a tainted forward target both forwards to an
+    attacker-chosen internal resource (bypassing access control) and can carry a SpringEL payload that
+    leads to Server-Side Template Injection. Forward only to fixed, server-side paths and never concatenate
+    request input after the prefix.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.thymeleaf|org\.springframework)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: return "forward:" + $X;
+      - pattern: return $PFX + $X;
+      - pattern: $MAV.setViewName("forward:" + $X)
+      - pattern: $MAV.setViewName("redirect:" + $X)
+      - pattern: new ModelAndView("forward:" + $X, ...)
+    - focus-metavariable: $X
+  pattern-sanitizers:
+  - pattern: $MAP.get(...)
+  - pattern: $MAP.getOrDefault(...)
+  - pattern: $ALLOW.contains(...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://github.com/veracode-research/spring-view-manipulation
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.thymeleaf.forward-prefix-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - thymeleaf
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

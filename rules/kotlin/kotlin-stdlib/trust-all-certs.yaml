@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.trust-all-certs
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A TrustManager / HostnameVerifier is implemented to accept all
+      certificates or hostnames (empty checkServerTrusted / getAcceptedIssuers
+      returning null, or a HostnameVerifier that always returns true). This
+      disables TLS certificate validation and exposes the connection to
+      man-in-the-middle attacks. Use the platform default TrustManager and
+      validate hostnames; pin certificates if stronger assurance is needed.
+    pattern-either:
+      - pattern: |
+          object : X509TrustManager {
+            ...
+          }
+      - pattern: |
+          object : HostnameVerifier {
+            ...
+          }
+      - pattern: HostnameVerifier { $H, $S -> true }
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto, tls]
+      technology: [kotlin, jvm, tls]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://developer.android.com/privacy-and-security/risks/unsafe-trustmanager"
+      vygl_provenance: net-new

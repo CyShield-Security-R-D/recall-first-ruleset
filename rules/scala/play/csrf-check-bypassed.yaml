@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.scala.play.csrf-check-bypassed
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      A state-changing action is wrapped so the Play CSRF check is skipped
+      (CSRF.withoutHeaderCheckAction / a custom action that drops the CSRF token
+      verification). Removing CSRF protection on a POST/PUT/DELETE endpoint lets
+      an attacker forge requests on behalf of an authenticated user. Keep the
+      default CSRF filter, or require a verified CSRF token for the action.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://www.playframework.com/documentation/latest/ScalaCsrf"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: 'CSRFCheck.withoutCheck'
+      - pattern: 'CSRF.withoutHeaderCheckAction(...)'
+      - pattern-regex: '\bwithoutCheck\b'

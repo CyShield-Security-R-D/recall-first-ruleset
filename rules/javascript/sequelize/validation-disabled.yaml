@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.javascript.sequelize.validation-disabled
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A Sequelize write (save / create / update / bulkCreate) is called with
+      { validate: false }, which skips every model validator (length checks,
+      isEmail, custom validate functions, allowNull). Persisting unvalidated
+      attacker-supplied data can store malformed or malicious values, break
+      downstream consumers, and defeat input-integrity controls. Remove
+      validate: false so validators run, or validate the payload explicitly
+      before writing.
+    metadata:
+      cwe:
+        - "CWE-20: Improper Input Validation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [javascript, sequelize]
+      references:
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://sequelize.org/docs/v6/core-concepts/validations-and-constraints/"
+        - "https://cwe.mitre.org/data/definitions/20.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '$M.create($D, { ..., validate: false, ... })'
+          - pattern: '$M.bulkCreate($D, { ..., validate: false, ... })'
+          - pattern: '$M.update($D, { ..., validate: false, ... })'
+          - pattern: '$I.save({ ..., validate: false, ... })'

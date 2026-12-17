@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.python.defusedcsv.use-defusedcsv-writer
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A CSV writer is created from the standard-library `csv` module. The
+      stdlib writer does not neutralize leading formula characters ('=', '+',
+      '-', '@', tab, carriage return), so any value originating from an
+      untrusted source can be interpreted as a formula when the file is opened
+      in a spreadsheet application (Excel, LibreOffice, Google Sheets). This is
+      CSV / formula injection (CWE-1236) and can lead to command execution,
+      data exfiltration, or DDE attacks. Prefer the drop-in `defusedcsv`
+      package (`import defusedcsv as csv` / `from defusedcsv import csv`), which
+      escapes dangerous cells automatically, or explicitly sanitize every cell
+      before writing.
+    metadata:
+      cwe:
+        - "CWE-1236: Improper Neutralization of Formula Elements in a CSV File"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [python]
+      references:
+        - "https://owasp.org/www-community/attacks/CSV_Injection"
+        - "https://cwe.mitre.org/data/definitions/1236.html"
+        - "https://pypi.org/project/defusedcsv/"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: csv.writer(...)
+          - pattern: csv.DictWriter(...)
+      - pattern-not-inside: |
+          import defusedcsv as csv
+          ...
+      - pattern-not-inside: |
+          from defusedcsv import csv
+          ...

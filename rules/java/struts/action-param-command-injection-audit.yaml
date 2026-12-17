@@ -1,0 +1,114 @@
+rules:
+- id: vygl.java.struts.action-param-command-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A Struts action parameter (request parameter or a field populated
+    by the ParametersInterceptor) flows into OS command execution (`Runtime.exec`, `ProcessBuilder`).
+    Attacker-controlled action input therefore reaches a shell / process invocation, enabling command
+    injection. Avoid passing user input to a command; if unavoidable, use a fixed argument vector and
+    strict allowlist validation.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - struts
+    - struts2
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.struts.action-param-command-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - struts
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.apache\.struts2?|com\.opensymphony\.xwork2)\b).*\z
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $STR = String.format(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $STR = String.join(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RT.exec(...)
+      - pattern: new java.lang.ProcessBuilder(...)
+      - pattern: new ProcessBuilder(...)
+      - pattern: (ProcessBuilder $PB).command(...)
+      - pattern: (java.lang.ProcessBuilder $PB).command(...)
+      - pattern: (ProcessBuilder $PB).start(...)
+      - pattern: (java.lang.ProcessBuilder $PB).start(...)
+      - pattern: ProcessBuilder.startPipeline(...)
+      - pattern: java.lang.ProcessBuilder.startPipeline(...)
+      - pattern: org.apache.commons.exec.CommandLine.parse(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArgument(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArguments(...)
+      - pattern: (org.apache.commons.exec.Executor $EX).execute(...)
+      - pattern: (org.apache.commons.exec.DefaultExecutor $EX).execute(...)
+      - pattern: new org.zeroturnaround.exec.ProcessExecutor(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).command(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).commandSplit(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).execute(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).executeNoTimeout(...)
+      - pattern: (String $S).execute(...)
+    - pattern-not: $RT.exec("...")
+    - pattern-not: $RT.exec("...", ...)
+    - pattern-not: new ProcessBuilder("...")
+    - pattern-not: new ProcessBuilder("...", "...")
+    - pattern-not: new ProcessBuilder("...", "...", "...")

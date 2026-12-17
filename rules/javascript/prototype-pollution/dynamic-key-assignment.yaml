@@ -1,0 +1,78 @@
+rules:
+- id: vygl.javascript.prototype-pollution.dynamic-key-assignment
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'An attacker-controllable value (from the HTTP request: req.params, req.query, req.body, req.headers,
+    or req.cookies) flows into the computed property key of an assignment expression `obj[key] = value`.
+    When `key` is not constrained, a request supplying `__proto__`, `constructor`, or `prototype` walks
+    the assignment into `Object.prototype` and pollutes every object in the runtime (prototype pollution,
+    CWE-915 / CWE-1321), enabling DoS, auth bypass, and in some sinks RCE. Reject keys equal to __proto__/constructor/prototype
+    before assigning, build the container with Object.create(null) or a Map, or use a fixed allowlist
+    of property names.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    - express
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://learn.snyk.io/lesson/prototype-pollution/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: req.params
+      - pattern: req.params.$P
+      - pattern: req.query
+      - pattern: req.query.$P
+      - pattern: req.body
+      - pattern: req.body.$P
+      - pattern: req.headers
+      - pattern: req.headers.$P
+      - pattern: req.cookies
+      - pattern: req.cookies.$P
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $K
+    - pattern-inside: 'if ($K !== ''__proto__'' && ...) { ... }
+
+        '
+  - patterns:
+    - pattern: $K
+    - pattern-inside: 'if (... && $K !== ''__proto__'') { ... }
+
+        '
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $O[$K] = $V
+    - focus-metavariable: $K
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

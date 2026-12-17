@@ -1,0 +1,65 @@
+rules:
+  - id: vygl.javascript.sequelize.enforce-tls
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      This Sequelize configuration selects a network database dialect (postgres,
+      mysql, mariadb, etc.) but does not enforce TLS for the connection: it
+      either omits dialectOptions.ssl entirely or sets ssl to false. Credentials
+      and query data are then transmitted in cleartext, allowing an attacker on
+      the network path to read or man-in-the-middle the database traffic. Enforce
+      encryption by setting dialectOptions.ssl to true or to an object that
+      configures TLS (for example { minVersion: 'TLSv1.3', ca: ... }).
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [javascript, sequelize]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://sequelize.org/docs/v6/other-topics/dialect-specific-things/"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # dialect declared but no TLS configured at all
+          - patterns:
+              - pattern: |
+                  { ..., dialect: "$DIALECT", ... }
+              - metavariable-regex:
+                  metavariable: $DIALECT
+                  regex: ^(postgres|postgresql|mysql|mariadb|mssql|db2|snowflake)$
+              - pattern-not: |
+                  { ..., ssl: ..., ... }
+              - pattern-not: |
+                  { ..., dialectOptions: { ..., ssl: ..., ... }, ... }
+          # TLS explicitly disabled
+          # (inside a database connection configuration - Sequelize options, a
+          # sequelize-cli environment block, or the options of a SQL driver pool /
+          # connection; `ssl: false` in an SMTP, Redis or proxy options object is
+          # not this rule's business)
+          - patterns:
+              - pattern: "ssl: false"
+              - pattern-either:
+                  - pattern-inside: |
+                      { ..., dialect: $VD, ... }
+                  - pattern-inside: |
+                      dialectOptions: { ... }
+                  - pattern-inside: new Sequelize(...)
+                  - pattern-inside: new $VNS.Sequelize(...)
+                  - pattern-inside: |
+                      $VOPTS = { ..., ssl: false, ... }
+                      ...
+                      new Sequelize(..., $VOPTS, ...)
+                  - pattern-inside: |
+                      { ..., use_env_variable: $VE, ... }
+                  - pattern-inside: |
+                      { ..., connectionString: $VCS, ... }
+                  - pattern-inside: new Pool(...)
+                  - pattern-inside: new $VNS.Pool(...)
+                  - pattern-inside: $VDRV.createConnection(...)
+                  - pattern-inside: $VDRV.createPool(...)

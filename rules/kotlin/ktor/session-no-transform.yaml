@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.kotlin.ktor.session-no-transform
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A Ktor cookie session is configured without a SessionTransportTransformer
+      to sign and/or encrypt the cookie value. Unsigned session cookies can be
+      tampered with by the client, and unencrypted server-trusted session data
+      is exposed. Add transform(SessionTransportTransformerEncrypt(encryptKey,
+      signKey)) (or at minimum a signing transformer) to the cookie block.
+    metadata:
+      cwe:
+        - "CWE-565: Reliance on Cookies without Validation and Integrity Checking"
+        - "CWE-311: Missing Encryption of Sensitive Data"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [kotlin, ktor, sessions]
+      references:
+        - "https://ktor.io/docs/server-sessions.html"
+        - "https://cwe.mitre.org/data/definitions/565.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          cookie<$T>($NAME) {
+            ...
+          }
+      - pattern-not: |
+          cookie<$T>($NAME) {
+            ...
+            transform(...)
+            ...
+          }

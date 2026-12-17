@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.csharp.entityframework.executesqlraw-interpolation
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Database.ExecuteSqlRaw / ExecuteSqlRawAsync is called with a C#
+      interpolated string ($"..."). ExecuteSqlRaw does not parameterize the
+      values interpolated into the string, so attacker-controlled data spliced
+      into the interpolation is executed as SQL (SQL injection that can modify
+      or delete data). Use ExecuteSqlInterpolated / ExecuteSqlInterpolatedAsync,
+      which turn interpolation holes into DbParameters, or pass {0} placeholders
+      with explicit parameters to ExecuteSqlRaw.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Database.ExecuteSqlRaw($"...")
+          - pattern: $DB.Database.ExecuteSqlRawAsync($"...")
+          - pattern: $DB.Database.ExecuteSqlRaw($"...", ...)
+          - pattern: $DB.Database.ExecuteSqlRawAsync($"...", ...)

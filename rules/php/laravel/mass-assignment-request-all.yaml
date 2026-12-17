@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.php.laravel.mass-assignment-request-all
+    languages: [php]
+    severity: WARNING
+    message: >-
+      An Eloquent mass-assignment call (Model::create / ->fill / ->update /
+      ->forceFill) is fed the entire request payload via `$request->all()` or
+      `request()->all()`. If the model's `$fillable` list is broad (or `$guarded`
+      is empty), an attacker can set unexpected columns such as `is_admin`,
+      `role`, or `account_id` by adding extra request fields (mass-assignment
+      privilege escalation). Pass an explicit, validated subset instead — e.g.
+      `$request->only(['name','email'])` or the array returned by
+      `$request->validate([...])` — rather than `->all()`.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mass-assignment]
+      technology: [php, laravel, eloquent]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://laravel.com/docs/eloquent#mass-assignment"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $MODEL::create($REQ->all())
+          - pattern: $MODEL::create(request()->all())
+          - pattern: $MODEL::create(request()->all(...))
+          - pattern: $MODEL::forceCreate($REQ->all())
+          - pattern: $OBJ->fill($REQ->all())
+          - pattern: $OBJ->fill(request()->all())
+          - pattern: $OBJ->update($REQ->all())
+          - pattern: $OBJ->update(request()->all())
+          - pattern: $OBJ->forceFill($REQ->all())

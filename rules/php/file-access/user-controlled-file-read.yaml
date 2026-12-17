@@ -1,0 +1,301 @@
+rules:
+- id: vygl.php.file-access.user-controlled-file-read
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: An untrusted request value (e.g. $_GET / $_POST / $_REQUEST / php://input) flows into a filesystem
+    read function (readfile, file_get_contents, file, fopen, fgets, fread, readgzfile). An attacker can
+    control the file name or path and read arbitrary files via directory traversal (../../etc/passwd)
+    or absolute paths, leaking source code, credentials, or other sensitive data. Do not derive the read
+    path from request input; resolve the requested item against a fixed allowlist, and validate with realpath()/basename()
+    confined to an intended base directory.
+  metadata:
+    cwe:
+    - 'CWE-73: External Control of File Name or Path'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/73.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_GET
+    - pattern: $_POST
+    - pattern: $_REQUEST
+    - pattern: $_SERVER['PATH_INFO']
+    - pattern: $_SERVER['QUERY_STRING']
+    - pattern: file_get_contents('php://input')
+    - pattern: file_get_contents("php://input")
+  pattern-sanitizers:
+  - pattern: basename(...)
+  - pattern: $MAP[$_GET[...]]
+  - pattern: $MAP[$_POST[...]]
+  - pattern: $MAP[$_REQUEST[...]]
+  # Path containment: the value is canonicalised with realpath(), tested for a base
+  # directory prefix, and the failing branch exits. Only the variable that was checked
+  # is cleared, by side effect, from the guard onwards. A prefix test on a path that
+  # was not canonicalised does not stop '..' and is not accepted.
+  - by-side-effect: true
+    patterns:
+    # The prefix test must be the whole condition, or an arm of an OR whose other arms
+    # are the realpath() failure test or follow it. Inside an AND (`... && !$admin`)
+    # or under a negation the exit does not run for every path that leaves the base
+    # directory, so those shapes are not accepted.
+    - pattern-either:
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... return ...; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) return ...;'
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) throw $EX;'
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... exit(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) exit(...);'
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... die(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) die(...);'
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... continue; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) continue;'
+      - pattern: 'if (strpos($P, $BASE) !== 0) { ... abort(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0) abort(...);'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) return ...;'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) exit(...);'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) die(...);'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) continue;'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (strpos($P, $BASE) !== 0 || $OR2) abort(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... return ...; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) return ...;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) throw $EX;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) exit(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... die(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) die(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... continue; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) continue;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0) abort(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... return ...; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) return ...;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) throw $EX;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... exit(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) exit(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... die(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) die(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... continue; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) continue;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) { ... abort(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0) abort(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) return ...;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) exit(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) die(...);'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) continue;'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || strpos($P, $BASE) !== 0 || $OR2) abort(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) return ...;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) exit(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) die(...);'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) continue;'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (!$P || strpos($P, $BASE) !== 0 || $OR2) abort(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... return ...; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) return ...;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) throw $EX;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... exit(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) exit(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... die(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) die(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... continue; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) continue;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) { ... abort(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0) abort(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) return ...;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) exit(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) die(...);'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) continue;'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (strncmp($P, $BASE, $N) !== 0 || $OR2) abort(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... return ...; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) return ...;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) throw $EX;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) exit(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... die(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) die(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... continue; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) continue;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0) abort(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... return ...; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) return ...;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) throw $EX;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... exit(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) exit(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... die(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) die(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... continue; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) continue;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) { ... abort(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0) abort(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) return ...;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) exit(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) die(...);'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) continue;'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || strncmp($P, $BASE, $N) !== 0 || $OR2) abort(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... return ...; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) return ...;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) throw $EX;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) exit(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... die(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) die(...);'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... continue; ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) continue;'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (!$P || strncmp($P, $BASE, $N) !== 0 || $OR2) abort(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... return ...; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) return ...;'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... throw $EX; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) throw $EX;'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... exit(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) exit(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... die(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) die(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... continue; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) continue;'
+      - pattern: 'if (!str_starts_with($P, $BASE)) { ... abort(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE)) abort(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... return ...; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) return ...;'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) throw $EX;'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) exit(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... die(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) die(...);'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... continue; ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) continue;'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (!str_starts_with($P, $BASE) || $OR2) abort(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... return ...; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) return ...;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) throw $EX;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) exit(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... die(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) die(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... continue; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) continue;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE)) abort(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... return ...; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) return ...;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) throw $EX;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... exit(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) exit(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... die(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) die(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... continue; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) continue;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) { ... abort(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE)) abort(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... return ...; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) return ...;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) throw $EX;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... exit(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) exit(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... die(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) die(...);'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... continue; ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) continue;'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) { ... abort(...); ... }'
+      - pattern: 'if ($P === false || !str_starts_with($P, $BASE) || $OR2) abort(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... return ...; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) return ...;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... throw $EX; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) throw $EX;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... exit(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) exit(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... die(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) die(...);'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... continue; ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) continue;'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) { ... abort(...); ... }'
+      - pattern: 'if (!$P || !str_starts_with($P, $BASE) || $OR2) abort(...);'
+    - pattern-inside: |
+        $P = realpath(...);
+        ...
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: readfile($SINK, ...)
+      - pattern: readgzfile($SINK, ...)
+      - pattern: file_get_contents($SINK, ...)
+      - pattern: file($SINK, ...)
+      - pattern: fopen($SINK, ...)
+      - pattern: fgets($SINK, ...)
+      - pattern: fread($SINK, ...)
+      - pattern: SplFileObject($SINK, ...)
+    - focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

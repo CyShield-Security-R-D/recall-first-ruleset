@@ -1,0 +1,348 @@
+rules:
+- id: vygl.javascript.koa.path-traversal-koa-send
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Koa request data flows into a filesystem path passed to koa-send send(ctx, path)
+    or to fs read/write/delete APIs (often via path.join/path.resolve). An attacker can use ''../'' sequences
+    to read or write files outside the intended directory (path traversal). Pass send() a fixed root via
+    { root: baseDir } and a path derived only from validated input; resolve the final path and verify
+    it stays within the base directory; and reject any segment containing ''..'' or path separators.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://github.com/koajs/send
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/javascript/koa/path-traversal-koa-send.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/cors''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-send''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-bodyparser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-static''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-session''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-views''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+              - pattern-inside: async ($CTX) => { ... }
+              - pattern-inside: ($CTX) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: async ($CTX, $NEXT) => { ... }
+              - pattern-inside: ($CTX, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $CTX
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $NEXT
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+              - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.request.params.$F
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.query
+          - pattern: $CTX.querystring
+          - pattern: $CTX.request.query.$F
+          - pattern: $CTX.request.body.$F
+          - pattern: $CTX.request.body
+          - pattern: $CTX.path
+          - pattern: $CTX.url
+          - pattern: $CTX.originalUrl
+          - pattern: $CTX.headers.$H
+          - pattern: $CTX.headers[$H]
+          - pattern: $CTX.request.headers.$H
+          - pattern: $CTX.request.headers[$H]
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - patterns:
+    # the value was checked by a containment / dot-dot / allow-list guard that
+    # leaves the function (or throws) when the check fails
+    - pattern-either:
+      - patterns:
+        # a prefix check is containment only on a path that was resolved or
+        # normalised first: `name.startsWith("report_")` on the raw request value
+        # still lets "report_/../../etc/passwd" through
+        - pattern-either:
+          - pattern-inside: |
+              $GP = $GPMOD.$GRES(...);
+              ...
+          - pattern-inside: |
+              $GP = await $GPMOD.$GRES(...);
+              ...
+        - metavariable-regex:
+            metavariable: $GRES
+            regex: '^(resolve|join|normalize|realpath|realpathSync)$'
+        # the prefix must name a directory: startsWith('/'), startsWith('./') or startsWith('')
+        # hold for every absolute / relative path and contain nothing
+        - metavariable-regex:
+            metavariable: $GBASE
+            regex: '(?s)^(?![`''"][./\\]{0,4}[`''"]$).+'
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !$GP.startsWith($GBASE, ...) ...>) throw $GE;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... $GP.indexOf($GBASE) !== 0 ...>) throw $GE;
+              ...
+          - patterns:
+            - pattern-inside: |
+                if (<... $GP.startsWith($GBASE, ...) ...>) { ... }
+            - pattern-not-inside: |
+                if (<... !$GP.startsWith($GBASE, ...) ...>) { ... }
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... return ...; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) { ... throw $GE; }
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) return ...;
+              ...
+          - pattern-inside: |
+              if (<... !/$GRE/.test($GP) ...>) throw $GE;
+              ...
+        # an allow-list: fully anchored, no path separator, and built from positive
+        # character classes only (`^.+$`, `^\S+$`, `^[^;]+$` validate nothing); a class
+        # that admits a backslash is not an allow-list on Windows
+        - metavariable-regex:
+            metavariable: $GRE
+            regex: '^\^(?!.*((?<!\\)\.[*+{?]|\\[SDW]|\[\^|\\\\))[^/]*\$$'
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          $GREL = path.relative($GBASE, $GP);
+          ...
+          if (<... $GREL.startsWith("..") ...>) throw $GE;
+          ...
+    - pattern: $GP
+  - patterns:
+    # rejecting dot-dot does not stop an ABSOLUTE path (`/etc/passwd` has no `..`), so the
+    # checked value is safe only where it is appended under a base directory with
+    # path.join (which, unlike path.resolve, never lets a later segment replace the base).
+    # The comparison must reject on presence: `indexOf("..") === -1` leaves on the clean value.
+    - pattern-either:
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.includes("..") ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") !== -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") != -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") > -1 ...>) throw $GE;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) { ... throw $GE; }
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) return ...;
+          ...
+      - pattern-inside: |
+          if (<... $GP.indexOf("..") >= 0 ...>) throw $GE;
+          ...
+    - pattern: $GPMOD.join($GBASE, ..., $GP, ...)
+  - patterns:
+    # project-local helpers named for what they do: safeJoin, securePath,
+    # sanitizeFilename, resolveWithin, ...
+    - pattern-either:
+      - pattern: $GFN(...)
+      - pattern: $GOBJ.$GFN(...)
+    - metavariable-regex:
+        metavariable: $GFN
+        regex: '(?i)^(?!.*(unsafe|insecure|unsanitiz|not_?safe|unsecure))(.*(safe|secure|sanitiz).*(path|file|dir|join|name|resolve).*|.*(path|file|dir|join|name|resolve).*(safe|secure|sanitiz).*|(resolve|join|ensure|assert)\w*(within|inside|under)\w*|secure_?filename|sanitize)$'
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      # koa-send(ctx, path, opts): the path is the second argument
+      - pattern: send($SCTX, $SPATH, ...)
+      - focus-metavariable: $SPATH
+    - patterns:
+      # single-path fs APIs: only the path argument is a traversal sink (the data
+      # written by writeFile/appendFile is not)
+      - pattern-either:
+        - pattern: fs.$FSFN($FSPATH, ...)
+        - pattern: fs.promises.$FSFN($FSPATH, ...)
+      - metavariable-regex:
+          metavariable: $FSFN
+          regex: '^(access|accessSync|appendFile|appendFileSync|chmod|chmodSync|chown|chownSync|createReadStream|createWriteStream|lstat|lstatSync|mkdir|mkdirSync|open|openSync|readFile|readFileSync|readdir|readdirSync|readlink|readlinkSync|realpath|realpathSync|rm|rmSync|rmdir|rmdirSync|stat|statSync|truncate|truncateSync|unlink|unlinkSync|writeFile|writeFileSync|copyFile|copyFileSync|cp|cpSync|rename|renameSync)$'
+      - focus-metavariable: $FSPATH
+    - patterns:
+      # two-path fs APIs: the destination is a path as well
+      - pattern-either:
+        - pattern: fs.$FSFN($FSSRC, $FSPATH, ...)
+        - pattern: fs.promises.$FSFN($FSSRC, $FSPATH, ...)
+      - metavariable-regex:
+          metavariable: $FSFN
+          regex: '^(copyFile|copyFileSync|cp|cpSync|rename|renameSync)$'
+      - focus-metavariable: $FSPATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

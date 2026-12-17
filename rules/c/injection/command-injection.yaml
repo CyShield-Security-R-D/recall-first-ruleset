@@ -1,0 +1,49 @@
+rules:
+- id: vygl.c.injection.command-injection
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Command Injection
+    likelihood: MEDIUM
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS
+      Command Injection'')'
+    - CWE-88
+    - 'CWE-676: Use of Potentially Dangerous Function'
+    owasp:
+    - A05:2025 - Injection
+    confidence: HIGH
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-command-injection
+    vygl_license: MIT
+  message: The software constructs an OS command using externally-influenced input,  but
+    it does not neutralize or incorrectly neutralizes special elements  that could
+    modify the intended OS command.
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern-either:
+    - pattern: system(...)
+    - pattern: popen(...)
+    - pattern: _popen(...)
+    - pattern: popen2(...)
+    - pattern: p2open(...)
+    - pattern: wordexp(...)
+    - pattern: g_spawn_command_line_sync(...)
+    - pattern: g_spawn_command_line_async(...)
+    - pattern: _wsystem(...)
+    - pattern: _system(...)
+  - pattern-not: $_("...", ...)
+  - pattern-not: $_(L"...", ...)

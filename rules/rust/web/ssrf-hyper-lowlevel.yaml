@@ -1,0 +1,73 @@
+rules:
+  - id: vygl.rust.web.ssrf-hyper-lowlevel
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A request target derived from untrusted input is dispatched through a
+      low-level HTTP client (hyper / curl / awc) without validating the
+      destination. `hyper::Client::request`, a `hyper::Uri` parsed from input,
+      `curl::easy::Easy::url`, or `awc` request builders let an attacker reach
+      internal services and cloud metadata endpoints (169.254.169.254) —
+      server-side request forgery. Resolve and validate the host against a
+      strict allowlist, rejecting private/loopback/link-local ranges, before
+      sending the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [rust, hyper, curl, awc, actix]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # actix-web / axum extractor unwrapped inside a request handler,
+          # anchored so $Q is bound to an actual extractor parameter.
+          - patterns:
+              - pattern-either:
+                  - pattern: $Q.into_inner()
+                  - pattern: $Q.0
+              - pattern-either:
+                  - pattern-inside: "async fn $H(..., $Q: web::Query<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: web::Path<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: web::Json<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: web::Form<$T>, ...) { ... }"
+                  - pattern-inside: "fn $H(..., $Q: web::Query<$T>, ...) { ... }"
+                  - pattern-inside: "fn $H(..., $Q: web::Path<$T>, ...) { ... }"
+                  - pattern-inside: "fn $H(..., $Q: web::Json<$T>, ...) { ... }"
+                  - pattern-inside: "fn $H(..., $Q: web::Form<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: Query<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: Path<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: Json<$T>, ...) { ... }"
+                  - pattern-inside: "async fn $H(..., $Q: Form<$T>, ...) { ... }"
+          # process + environment input
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: validate_url(...)
+          - pattern: is_allowed_host(...)
+          - pattern: is_allowed_url(...)
+          - pattern: check_ssrf(...)
+    pattern-sinks:
+      - pattern-either:
+          # hyper low-level client
+          - pattern: $CLIENT.request(...)
+          - pattern: hyper::Uri::from_str(...)
+          - pattern: Uri::from_str(...)
+          - pattern: $S.parse::<hyper::Uri>()
+          - pattern: $S.parse::<Uri>()
+          # curl easy interface
+          - pattern: $EASY.url(...)
+          # awc (actix web client)
+          - pattern: awc::Client::get(...)
+          - pattern: $C.get(...)

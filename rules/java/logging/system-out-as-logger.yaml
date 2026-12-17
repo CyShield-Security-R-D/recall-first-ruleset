@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.java.logging.system-out-as-logger
+    languages: [java]
+    severity: INFO
+    message: >-
+      Writing to System.out / System.err for diagnostics bypasses the
+      application's logging framework. Such output is not subject to log levels,
+      redaction, structured formatting, or aggregation, so it routinely leaks
+      sensitive values to container stdout and is invisible to monitoring. Use a
+      logger (slf4j/Log4j2) with an appropriate level instead of
+      System.out.println / System.err.print.
+    metadata:
+      cwe:
+        - "CWE-489: Active Debug Code"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [java]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/489.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: System.out.println(...)
+          - pattern: System.out.print(...)
+          - pattern: System.out.printf(...)
+          - pattern: System.out.write(...)
+          - pattern: System.err.println(...)
+          - pattern: System.err.print(...)
+          - pattern: System.err.printf(...)
+      - pattern-not: System.out.println()
+      - pattern-not: System.err.println()

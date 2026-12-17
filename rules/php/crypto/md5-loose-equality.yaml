@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.php.crypto.md5-loose-equality
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Loose ('==' / '!=') comparison involving an MD5/SHA-1 (or generic hash())
+      digest. PHP's type juggling treats strings that look like exponential
+      numbers (e.g. "0e123...") as the float 0, so two distinct hashes that both
+      begin with "0e" followed only by digits compare as EQUAL under '=='. This
+      "magic hash" behaviour lets an attacker forge a value whose digest is
+      loosely equal to a target digest (a classic authentication / token-bypass
+      primitive). Always compare digests with the strict, type-safe '==='
+      (or hash_equals() for secrets) so the comparison checks type AND value.
+    metadata:
+      cwe:
+        - "CWE-697: Incorrect Comparison"
+        - "CWE-1025: Comparison Using Wrong Factors"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/697.html"
+        - "https://www.php.net/manual/en/types.comparisons.php"
+        - "https://www.whitehatsec.com/blog/magic-hashes/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: md5(...) == $RHS
+          - pattern: md5_file(...) == $RHS
+          - pattern: $LHS == md5(...)
+          - pattern: $LHS == md5_file(...)
+          - pattern: hash(...) == $RHS
+          - pattern: $LHS == hash(...)
+          - pattern: md5(...) != $RHS
+          - pattern: md5_file(...) != $RHS
+          - pattern: $LHS != md5(...)
+          - pattern: $LHS != md5_file(...)
+          # hash-named variable / property / array element compared loosely with a
+          # value that can itself be a string. The name test is anchored to the
+          # operand being a plain variable, property or string-keyed element, so a
+          # call that merely takes $hash as an argument is not a hash value.
+          - patterns:
+              - pattern-either:
+                  - pattern: $HASH == $OTHER
+                  - pattern: $HASH != $OTHER
+                  - pattern: $OTHER == $HASH
+                  - pattern: $OTHER != $HASH
+              - metavariable-regex:
+                  metavariable: $HASH
+                  regex: (?i)^\$(\w+(->|::\$?))*\w*(hash|digest|md5|sha1|sha256|sha512|checksum|hmac|signature)\w*$|^\$\w+(->\w+)*\[['"]\w*(hash|digest|md5|sha1|sha256|sha512|checksum|hmac|signature)\w*['"]\]$
+              # comparisons against a boolean, null, empty string, integer or empty
+              # array are presence / error checks, not digest comparisons
+              - metavariable-regex:
+                  metavariable: $OTHER
+                  regex: (?is)^(?!(false|true|null|''|""|-?\d+|\[\s*\]|array\(\s*\))$).+
+          # the result of a call whose NAME is hash-like (hash_hmac(), hash_file(), sha1(),
+          # $user->getPasswordHash(), Util::computeHash()) compared loosely. A call that
+          # only takes a $hash argument ($this->stat($hash)) is not matched.
+          - patterns:
+              - pattern-either:
+                  - pattern: $HCALL == $OTHER
+                  - pattern: $HCALL != $OTHER
+                  - pattern: $OTHER == $HCALL
+                  - pattern: $OTHER != $HCALL
+              - metavariable-regex:
+                  metavariable: $HCALL
+                  regex: (?is)^(?!\\?hash_equals\()(\\?\w*|.*(->|::)\w*)(hash|digest|md5|sha1|sha256|sha512|checksum|hmac|signature)\w*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)$
+              - metavariable-regex:
+                  metavariable: $OTHER
+                  regex: (?is)^(?!(false|true|null|''|""|-?\d+|\[\s*\]|array\(\s*\))$).+
+      # don't flag a length/strlen guarded comparison
+      - pattern-not: strlen(...) == $X
+      - pattern-not: $X == strlen(...)

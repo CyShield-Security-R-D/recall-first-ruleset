@@ -1,0 +1,107 @@
+rules:
+  - id: vygl.scala.scala-stdlib.insecure-deserialization
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted bytes flow into unsafe native deserialization
+      (java.io.ObjectInputStream.readObject/readUnshared,
+      java.beans.XMLDecoder.readObject, or an unconfigured SnakeYAML Yaml.load).
+      Deserializing attacker-controlled data can trigger gadget chains and lead
+      to remote code execution. Use a safe data format (JSON with a schema),
+      never deserialize data derived from a request, or install a strict
+      ObjectInputFilter / SnakeYAML SafeConstructor allow-list.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://knowledge-base.secureflag.com/vulnerabilities/unsafe_deserialization/unsafe_deserialization_scala.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getInputStream|getParameter|getParameterValues|getReader)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.body.asRaw.get.asBytes(...)
+              - pattern: $REQ.body.asBytes(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # native Java/Scala serialization
+              - pattern: new java.io.ObjectInputStream(...)
+              - pattern: new ObjectInputStream(...)
+              # java.beans XMLDecoder
+              - pattern: new java.beans.XMLDecoder(...)
+              - pattern: new XMLDecoder(...)
+              # SnakeYAML default (unsafe) constructor
+              # load / loadAll / loadAs are generic names (Properties.load, a repository's load):
+              # the receiver must be a SnakeYAML object (a value named yaml / yml, or new Yaml(...)).
+              - patterns:
+                  - pattern-either:
+                      - pattern: $Y.load(...)
+                      - pattern: $Y.loadAll(...)
+                      - pattern: $Y.loadAs(...)
+                  - metavariable-regex:
+                      metavariable: $Y
+                      regex: (?i).*ya?ml.*
+              # ... or a value built from the SnakeYAML constructor, whatever it is called.
+              - patterns:
+                  - pattern: $Y.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(load|loadAll|loadAs)$
+                  - pattern-either:
+                      - pattern-inside: |
+                          val $Y = new Yaml(...)
+                          ...
+                      - pattern-inside: |
+                          val $Y = new org.yaml.snakeyaml.Yaml(...)
+                          ...
+                      - pattern-inside: |
+                          var $Y = new Yaml(...)
+                          ...
+                      - pattern-inside: |
+                          var $Y = new org.yaml.snakeyaml.Yaml(...)
+                          ...
+              # ... or a SnakeYAML object by declared type (a parameter loader: Yaml).
+              - patterns:
+                  - pattern: $Y.$VERB(...)
+                  - metavariable-regex:
+                      metavariable: $VERB
+                      regex: ^(load|loadAll|loadAs)$
+                  - metavariable-type:
+                      metavariable: $Y
+                      types: [Yaml, org.yaml.snakeyaml.Yaml]
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong

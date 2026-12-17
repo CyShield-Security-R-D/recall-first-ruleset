@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.php.pdo-mysqli.pdo-emulated-prepares-enabled
+    languages: [php]
+    severity: WARNING
+    message: >-
+      PDO is configured with PDO::ATTR_EMULATE_PREPARES => true (the historical
+      default for the MySQL driver). With emulation on, PDO interpolates bound
+      values into the SQL string client-side instead of sending a native
+      parameterized statement, which has caused SQL-injection bypasses with
+      multibyte charsets and weakens type handling. Disable emulation by setting
+      PDO::ATTR_EMULATE_PREPARES => false (and a correct DSN charset) so the
+      server receives true prepared statements.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [php, pdo]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://www.php.net/manual/en/pdo.setattribute.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $PDO->setAttribute(PDO::ATTR_EMULATE_PREPARES, true)
+          - pattern: "[..., PDO::ATTR_EMULATE_PREPARES => true, ...]"

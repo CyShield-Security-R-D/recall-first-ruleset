@@ -1,0 +1,55 @@
+rules:
+  - id: vygl.java.jackson-xml.transformerfactory-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A javax.xml.transform.TransformerFactory performs a transform without restricting access to
+      external DTDs and stylesheets. By default the factory resolves external entities and
+      document()/xsl:import references, exposing XSLT processing to XXE and SSRF. Harden the
+      factory before use: setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "") and
+      setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, ""), or set FEATURE_SECURE_PROCESSING.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  $FACTORY = javax.xml.transform.TransformerFactory.newInstance(...);
+                  ...
+              - pattern-inside: |
+                  $FACTORY = javax.xml.transform.TransformerFactory.newDefaultInstance();
+                  ...
+              # Implementation classes constructed directly instead of through JAXP lookup.
+              - pattern-inside: |
+                  $FACTORY = new net.sf.saxon.TransformerFactoryImpl(...);
+                  ...
+              - pattern-inside: |
+                  $FACTORY = new org.apache.xalan.processor.TransformerFactoryImpl(...);
+                  ...
+              - pattern-inside: |
+                  $FACTORY = new org.apache.xalan.xsltc.trax.TransformerFactoryImpl(...);
+                  ...
+          - pattern-either:
+              - pattern: $FACTORY.newTransformer(...)
+              - pattern: $FACTORY.newTemplates(...)
+          - pattern-not-inside: |
+              $FACTORY.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, ...);
+              ...
+          - pattern-not-inside: |
+              $FACTORY.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
+              ...
+      # Chained form with a stylesheet: the anonymous factory cannot have been hardened. The
+      # no-argument identity transformer is left to the stored-factory branch.
+      - pattern: javax.xml.transform.TransformerFactory.newInstance(...).newTransformer($XSLT, ...)
+      - pattern: javax.xml.transform.TransformerFactory.newInstance(...).newTemplates(...)

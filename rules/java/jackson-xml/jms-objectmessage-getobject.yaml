@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.jackson-xml.jms-objectmessage-getobject
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A JMS ObjectMessage is unpacked with getObject(). ObjectMessage payloads are delivered as
+      natively-serialized Java objects, so getObject() triggers java.io.ObjectInputStream
+      deserialization. If the broker is shared/untrusted or a producer can be spoofed, this enables
+      gadget-chain remote code execution. Prefer TextMessage/BytesMessage carrying JSON bound to a
+      concrete DTO, or restrict deserialization with the JMS provider's allowed-packages /
+      trusted-class allowlist (e.g. ActiveMQ setTrustedPackages) and an ObjectInputFilter.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [deserialization, audit]
+      technology: [java, jms]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://activemq.apache.org/objectmessage.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: (javax.jms.ObjectMessage $M).getObject(...)
+          - pattern: (jakarta.jms.ObjectMessage $M).getObject(...)

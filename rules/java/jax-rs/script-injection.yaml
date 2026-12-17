@@ -1,0 +1,81 @@
+rules:
+- id: vygl.java.jax-rs.script-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) is passed to a dynamic script/expression evaluator (javax.script ScriptEngine.eval, Nashorn,
+    or a similar engine). Evaluating attacker-controlled script enables arbitrary code execution (code
+    injection). Never evaluate request input as code; expose a fixed set of operations instead, and if
+    scripting is unavoidable run it in a sandboxed engine with no host access.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # Annotated handler parameter, bound through the method signature (the parenthesised
+    # typed-metavariable form with an annotation does not parse in the production engine).
+    - pattern-either:
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @javax.ws.rs.HeaderParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.QueryParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.PathParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.FormParam(...) String $P, ...) { ... }
+      - pattern-inside: $RETT $METH(..., @jakarta.ws.rs.HeaderParam(...) String $P, ...) { ... }
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.script.ScriptEngine $E).eval($SCRIPT, ...)
+      - pattern: (javax.script.ScriptEngine $E).eval($SCRIPT)
+      - pattern: (javax.script.Compilable $E).compile($SCRIPT)
+      - pattern: $E.eval($SCRIPT)
+    - focus-metavariable: $SCRIPT
+    - pattern-not: $E.eval("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

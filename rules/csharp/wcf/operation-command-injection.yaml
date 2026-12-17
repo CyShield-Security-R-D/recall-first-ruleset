@@ -1,0 +1,69 @@
+rules:
+- id: vygl.csharp.wcf.operation-command-injection
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: An untrusted value reaching a WCF service operation (an operation parameter or a deserialized
+    Message body) flows into a process-launch sink. Because WCF operation parameters are remote, attacker-controlled
+    input, concatenating them into a shell/command line allows arbitrary command execution on the host.
+    Avoid shells, pass arguments via ProcessStartInfo.ArgumentList, and validate input against a strict
+    allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - wcf
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "class $C : $IFACE\n{\n  ...\n  public $RET $OP(..., string $P, ...) { ... }\n\
+            \  ...\n}\n"
+        - focus-metavariable: $P
+      - pattern: $MSG.GetBody<string>(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: System.Diagnostics.Process.Start(...)
+    - pattern: Process.Start(...)
+    - pattern: $PSI.Arguments = $X;
+    - pattern: $PSI.FileName = $X;
+    - pattern: $PSI.ArgumentList.Add(...)
+    - pattern: new ProcessStartInfo(...)
+    - pattern: Process.Start("cmd.exe", ...)
+    - pattern: Process.Start("cmd", ...)
+    - pattern: Process.Start("/bin/bash", ...)
+    - pattern: Process.Start("/bin/sh", ...)
+    - pattern: Process.Start("powershell.exe", ...)
+    - pattern: Process.Start("powershell", ...)
+    - pattern: Process.Start("pwsh", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

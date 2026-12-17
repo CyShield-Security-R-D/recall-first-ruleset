@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/finding.v1.schema.json",
+  "title": "Normalised finding (v1)",
+  "description": "One engine match as observed in one application, with the identity of every input that produced it. Holds observed facts only; judgements live in assessments.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "rule",
+    "engine",
+    "source",
+    "location",
+    "observation",
+    "conditions",
+    "scan"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.finding/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^f-[0-9a-f]{16}$",
+      "description": "Digest of rule id, spec digest, path, source digest and match range."
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "severity",
+        "author_confidence",
+        "cwe",
+        "message"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "ERROR",
+            "WARNING",
+            "INFO"
+          ],
+          "description": "Impact grading from the rule. Not a likelihood."
+        },
+        "author_confidence": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ],
+          "description": "The rule author's expected precision. Not model confidence, not evidence completeness."
+        },
+        "cwe": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        },
+        "rule_sha256": {
+          "type": "string"
+        },
+        "spec": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "revision",
+            "sha256"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        "pack": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "digest",
+            "status"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "reviewed",
+                "experimental"
+              ]
+            },
+            "ref": {
+              "type": "string",
+              "description": "<id>@<version>+<digest12>"
+            }
+          }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "flags"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "language"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the scanned root."
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "location": {
+      "$ref": "#/$defs/range"
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "flow": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "Engine-reported dataflow trace, when the engine provides one.",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/range"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/range"
+          }
+        },
+        "sink": {
+          "$ref": "#/$defs/range"
+        }
+      }
+    },
+    "observation": {
+      "type": "string",
+      "description": "The spec's observation statement (what the match supports), or the rule message when no spec exists."
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "status",
+          "basis"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "established",
+              "partially-established",
+              "unresolved"
+            ]
+          },
+          "basis": {
+            "enum": [
+              "rule-match",
+              "none"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial"
+          ]
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

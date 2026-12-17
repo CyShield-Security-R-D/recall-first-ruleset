@@ -1,0 +1,73 @@
+rules:
+- id: vygl.java.thymeleaf.string-template-resolver-untrusted
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is rendered through a Thymeleaf StringTemplateResolver. A StringTemplateResolver
+    treats the value passed to process() as a raw template, so any user-controlled content is parsed and
+    its inline SpringEL expressions are evaluated, leading to Server-Side Template Injection and Remote
+    Code Execution. Use a file/classpath template resolver with fixed template names and bind user data
+    only as context variables.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-inside: '$E.setTemplateResolver(new org.thymeleaf.templateresolver.StringTemplateResolver(...));
+
+        ...
+
+        '
+    - pattern: $E.process($TPL, ...)
+    - focus-metavariable: $TPL
+    - pattern-not: $E.process("...", ...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - thymeleaf
+    references:
+    - https://www.acunetix.com/blog/web-security-zone/exploiting-ssti-in-thymeleaf/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

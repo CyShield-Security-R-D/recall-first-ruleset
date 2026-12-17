@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.php.pdo-mysqli.pdo-errmode-silent
+    languages: [php]
+    severity: INFO
+    message: >-
+      PDO is configured with PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT (the legacy
+      default). In silent mode PDO does not raise exceptions or warnings on query
+      failure; code that forgets to check return values will continue executing
+      with a false/empty result, masking SQL errors and injection probes and
+      producing inconsistent application state. Set
+      PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION so failures surface immediately.
+    metadata:
+      cwe:
+        - "CWE-391: Unchecked Error Condition"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [php, pdo]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/391.html"
+        - "https://www.php.net/manual/en/pdo.error-handling.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $PDO->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT)
+          - pattern: "[..., PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, ...]"

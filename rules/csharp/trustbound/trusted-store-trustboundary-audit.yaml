@@ -1,0 +1,132 @@
+rules:
+- id: vygl.csharp.trustbound.trusted-store-trustboundary-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data flows into a trusted store that downstream
+    code reads as authoritative: HttpContext.Items, HttpApplicationState (Application[]), IMemoryCache
+    / Cache, TempData, or ClaimsIdentity.AddClaim. An attacker can inject arbitrary values that are later
+    trusted as server-generated (e.g. a role claim, a cache entry, a cross-request TempData flag). Validate
+    the value before storing it, or store only server-derived data (principal claims, server-generated
+    IDs).
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - aspnet
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://cheatsheetseries.owasp.org/cheatsheets/DotNet_Security_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.trustbound.trusted-store-trustboundary
+    vygl_audit_gate:
+      kind: mention
+      scope: free-receiver-sinks
+      resolved_by: rule
+      keys:
+      - trusted-store
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $CTX.Items[...] = $V
+        - pattern: $CTX.Items.Add(...)
+      - metavariable-regex:
+          metavariable: $CTX
+          regex: (?i)^(.*[._])?(http)?(context|ctx)(\.Current)?$
+    - patterns:
+      - pattern-either:
+        - pattern: $STORE.Add(...)
+        - pattern: $STORE[...] = $V
+        - pattern: $STORE.Set(...)
+      - metavariable-regex:
+          metavariable: $STORE
+          regex: (?i)^(.*[._])?((http)?application(state)?|tempdata)$
+    - patterns:
+      - pattern-either:
+        - pattern: $CACHE.Set(...)
+        - pattern: $CACHE.SetString(...)
+        - pattern: $CACHE.Insert(...)
+        - pattern: $CACHE.Add($K, $V, $POLICY, ...)
+        - pattern: $CACHE[...] = $V
+      - metavariable-regex:
+          metavariable: $CACHE
+          regex: (?i)^(.*[._])?\w*cache(\.Default)?$
+    - pattern: (HttpApplicationState $APP).Add(...)
+    - pattern: (HttpApplicationState $APP)[...] = $V
+    - pattern: (IMemoryCache $CACHE).Set(...)
+    - pattern: (MemoryCache $CACHE).Set(...)
+    - pattern: (MemoryCache $CACHE).Add(...)
+    - pattern: (ObjectCache $CACHE).Set(...)
+    - pattern: (ObjectCache $CACHE).Add(...)
+    - pattern: (IDistributedCache $CACHE).Set(...)
+    - pattern: (IDistributedCache $CACHE).SetString(...)
+    - pattern: (IDistributedCache $CACHE).SetStringAsync(...)
+    - pattern: (IDistributedCache $CACHE).SetAsync(...)
+    - pattern: (ITempDataDictionary $TD)[...] = $V
+    - patterns:
+      - pattern: $IDENTITY.AddClaim(new Claim(...))
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttpContext\b|\bI(?:Memory|Distributed)Cache\b|\bMemoryCache\b|\bTempData\b|\bClaimsIdentity\b|\bSystem\.Security\.Claims\b).*\z
+    - patterns:
+      - pattern: $IDENTITY.AddClaims(...)
+      - pattern-inside:
+          pattern-regex: (?ms)\A.*(?:\bSystem\.Web\b|\bMicrosoft\.AspNetCore\b|\bHttpContext\b|\bI(?:Memory|Distributed)Cache\b|\bMemoryCache\b|\bTempData\b|\bClaimsIdentity\b|\bSystem\.Security\.Claims\b).*\z
+    - pattern: new Claim(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: int.TryParse(...)
+      - pattern: long.TryParse(...)
+      - pattern: double.TryParse(...)
+      - pattern: Guid.TryParse(...)
+      - pattern: bool.TryParse(...)
+      - pattern: Enum.TryParse(...)
+      - pattern: User.FindFirst(...)
+      - pattern: User.FindFirstValue(...)
+      - pattern: $PRINCIPAL.FindFirst(...)
+      - pattern: $PRINCIPAL.FindFirstValue(...)
+      - pattern: Regex.IsMatch(...)
+      - pattern: System.Text.RegularExpressions.Regex.IsMatch(...)
+      - pattern: ModelState.IsValid
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,113 @@
+rules:
+- id: vygl.typescript.prisma.where-filter-from-untrusted
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'A raw value derived from the request flows into the `where` filter of a Prisma query. When
+    an attacker controls the shape of the filter object (e.g. `where: req.body.filter`), they can inject
+    Prisma filter operators such as `{ "id": { "not": null } }`, `{ "password": { "startsWith": "" } }`,
+    or relation filters to enumerate or exfiltrate records they should not see. Construct the `where`
+    object explicitly from individually validated, typed scalar fields rather than forwarding an attacker-controlled
+    object.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/queries/filtering-and-sorting
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''@prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''.prisma/client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''.prisma/client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''.prisma/client''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|ctx)$
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '$M.findFirst({..., where: $W, ...})'
+      - pattern: '$M.findMany({..., where: $W, ...})'
+      - pattern: '$M.findUnique({..., where: $W, ...})'
+      - pattern: '$M.count({..., where: $W, ...})'
+      - pattern: '$M.deleteMany({..., where: $W, ...})'
+      - pattern: '$M.updateMany({..., where: $W, ...})'
+    - focus-metavariable: $W
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,59 @@
+rules:
+  - id: vygl.rust.rust-stdlib.unsafe-slice-from-raw-parts
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (parsed length / count from CLI args, env, or a network
+      buffer) flows into the `len` argument of `slice::from_raw_parts` /
+      `from_raw_parts_mut` / `Vec::from_raw_parts` / `String::from_raw_parts`.
+      Constructing a slice with an attacker-chosen length over a fixed
+      allocation reads or writes out of bounds, causing memory disclosure or
+      corruption (undefined behavior). Bound-check the length against the real
+      allocation, or use a safe slicing API.
+    metadata:
+      cwe:
+        - "CWE-125: Out-of-bounds Read"
+        - "CWE-119: Improper Restriction of Operations within the Bounds of a Memory Buffer"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [memory-safety]
+      technology: [rust, rust-stdlib, unsafe]
+      references:
+        - "https://doc.rust-lang.org/std/slice/fn.from_raw_parts.html"
+        - "https://cwe.mitre.org/data/definitions/125.html"
+        - "https://anssi-fr.github.io/rust-guide/04_language.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # CLI args / environment values that flow into a parsed length
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: args().nth(...)
+          - pattern: std::env::var($K)
+          - pattern: env::var($K)
+          # length decoded straight off the wire
+          - pattern: u32::from_be_bytes(...)
+          - pattern: u32::from_le_bytes(...)
+          - pattern: u64::from_be_bytes(...)
+          - pattern: u64::from_le_bytes(...)
+          - pattern: usize::from_be_bytes(...)
+          # a string parsed into an integer length, anchored to a string-typed
+          # receiver so it is not "any .parse()" call in the program.
+          - patterns:
+              - pattern-either:
+                  - pattern: $S.parse::<$T>()
+                  - pattern: $S.parse()
+              - metavariable-type:
+                  metavariable: $S
+                  type: String
+    pattern-sinks:
+      - pattern-either:
+          - pattern: std::slice::from_raw_parts($PTR, $LEN)
+          - pattern: std::slice::from_raw_parts_mut($PTR, $LEN)
+          - pattern: slice::from_raw_parts($PTR, $LEN)
+          - pattern: slice::from_raw_parts_mut($PTR, $LEN)
+          - pattern: Vec::from_raw_parts($PTR, $LEN, ...)
+          - pattern: String::from_raw_parts($PTR, $LEN, ...)

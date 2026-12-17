@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.uninitialized-storage-pointer
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A local storage-reference variable (struct/array declared `storage`) is
+      not assigned to an existing storage slot. In Solidity <0.5.0 such an
+      uninitialized storage pointer defaults to slot 0 and writing through it
+      silently overwrites the first declared state variables (often owner or
+      balances). Initialize the pointer to a concrete storage location, or
+      declare it `memory` if a copy is intended.
+    metadata:
+      cwe:
+        - "CWE-824: Access of Uninitialized Pointer"
+        - "CWE-665: Improper Initialization"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [memory]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-109"
+        - "https://cwe.mitre.org/data/definitions/824.html"
+      vygl_provenance: net-new
+    pattern-regex: '^\s*(?:[A-Za-z_][A-Za-z0-9_]*(?:\[\])?)\s+storage\s+[A-Za-z_][A-Za-z0-9_]*\s*;'

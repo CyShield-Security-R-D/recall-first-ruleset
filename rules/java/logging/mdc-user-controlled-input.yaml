@@ -1,0 +1,80 @@
+rules:
+- id: vygl.java.logging.mdc-user-controlled-input
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows into the SLF4J/Logback MDC or Log4j2 ThreadContext (MDC.put
+    / ThreadContext.put / ThreadContext.putAll). MDC values are emitted into every subsequent log line
+    and, on vulnerable Log4j2 versions, are evaluated for ${...} message lookups (a Log4Shell vector).
+    Attacker-controlled MDC keys/values also enable log injection and can poison structured-log fields
+    used for access decisions. Use fixed MDC keys and sanitize values (strip CR/LF and ${ ) before putting
+    them.
+  metadata:
+    cwe:
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    - 'CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement (''Expression
+      Language Injection'')'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - slf4j
+    - logback
+    - log4j2
+    references:
+    - https://www.slf4j.org/api/org/slf4j/MDC.html
+    - https://logging.apache.org/log4j/2.x/security.html
+    - https://cwe.mitre.org/data/definitions/117.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRemoteUser(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  pattern-sinks:
+  - pattern: org.slf4j.MDC.put(...)
+  - pattern: org.slf4j.MDC.putCloseable(...)
+  - pattern: org.apache.logging.log4j.ThreadContext.put(...)
+  - pattern: org.apache.logging.log4j.ThreadContext.putAll(...)
+  - pattern: org.apache.log4j.MDC.put(...)
+  pattern-sanitizers:
+  - pattern: $S.replaceAll("[\r\n]", ...)
+  - pattern: $S.replaceAll("[\\r\\n]", ...)
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

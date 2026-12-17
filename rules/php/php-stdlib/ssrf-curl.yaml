@@ -1,0 +1,85 @@
+rules:
+- id: vygl.php.php-stdlib.ssrf-curl
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the target URL of an outbound cURL request (curl_init($url),
+    curl_setopt(CURLOPT_URL), or curl_setopt_array with CURLOPT_URL). An attacker can point the server
+    at internal services, cloud metadata endpoints (169.254.169.254), or file:// / gopher:// schemes,
+    causing server-side request forgery. Validate the URL against an allowlist of permitted hosts and
+    schemes (https only), resolve and block private/link-local IP ranges, and disable following redirects
+    to untrusted locations.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: file_get_contents("php://input")
+    - pattern: fopen("php://input", ...)
+  pattern-sanitizers:
+  # A request value that is URL-encoded, cast to an integer, or placed only in the
+  # value position of a query-string parameter cannot change the scheme, host or
+  # path of the request, so it is not SSRF. A tainted base URL keeps its taint.
+  - pattern: urlencode(...)
+  - pattern: rawurlencode(...)
+  - pattern: http_build_query(...)
+  - pattern: intval(...)
+  - pattern: (int) $X
+  - patterns:
+    - pattern-either:
+      - pattern: |
+          "$PREFIX" . $X
+      - pattern: |
+          $A . "$PREFIX" . $X
+    - metavariable-regex:
+        metavariable: $PREFIX
+        regex: (?s).*[?&][A-Za-z0-9_\[\]%.-]*=$
+    - focus-metavariable: $X
+  - patterns:
+    - pattern-regex: '[?&][A-Za-z0-9_\[\]%.-]*=\{?\$\w+(\[[^\]\n]*\]|->\w+)*\}?'
+  pattern-sinks:
+  # The URL / host argument must carry the taint: a request body, options array, stream
+  # mode or context that is tainted while the destination is fixed is not SSRF.
+  - patterns:
+    - pattern-either:
+      - pattern: curl_init($URLARG)
+      - pattern: curl_setopt($CH, CURLOPT_URL, $URLARG)
+    - focus-metavariable: $URLARG
+  - pattern-either:
+    - pattern: curl_setopt_array($CH, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

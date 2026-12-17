@@ -1,0 +1,65 @@
+rules:
+- id: vygl.python.stdlib.http-server-bind-all-or-cgi
+  languages:
+  - python
+  severity: WARNING
+  message: 'An http.server / socketserver / wsgiref server is configured insecurely: either it uses CGIHTTPRequestHandler (which executes scripts under cgi-bin as arbitrary subprocesses) or it binds to 0.0.0.0 / "" (all interfaces), exposing a development-grade server to the whole network. The stdlib http servers are not hardened for production. Bind to 127.0.0.1 for local-only use, avoid CGIHTTPRequestHandler entirely, and run real workloads behind a production WSGI/ASGI server and reverse proxy.'
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/200.html
+    - https://docs.python.org/3/library/http.server.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import http
+
+        ...
+
+        '
+    - pattern-inside: 'from http import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import socketserver
+
+        ...
+
+        '
+    - pattern-inside: 'from socketserver import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import wsgiref
+
+        ...
+
+        '
+    - pattern-inside: 'from wsgiref import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: http.server.CGIHTTPRequestHandler
+    - pattern: CGIHTTPRequestHandler
+    - pattern: http.server.HTTPServer(("0.0.0.0", $P), ...)
+    - pattern: http.server.HTTPServer(("", $P), ...)
+    - pattern: HTTPServer(("0.0.0.0", $P), ...)
+    - pattern: HTTPServer(("", $P), ...)
+    - pattern: socketserver.TCPServer(("0.0.0.0", $P), ...)
+    - pattern: socketserver.TCPServer(("", $P), ...)
+    - pattern: wsgiref.simple_server.make_server("0.0.0.0", ...)
+    - pattern: wsgiref.simple_server.make_server("", ...)
+    - pattern: make_server("0.0.0.0", ...)

@@ -1,0 +1,84 @@
+rules:
+  - id: vygl.rust.web.ssrf-reqwest
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A URL derived from untrusted request data is passed to an outbound HTTP
+      client (reqwest / hyper / ureq / isahc / surf / attohttpc / awc) without
+      validation. This enables Server-Side Request Forgery (SSRF), allowing
+      access to internal services and cloud metadata endpoints
+      (169.254.169.254). Validate the host against a strict allowlist and reject
+      private/loopback/link-local addresses before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [rust, reqwest, hyper, ureq, isahc, surf, attohttpc, actix, axum]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+        - "https://docs.rs/reqwest/latest/reqwest/struct.Client.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+              - pattern: $Q
+          - pattern-either:
+              # actix-web extractors
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Json<$T>, ...) {...}"
+              - pattern-inside: "fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "fn $F(..., $Q: web::Json<$T>, ...) {...}"
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: validate_url(...)
+          - pattern: is_allowed_host(...)
+          - pattern: is_allowed_url(...)
+          - pattern: check_ssrf(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # reqwest async + blocking client builders
+              - pattern: $CLIENT.get(...)
+              - pattern: $CLIENT.post(...)
+              - pattern: $CLIENT.put(...)
+              - pattern: $CLIENT.patch(...)
+              - pattern: $CLIENT.delete(...)
+              - pattern: $CLIENT.head(...)
+              - pattern: $CLIENT.request(...)
+              - pattern: reqwest::get(...)
+              - pattern: reqwest::blocking::get(...)
+              # ureq / attohttpc / isahc / surf free fns
+              - pattern: ureq::get(...)
+              - pattern: ureq::post(...)
+              - pattern: ureq::put(...)
+              - pattern: ureq::delete(...)
+              - pattern: ureq::head(...)
+              - pattern: ureq::request(...)
+              - pattern: isahc::get(...)
+              - pattern: isahc::post(...)
+              - pattern: surf::get(...)
+              - pattern: surf::post(...)
+              - pattern: attohttpc::get(...)
+              - pattern: attohttpc::post(...)
+              # url parsing feeding a request
+              - pattern: reqwest::Url::parse(...)
+              - pattern: url::Url::parse(...)
+              - pattern: Url::parse(...)

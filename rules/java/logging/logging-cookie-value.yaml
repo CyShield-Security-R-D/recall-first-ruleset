@@ -1,0 +1,65 @@
+rules:
+- id: vygl.java.logging.logging-cookie-value
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: A servlet Cookie's value (Cookie.getValue()) flows into a logging call. Cookies commonly carry
+    session identifiers, remember-me tokens, and CSRF tokens; logging their raw value lets anyone with
+    log access hijack the session. Log only the cookie name or a redacted marker, never the value.
+  metadata:
+    cwe:
+    - 'CWE-532: Insertion of Sensitive Information into Log File'
+    - 'CWE-539: Use of Persistent Cookies Containing Sensitive Information'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/532.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.Cookie $C).getValue(...)
+  - pattern: (jakarta.servlet.http.Cookie $C).getValue(...)
+  pattern-sinks:
+  - pattern: $LOG.trace(...)
+  - pattern: $LOG.debug(...)
+  - pattern: $LOG.info(...)
+  - pattern: $LOG.warn(...)
+  - pattern: $LOG.error(...)
+  - pattern: $LOG.fatal(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

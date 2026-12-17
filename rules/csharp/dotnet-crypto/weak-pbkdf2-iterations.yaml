@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.weak-pbkdf2-iterations
+    languages: [csharp]
+    severity: WARNING
+    pattern-either:
+      - pattern: new Rfc2898DeriveBytes($PWD, $SALT)
+      - patterns:
+          - pattern-either:
+              - pattern: new Rfc2898DeriveBytes($PWD, $SALT, $ITER)
+              - pattern: new Rfc2898DeriveBytes($PWD, $SALT, $ITER, $ALGO)
+              - pattern: Rfc2898DeriveBytes.Pbkdf2($PWD, $SALT, $ITER, ...)
+          - metavariable-comparison:
+              metavariable: $ITER
+              comparison: $ITER < 100000
+    message: >-
+      Rfc2898DeriveBytes (PBKDF2) is configured with too few iterations (or the
+      two-argument constructor, which defaults to only 1000 iterations on older
+      frameworks). A low work factor makes offline password/credential cracking
+      cheap on modern GPUs. Use at least 100,000 PBKDF2-HMAC-SHA256 iterations
+      (OWASP guidance), pass an explicit HashAlgorithmName.SHA256, and prefer a
+      memory-hard KDF such as Argon2 where available.
+    metadata:
+      cwe:
+        - "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/916.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+      vygl_provenance: net-new

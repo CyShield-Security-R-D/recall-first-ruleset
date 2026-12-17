@@ -1,0 +1,82 @@
+rules:
+- id: vygl.javascript.koa.jwt-none-algorithm
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''koa''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/cors''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-send''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-bodyparser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-static''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-session''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-views''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwt({..., algorithms: [..., "none", ...], ...})'
+    - pattern: 'jwt({..., algorithm: "none", ...})'
+    - pattern: 'jsonwebtoken.verify(..., {..., algorithms: [..., "none", ...], ...})'
+    - pattern: '$JWT.verify(..., {..., algorithms: [..., "none", ...], ...})'
+  message: 'A JWT verifier (koa-jwt / jsonwebtoken) is configured to accept the ''none'' algorithm. The ''none'' algorithm means the token is unsigned, so an attacker can forge arbitrary claims (e.g. an admin user id) and bypass authentication entirely. Remove ''none'' and pin verification to your actual signing algorithm via an explicit algorithms allowlist (e.g. algorithms: [''HS256''] or [''RS256'']).'
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - auth
+    technology:
+    - javascript
+    - koa
+    - koa-jwt
+    - jsonwebtoken
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/347.html
+    vygl_provenance: net-new

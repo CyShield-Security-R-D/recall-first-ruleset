@@ -1,0 +1,90 @@
+rules:
+  - id: vygl.swift.swift-sqli.sqlite3-c-api-raw-sql-taint
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a raw SQLite C-API sink called from Swift
+      (sqlite3_exec, sqlite3_prepare / sqlite3_prepare_v2 / sqlite3_prepare_v3 /
+      sqlite3_prepare16*, or the SQL-building helpers sqlite3_mprintf /
+      sqlite3_vmprintf / sqlite3_snprintf) where the SQL text is built by string
+      concatenation/interpolation. The C API only treats values as data when
+      they are supplied through sqlite3_bind_* after preparing a statement with
+      `?`/`:name` placeholders; inlining user input into the SQL string is SQL
+      injection (CWE-89). Prepare the statement with placeholders and bind every
+      value via sqlite3_bind_text / sqlite3_bind_int; never pass a concatenated
+      string to sqlite3_exec or build SQL with sqlite3_mprintf("%q"-less format).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, sqlite3, sqlite, c-interop, ios, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://www.sqlite.org/c3ref/prepare.html"
+        - "https://www.sqlite.org/c3ref/exec.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.username/.userInput/.userId/
+      # .searchTerm/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted DB-row columns. The
+      # remaining sources are canonical iOS/Foundation input APIs rooted at free
+      # instances with no uniform lexical wrapper, and Swift has no Semgrep
+      # metavariable-type support to constrain the receiver.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField/NSTextField .text/.stringValue,
+        UISearchBar.searchText, UserDefaults.string(forKey:)) have no lexical wrapper to
+        anchor and Swift lacks metavariable-type; precision comes from the specific
+        sqlite3_* C-API sinks and sanitizers. Naming-convention pseudo-sources were
+        removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              - pattern: '$COMP.queryItems?.first(where: ...)?.value'
+              # UI text input
+              - pattern: $TF.text
+              - pattern: $TF.stringValue
+              - pattern: $SC.searchText
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: sqlite3_exec(...)
+              - pattern: sqlite3_prepare(...)
+              - pattern: sqlite3_prepare_v2(...)
+              - pattern: sqlite3_prepare_v3(...)
+              - pattern: sqlite3_prepare16(...)
+              - pattern: sqlite3_prepare16_v2(...)
+              - pattern: sqlite3_prepare16_v3(...)
+              - pattern: sqlite3_mprintf(...)
+              - pattern: sqlite3_vmprintf(...)
+              - pattern: sqlite3_snprintf(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Int(...)
+          - pattern: Int32(...)
+          - pattern: Int64(...)
+          - pattern: 'UUID(uuidString: ...)'
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

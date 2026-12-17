@@ -1,0 +1,109 @@
+rules:
+- id: vygl.python.paramiko.fabric-run-injection-taint
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a Fabric/Invoke command-execution sink (Connection.run / sudo /
+    local, or invoke.run). These execute the string through a remote or local shell, so attacker-controlled
+    data enables OS command injection. Build the command from a fixed template and shell-quote interpolated
+    values with shlex.quote(), or validate them against an allow-list before composing the command.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - fabric
+    - invoke
+    - ssh
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://docs.fabfile.org/en/stable/api/connection.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fabric
+
+          ...
+
+          '
+      - pattern-inside: 'import fabric.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import invoke
+
+          ...
+
+          '
+      - pattern-inside: 'import invoke.$ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.data
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+        - pattern: os.getenv(...)
+        - pattern: sys.argv[...]
+        - pattern: input(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $C.run($CMD, ...)
+      - pattern: $C.run($CMD)
+      - pattern: $C.sudo($CMD, ...)
+      - pattern: $C.sudo($CMD)
+      - pattern: $C.local($CMD, ...)
+      - pattern: $C.local($CMD)
+      - pattern: invoke.run($CMD, ...)
+      - pattern: invoke.run($CMD)
+      - pattern: run($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  - pattern: shlex.split(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

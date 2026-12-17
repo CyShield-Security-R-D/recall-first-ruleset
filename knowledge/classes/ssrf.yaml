@@ -1,0 +1,154 @@
+schema: vygl.knowledge.class/1
+id: ssrf
+title: Server-side request forgery
+cwe: [918]
+related_cwe: [601]
+summary: >-
+  The server makes a network request whose destination an attacker influences, so
+  the attacker can reach services the server can reach but they cannot: internal
+  hosts, loopback-only admin interfaces, or cloud metadata endpoints such as
+  169.254.169.254. Impact also depends on network egress controls, which code does
+  not show; code-level analysis decides whether the destination is controlled.
+conditions:
+  - id: attacker-control
+    statement: >-
+      An attacker controls, directly or indirectly, a value used to build the request
+      target (URL, host, port, scheme, or the whole request object).
+    why: Destinations derived only from constants or trusted configuration cannot be redirected.
+    contradicted_by:
+      - the URL is a server-side constant or selected from a server-side mapping by an identifier
+  - id: destination-control
+    contradiction_requires_mitigation: true
+    statement: >-
+      The controlled part can decide which host, port or scheme is contacted, not only
+      the path or query on a fixed, trusted origin.
+    why: >-
+      A value confined to an encoded path segment of a fixed origin cannot move the
+      request to another host. Concatenating directly after the host without a
+      separator does not confine it: "https://api.example.com" + "@evil.test/" sends
+      the request to evil.test.
+    contradicted_by:
+      - the origin (scheme, host, port) is a constant and the value is percent-encoded into a path segment or query value after a '/' or '?'
+      - the parsed host is checked against an exact allow-list before the request and redirects are disabled or re-validated
+  - id: reaches-network-request
+    statement: >-
+      The value reaches an API that performs a server-side network request (HTTP
+      client, raw socket, URL-fetching parser, headless browser, webhook sender),
+      including requests made while following redirects.
+    why: Values that are only stored, logged or returned to the client do not cause a server-side request.
+    contradicted_by:
+      - the receiver is demonstrably not a network client
+    applicability: true
+mitigations:
+  - id: host-allowlist
+    kind: valid
+    addresses: [destination-control]
+    statement: >-
+      Parse the URL with a standards-compliant parser, require an allowed scheme, compare
+      the host (and port) exactly against a fixed allow-list, and send the request to
+      the validated, re-serialised URL.
+    preconditions:
+      - Redirects are disabled or every redirect target is validated the same way.
+      - Validation and the request use the same parsed URL (no parser differential).
+    limitations:
+      - Suffix/prefix string checks are not exact host comparison.
+      - Allow-listing a host that itself redirects or proxies re-opens the issue.
+    evidence: >-
+      A parse (urlparse/URL) followed by an equality or set-membership test on the
+      hostname that dominates the request call, with the request using the parsed value.
+  - id: resolved-address-denylist
+    kind: conditional
+    addresses: [destination-control]
+    statement: >-
+      Resolve the host and reject loopback, private, link-local, multicast and reserved
+      addresses (IPv4 and IPv6, including IPv4-mapped IPv6) before connecting.
+    preconditions:
+      - The connection is pinned to the validated address (otherwise DNS rebinding bypasses it).
+      - Redirect targets are resolved and checked again.
+    limitations:
+      - Denylists miss ranges and alternative encodings unless the parsed address object is tested.
+      - A time-of-check/time-of-use gap exists whenever the client resolves again.
+    evidence: >-
+      getaddrinfo/dns.lookup plus ipaddress/ip-range tests whose result gates the request,
+      and a client configured to use the checked address.
+  - id: fixed-origin
+    kind: valid
+    addresses: [destination-control]
+    statement: >-
+      The request targets a constant origin; the untrusted value is percent-encoded into
+      a path segment or query parameter after the origin's '/'.
+    limitations:
+      - The value can still select other paths on the same origin (e.g. "../admin") unless encoded.
+    evidence: >-
+      A constant scheme+host literal ending in '/' or '?' before the value, and an
+      encoding call (quote/encodeURIComponent) on the value.
+  - id: server-side-mapping
+    kind: valid
+    addresses: [attacker-control]
+    statement: The client supplies an identifier that the server maps to a stored URL.
+    limitations:
+      - The stored URLs must themselves not be attacker-writable.
+    evidence: A dict/database lookup keyed by the value, whose result is the URL.
+  - id: prefix-string-check
+    kind: invalid
+    statement: Checking the raw URL with startswith/includes/regex prefix (e.g. url.startswith("https://trusted.example")).
+    limitations:
+      - Bypassed by "https://trusted.example.evil.test", "https://trusted.example@evil.test" and redirects.
+    evidence: A string prefix/substring test on the unparsed URL.
+  - id: scheme-check-only
+    kind: insufficient
+    statement: Allowing only http/https schemes.
+    limitations:
+      - Blocks file://, gopher:// and similar, but not internal HTTP hosts.
+    evidence: A test on the URL scheme without a host test.
+  - id: egress-controls
+    kind: conditional
+    addresses: [destination-control]
+    statement: Network-level egress filtering or an allow-listing outbound proxy.
+    preconditions:
+      - Enforced for this process in every deployment.
+    limitations:
+      - Not visible in application code; cannot be credited from source alone.
+    evidence: Deployment configuration only.
+repairs:
+  - id: allowlist-destination
+    strategy: >-
+      Parse the URL, require https (or the needed schemes), compare the hostname exactly
+      against a fixed allow-list, rebuild the URL from the validated parts, and disable
+      redirects (or validate each hop).
+    applies_when: Callers legitimately need to fetch user-chosen URLs from a known set of hosts.
+    preserve:
+      - Requests to allowed destinations keep their method, headers, body and response handling.
+      - A rejected URL yields a client error (4xx) rather than a crash.
+    verify:
+      - Requests to http://169.254.169.254/, http://localhost/, http://127.0.0.1/, http://[::1]/, https://allowed.example.evil.test/ and https://allowed.example@evil.test/ are refused before any network call.
+      - An allowed URL is still fetched with the same request parameters.
+    pitfalls:
+      - Leaving redirects enabled on the HTTP client (requests follows redirects by default).
+      - Validating one parse and requesting the original string.
+  - id: map-identifier-to-url
+    strategy: Accept an identifier and look up the URL server-side.
+    applies_when: The set of destinations is known in advance.
+    preserve:
+      - Existing destinations remain reachable through their identifiers.
+    verify:
+      - No request is made for an unknown identifier.
+references:
+  - url: https://cwe.mitre.org/data/definitions/918.html
+    title: "CWE-918: Server-Side Request Forgery (SSRF)"
+    supports: [attacker-control, destination-control, reaches-network-request]
+  - url: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    title: OWASP Server-Side Request Forgery Prevention Cheat Sheet
+    supports: [host-allowlist, resolved-address-denylist, prefix-string-check, egress-controls, allowlist-destination]
+  - url: https://docs.python.org/3/library/ipaddress.html
+    title: Python ipaddress module (is_private, is_loopback, is_link_local, ipv4_mapped)
+    supports: [resolved-address-denylist]
+  - url: https://requests.readthedocs.io/en/latest/user/quickstart/#redirection-and-history
+    title: "Requests: redirection and history (redirects followed by default)"
+    supports: [host-allowlist, allowlist-destination]
+provenance:
+  authored_by: vygl-rules maintainers (drafted by an AI agent, Claude Opus 5.5, 2026-09-22)
+  license: MIT (project-original; see LICENSE)
+  derived_from:
+    - docs/research/python.yaml (CWE-918 section)
+    - docs/research/javascript.yaml (CWE-918 section)

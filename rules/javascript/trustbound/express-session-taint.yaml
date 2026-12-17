@@ -1,0 +1,149 @@
+rules:
+- id: vygl.javascript.trustbound.express-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data (req.body / req.query / req.params / req.headers / req.cookies) is
+    written directly into the Express server-side session (req.session). Because the session is subsequently
+    treated as authoritative for authentication and authorization decisions, an attacker who can control
+    the stored value can escalate privileges, hijack identity, or bypass access controls (CWE-501 Trust
+    Boundary Violation). Copy only explicitly validated, allowlisted fields into the session — never spread
+    or assign the entire request object.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    technology:
+    - javascript
+    - express
+    - express-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/expressjs/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?(?:req|request|\w*Req|\w*Request)\d*$
+      # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+      # request as `event` (body, headers, ...). Both parameter names are required,
+      # so an `(event, index)` collection callback is not a handler.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^_?event$
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^_?(?:context|ctx)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$FIELD
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.header(...)
+      - pattern: $REQ.param(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+    - pattern: ajv.validate(...)
+    - pattern: $AJV.validate(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.session.$PROP = $TAINT
+      - pattern: $REQ.session[$KEY] = $TAINT
+      - pattern: Object.assign($REQ.session, ...)
+      - pattern: Object.assign($X, $REQ.session, ...)
+    # One id per site: files that load Fastify or hapi are owned by
+    # vygl.javascript.trustbound.fastify-session-taint / hapi-session-taint,
+    # which carry the same `request.session` write shapes.
+    - pattern-not-inside: |
+        require("=~/^(fastify|@fastify\/.+|fastify-.+)$/")
+        ...
+    - pattern-not-inside: |
+        import $VYGLIMPORT from "=~/^(fastify|@fastify\/.+|fastify-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import {$VYGLIMPORT} from "=~/^(fastify|@fastify\/.+|fastify-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import * as $VYGLIMPORT from "=~/^(fastify|@fastify\/.+|fastify-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import "=~/^(fastify|@fastify\/.+|fastify-.+)$/"
+        ...
+    - pattern-not-inside: |
+        require("=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/")
+        ...
+    - pattern-not-inside: |
+        import $VYGLIMPORT from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import {$VYGLIMPORT} from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import * as $VYGLIMPORT from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+        ...
+    - pattern-not-inside: |
+        import "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+        ...
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

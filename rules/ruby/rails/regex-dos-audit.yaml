@@ -1,0 +1,68 @@
+rules:
+- id: vygl.ruby.rails.regex-dos-audit
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data (params, request body/headers/cookies,
+    or an ActiveRecord attribute read) is compiled into a regular expression via Regexp.new / Regexp.compile
+    or an interpolated regex literal (/#{...}/), and then used for matching. An attacker who controls
+    the pattern can supply a crafted expression that triggers catastrophic backtracking (e.g. nested quantifiers
+    like (a+)+), causing a regular-expression denial-of-service (ReDoS) that pins CPU and hangs the request.
+    Never build a Regexp from user input. If a user-supplied search term must be matched, treat it as
+    a literal with Regexp.escape, or use a fixed, audited pattern and run it under Regexp.timeout.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1333: Inefficient Regular Expression Complexity'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/1333.html
+    - https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS
+    - https://docs.ruby-lang.org/en/master/Regexp.html#class-Regexp-label-Timeout
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.ruby.rails.regex-dos
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: technology
+      keys:
+      - rails
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-inside: "def $FN(..., $X, ...)\n  ...\nend\n"
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:Application(?:Controller|Record|Job|Mailer|Helper)?|ActionController|ActionMailer|ActiveRecord|ActiveSupport|ActionView|ActiveModel|ActiveJob)\b|\bRails\.|\bparams\s*[\[.(]|\bbefore_action\b).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: Regexp.escape(...)
+    - pattern: Regexp.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Regexp.new(...)
+      - pattern: Regexp.compile(...)
+      - pattern: Regexp.union(...)
+      - pattern: /#{...}/
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

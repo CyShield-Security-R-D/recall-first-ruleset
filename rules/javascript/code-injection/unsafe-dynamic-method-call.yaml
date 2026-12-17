@@ -1,0 +1,55 @@
+rules:
+  - id: vygl.javascript.code-injection.unsafe-dynamic-method-call
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      A method is invoked through a computed (bracket) property whose key is read
+      from a deserialized / externally-controlled object field
+      (e.g. `window[message.name](payload)` where `message = JSON.parse(data)`).
+      Because the function to call is chosen at runtime from attacker-influenced
+      data, an adversary can dispatch to arbitrary properties of the receiver -
+      including built-ins on `window`/`globalThis` (`eval`, `Function`,
+      `alert`, `open`, prototype methods, etc.) - turning a benign-looking lookup
+      into code injection (CWE-94). Indexing a fixed namespace object on a key
+      taken straight from `JSON.parse`/request input without an allowlist check
+      is the classic "unsafe dynamic method" gadget. Before dispatching, validate
+      the key against an explicit allowlist (e.g.
+      `Object.prototype.hasOwnProperty.call(api, key)` plus a known-key set), or
+      replace the dynamic dispatch with an explicit switch / Map of vetted
+      handlers. Never index `window`/`globalThis` with externally-supplied keys.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [code-injection, audit]
+      technology: [javascript, node]
+      references:
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Property_accessors#bracket_notation"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # Receiver indexed by a field read from a parsed/external object, then
+          # immediately invoked:  obj[msg.name](payload) / window[msg.name](...).
+          # Requiring a member-expression key ($MSG.$FIELD) intentionally excludes
+          # literal-string keys (handlers["greet"]), numeric indices (steps[0]),
+          # and keys derived from the object's own Object.keys() iteration.
+          - pattern: $OBJ[$MSG.$FIELD]($PAYLOAD)
+          # Two-step form: pull the function out via the computed key, then call it.
+          - patterns:
+              - pattern: |
+                  $FN = $OBJ[$MSG.$FIELD];
+                  ...
+                  $FN($PAYLOAD);
+      # Guarded by an own-property allowlist check before the call is safe.
+      - pattern-not-inside: |
+          if (!$RCV.hasOwnProperty($K)) { ... }
+          ...
+      - pattern-not-inside: |
+          if ($RCV.hasOwnProperty($K)) { ... }
+      - pattern-not-inside: |
+          if (Object.prototype.hasOwnProperty.call($RCV, $K)) { ... }

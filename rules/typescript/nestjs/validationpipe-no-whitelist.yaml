@@ -1,0 +1,49 @@
+rules:
+- id: vygl.typescript.nestjs.validationpipe-no-whitelist
+  languages:
+  - typescript
+  severity: WARNING
+  message: 'A NestJS `ValidationPipe` is created without `whitelist: true`. Without whitelisting, properties that are not declared (and decorated) on the DTO are passed through unchanged, enabling mass-assignment / over-posting where a client sets fields such as `isAdmin` or `role` that the handler did not expect. Enable strict input validation: `new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })`.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - validation
+    technology:
+    - typescript
+    - nestjs
+    - class-validator
+    references:
+    - https://docs.nestjs.com/techniques/validation#stripping-properties
+    - https://cwe.mitre.org/data/definitions/915.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: new ValidationPipe()
+    - pattern: new ValidationPipe({...})
+  - pattern-not: 'new ValidationPipe({..., whitelist: true, ...})'

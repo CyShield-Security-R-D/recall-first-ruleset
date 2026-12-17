@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.csharp.razor.request-validation-disabled
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      ASP.NET request validation is being disabled via [ValidateInput(false)],
+      [AllowHtml], or access to Request.Unvalidated. Request validation is a
+      defense-in-depth filter that rejects markup-looking input; disabling it on
+      an action that renders user data into a Razor view removes that guard and
+      makes cross-site scripting (XSS) far easier to exploit. Keep request
+      validation enabled and instead HTML-encode or sanitize specific fields
+      that legitimately need to accept markup.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+        - "CWE-20: Improper Input Validation"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [csharp, aspnet, mvc, razor]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://learn.microsoft.com/en-us/previous-versions/aspnet/hh882339(v=vs.110)"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: ValidateInput(false)
+          - pattern: AllowHtml
+          - pattern: $REQ.Unvalidated[...]
+          - pattern: $REQ.Unvalidated.$M(...)
+          - pattern: $REQ.Unvalidated().$M(...)
+          - pattern: System.Web.Helpers.Validation.Unvalidated(...)

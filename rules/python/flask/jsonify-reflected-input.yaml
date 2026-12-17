@@ -1,0 +1,134 @@
+rules:
+- id: vygl.python.flask.jsonify-reflected-input
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows directly into a response that sets a non-JSON HTML/JavaScript
+    Content-Type via Response()/make_response with mimetype, or is reflected into a JSONP-style callback,
+    allowing reflected XSS or content sniffing attacks. Reflecting raw user input with an HTML/JS content
+    type lets an attacker inject scripts. Always return user-derived data with application/json (jsonify)
+    and never interpolate request input into a JavaScript callback wrapper.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.args.getlist(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.form.getlist(...)
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json.get(...)
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.json
+        - pattern: flask.request.data
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.path
+        - pattern: flask.request.full_path
+        - pattern: request.args.get(...)
+        - pattern: request.args.getlist(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form.getlist(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.values[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json.get(...)
+        - pattern: request.json[...]
+        - pattern: request.json
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args.get(...)
+        - pattern: request.view_args[...]
+        - pattern: request.path
+        - pattern: request.full_path
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import flask
+          ...
+      - pattern-inside: |
+          from flask import $ANY
+          ...
+    - pattern-inside: |
+        @$APP.$ROUTE($PATH, ...)
+        def $VIEW(..., $PARAM, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $ROUTE
+        regex: ^(route|get|post|put|delete|patch)$
+    - metavariable-regex:
+        metavariable: $PATH
+        regex: .*<(?!(int|float|uuid):)[^>]+>.*
+    - focus-metavariable: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.Response($BODY, ..., mimetype="text/html", ...)
+    - pattern: flask.Response($BODY, ..., content_type="text/html", ...)
+    - pattern: Response($BODY, ..., mimetype="text/html", ...)
+    - pattern: Response($BODY, ..., content_type="text/html", ...)
+    - pattern: flask.Response($BODY, ..., mimetype="application/javascript", ...)
+    - pattern: flask.Response($BODY, ..., content_type="application/javascript", ...)
+    - pattern: Response($BODY, ..., mimetype="application/javascript", ...)
+    - pattern: Response($BODY, ..., content_type="application/javascript", ...)
+    - pattern: Response($BODY, ..., mimetype="text/javascript", ...)
+    - pattern: Response($BODY, ..., content_type="text/javascript", ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

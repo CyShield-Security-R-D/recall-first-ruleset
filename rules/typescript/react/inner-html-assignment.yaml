@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.typescript.react.inner-html-assignment
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      A non-constant value is assigned to `.innerHTML` / `.outerHTML`, or passed
+      to `insertAdjacentHTML`. In React code this typically happens through a
+      `ref` and parses the assigned string as raw HTML, producing DOM-based
+      Cross-Site Scripting (XSS) when the value derives from props, state, the
+      URL, or fetched data. Prefer rendering through JSX; if you must touch the
+      DOM, use `textContent` for plain text, or sanitize with DOMPurify
+      (`el.innerHTML = DOMPurify.sanitize(value)`).
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [react, typescript]
+      references:
+        - "https://owasp.org/www-community/attacks/DOM_Based_XSS"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Element/insertAdjacentHTML"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $VAL
+          - pattern: $EL.outerHTML = $VAL
+          - pattern: $EL.insertAdjacentHTML(...)
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: $EL.innerHTML = ""
+      - pattern-not: $EL.innerHTML = DOMPurify.sanitize(...)
+      - pattern-not: $EL.outerHTML = DOMPurify.sanitize(...)
+      - pattern-not: $EL.innerHTML = $S.sanitize(...)
+      - pattern-not: $EL.insertAdjacentHTML($POS, DOMPurify.sanitize(...))

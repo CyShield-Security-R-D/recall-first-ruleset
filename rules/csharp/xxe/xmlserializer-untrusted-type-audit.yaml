@@ -1,0 +1,80 @@
+rules:
+- id: vygl.csharp.xxe.xmlserializer-untrusted-type-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A user-controlled value is used to resolve the CLR Type passed
+    to an XmlSerializer constructor. Letting attacker input choose the deserialization target type permits
+    instantiation of arbitrary types and reachable gadget chains during Deserialize, which can lead to
+    remote code execution. Bind XmlSerializer to a fixed, compile-time type (e.g. new XmlSerializer(typeof(Order)))
+    instead of a type derived from request data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - dotnet
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.xml.serialization.xmlserializer
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.xxe.xmlserializer-untrusted-type
+    vygl_audit_gate:
+      kind: none
+      reason: 'no sink leaf has an unconstrained receiver: every sink is a typed, static, constructor
+        or name-bound form'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: Type.GetType($X, ...)
+    from: $X
+    to: $RETURN
+  - pattern: Type.GetType($X)
+    from: $X
+    to: $RETURN
+  - pattern: Assembly.Load($X).GetType($Y)
+    from: $Y
+    to: $RETURN
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new XmlSerializer($T)
+      - pattern: new XmlSerializer($T, ...)
+    - pattern-not: new XmlSerializer(typeof($T))
+    - pattern-not: new XmlSerializer(typeof($T), ...)

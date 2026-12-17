@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-net-connect-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted user input flows into a raw TCP/TLS socket connection
+    (net.connect / net.createConnection / tls.connect). An attacker can direct the server to connect to
+    arbitrary internal hosts and ports, causing Server-Side Request Forgery. Validate the host and port
+    against an allowlist before connecting.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://nodejs.org/api/net.html#netconnect
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.ssrf-net-connect
+    vygl_audit_gate:
+      kind: none
+      reason: every sink leaf is bound to the net/tls/dgram module
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: net.connect($PORT, $HOST, ...)
+      - pattern: 'net.connect({host: $HOST, ...})'
+      - pattern: net.connect($URL, ...)
+      - pattern: net.createConnection($PORT, $HOST, ...)
+      - pattern: 'net.createConnection({host: $HOST, ...})'
+      - pattern: net.createConnection($URL, ...)
+      - pattern: tls.connect($PORT, $HOST, ...)
+      - pattern: 'tls.connect({host: $HOST, ...})'
+      - pattern: tls.connect($URL, ...)
+    - pattern-not: net.connect("...", ...)
+    - pattern-not: net.createConnection("...", ...)
+    - pattern-not: tls.connect("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

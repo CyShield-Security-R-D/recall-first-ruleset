@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.c.integer-overflow.malloc-add-tainted
+    languages: [c]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An attacker-influenced length (from atoi/atol/strtol/strtoul/getenv) flows into
+      an addition used as the size argument of malloc/realloc/alloca, typically to add
+      room for a header or NUL terminator (e.g. malloc(len + 1), malloc(len + HDR)).
+      When len is close to SIZE_MAX the addition wraps to a tiny value (CWE-190),
+      malloc succeeds with an undersized buffer, and the following write of len bytes
+      overflows the heap (CWE-131 / CWE-787). Reject lengths above a safe maximum
+      before adding, or use __builtin_add_overflow.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: getenv(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: malloc($A + $B)
+              - pattern: realloc($P, $A + $B)
+              - pattern: alloca($A + $B)
+              - pattern: valloc($A + $B)

@@ -1,0 +1,55 @@
+rules:
+  - id: vygl.javascript.incomplete-sanitization.string-replace-non-global
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      String.prototype.replace() is being called with a plain string (or a
+      non-global regex) as its search argument to escape or strip a dangerous
+      character. replace() with a string pattern only rewrites the FIRST
+      occurrence, so any additional occurrences of the character (e.g. quotes,
+      angle brackets, ampersands, backslashes, control characters) survive
+      unescaped. When the result is used in HTML, SQL, a shell command, or a
+      similar interpreter, this incomplete sanitization enables injection
+      (XSS, SQLi, command injection). Use a global regular expression instead,
+      e.g. s.replace(/'/g, "''"), or rely on a vetted escaping library.
+    metadata:
+      cwe:
+        - "CWE-116: Improper Encoding or Escaping of Output"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [javascript]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/116.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace"
+      vygl_provenance: net-new
+    patterns:
+      # The call must look like sanitisation, not formatting: either the
+      # replacement is an escape form (backslash escape, doubled quote, HTML
+      # entity, percent-encoding, \uXXXX), or a dangerous character is being
+      # stripped. Rewriting "/" or "&" to arbitrary text (label wrapping,
+      # display names, slug building) is not an escaping attempt.
+      - pattern-either:
+          - patterns:
+              - pattern: $S.replace("$PAT", "$REPL")
+              - metavariable-regex:
+                  metavariable: $REPL
+                  regex: ^(\\\\.*|''|""|&#?\w+;|%[0-9A-Fa-f]{2}|\\u[0-9a-fA-F]{4})$
+          - patterns:
+              # stripped, or blanked out with a single space (CR/LF and markup
+              # neutralisation is commonly written that way)
+              - pattern-either:
+                  - pattern: $S.replace("$PAT", "")
+                  - pattern: $S.replace("$PAT", " ")
+              - metavariable-regex:
+                  metavariable: $PAT
+                  regex: ^(\\\\|['"<>;`|]|\\[nrt]|\\u[0-9a-fA-F]{4})$
+      - metavariable-regex:
+          metavariable: $PAT
+          # Single dangerous/special characters typically escaped or stripped
+          # during sanitization. A literal string pattern only touches the
+          # first match, leaving later ones unescaped.
+          regex: ^(\\t|\\n|\\r|\\\\|['"<>&;`|/]|\\u[0-9a-fA-F]{4})$

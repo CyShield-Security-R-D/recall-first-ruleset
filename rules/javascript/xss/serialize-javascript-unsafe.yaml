@@ -1,0 +1,58 @@
+rules:
+- id: vygl.javascript.xss.serialize-javascript-unsafe
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'The serialize-javascript library is being called with the `unsafe: true` option. By default serialize-javascript HTML-escapes characters such as `<`, `>`, `/`, and ampersands so the serialized output can be safely embedded inside an inline <script> tag in an HTML document. Passing `unsafe: true` disables this escaping, so any attacker-controlled value in the serialized object is emitted verbatim. If that output is later placed into an HTML page (e.g. for server-side state hydration) an attacker can break out of the script context with a payload like `</script>` and inject arbitrary markup or script, resulting in Cross-Site Scripting (XSS). Remove the `unsafe` option (or set it to false) so the output is properly escaped before being inlined into HTML.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    - 'CWE-116: Improper Encoding or Escaping of Output'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - serialize-javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://github.com/yahoo/serialize-javascript#user-content-deserializing
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''serialize-javascript'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''serialize-javascript''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''serialize-javascript''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''serialize-javascript''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$SER($OBJ, {..., unsafe: true, ...})'
+    - pattern: '$SER($OBJ, {..., unsafe: true, ...}, ...)'
+  - metavariable-pattern:
+      metavariable: $SER
+      patterns:
+      - pattern-either:
+        - pattern: serialize
+        - pattern: serializeJavascript
+        - pattern: serializeJavaScript
+        - pattern: $M.serialize

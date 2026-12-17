@@ -1,0 +1,89 @@
+rules:
+- id: vygl.java.thymeleaf.template-name-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted request value is used as the template *name* passed
+    to a Thymeleaf TemplateEngine.process(...) call. Even with a file/classpath resolver, an attacker-controlled
+    template name allows selecting arbitrary server-side templates (template injection / path traversal
+    across the template root) and, depending on resolver configuration, fragment-expression evaluation.
+    Map the requested view to a fixed allow-list of template names.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:\b(?:org\.thymeleaf|org\.springframework)\b).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $E.process($NAME, ...)
+    - focus-metavariable: $NAME
+    - pattern-not: $E.process("...", ...)
+  pattern-sanitizers:
+  - pattern: $MAP.get(...)
+  - pattern: $MAP.getOrDefault(...)
+  - pattern: $ALLOW.contains(...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - thymeleaf
+    references:
+    - https://www.acunetix.com/blog/web-security-zone/exploiting-ssti-in-thymeleaf/
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.thymeleaf.template-name-injection
+    vygl_audit_gate:
+      kind: mention
+      scope: source
+      resolved_by: pack
+      keys:
+      - thymeleaf
+    vygl_audit_sinks_owned_by:
+      vygl.java.thymeleaf.engine-process-tainted-template-audit: 1
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

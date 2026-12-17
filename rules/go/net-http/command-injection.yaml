@@ -1,0 +1,75 @@
+rules:
+- id: vygl.go.net-http.command-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into an OS command executed via exec.Command, exec.CommandContext,
+    syscall.Exec, syscall.ForkExec, syscall.StartProcess, or os.StartProcess. When the request value is
+    used as the program name, injected into a shell -c string, or assigned to Cmd.Path/Cmd.Args, an attacker
+    can execute arbitrary commands. Never pass request data as the command name or through a shell; invoke
+    a fixed binary with the untrusted value as a separate, validated argument.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://pkg.go.dev/os/exec
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: '($R : *http.Request).FormValue(...)'
+          - pattern: '($R : *http.Request).PostFormValue(...)'
+          - pattern: '($R : *http.Request).URL.Query().Get(...)'
+          - pattern: '($R : *http.Request).URL.Query()[...]'
+          - pattern: '($R : *http.Request).URL.RawQuery'
+          - pattern: '($R : *http.Request).Header.Get(...)'
+          - pattern: '($R : *http.Request).Header[...]'
+          - pattern: '($R : *http.Request).Cookie(...)'
+          - pattern: '($R : *http.Request).Cookies()'
+          - pattern: '($R : *http.Request).URL.Path'
+          - pattern: '($R : *http.Request).URL.RawPath'
+          - pattern: '($R : *http.Request).PathValue(...)'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec.Command(...)
+      - pattern: exec.CommandContext(...)
+      - pattern: exec.Cmd{...}
+      - pattern: syscall.Exec(...)
+      - pattern: syscall.ForkExec(...)
+      - pattern: syscall.StartProcess(...)
+      - pattern: os.StartProcess(...)
+      - pattern: exec.LookPath(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

@@ -1,0 +1,71 @@
+rules:
+- id: vygl.javascript.node-stdlib.weak-hash-algorithm
+  languages:
+  - javascript
+  severity: WARNING
+  message: A cryptographically broken hash algorithm (MD5 or SHA-1) is selected via Node's crypto.createHash / crypto.createHmac. MD5 and SHA-1 are vulnerable to collision and length-extension attacks and must not be used for digital signatures, integrity verification of security-sensitive data, password storage, or token generation. Use SHA-256 or stronger (e.g. crypto.createHash('sha256')); for passwords use a dedicated KDF such as scrypt, bcrypt, or argon2.
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/327.html
+    - https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''node:crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''node:crypto''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $C.createHash("md5")
+    - pattern: $C.createHash("md5-sha1")
+    - pattern: $C.createHash("sha1")
+    - pattern: $C.createHmac("md5", ...)
+    - pattern: $C.createHmac("sha1", ...)

@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.ruby.rails.xss-json-escape-disabled
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      HTML-entity escaping for JSON is disabled
+      (ActiveSupport.escape_html_entities_in_json = false), or JSON is
+      interpolated raw into an HTML/<script> context. When such JSON is embedded
+      in a view, attacker-controlled values containing </script> or HTML
+      metacharacters can break out and execute, enabling cross-site scripting
+      (XSS). Keep escape_html_entities_in_json = true and never interpolate
+      to_json output with raw/html_safe into markup.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A7:2017 - Cross-Site Scripting (XSS)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [ruby, rails, json]
+      references:
+        - "https://brakemanscanner.org/docs/warning_types/cross_site_scripting_to_json/"
+        - "https://guides.rubyonrails.org/security.html#cross-site-scripting-xss"
+        - "https://semgrep.dev/docs/cheat-sheets/rails-xss"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # Disabling JSON HTML-entity escaping globally
+      - pattern: ActiveSupport.escape_html_entities_in_json = false
+      - pattern: $APP.config.active_support.escape_html_entities_in_json = false
+      - pattern: config.active_support.escape_html_entities_in_json = false
+      # Raw to_json interpolated into a <script> / HTML context and marked safe
+      - pattern: raw(... .to_json)
+      - pattern: raw(... .to_json(...))
+      - pattern: $X.to_json.html_safe
+      - pattern: $X.to_json(...).html_safe

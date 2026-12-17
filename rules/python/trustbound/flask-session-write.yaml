@@ -1,0 +1,103 @@
+rules:
+- id: vygl.python.trustbound.flask-session-write
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Unvalidated request data is written directly into the Flask/Quart session store (session[...]
+    = ..., session.update(...), session.setdefault(...)). This is a trust-boundary violation (CWE-501):
+    data that is untrusted on arrival becomes implicitly trusted once it lives in the session, and the
+    application may later rely on it for logic or authorization. Validate, coerce, or allowlist the value
+    across the trust boundary BEFORE storing it (Pydantic / marshmallow / WTForms / a typed coercion +
+    enum/regex check), or store only a server-derived value (an opaque ID, the authenticated identity)
+    rather than the raw request input. Never store authorization fields (role / is_admin / tenant) taken
+    straight from the request.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - python
+    - flask
+    - quart
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://owasp.org/www-project-developer-guide/release/design/web_app_checklist/define_security_requirements/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.form[...]
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.values[...]
+    - pattern: flask.request.get_json(...)
+    - pattern: flask.request.json
+    - pattern: flask.request.json[...]
+    - pattern: flask.request.data
+    - pattern: flask.request.cookies.get(...)
+    - pattern: flask.request.cookies[...]
+    - pattern: flask.request.headers.get(...)
+    - pattern: flask.request.headers[...]
+    - pattern: flask.request.files[...]
+    - pattern: flask.request.view_args[...]
+    - pattern: request.args.get(...)
+    - pattern: request.args[...]
+    - pattern: request.args.getlist(...)
+    - pattern: request.form.get(...)
+    - pattern: request.form[...]
+    - pattern: request.form.getlist(...)
+    - pattern: request.values.get(...)
+    - pattern: request.values[...]
+    - pattern: request.get_json(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.data
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: request.files[...]
+    - pattern: request.view_args[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: flask.session[$K] = $V
+      - pattern: session[$K] = $V
+      - pattern: flask.session.update(...)
+      - pattern: session.update(...)
+      - pattern: flask.session.setdefault(...)
+      - pattern: session.setdefault(...)
+      - pattern: quart.session[$K] = $V
+  pattern-sanitizers:
+  - pattern: session.get(...)
+  - pattern: flask.session.get(...)
+  - pattern: $FORM.cleaned_data[...]
+  - pattern: $FORM.validated_data[...]
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

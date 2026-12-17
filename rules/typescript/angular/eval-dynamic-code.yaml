@@ -1,0 +1,50 @@
+rules:
+- id: vygl.typescript.angular.eval-dynamic-code
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'Use of `eval()`, `new Function(...)`, or `window.eval(...)` executes arbitrary JavaScript. In an Angular component any string reaching these sinks (route params, query strings, form input, HTTP responses) leads to Cross-Site Scripting / arbitrary code execution and breaks Angular''s Content Security Policy story. Remove dynamic-code evaluation: parse data with `JSON.parse`, dispatch through a lookup table of known handlers, and never compile strings into executable code.'
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_eval!
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@angular/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/common/http''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/platform-browser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/router''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: window.eval(...)
+    - pattern: new Function(...)
+  - pattern-not: eval("...")

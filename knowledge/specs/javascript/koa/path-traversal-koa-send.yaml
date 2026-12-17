@@ -1,0 +1,165 @@
+schema: vygl.spec/1
+id: vygl.javascript.koa.path-traversal-koa-send
+rule: rules/javascript/koa/path-traversal-koa-send.yaml
+class: path-traversal
+revision: 1
+applicability:
+  summary: JavaScript Koa applications passing request data to koa-send or fs APIs.
+  languages:
+  - javascript
+  frameworks:
+  - name: koa
+    detect:
+      imports:
+      - from\s+[\"']koa[\"']
+      - require\(\s*[\"']koa[\"']\s*\)
+      - from\s+[\"']koa-send[\"']
+      - require\(\s*[\"']koa-send[\"']\s*\)
+      manifests:
+        npm:
+        - koa
+        - koa-send
+    versions:
+      tested:
+      - 3.2.1
+      notes:
+      - 'Checked with koa-send 5.0.1 on Koa 3.2.1 (scratch install): with a root option, ''..'' is refused
+        (403) and absolute paths are re-rooted (404); without root, any file under the process working
+        directory is served.'
+  libraries:
+  - koa-send
+  - fs
+observation:
+  statement: In a file importing Koa or a Koa plugin, inside a (ctx[, next]) function, ctx.params/query/querystring/request.query/request.body/path/url/originalUrl/headers
+    flows into a call of any function named send(...) or an fs / fs.promises file operation, without passing
+    path.basename(), Number(), parseInt() or a function named sanitize().
+  location: The send()/fs call.
+  bindings: {}
+  engine_scope: Intra-file taint; the whole call is the sink.
+conditions:
+- ref: path-traversal#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: (ctx) function shape in a Koa file.
+- ref: path-traversal#path-escape-possible
+  on_match: not-established
+  resolved_by:
+  - path-construction
+  - validation
+  note: koa-send's root option and containment checks are not recognised.
+- ref: path-traversal#reaches-filesystem-operation
+  on_match: partially-established
+  resolved_by:
+  - receiver-type
+  note: Any function named send() matches, not only koa-send.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: path-construction
+  question: How is the final path built, and is the value only a file name or a relative path?
+  why: path.join keeps '..' segments; path.resolve discards the base for absolute input.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the resolved path checked to stay inside a fixed base (resolve/realpath + startsWith(base
+    + sep)), or served with a root option that enforces containment?
+  why: Those mitigations are effective but invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+- id: receiver-type
+  question: Is send() koa-send (and is a root option passed)?
+  why: Other send() functions are not file operations; koa-send with root enforces containment.
+  retrieve:
+  - kind: imports
+  - kind: window
+    lines: 3
+mitigations:
+- ref: path-traversal#framework-safe-join
+  rule_handling: not-recognized
+  idioms:
+  - 'send(ctx, ctx.path, { root: BASE })'
+  note: koa-send with root is reported although it refuses traversal.
+- ref: path-traversal#resolve-and-contain
+  rule_handling: not-recognized
+  note: Containment checks do not stop taint.
+- ref: path-traversal#basename-only
+  rule_handling: recognized
+  note: path.basename() is a sanitizer; '..' must still be rejected by the caller.
+- ref: path-traversal#dotdot-stripping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: path-traversal#join-without-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-positive
+  statement: koa-send with a root option is reported.
+  test: knowledge/tests/vygl.javascript.koa.path-traversal-koa-send/shapes.js (send with root)
+- kind: false-positive
+  statement: Any function named send() with request data in its arguments matches.
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - path-traversal#contain-in-base
+  - path-traversal#use-safe-serving-api
+  - path-traversal#map-identifier-to-path
+  examples: []
+tests:
+  fixture: rules/javascript/koa/path-traversal-koa-send.js
+  semantic:
+  - knowledge/tests/vygl.javascript.koa.path-traversal-koa-send/shapes.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/path-traversal.yaml
+  - https://github.com/koajs/send#options
+  research:
+  - docs/research/javascript.yaml (CWE-22)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; koa-send 5.0.1
+    behaviour executed in a scratch install.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

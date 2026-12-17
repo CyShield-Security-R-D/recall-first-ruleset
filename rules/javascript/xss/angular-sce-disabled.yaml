@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.javascript.xss.angular-sce-disabled
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      AngularJS Strict Contextual Escaping (SCE) is being disabled via
+      $sceProvider.enabled(false) (or $sce.enabled(false)). With SCE off,
+      AngularJS no longer treats interpolated/bound values as untrusted, so
+      expressions like ng-bind-html render attacker-controlled markup verbatim,
+      resulting in Cross-Site Scripting (XSS). Leave SCE enabled (the secure
+      default) and wrap genuinely-trusted values with $sce.trustAsHtml() after
+      sanitizing, e.g. with DOMPurify.sanitize().
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [xss]
+      technology: [javascript, angular]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://docs.angularjs.org/api/ng/service/$sce"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $SCEPROVIDER.enabled(false)
+      - metavariable-regex:
+          metavariable: $SCEPROVIDER
+          regex: (?i).*sce.*

@@ -1,0 +1,43 @@
+rules:
+- id: vygl.typescript.react.iframe-srcdoc-untrusted
+  languages:
+  - typescript
+  severity: ERROR
+  message: A dynamic value is bound to an `<iframe srcDoc={...}>`. The `srcDoc` attribute is parsed as a full HTML document and executes inline scripts in the iframe; if the value comes from props, state, or fetched data this is a direct Cross-Site Scripting sink. Render trusted, constant markup only, or sandbox the iframe (`sandbox=""` without `allow-scripts`) and sanitize the document with DOMPurify before assigning it to `srcDoc`.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe#srcdoc
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern: <iframe srcDoc={$DOC} ... />
+  - metavariable-pattern:
+      metavariable: $DOC
+      patterns:
+      - pattern-not: '"..."'
+      - pattern-not: '`...`'
+      - pattern-not: DOMPurify.sanitize(...)
+      - pattern-not: $S.sanitize(...)

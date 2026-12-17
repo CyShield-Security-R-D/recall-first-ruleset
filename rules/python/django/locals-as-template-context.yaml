@@ -1,0 +1,52 @@
+rules:
+- id: vygl.python.django.locals-as-template-context
+  languages:
+  - python
+  severity: ERROR
+  message: 'The return value of locals() is passed as the template context to a Django render() / Template.render() call. locals() dumps every local variable in the view (including the request object, intermediate values, and any request-derived data) into the template namespace. Template authors and template injection can then reference variables that were never meant to be exposed, leaking sensitive state and enabling static code injection (CWE-96) when those values reach attacker-influenced template directives. Build an explicit context dict containing ONLY the variables the template needs, e.g. render(request, ''page.html'', {''msg'': msg}).'
+  metadata:
+    cwe:
+    - 'CWE-96: Improper Neutralization of Directives in Statically Saved Code (''Static Code Injection'')'
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    - django
+    references:
+    - https://cwe.mitre.org/data/definitions/96.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://docs.djangoproject.com/en/stable/topics/http/shortcuts/#render
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import django
+
+        ...
+
+        '
+    - pattern-inside: 'from django import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: render(..., locals())
+    - pattern: render(..., locals(), ...)
+    - pattern: $TMPL.render(..., locals())
+    - pattern: $TMPL.render(..., locals(), ...)
+    - patterns:
+      - pattern-either:
+        - pattern: render(..., $CTX)
+        - pattern: render(..., $CTX, ...)
+        - pattern: $TMPL.render(..., $CTX)
+        - pattern: $TMPL.render(..., $CTX, ...)
+      - pattern-inside: '$CTX = locals()
+
+          ...
+
+          '

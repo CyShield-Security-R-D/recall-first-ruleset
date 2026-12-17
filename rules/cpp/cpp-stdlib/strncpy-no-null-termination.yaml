@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.strncpy-no-null-termination
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      strncpy / strncat with a length tied to the SOURCE (e.g. strlen(src)) or to
+      the full destination size does not guarantee a NUL terminator: if the source
+      is at least as long as the count, the destination is left unterminated, and
+      later strlen/printf/strcpy read out of bounds. Pass sizeof(dst)-1 and set the
+      final byte to '\0', or use a std::string / snprintf instead.
+    metadata:
+      cwe:
+        - "CWE-170: Improper Null Termination"
+        - "CWE-125: Out-of-bounds Read"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/170.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/STR03-C.+Do+not+inadvertently+truncate+a+string"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: strncpy($DST, $SRC, strlen($SRC))
+      - pattern: std::strncpy($DST, $SRC, strlen($SRC))
+      - pattern: strncpy($DST, $SRC, sizeof($DST))
+      - pattern: std::strncpy($DST, $SRC, sizeof($DST))
+      - pattern: strncat($DST, $SRC, strlen($SRC))
+      - pattern: strncpy($DST, $SRC, strlen($DST))

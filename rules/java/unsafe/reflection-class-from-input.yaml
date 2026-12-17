@@ -1,0 +1,149 @@
+rules:
+- id: vygl.java.unsafe.reflection-class-from-input
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: 'A class name taken from untrusted or externally-controlled input is passed to a reflective
+    class loader (`Class.forName`, `ClassLoader.loadClass`). An attacker who controls the name can instantiate
+    any class on the classpath, including gadget classes whose constructor or static initialiser has side
+    effects, which can escalate to remote code execution. Never load a class from input: map the input
+    to a class through an explicit allow-list (a switch or a Map<String, Class<?>>) and reject anything
+    not on it.'
+  metadata:
+    cwe:
+    - 'CWE-470: Use of Externally-Controlled Input to Select Classes or Code (''Unsafe Reflection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    references:
+    - https://cwe.mitre.org/data/definitions/470.html
+    - https://owasp.org/www-community/vulnerabilities/Unsafe_use_of_Reflection
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: System.getenv(...)
+  - pattern: System.getProperty(...)
+  - patterns:
+    - pattern: $P.getProperty(...)
+    - metavariable-type:
+        metavariable: $P
+        types:
+        - java.util.Properties
+  - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern: $BR.readLine(...)
+    - metavariable-type:
+        metavariable: $BR
+        types:
+        - java.io.BufferedReader
+        - java.io.Console
+  - pattern: System.console().readLine(...)
+  - patterns:
+    - pattern: $RS.getString(...)
+    - metavariable-type:
+        metavariable: $RS
+        types:
+        - java.sql.ResultSet
+  - patterns:
+    - pattern-inside: $RT $FN(..., String $P, ...) { ... }
+    - focus-metavariable: $P
+  pattern-sanitizers:
+  - pattern: $MAP.get(...)
+  - pattern: Integer.parseInt(...)
+  # Allow-list validator invoked on the name before it is loaded: a statement-level call
+  # whose result is not used (it can only reject by throwing). Accepted only when the call
+  # says it restricts which class may be loaded: either the method name does
+  # (checkClassAllowed, validateClassName, ensureTrustedType, ...AllowList...), or a plain
+  # check / validate / accept / verify is invoked on a receiver named for a filter,
+  # allow-list or policy (filter.check(name)). Null / empty / argument / length /
+  # permission helpers do not restrict which class is loaded.
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          $O.$CHECK(..., $X, ...);
+          ...
+      - pattern-inside: |
+          $CHECK(..., $X, ...);
+          ...
+    - metavariable-regex:
+        metavariable: $CHECK
+        regex: ^(?!\w*(Null|Empty|Blank|Argument|State|Length|Exist|Permission|Format|Syntax))(check|validate|verify|ensure|assert|require)\w*(Class|Type|Allow|Permit|Trust|White[lL]ist|Safe|Accept|Filter)\w*$|^\w*([aA]llow|[wW]hite|[pP]ermit)[lL]ist\w*$
+    - pattern: $X
+  - patterns:
+    - pattern-inside: |
+        $O.$CHECK(..., $X, ...);
+        ...
+    - metavariable-regex:
+        metavariable: $CHECK
+        regex: ^(check|validate|verify|ensure|accept|assertAllowed|test)$
+    - metavariable-regex:
+        metavariable: $O
+        regex: (?i)^(this\.)?\w*(filter|allow|white|permit|trusted|policy|validator|checker|guard)\w*(\(\))?$
+    - pattern: $X
+  # Membership test against an allow-list that dominates the load.
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          if (!$ALLOWED.contains($X)) { ... throw $EX; }
+          ...
+      - pattern-inside: |
+          if (!$ALLOWED.contains($X)) { ... return ...; }
+          ...
+      - pattern-inside: |
+          if (!$ALLOWED.contains($X)) throw $EX;
+          ...
+      - pattern-inside: |
+          if ($ALLOWED.contains($X)) { ... }
+    - pattern: $X
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: java.lang.Class.forName($X, ...)
+      - pattern: Class.forName($X, ...)
+      - pattern: $CL.loadClass($X, ...)
+      - pattern: $CL.findClass($X, ...)
+    - focus-metavariable: $X
+    - pattern-not: Class.forName("...", ...)
+    - pattern-not: java.lang.Class.forName("...", ...)
+    - pattern-not: $CL.loadClass("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,153 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-websocket-client
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted user input flows into a WebSocket or socket.io-client URL, allowing an attacker to
+    make the server open a WebSocket connection to arbitrary internal hosts (Server-Side Request Forgery).
+    Validate the target URL against an allowlist of permitted hosts and schemes before connecting.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - node
+    - websocket
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''ws'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''ws''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''ws''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''ws''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''socket.io-client'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''socket.io-client''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''socket.io-client''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''socket.io-client''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                # a Koa context is a request object too: ctx.query / ctx.params / ctx.headers
+                regex: ^_?(?:req|request|\w*Req|\w*Request|ctx|context|\w*Ctx|\w*Context)\d*$
+          # AWS-Lambda-style handler: `(event, context) => ...` receives the HTTP
+          # request as `event` (body, headers, ...). Both parameter names are required,
+          # so an `(event, index)` collection callback is not a handler.
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: ^_?event$
+            - metavariable-regex:
+                metavariable: $RES
+                regex: ^_?(?:context|ctx)$
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+              - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+            - metavariable-regex:
+                metavariable: $VERB
+                regex: ^(?:get|post|put|patch|delete|del|head|options|all|use)$
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new WebSocket($URL, ...)
+      - pattern: new WebSocket($URL)
+      - pattern: io($URL, ...)
+      - pattern: io($URL)
+      - pattern: io.connect($URL, ...)
+      - pattern: io.connect($URL)
+      - pattern: ioc($URL, ...)
+    - pattern-not: new WebSocket("...", ...)
+    - pattern-not: new WebSocket("...")
+    - pattern-not: io("...")
+    - pattern-not: io.connect("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

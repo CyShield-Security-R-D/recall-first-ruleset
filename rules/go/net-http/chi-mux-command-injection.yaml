@@ -1,0 +1,98 @@
+rules:
+- id: vygl.go.net-http.chi-mux-command-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted URL parameter data from chi.URLParam, chi.URLParamFromCtx, or gorilla/mux mux.Vars
+    flows into an OS command executed via exec.Command, exec.CommandContext, syscall.Exec, syscall.ForkExec,
+    syscall.StartProcess, or os.StartProcess. Path parameters are attacker-controlled and must never be
+    used as a binary name, in a shell -c string, or in Cmd.Path/Cmd.Args. Invoke a fixed binary with discrete,
+    allow-listed arguments instead.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - chi
+    - gorilla-mux
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://pkg.go.dev/os/exec
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/go-chi/chi"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-chi/chi/v5"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/gorilla/mux"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/valyala/fasthttp"
+
+          ...
+
+          '
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: chi.URLParam($R, ...)
+          - pattern: chi.URLParamFromCtx($CTX, ...)
+          - pattern: mux.Vars($R)[...]
+          - pattern: mux.Vars($R)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec.Command(...)
+      - pattern: exec.CommandContext(...)
+      - pattern: exec.Cmd{...}
+      - pattern: syscall.Exec(...)
+      - pattern: syscall.ForkExec(...)
+      - pattern: syscall.StartProcess(...)
+      - pattern: os.StartProcess(...)
+      - pattern: exec.LookPath(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: "if $ALLOWED[$ARG] {\n    ...\n}\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "if _, $OK := $ALLOWED[$ARG]; $OK {\n    ...\n}\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "if $BIN, $OK := $ALLOWED[$KEY]; $OK {\n    ...\n}\n"
+    - pattern: $BIN
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

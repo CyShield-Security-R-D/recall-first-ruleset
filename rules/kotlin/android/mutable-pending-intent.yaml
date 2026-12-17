@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.kotlin.android.mutable-pending-intent
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A PendingIntent is created without PendingIntent.FLAG_IMMUTABLE (or
+      explicitly with FLAG_MUTABLE). A mutable PendingIntent handed to another
+      app lets that app fill in the unpopulated fields of the wrapped Intent
+      (component, action, data, extras) and have it dispatched with this app's
+      identity and permissions, enabling intent hijacking and privilege
+      escalation. Pass PendingIntent.FLAG_IMMUTABLE unless mutation is genuinely
+      required, and when it is, fully specify the Intent's component.
+    metadata:
+      cwe:
+        - "CWE-927: Use of Implicit Intent for Sensitive Communication"
+        - "CWE-749: Exposed Dangerous Method or Function"
+      owasp:
+        - "A04:2021 - Insecure Design"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mobile, configuration]
+      technology: [kotlin, android]
+      references:
+        - "https://developer.android.com/reference/android/app/PendingIntent#FLAG_IMMUTABLE"
+        - "https://developer.android.com/guide/components/intents-filters"
+        - "https://cwe.mitre.org/data/definitions/927.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: PendingIntent.getActivity(...)
+          - pattern: PendingIntent.getActivities(...)
+          - pattern: PendingIntent.getBroadcast(...)
+          - pattern: PendingIntent.getService(...)
+          - pattern: PendingIntent.getForegroundService(...)
+      - pattern-not: PendingIntent.$M(..., PendingIntent.FLAG_IMMUTABLE)
+      - pattern-not: PendingIntent.$M(..., PendingIntent.FLAG_IMMUTABLE, ...)
+      - pattern-not: PendingIntent.$M(..., PendingIntent.FLAG_IMMUTABLE or $X)
+      - pattern-not: PendingIntent.$M(..., $X or PendingIntent.FLAG_IMMUTABLE)
+      - pattern-not: PendingIntent.$M(..., $X or PendingIntent.FLAG_IMMUTABLE or $Y)

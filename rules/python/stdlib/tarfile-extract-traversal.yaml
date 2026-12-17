@@ -1,0 +1,62 @@
+rules:
+- id: vygl.python.stdlib.tarfile-extract-traversal
+  languages:
+  - python
+  severity: ERROR
+  message: A tar archive is extracted with extractall() / extract() without a member filter. Tar entries may contain absolute paths or ../ sequences (and symlinks/hardlinks) that write outside the destination directory, allowing an attacker who controls the archive to overwrite arbitrary files (the "tar slip" vulnerability, CVE-2007-4559). On Python 3.12+ pass filter="data" to extractall/extract; otherwise validate each member's resolved path stays within the target directory before extracting.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/tarfile.html#tarfile-extraction-filter
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import tarfile
+
+        ...
+
+        '
+    - pattern-inside: 'from tarfile import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: $TAR.extractall(...)
+      - pattern-either:
+        - pattern-inside: '$TAR = tarfile.open(...)
+
+            ...
+
+            '
+        - pattern-inside: "with tarfile.open(...) as $TAR:\n    ...\n"
+    - patterns:
+      - pattern: $TAR.extract(...)
+      - pattern-either:
+        - pattern-inside: '$TAR = tarfile.open(...)
+
+            ...
+
+            '
+        - pattern-inside: "with tarfile.open(...) as $TAR:\n    ...\n"
+    - pattern: tarfile.open(...).extractall(...)
+    - pattern: tarfile.open(...).extract(...)
+  - pattern-not: $TAR.extractall(..., filter="data", ...)
+  - pattern-not: $TAR.extractall(..., filter="tar", ...)
+  - pattern-not: $TAR.extract(..., filter="data", ...)
+  - pattern-not: $TAR.extract(..., filter="tar", ...)
+  - pattern-not: $TAR.extractall(..., filter=$F, ...)
+  - pattern-not: $TAR.extract(..., filter=$F, ...)
+  - pattern-not: tarfile.open(...).extractall(..., filter=$F, ...)
+  - pattern-not: tarfile.open(...).extract(..., filter=$F, ...)

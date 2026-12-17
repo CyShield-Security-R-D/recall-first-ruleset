@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.istream-extract-char-buffer
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      operator>> is used to read a string into a raw character buffer
+      (char buf[N]; std::cin >> buf). The stream extraction has no knowledge of
+      the buffer size and writes until whitespace, overflowing fixed-size buffers
+      with long input (CWE-120). Read into a std::string, or use std::setw(sizeof
+      buf) / std::cin.getline(buf, sizeof buf) to bound the read.
+    metadata:
+      cwe:
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/120.html"
+        - "https://en.cppreference.com/w/cpp/io/manip/setw"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: std::cin >> $BUF
+          - pattern: $STREAM >> $BUF
+      - metavariable-pattern:
+          metavariable: $BUF
+          patterns:
+            - pattern-not: std::$X
+            - pattern-not: setw(...)
+      - pattern-inside: |
+          char $BUF[$N];
+          ...
+      - pattern-not-inside: |
+          $S >> std::setw($W) >> $BUF;

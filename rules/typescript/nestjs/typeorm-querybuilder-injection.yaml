@@ -1,0 +1,67 @@
+rules:
+- id: vygl.typescript.nestjs.typeorm-querybuilder-injection
+  languages:
+  - typescript
+  severity: ERROR
+  message: A TypeORM QueryBuilder condition (`where` / `andWhere` / `orWhere` / `having` / `orderBy`) is built with string concatenation or template interpolation. Interpolating request data directly into the condition string bypasses TypeORM's parameter binding and allows SQL injection. Pass a placeholder and parameters instead, e.g. `.where("user.id = :id", { id })`.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://typeorm.io/select-query-builder#using-parameters-to-escape-data
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $QB.where("..." + $X, ...)
+    - pattern: $QB.where(`...${$X}...`, ...)
+    - pattern: $QB.andWhere("..." + $X, ...)
+    - pattern: $QB.andWhere(`...${$X}...`, ...)
+    - pattern: $QB.orWhere("..." + $X, ...)
+    - pattern: $QB.orWhere(`...${$X}...`, ...)
+    - pattern: $QB.having("..." + $X, ...)
+    - pattern: $QB.having(`...${$X}...`, ...)
+    - pattern: $QB.andHaving("..." + $X, ...)
+    - pattern: $QB.andHaving(`...${$X}...`, ...)
+    - pattern: $QB.orHaving("..." + $X, ...)
+    - pattern: $QB.orHaving(`...${$X}...`, ...)
+    - pattern: $QB.orderBy(`...${$X}...`, ...)
+    - pattern: $QB.orderBy("..." + $X, ...)
+    - pattern: $QB.addOrderBy(`...${$X}...`, ...)
+    - pattern: $QB.addOrderBy("..." + $X, ...)
+    - pattern: $QB.groupBy(`...${$X}...`)
+    - pattern: $QB.groupBy("..." + $X)
+    - pattern: $QB.addGroupBy(`...${$X}...`)
+    - pattern: $QB.addGroupBy("..." + $X)

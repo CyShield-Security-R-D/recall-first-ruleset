@@ -1,0 +1,148 @@
+rules:
+- id: vygl.python.trustbound.authz-field-from-request
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Unvalidated request data is written into an authorization-relevant field (role / is_admin
+    / is_staff / is_superuser / permissions / scopes / tenant / org_id / user_id / account) that the application
+    later trusts for access control. This is a trust-boundary violation (CWE-501) and a privilege- escalation
+    risk: an attacker can set their own role/tenant by supplying it in the request, whether it lands in
+    the session, a JWT/cookie claim, app config, or a feature-flag/permission structure. Authorization
+    attributes must be derived server-side from the authenticated identity (e.g. current_user.role) —
+    never copied from request.args/form/json/GET/POST/ cookies/headers. Store only an opaque ID from the
+    request and resolve trusted attributes server-side on read.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - authorization
+    technology:
+    - python
+    - flask
+    - django
+    - fastapi
+    - jwt
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.args.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form.get(...)
+    - pattern: request.form[...]
+    - pattern: request.values.get(...)
+    - pattern: request.values[...]
+    - pattern: request.get_json(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.data
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.get_json(...)
+    - pattern: flask.request.json
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.META.get(...)
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.path_params[...]
+    - pattern: await request.json()
+    - pattern: await request.form()
+    - pattern: self.get_argument(...)
+    - pattern: self.get_body_argument(...)
+    - pattern: self.get_query_argument(...)
+    - pattern: request.query.get(...)
+    - pattern: request.match_info[...]
+    - pattern: await request.post()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: session["role"] = $V
+      - pattern: session["roles"] = $V
+      - pattern: session["is_admin"] = $V
+      - pattern: session["is_staff"] = $V
+      - pattern: session["is_superuser"] = $V
+      - pattern: session["admin"] = $V
+      - pattern: session["permissions"] = $V
+      - pattern: session["scopes"] = $V
+      - pattern: session["tenant"] = $V
+      - pattern: session["tenant_id"] = $V
+      - pattern: session["org_id"] = $V
+      - pattern: session["user_id"] = $V
+      - pattern: session["account"] = $V
+      - pattern: request.session["role"] = $V
+      - pattern: request.session["roles"] = $V
+      - pattern: request.session["is_admin"] = $V
+      - pattern: request.session["is_staff"] = $V
+      - pattern: request.session["is_superuser"] = $V
+      - pattern: request.session["permissions"] = $V
+      - pattern: request.session["scopes"] = $V
+      - pattern: request.session["tenant"] = $V
+      - pattern: request.session["tenant_id"] = $V
+      - pattern: request.session["org_id"] = $V
+      - pattern: request.session["user_id"] = $V
+      - pattern: $U.role = $V
+      - pattern: $U.roles = $V
+      - pattern: $U.is_admin = $V
+      - pattern: $U.is_staff = $V
+      - pattern: $U.is_superuser = $V
+      - pattern: $U.permissions = $V
+      - pattern: $U.scopes = $V
+      - pattern: $U.tenant = $V
+      - pattern: $U.tenant_id = $V
+      - pattern: $U.org_id = $V
+      - pattern: 'jwt.encode({..., "role": $V, ...}, ...)'
+      - pattern: 'jwt.encode({..., "is_admin": $V, ...}, ...)'
+      - pattern: 'jwt.encode({..., "scope": $V, ...}, ...)'
+      - pattern: 'jwt.encode({..., "scopes": $V, ...}, ...)'
+      - pattern: 'jwt.encode({..., "tenant": $V, ...}, ...)'
+      - pattern: 'jwt.encode({..., "permissions": $V, ...}, ...)'
+      - pattern: app.config[$K] = $V
+      - pattern: settings.$ATTR = $V
+      - pattern: $CFG["feature_flags"][$K] = $V
+  pattern-sanitizers:
+  - pattern: current_user.$A
+  - pattern: request.user.$A
+  - pattern: self.request.user.$A
+  - pattern: g.user.$A
+  - pattern: session.get(...)
+  - pattern: request.session.get(...)
+  - pattern: $FORM.cleaned_data[...]
+  - pattern: $SER.validated_data[...]
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,447 @@
+rules:
+- id: vygl.python.flask.send-file-path-traversal
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into flask.send_file() or send_from_directory() as the path/filename.
+    An attacker can supply traversal sequences (e.g. ../../etc/passwd) to read files outside the intended
+    directory. Validate the filename against an allowlist, strip path separators, or use werkzeug.utils.secure_filename()
+    and resolve the final path within a fixed base directory before serving it.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/flask/send-file-path-traversal.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.view_args[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import flask
+          ...
+      - pattern-inside: |
+          from flask import $ANY
+          ...
+    - pattern-inside: |
+        @$APP.$ROUTE($PATH, ...)
+        def $VIEW(..., $PARAM, ...):
+            ...
+    - metavariable-regex:
+        metavariable: $ROUTE
+        regex: ^(route|get|post|put|delete|patch)$
+    - metavariable-regex:
+        metavariable: $PATH
+        regex: .*<(?!(int|float|uuid):)[^>]+>.*
+    - focus-metavariable: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.send_file(...)
+    - pattern: send_file(...)
+    - pattern: flask.helpers.send_file(...)
+    - pattern: werkzeug.utils.send_file(...)
+    - pattern: open(...)
+    - pattern: io.open(...)
+    - pattern: codecs.open(...)
+    - pattern: gzip.open(...)
+    - pattern: bz2.open(...)
+    - pattern: lzma.open(...)
+    - pattern: pathlib.Path(...).open(...)
+    - pattern: pathlib.Path(...).read_text(...)
+    - pattern: pathlib.Path(...).read_bytes(...)
+    - pattern: pathlib.Path(...).write_text(...)
+    - pattern: pathlib.Path(...).write_bytes(...)
+    - pattern: Path(...).open(...)
+    - pattern: Path(...).read_text(...)
+    - pattern: Path(...).read_bytes(...)
+    - pattern: Path(...).write_text(...)
+    - pattern: Path(...).write_bytes(...)
+    - pattern: os.open(...)
+    - pattern: os.remove(...)
+    - pattern: os.unlink(...)
+    - pattern: shutil.copy(...)
+    - pattern: shutil.copyfile(...)
+    - pattern: shutil.move(...)
+  pattern-sanitizers:
+  # Containment guard: once a CANONICALISED form of the path (Path.resolve(),
+  # os.path.realpath/abspath/normpath) has been tested against its base directory, the
+  # checked value is confined to that directory (a) after an `if` whose condition is the
+  # NEGATED test and whose branch leaves the function (raise / return / abort), and
+  # (b) inside the branch of an `if` whose condition is the positive test. A test on
+  # the raw, un-normalised value (startswith, is_relative_to and commonpath are
+  # lexical), a deny-list test (`if canon.startswith(private): raise`), or a failing
+  # branch that falls through does not count.
+  # Neither does a test weakened by a second condition: `if not contained and X: raise`
+  # lets the value through whenever X is false, `if contained or X:` whenever X is true.
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise $PGEXC
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return ...
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return
+          ...
+      - patterns:
+        - pattern-inside: |
+            if $PGCOND:
+                ...
+                $PGABORT(...)
+            ...
+        - metavariable-regex:
+            metavariable: $PGABORT
+            regex: ^((flask\.|werkzeug\.exceptions\.)?abort|sys\.exit|exit|os\._exit)$
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\band\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... not $PGV.resolve(...).is_relative_to(...) ...>'
+        - pattern: '<... $PGB not in $PGV.resolve(...).parents ...>'
+        - pattern: '<... $PGV.resolve(...).parent != $PGB ...>'
+        - pattern: '<... $PGB != $PGV.resolve(...).parent ...>'
+        - pattern: '<... not $PGF(<... $PGV ...>).resolve(...).is_relative_to(...) ...>'
+        - pattern: '<... $PGB not in $PGF(<... $PGV ...>).resolve(...).parents ...>'
+        - pattern: '<... $PGF(<... $PGV ...>).resolve(...).parent != $PGB ...>'
+        - pattern: '<... $PGB != $PGF(<... $PGV ...>).resolve(...).parent ...>'
+        - pattern: '<... not str(<... $PGV ...>.resolve(...)).startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., str(<... $PGV ...>.resolve(...)), ...]) != $PGB ...>'
+        - pattern: '<... $PGB != os.path.commonpath([..., str(<... $PGV ...>.resolve(...)), ...]) ...>'
+    - pattern: $PGV
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise $PGEXC
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return ...
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return
+          ...
+      - patterns:
+        - pattern-inside: |
+            if $PGCOND:
+                ...
+                $PGABORT(...)
+            ...
+        - metavariable-regex:
+            metavariable: $PGABORT
+            regex: ^((flask\.|werkzeug\.exceptions\.)?abort|sys\.exit|exit|os\._exit)$
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\band\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - patterns:
+          - pattern: '<... not $PGCANON(<... $PGV ...>).startswith(...) ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+        - patterns:
+          - pattern: '<... os.path.commonpath([..., $PGCANON(<... $PGV ...>), ...]) != $PGB ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+        - patterns:
+          - pattern: '<... $PGB != os.path.commonpath([..., $PGCANON(<... $PGV ...>), ...]) ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+    - pattern: $PGV
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise $PGEXC
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return ...
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return
+          ...
+      - patterns:
+        - pattern-inside: |
+            if $PGCOND:
+                ...
+                $PGABORT(...)
+            ...
+        - metavariable-regex:
+            metavariable: $PGABORT
+            regex: ^((flask\.|werkzeug\.exceptions\.)?abort|sys\.exit|exit|os\._exit)$
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\band\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... not $PGV.is_relative_to(...) ...>'
+        - pattern: '<... $PGB not in $PGV.parents ...>'
+        - pattern: '<... $PGV.parent != $PGB ...>'
+        - pattern: '<... $PGB != $PGV.parent ...>'
+        - pattern: '<... not $PGV.startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., $PGV, ...]) != $PGB ...>'
+        - pattern: '<... $PGB != os.path.commonpath([..., $PGV, ...]) ...>'
+        - pattern: '<... not str($PGV).startswith(...) ...>'
+    - pattern-inside: |
+        $PGV = <... $PGX.resolve(...) ...>
+        ...
+    - pattern: $PGV
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise $PGEXC
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              raise
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return ...
+          ...
+      - pattern-inside: |
+          if $PGCOND:
+              ...
+              return
+          ...
+      - patterns:
+        - pattern-inside: |
+            if $PGCOND:
+                ...
+                $PGABORT(...)
+            ...
+        - metavariable-regex:
+            metavariable: $PGABORT
+            regex: ^((flask\.|werkzeug\.exceptions\.)?abort|sys\.exit|exit|os\._exit)$
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\band\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... not $PGV.startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., $PGV, ...]) != $PGB ...>'
+        - pattern: '<... $PGB != os.path.commonpath([..., $PGV, ...]) ...>'
+        - pattern: '<... not str($PGV).startswith(...) ...>'
+    - pattern-inside: |
+        $PGV = <... $PGCANON(...) ...>
+        ...
+    - metavariable-regex:
+        metavariable: $PGCANON
+        regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+    - pattern: $PGV
+  - patterns:
+    - pattern-inside: |
+        if $PGCOND:
+            ...
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\bor\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... $PGV.resolve(...).is_relative_to(...) ...>'
+        - pattern: '<... $PGB in $PGV.resolve(...).parents ...>'
+        - pattern: '<... $PGV.resolve(...).parent == $PGB ...>'
+        - pattern: '<... $PGB == $PGV.resolve(...).parent ...>'
+        - pattern: '<... $PGF(<... $PGV ...>).resolve(...).is_relative_to(...) ...>'
+        - pattern: '<... $PGB in $PGF(<... $PGV ...>).resolve(...).parents ...>'
+        - pattern: '<... $PGF(<... $PGV ...>).resolve(...).parent == $PGB ...>'
+        - pattern: '<... $PGB == $PGF(<... $PGV ...>).resolve(...).parent ...>'
+        - pattern: '<... str(<... $PGV ...>.resolve(...)).startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., str(<... $PGV ...>.resolve(...)), ...]) == $PGB ...>'
+        - pattern: '<... $PGB == os.path.commonpath([..., str(<... $PGV ...>.resolve(...)), ...]) ...>'
+    - pattern-not-inside: |
+        if <... not $PGNEG ...>:
+            ...
+    - pattern: $PGV
+  - patterns:
+    - pattern-inside: |
+        if $PGCOND:
+            ...
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\bor\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - patterns:
+          - pattern: '<... $PGCANON(<... $PGV ...>).startswith(...) ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+        - patterns:
+          - pattern: '<... os.path.commonpath([..., $PGCANON(<... $PGV ...>), ...]) == $PGB ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+        - patterns:
+          - pattern: '<... $PGB == os.path.commonpath([..., $PGCANON(<... $PGV ...>), ...]) ...>'
+          - metavariable-regex:
+              metavariable: $PGCANON
+              regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+    - pattern-not-inside: |
+        if <... not $PGNEG ...>:
+            ...
+    - pattern: $PGV
+  - patterns:
+    - pattern-inside: |
+        if $PGCOND:
+            ...
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\bor\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... $PGV.is_relative_to(...) ...>'
+        - pattern: '<... $PGB in $PGV.parents ...>'
+        - pattern: '<... $PGV.parent == $PGB ...>'
+        - pattern: '<... $PGB == $PGV.parent ...>'
+        - pattern: '<... $PGV.startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., $PGV, ...]) == $PGB ...>'
+        - pattern: '<... $PGB == os.path.commonpath([..., $PGV, ...]) ...>'
+        - pattern: '<... str($PGV).startswith(...) ...>'
+    - pattern-inside: |
+        $PGV = <... $PGX.resolve(...) ...>
+        ...
+    - pattern-not-inside: |
+        if <... not $PGNEG ...>:
+            ...
+    - pattern: $PGV
+  - patterns:
+    - pattern-inside: |
+        if $PGCOND:
+            ...
+    - metavariable-regex:
+        metavariable: $PGCOND
+        regex: (?s)^(?!.*\bor\b).*$
+    - metavariable-pattern:
+        metavariable: $PGCOND
+        pattern-either:
+        - pattern: '<... $PGV.startswith(...) ...>'
+        - pattern: '<... os.path.commonpath([..., $PGV, ...]) == $PGB ...>'
+        - pattern: '<... $PGB == os.path.commonpath([..., $PGV, ...]) ...>'
+        - pattern: '<... str($PGV).startswith(...) ...>'
+    - pattern-inside: |
+        $PGV = <... $PGCANON(...) ...>
+        ...
+    - metavariable-regex:
+        metavariable: $PGCANON
+        regex: ^(os\.path\.)?(realpath|abspath|normpath)$
+    - pattern-not-inside: |
+        if <... not $PGNEG ...>:
+            ...
+    - pattern: $PGV
+  - pattern: werkzeug.utils.secure_filename(...)
+  - pattern: secure_filename(...)
+  - pattern: werkzeug.utils.safe_join(...)
+  - pattern: safe_join(...)
+  - pattern: send_from_directory(...)
+  - pattern: flask.send_from_directory(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

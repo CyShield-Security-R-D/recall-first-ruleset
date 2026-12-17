@@ -1,0 +1,74 @@
+rules:
+- id: vygl.php.pdo-mysqli.legacy-mysql-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a legacy ext/mysql query function (mysql_query / mysql_unbuffered_query
+    / mysql_db_query). The legacy mysql extension was deprecated in PHP 5.5 and removed in PHP 7.0, but
+    it still appears in older codebases. None of these functions support prepared statements — any user
+    input concatenated into the query is SQL injection. Migrate to PDO or mysqli with parameterized queries.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - mysql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/function.mysql-query.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: mysql_real_escape_string(...)
+  pattern-sinks:
+  # The SQL text argument must carry the taint. A whole-call sink also matched when the
+  # call expression itself was the source (request()->query(...) is not $pdo->query(...)),
+  # when only the connection was tainted, and when tainted values were passed as bound
+  # parameters next to a constant statement.
+  - patterns:
+    - pattern-either:
+      - pattern: mysql_query($SQLARG, ...)
+      - pattern: mysql_unbuffered_query($SQLARG, ...)
+      - pattern: mysql_db_query($DB, $SQLARG, ...)
+    # a plain string literal in the SQL position is never injectable
+    - metavariable-regex:
+        metavariable: $SQLARG
+        regex: (?s)^(?!'[^']*'$)(?!"[^"$]*"$).*
+    - focus-metavariable: $SQLARG
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,80 @@
+rules:
+- id: vygl.php.pdo-mysqli.pdo-prepare-tainted-string
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is concatenated or interpolated into the SQL string passed to PDO::prepare().
+    Building the statement text from user input defeats the purpose of prepared statements — the injected
+    value is parsed as SQL before any binding occurs, so this is still SQL injection. Keep the prepared
+    SQL a static template with `?` or `:name` placeholders and pass every user value through bindValue()
+    / bindParam() or execute([...]).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - pdo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/pdo.prepare.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    # $_SERVER entries that the web server or PHP sets itself (document root, script
+    # file, server address/port/software, peer address, request time, HTTPS flag) are
+    # not client input; HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, PHP_SELF,
+    # argv and dynamic keys remain sources
+    - patterns:
+      - pattern: $_SERVER[$SRVKEY]
+      - metavariable-regex:
+          metavariable: $SRVKEY
+          regex: ^(?!['"](DOCUMENT_ROOT|SCRIPT_FILENAME|SERVER_ADDR|SERVER_PORT|SERVER_SOFTWARE|SERVER_PROTOCOL|SERVER_ADMIN|SERVER_SIGNATURE|GATEWAY_INTERFACE|REQUEST_TIME|REQUEST_TIME_FLOAT|REQUEST_SCHEME|REMOTE_ADDR|REMOTE_PORT|HTTPS)['"]$).*
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: request()->input(...)
+    - pattern: request()->query(...)
+    - pattern: request()->get(...)
+    - pattern: request()->post(...)
+    - pattern: request()->all(...)
+    - pattern: request()->only(...)
+    - pattern: request()->route(...)
+    - pattern: request()->header(...)
+    - pattern: request()->cookie(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  # The SQL text argument must carry the taint. A whole-call sink also matched when the
+  # call expression itself was the source (request()->query(...) is not $pdo->query(...)),
+  # when only the connection was tainted, and when tainted values were passed as bound
+  # parameters next to a constant statement.
+  - patterns:
+    - pattern-either:
+      - pattern: $PDO->prepare($SQLARG, ...)
+    # a plain string literal in the SQL position is never injectable
+    - metavariable-regex:
+        metavariable: $SQLARG
+        regex: (?s)^(?!'[^']*'$)(?!"[^"$]*"$).*
+    - focus-metavariable: $SQLARG
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

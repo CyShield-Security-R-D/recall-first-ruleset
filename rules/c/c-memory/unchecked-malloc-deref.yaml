@@ -1,0 +1,52 @@
+rules:
+  - id: vygl.c.c-memory.unchecked-malloc-deref
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A pointer returned by malloc/calloc/realloc is dereferenced, indexed, or passed
+      to memcpy/memset/strcpy before being checked against NULL. When allocation fails,
+      malloc returns NULL and the subsequent access is a NULL-pointer dereference (crash)
+      or, on some platforms, an exploitable write through a near-NULL pointer. Always
+      check the return value for NULL immediately after allocation and handle the failure.
+    metadata:
+      cwe:
+        - "CWE-690: Unchecked Return Value to NULL Pointer Dereference"
+        - "CWE-476: NULL Pointer Dereference"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/690.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM52-C.+Detect+and+handle+memory+allocation+errors"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $P = malloc(...);
+              ...
+              memcpy($P, ...);
+          - pattern: |
+              $P = malloc(...);
+              ...
+              memset($P, ...);
+          - pattern: |
+              $P = malloc(...);
+              ...
+              strcpy($P, ...);
+          - pattern: |
+              $P = malloc(...);
+              ...
+              $P[$I] = $V;
+      - pattern-not: |
+          $P = malloc(...);
+          ...
+          if (!$P) { ... }
+          ...
+      - pattern-not: |
+          $P = malloc(...);
+          ...
+          if ($P == NULL) { ... }
+          ...

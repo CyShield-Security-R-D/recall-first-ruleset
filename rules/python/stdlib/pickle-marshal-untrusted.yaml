@@ -1,0 +1,239 @@
+rules:
+- id: vygl.python.stdlib.pickle-marshal-untrusted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted bytes (HTTP request body / cookies, socket reads, file uploads, cache / Redis values,
+    or a downloaded response) are deserialized with pickle / cPickle / _pickle, marshal, shelve, or numpy.load(allow_pickle=True).
+    These formats can reconstruct arbitrary objects and invoke __reduce__, giving an attacker remote code
+    execution. Never unpickle data you do not fully control; use a safe, schema-validated format such
+    as JSON, or sign the payload with HMAC and verify with hmac.compare_digest before deserializing.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/pickle.html#restricting-globals
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pickle
+
+          ...
+
+          '
+      - pattern-inside: 'from pickle import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import cPickle
+
+          ...
+
+          '
+      - pattern-inside: 'from cPickle import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import _pickle
+
+          ...
+
+          '
+      - pattern-inside: 'from _pickle import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import marshal
+
+          ...
+
+          '
+      - pattern-inside: 'from marshal import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import shelve
+
+          ...
+
+          '
+      - pattern-inside: 'from shelve import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import dill
+
+          ...
+
+          '
+      - pattern-inside: 'from dill import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import cloudpickle
+
+          ...
+
+          '
+      - pattern-inside: 'from cloudpickle import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import joblib
+
+          ...
+
+          '
+      - pattern-inside: 'from joblib import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import jsonpickle
+
+          ...
+
+          '
+      - pattern-inside: 'from jsonpickle import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import pandas
+
+          ...
+
+          '
+      - pattern-inside: 'from pandas import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import numpy
+
+          ...
+
+          '
+      - pattern-inside: 'from numpy import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.get_data(...)
+        - pattern: flask.request.data
+        - pattern: flask.request.files[...].read(...)
+        - pattern: request.get_data(...)
+        - pattern: request.data
+        - pattern: request.body
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.files[...].read(...)
+        - pattern: await request.body(...)
+        - pattern: await request.json(...)
+        - pattern: await request.read(...)
+        - pattern: self.request.body
+        - pattern: self.get_argument(...)
+        - patterns:
+          - pattern: $SOCK.recv(...)
+          - metavariable-regex:
+              metavariable: $SOCK
+              regex: ^(sock|socket|conn|connection|client|clientsock|clientsocket|s|c|sk|cli|peer|channel)$
+        - patterns:
+          - pattern: $CACHE.get(...)
+          - metavariable-regex:
+              metavariable: $CACHE
+              regex: ^(cache|redis|redis_client|rediscli|memcache|memcached|mc|kv|store|r|rc)$
+        - pattern: open(..., "rb").read(...)
+        - patterns:
+          - pattern-either:
+            - pattern: $RESP.read(...)
+            - pattern: $RESP.content
+          - metavariable-regex:
+              metavariable: $RESP
+              regex: ^(resp|response|r|res|reply|rsp|http_response)$
+        - pattern: requests.$RM(...).content
+        - pattern: urllib.request.urlopen(...).read(...)
+        - patterns:
+          - pattern-either:
+            - pattern: $MSG.body
+            - pattern: $MSG.payload
+          - metavariable-regex:
+              metavariable: $MSG
+              regex: ^(msg|message|task|payload|event|record|delivery|frame|job|packet|m|notification)$
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+        - pattern: sys.argv[...]
+        - pattern: base64.b64decode(...)
+        - pattern: base64.urlsafe_b64decode(...)
+        - pattern: binascii.unhexlify(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: pickle.loads(...)
+    - pattern: pickle.load(...)
+    - pattern: pickle.Unpickler(...).load(...)
+    - pattern: cPickle.loads(...)
+    - pattern: cPickle.load(...)
+    - pattern: cPickle.Unpickler(...).load(...)
+    - pattern: _pickle.loads(...)
+    - pattern: _pickle.load(...)
+    - pattern: _pickle.Unpickler(...).load(...)
+    - pattern: dill.loads(...)
+    - pattern: dill.load(...)
+    - pattern: cloudpickle.loads(...)
+    - pattern: cloudpickle.load(...)
+    - pattern: joblib.load(...)
+    - pattern: pandas.read_pickle(...)
+    - pattern: pd.read_pickle(...)
+    - pattern: jsonpickle.decode(...)
+    - pattern: marshal.loads(...)
+    - pattern: marshal.load(...)
+    - pattern: shelve.open(...)
+    - pattern: numpy.load(..., allow_pickle=True, ...)
+    - pattern: np.load(..., allow_pickle=True, ...)
+  pattern-sanitizers:
+  - pattern: hmac.compare_digest(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

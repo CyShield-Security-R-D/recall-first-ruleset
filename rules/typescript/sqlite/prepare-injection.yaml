@@ -1,0 +1,110 @@
+rules:
+- id: vygl.typescript.sqlite.prepare-injection
+  languages:
+  - typescript
+  severity: ERROR
+  message: A `db.prepare(...)` call receives a non-literal SQL string (a variable, template literal, or concatenated expression). better-sqlite3 executes the text passed to `prepare()` verbatim; if any user input was concatenated into it upstream, the attacker controls the SQL (SQL injection). Keep the argument to `prepare()` a compile-time string constant and pass every dynamic value through the `?` or named `:name` binding mechanism.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - better-sqlite3
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''better-sqlite3'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''sqlite3'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''sqlite'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''node:sqlite'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''node:sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''node:sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''node:sqlite''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.prepare("..." + $X)
+    - pattern: $DB.prepare($X + "...")
+    - pattern: $DB.prepare(`...${$X}...`)
+  - pattern-not: $DB.prepare("...")

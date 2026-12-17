@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.rust.web.untrusted-deserialization-yaml
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Raw request body bytes flow into a non-self-describing or
+      type-tag-capable deserializer (serde_yaml / bincode / rmp_serde). Untrusted
+      input deserialized this way can drive resource exhaustion or unexpected
+      type instantiation. Deserialize into a strict, bounded typed struct and
+      validate; prefer JSON with size limits for external input.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [deserialization]
+      technology: [rust, serde]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $B
+              - pattern: $B.into_inner()
+          - pattern-inside: "async fn $F(..., $B: web::Bytes, ...) {...}"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: serde_yaml::from_slice($D)
+              - pattern: serde_yaml::from_str($D)
+              - pattern: bincode::deserialize($D)
+              - pattern: rmp_serde::from_slice($D)

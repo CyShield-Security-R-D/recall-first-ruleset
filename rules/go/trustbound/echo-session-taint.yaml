@@ -1,0 +1,86 @@
+rules:
+- id: vygl.go.trustbound.echo-session-taint
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Echo request data (c.QueryParam / c.FormValue / c.Param / c.Request().Header / c.Cookie
+    / c.Bind) is stored directly into a session via sess.Values[key] = tainted or sess.Set(key, tainted)
+    without validation. The session is a high-trust store; values read back are treated as authoritative
+    for identity, role, or authorization decisions (CWE-501 trust-boundary violation). Validate the request
+    value with an allowlist, strconv parse, or regexp match, or derive the stored value from a server-side
+    lookup, before writing it to the session.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary-violation
+    technology:
+    - go
+    - echo
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://echo.labstack.com/docs/middleware/session
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  options:
+    taint_assume_safe_indexes: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+          '
+      - pattern-inside: 'func($C echo.Context) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.QueryParam(...)
+      - pattern: $C.QueryParams()
+      - pattern: $C.FormValue(...)
+      - pattern: $C.FormParams()
+      - pattern: $C.Param(...)
+      - pattern: $C.ParamValues()
+      - pattern: $C.Request().Header.Get(...)
+      - pattern: $C.Request().Header[...]
+      - pattern: $C.Cookie(...)
+      - pattern: $C.Cookies()
+  pattern-sanitizers:
+  - patterns:
+    - pattern: strconv.Atoi(...)
+  - patterns:
+    - pattern: strconv.ParseInt(...)
+  - patterns:
+    - pattern: strconv.ParseFloat(...)
+  - patterns:
+    - pattern: strconv.ParseBool(...)
+  - patterns:
+    - pattern: strconv.ParseUint(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $SESS.Values[$KEY] = $VAL
+    - focus-metavariable: $VAL
+  - patterns:
+    - pattern: $SESS.Set($KEY, $VAL)
+    - focus-metavariable: $VAL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

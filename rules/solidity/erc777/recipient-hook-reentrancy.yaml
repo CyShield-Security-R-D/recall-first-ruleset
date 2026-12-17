@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.solidity.erc777.recipient-hook-reentrancy
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      This contract invokes the ERC777 recipient hook
+      (IERC777Recipient(implementer).tokensReceived(...)) on a recipient-supplied
+      address while moving tokens. tokensReceived hands control to arbitrary,
+      attacker-controlled contract code in the middle of a token transfer/mint,
+      so the recipient can re-enter this contract (or any function that trusts
+      the not-yet-finalized balance/supply state) before the transfer logic
+      completes (SWC-107 ERC777 reentrancy). The same risk applies when the
+      hook fires inside _mint before all state is settled. Follow
+      checks-effects-interactions (update _balances/_totalSupply BEFORE the hook)
+      and protect externally-reachable entry points with a nonReentrant guard.
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts, erc777]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://eips.ethereum.org/EIPS/eip-777#hooks"
+        - "https://consensys.github.io/smart-contract-best-practices/attacks/reentrancy/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # direct recipient hook callback on a caller/recipient-supplied implementer
+          - pattern: $IFACE($IMPL).tokensReceived(...)
+          - pattern: IERC777Recipient($IMPL).tokensReceived(...)
+          - pattern: IERC777RecipientUpgradeable($IMPL).tokensReceived(...)
+      # not flagged when the surrounding entry point is reentrancy-guarded
+      - pattern-not-inside: function $F(...) nonReentrant { ... }
+      - pattern-not-inside: function $F(...) $M nonReentrant { ... }
+      - pattern-not-inside: function $F(...) nonReentrant $M { ... }

@@ -1,0 +1,59 @@
+rules:
+  - id: vygl.solidity.defi.spot-price-oracle-manipulation
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A price is derived directly from instantaneous on-chain AMM state
+      (Uniswap-V2-style pair.getReserves() / reserve0 / reserve1, or a
+      token.balanceOf(pair) over pair.totalSupply() ratio, or a spot
+      getAmountOut() quote) and assigned into a price/share-price value.
+      Spot reserves and balances reflect the pool at a single block and can
+      be moved arbitrarily within one transaction via a flash loan, so any
+      price read this way is attacker-controllable. This enables oracle-
+      manipulation attacks that drain lending, minting, or liquidation logic.
+      Use a manipulation-resistant source: a TWAP (Uniswap V2/V3 cumulative
+      price observation) or an external decentralized oracle (e.g. Chainlink
+      aggregator latestRoundData), not the raw spot reserves.
+    metadata:
+      cwe:
+        - "CWE-682: Incorrect Calculation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [defi]
+      technology: [solidity, ethereum, uniswap, defi]
+      references:
+        - "https://docs.uniswap.org/concepts/protocol/oracle"
+        - "https://samczsun.com/so-you-want-to-use-a-price-oracle/"
+        - "https://cwe.mitre.org/data/definitions/682.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # --- price-named variable assigned from a spot reserve / balance ratio ---
+      - patterns:
+          - pattern: "$P = <... $T.getReserves() ...>;"
+          - metavariable-regex:
+              metavariable: $P
+              regex: "(?i).*price.*"
+      # --- balanceOf(pair) over totalSupply: LP "fair price" computed from
+      #     manipulable spot balances (the Deus Finance bug class) ---
+      - pattern: "$P = <... $TOK.balanceOf($PAIR) ...> / $LP.totalSupply();"
+      - pattern: "return <... $TOK.balanceOf($PAIR) ...> / $LP.totalSupply();"
+      # --- price-named variable from a spot getAmountOut quote ---
+      - patterns:
+          - pattern: "$P = <... $R.getAmountOut(...) ...>;"
+          - metavariable-regex:
+              metavariable: $P
+              regex: "(?i).*price.*"
+      # --- spot price computed as reserve ratio assigned to a price var ---
+      - patterns:
+          - pattern: "$P = <... $RES1 ...> / <... $RES0 ...>;"
+          - metavariable-regex:
+              metavariable: $P
+              regex: "(?i).*price.*"
+          - metavariable-regex:
+              metavariable: $RES1
+              regex: "(?i).*reserve.*"
+          - metavariable-regex:
+              metavariable: $RES0
+              regex: "(?i).*reserve.*"

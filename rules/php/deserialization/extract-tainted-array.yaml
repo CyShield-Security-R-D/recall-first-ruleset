@@ -1,0 +1,59 @@
+rules:
+- id: vygl.php.deserialization.extract-tainted-array
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'An array derived from a request superglobal ($_GET / $_POST / $_REQUEST / $_COOKIE / $_FILES)
+    flows into extract(). extract() imports every key of the attacker-controlled array as a local variable,
+    letting an attacker overwrite arbitrary in-scope variables (auth flags, file paths, control values)
+    — a form of object/variable injection and untrusted-data deserialization into the local symbol table.
+    Unlike the direct extract($_GET) form, the tainted value is first stored in an intermediate variable,
+    so it slips past simple literal-superglobal patterns. Never extract() request-derived data: read the
+    specific keys you expect by name, or pass EXTR_SKIP with a strict allow-list so existing variables
+    cannot be clobbered.'
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://www.php.net/manual/en/function.extract.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+      - pattern: $_FILES
+      - pattern: $_GET[...]
+      - pattern: $_POST[...]
+      - pattern: $_REQUEST[...]
+      - pattern: $_COOKIE[...]
+      - pattern: $_FILES[...]
+  pattern-sinks:
+  - patterns:
+    - pattern: extract($ARR, ...)
+    - pattern-not: extract($ARR, EXTR_SKIP, ...)
+    - focus-metavariable: $ARR
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.javascript.crypto.create-cipher-no-iv
+    languages: [javascript]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: crypto.createCipher(...)
+          - pattern: crypto.createDecipher(...)
+          - pattern: $CRYPTO.createCipher(...)
+          - pattern: $CRYPTO.createDecipher(...)
+          - pattern: createCipher(...)
+          - pattern: createDecipher(...)
+      # Do not flag the secure *iv variants, which take an explicit IV.
+      - pattern-not: $C.createCipheriv(...)
+      - pattern-not: $C.createDecipheriv(...)
+      - pattern-not: createCipheriv(...)
+      - pattern-not: createDecipheriv(...)
+    message: >-
+      crypto.createCipher() / crypto.createDecipher() is used. These legacy Node
+      APIs derive the key from a password with the insecure MD5-based OpenSSL
+      EVP_BytesToKey KDF and, critically, always use a fixed (predictable,
+      effectively zero) initialization vector. With CBC/CTR-style modes a static
+      IV makes ciphertext deterministic, leaks equality of plaintext blocks, and
+      enables chosen-plaintext and other attacks; with GCM/CCM it catastrophically
+      reuses the nonce. Use crypto.createCipheriv() / crypto.createDecipheriv()
+      with a unique, cryptographically random IV (e.g. crypto.randomBytes()) and
+      a proper key for each encryption operation.
+    metadata:
+      cwe:
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [javascript, nodejs]
+      references:
+        - "https://cwe.mitre.org/data/definitions/329.html"
+        - "https://nodejs.org/api/crypto.html#cryptocreatecipheralgorithm-password-options"
+        - "https://nodejs.org/api/crypto.html#cryptocreatecipherivalgorithm-key-iv-options"
+      vygl_provenance: net-new

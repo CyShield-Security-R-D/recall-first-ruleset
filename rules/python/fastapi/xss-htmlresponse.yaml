@@ -1,0 +1,108 @@
+rules:
+- id: vygl.python.fastapi.xss-htmlresponse
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A FastAPI/Starlette request parameter flows into the body of an HTMLResponse, a Response/StreamingResponse
+    with media_type="text/html", or a markupsafe.Markup() wrapper. The value is reflected into the HTML
+    page without escaping, producing a reflected Cross-Site Scripting (XSS) vulnerability. Render user
+    input through a template engine with autoescaping enabled, or HTML-escape it explicitly with markupsafe.escape()/html.escape()
+    before embedding it in the page.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - fastapi
+    - starlette
+    references:
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://owasp.org/www-community/attacks/xss/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\ndef $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.path_params[...]
+        - pattern: request.path_params.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.url.path
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: await request.body()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: HTMLResponse($HTML, ...)
+    - pattern: HTMLResponse($HTML)
+    - pattern: HTMLResponse(content=$HTML, ...)
+    - pattern: responses.HTMLResponse($HTML, ...)
+    - pattern: responses.HTMLResponse(content=$HTML, ...)
+    - pattern: fastapi.responses.HTMLResponse($HTML, ...)
+    - pattern: fastapi.responses.HTMLResponse(content=$HTML, ...)
+    - pattern: starlette.responses.HTMLResponse($HTML)
+    - pattern: starlette.responses.HTMLResponse($HTML, ...)
+    - pattern: starlette.responses.HTMLResponse(content=$HTML, ...)
+    - pattern: Response($HTML, ..., media_type="text/html", ...)
+    - pattern: Response($HTML, media_type="text/html")
+    - pattern: Response(content=$HTML, media_type="text/html", ...)
+    - pattern: Response(content=$HTML, ..., media_type="text/html", ...)
+    - pattern: starlette.responses.Response($HTML, ..., media_type="text/html", ...)
+    - pattern: starlette.responses.Response(content=$HTML, ..., media_type="text/html", ...)
+    - pattern: StreamingResponse($HTML, ..., media_type="text/html", ...)
+    - pattern: StreamingResponse(content=$HTML, ..., media_type="text/html", ...)
+    - pattern: Markup($HTML)
+    - pattern: markupsafe.Markup($HTML)
+    - pattern: flask.Markup($HTML)
+  pattern-sanitizers:
+  - pattern: html.escape(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: escape(...)
+  - pattern: bleach.clean(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

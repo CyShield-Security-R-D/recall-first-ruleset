@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.rust.rust-stdlib.untrusted-deserialization
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted data (a file read from disk, an env var, stdin, or a CLI arg)
+      is deserialized with a permissive or non-self-describing format
+      (serde_yaml, bincode, rmp_serde, serde_pickle, ron). YAML can be billion-
+      laughs / alias-bombed for resource exhaustion, and binary formats let an
+      attacker drive type/length instantiation. Deserialize untrusted input only
+      into a strict, size-bounded typed struct, set recursion/size limits, and
+      prefer a hardened JSON path for external data.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [rust, rust-stdlib, serde]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::fs::read_to_string($P)
+          - pattern: std::fs::read($P)
+          - pattern: fs::read_to_string($P)
+          - pattern: fs::read($P)
+          - pattern: std::env::var($K)
+          - pattern: env::var($K)
+          - pattern: std::env::args().nth($N)
+          - pattern: env::args().nth($N)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: serde_yaml::from_str($D)
+          - pattern: serde_yaml::from_slice($D)
+          - pattern: serde_yaml::from_reader($D)
+          - pattern: bincode::deserialize($D)
+          - pattern: bincode::deserialize_from($D)
+          - pattern: rmp_serde::from_slice($D)
+          - pattern: rmp_serde::from_read($D)
+          - pattern: serde_pickle::from_slice($D, ...)
+          - pattern: ron::from_str($D)
+          - pattern: ron::de::from_str($D)

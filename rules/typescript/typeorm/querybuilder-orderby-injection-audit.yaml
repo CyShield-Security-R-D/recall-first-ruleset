@@ -1,0 +1,164 @@
+rules:
+- id: vygl.typescript.typeorm.querybuilder-orderby-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a TypeORM QueryBuilder structural
+    clause (`orderBy` / `addOrderBy` / `groupBy` / `addGroupBy` / `select` / `addSelect` / `distinctOn`
+    / `from`). Column names, table names and sort directions in these clauses CANNOT be parameter-bound
+    — TypeORM emits them into the SQL verbatim — so attacker-controlled values here are SQL injection
+    (e.g. a malicious `ORDER BY` column or direction). Never derive these from request input directly;
+    validate the value against a fixed allow-list of known column names / `"ASC"`/`"DESC"` before use.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/typeorm/typeorm/issues/3740
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.typeorm.querybuilder-orderby-injection
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - typeorm
+    vygl_audit_sink_refinements:
+      receiver-binding: 10
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:typeorm|@nestjs/typeorm)['"]|\.createQueryBuilder\s*\(|\bget(?:Repository|Manager|Connection)\s*\(|\b(?:DataSource|EntityManager|QueryRunner)\b|\bRepository\s*<).*\z
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $QB.orderBy($X, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.orderBy($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.addOrderBy($X, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.addOrderBy($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.groupBy($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.addGroupBy($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.select($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.addSelect($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.distinctOn($X)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+      - patterns:
+        - pattern: $QB.from($X, ...)
+        - metavariable-regex:
+            metavariable: $QB
+            regex: (?is)^.*(?:createQueryBuilder|qb|query|builder).*$
+    - pattern-not: $QB.orderBy("...", ...)
+    - pattern-not: $QB.orderBy("...")
+    - pattern-not: $QB.addOrderBy("...", ...)
+    - pattern-not: $QB.addOrderBy("...")
+    - pattern-not: $QB.groupBy("...")
+    - pattern-not: $QB.addGroupBy("...")
+    - pattern-not: $QB.select("...")
+    - pattern-not: $QB.select([...])
+    - pattern-not: $QB.addSelect("...")
+    - pattern-not: $QB.distinctOn([...])
+    - pattern-not: $QB.from("...", ...)
+    - pattern-not:
+        patterns:
+        - pattern: $STATIC.$BUILDERFN(...)
+        - metavariable-regex:
+            metavariable: $STATIC
+            regex: ^(?:Buffer|Array|Object|Map|Set|String|Promise|Iterator|(?:Big)?(?:Ui|I)nt\d+(?:Clamped)?Array|Float\d+Array)$
+    - focus-metavariable: $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

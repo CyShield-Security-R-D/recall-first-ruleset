@@ -1,0 +1,49 @@
+rules:
+- id: vygl.typescript.react.lit-unsafe-html
+  languages:
+  - typescript
+  severity: ERROR
+  message: A non-constant value is passed to `unsafeHTML()` from `lit/directives/unsafe-html` (or `lit-html`). The `unsafeHTML` directive bypasses lit's contextual escaping and injects the string as raw HTML, so any attacker-controlled value (props, fetched data, URL fragment) causes Cross-Site Scripting (XSS). Use lit's safe text interpolation (`${value}`) for plain text; if you must render HTML, sanitize with DOMPurify (`DOMPurify.sanitize(value)`) before passing it to `unsafeHTML`.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - typescript
+    - lit
+    references:
+    - https://lit.dev/docs/templates/directives/#unsafe-html
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''lit''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''lit-html''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''lit'')
+
+        ...
+
+        '
+    - pattern-inside: 'require(''lit-html'')
+
+        ...
+
+        '
+  - pattern: unsafeHTML($HTML)
+  - pattern-not: unsafeHTML("...")
+  - pattern-not: unsafeHTML(DOMPurify.sanitize(...))
+  - pattern-not: unsafeHTML($S.sanitize(...))

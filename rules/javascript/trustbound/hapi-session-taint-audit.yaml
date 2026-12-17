@@ -1,0 +1,144 @@
+rules:
+- id: vygl.javascript.trustbound.hapi-session-taint-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated hapi request data (request.payload / request.query
+    / request.params / request.headers) is written directly into the hapi session (request.yar.set(),
+    request.cookieAuth.set(), or request.auth.credentials override). Because hapi sessions are trusted
+    for subsequent authorization, storing raw request fields there allows privilege escalation or identity
+    tampering (CWE-501 Trust Boundary Violation). Validate and whitelist specific fields before writing
+    any request data to the session.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - hapi
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://hapi.dev/tutorials/auth/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.hapi-session-taint
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - hapi
+    vygl_audit_sink_refinements:
+      builtin-shape: 2
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:@hapi/[^'"]+|hapi|hapi-[^'"]+|yar)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*h\s*[:,)]).*\z
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $REQ.yar.set(...)
+      - pattern-not: $REQ.$VYGLM((...) => ..., ...)
+      - pattern-not: $REQ.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $REQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - patterns:
+      - pattern: $REQ.cookieAuth.set(...)
+      - pattern-not: $REQ.$VYGLM((...) => ..., ...)
+      - pattern-not: $REQ.$VYGLM(function (...) { ... }, ...)
+      - pattern-not: $REQ.$VYGLM(function $VYGLF(...) { ... }, ...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: ^(?!(?:JSON|Math|Date|Object|Array|Number|String|Boolean|Symbol|BigInt|Promise|Reflect|Buffer|RegExp|Intl|console|document|window|navigator|localStorage|sessionStorage|URL|URLSearchParams|crypto|performance|history)$)(?!/).*
+    - pattern: $REQ.auth.credentials = $TAINT
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.session.$PROP = $TAINT
+      - pattern: $REQ.session[$KEY] = $TAINT
+    - pattern-either:
+      - pattern-inside: 'require("=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/")
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+
+          ...
+
+          '
+      - pattern-inside: 'import "=~/^(@hapi\/.+|hapi|yar|hapi-auth-.+)$/"
+
+          ...
+
+          '
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.tx-origin-authentication
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      Authorization uses tx.origin instead of msg.sender. tx.origin is the
+      original externally-owned account of the whole call chain, so a malicious
+      intermediary contract that the victim is tricked into calling can pass a
+      `tx.origin == owner` check (phishing). Use msg.sender for access control.
+    metadata:
+      cwe:
+        - "CWE-477: Use of Obsolete Function"
+        - "CWE-284: Improper Access Control"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-115"
+        - "https://cwe.mitre.org/data/definitions/477.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # Any equality/inequality comparison involving tx.origin is an auth check
+          # regardless of how it is wrapped (require, assert, if, &&/||, ternary).
+          - pattern: "tx.origin == $X"
+          - pattern: "$X == tx.origin"
+          - pattern: "tx.origin != $X"
+          - pattern: "$X != tx.origin"
+          # tx.origin captured into a variable later used for auth.
+          - pattern: "$A = tx.origin;"
+          - pattern: "address $A = tx.origin;"
+      # `tx.origin == msg.sender` is the intentional "caller is an EOA, not a
+      # contract" guard, not a phishing-prone auth check — exclude it.
+      - pattern-not: "tx.origin == msg.sender"
+      - pattern-not: "msg.sender == tx.origin"
+      - pattern-not: "tx.origin != msg.sender"
+      - pattern-not: "msg.sender != tx.origin"

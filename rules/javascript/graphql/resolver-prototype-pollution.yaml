@@ -1,0 +1,205 @@
+rules:
+- id: vygl.javascript.graphql.resolver-prototype-pollution
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: A GraphQL resolver merges its arguments (args / input) into an object via a recursive merge
+    (lodash merge/mergeWith/defaultsDeep, Object.assign onto a shared target, or a hand-rolled deep merge).
+    If the GraphQL input type allows arbitrary keys (e.g. a JSON scalar), an attacker can supply "__proto__"
+    / "constructor.prototype" keys to pollute Object.prototype. Use a strict input schema, reject __proto__/constructor/prototype
+    keys, and merge into a null-prototype object.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - prototype-pollution
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/1321.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    # GraphQL resolver signature (parent, args, context, info): the client-supplied
+    # arguments are the SECOND positional parameter. A local variable that merely
+    # happens to be called `args` or `input` is not resolver input.
+    - pattern-either:
+      - patterns:
+        # (parent, args, ...): first parameter named like a resolver parent
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # (x, args, context): third parameter named like a resolver context; `(cmd, args, options)` is not a resolver
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, $ARGS, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($PARENT, $ARGS) => ...
+          - pattern-inside: function $FN($PARENT, $ARGS) { ... }
+          - pattern-inside: function ($PARENT, $ARGS) { ... }
+          - pattern-inside: $FN($PARENT, $ARGS) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - metavariable-regex:
+            metavariable: $ARGS
+            regex: '^(_?args|_?input|_?params|_?variables)$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        # destructured arguments with a context-like third parameter:
+        # posts: (user, { orderBy }, { db }) => ...
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, $GCTX, ...) => ...
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, $GCTX, ...) { ... }
+        - metavariable-regex:
+            metavariable: $GCTX
+            regex: '^(_+|_?ctx|_?context|_?contextValue|_?info|\{[\s\S]*\})$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # resolver map: { Query: { field(parent, args) {...} }, User: { posts: (user, args) => ... } }.
+        # Inside a map keyed by a GraphQL type name the second parameter is the
+        # client-supplied arguments whatever the parameters are called.
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, $ARGS, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, $ARGS, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, $ARGS, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $ARGS.$F
+          - pattern: $ARGS[...]
+          - pattern: $ARGS
+      - patterns:
+        - pattern-either:
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: ($PARENT, {..., $FLD, ...}, ...) => ..., ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD: function ($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+          - pattern-inside: |
+              {..., $GTYPE: {..., $GFIELD($PARENT, {..., $FLD, ...}, ...) { ... }, ...}, ...}
+        - metavariable-regex:
+            metavariable: $GTYPE
+            regex: '^[A-Z][A-Za-z0-9_]*$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # destructured arguments: (parent, { input }, ctx)
+        - pattern-either:
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => ...
+          - pattern-inside: ($PARENT, {..., $FLD, ...}, ...) => { ... }
+          - pattern-inside: function $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: function ($PARENT, {..., $FLD, ...}, ...) { ... }
+          - pattern-inside: $FN($PARENT, {..., $FLD, ...}, ...) { ... }
+        - metavariable-regex:
+            metavariable: $PARENT
+            regex: '^(_+|_?parent|_?root|_?obj|_?source|_?src)$'
+        - pattern-either:
+          - pattern: $FLD
+          - pattern: $FLD.$F
+          - pattern: $FLD[...]
+      - patterns:
+        # graphql-js rootValue object (graphqlHTTP({ schema, rootValue }), graphql({ ..., rootValue })):
+        # root-level resolvers receive the client-supplied arguments as the FIRST parameter.
+        - pattern-either:
+          - pattern-inside: |
+              $ROOT = {...}
+              ...
+              $GQL(..., {..., rootValue: $ROOT, ...}, ...)
+          - pattern-inside: |
+              $GQL(..., {..., rootValue: {...}, ...}, ...)
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  {..., $GFIELD: ($ARGS, ...) => ..., ...}
+              - pattern-inside: |
+                  {..., $GFIELD: function ($ARGS, ...) { ... }, ...}
+              - pattern-inside: |
+                  {..., $GFIELD($ARGS, ...) { ... }, ...}
+            - pattern-either:
+              - pattern: $ARGS.$F
+              - pattern: $ARGS[...]
+          - patterns:
+            - pattern-either:
+              - pattern-inside: |
+                  {..., $GFIELD: ({..., $FLD, ...}, ...) => ..., ...}
+              - pattern-inside: |
+                  {..., $GFIELD: function ({..., $FLD, ...}, ...) { ... }, ...}
+              - pattern-inside: |
+                  {..., $GFIELD({..., $FLD, ...}, ...) { ... }, ...}
+            - pattern-either:
+              - pattern: $FLD
+              - pattern: $FLD.$F
+              - pattern: $FLD[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: _.merge(...)
+    - pattern: _.mergeWith(...)
+    - pattern: _.defaultsDeep(...)
+    - pattern: merge(...)
+    - pattern: Object.assign($TARGET, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

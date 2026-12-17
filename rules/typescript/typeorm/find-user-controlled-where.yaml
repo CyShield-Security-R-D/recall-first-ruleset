@@ -1,0 +1,76 @@
+rules:
+- id: vygl.typescript.typeorm.find-user-controlled-where
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'A request-derived object flows into a TypeORM finder (`find` / `findOne` / `findOneOrFail`
+    / `findBy` / `findOneBy` / `count` / `findAndCount`) or directly into its `where` / `order` option.
+    Passing an un-validated user-controlled object lets the caller dictate the entire query shape: they
+    can inject FindOperators, alter the `where` structure, or supply an `order` map with attacker-chosen
+    column names/directions. With a crafted JSON body this enabled SQL injection in TypeORM < 0.3.0 (CVE-2022-33171)
+    and remains an injection / mass-query risk. Build the `where`/`order` object explicitly from individually
+    validated, typed fields rather than spreading the raw request payload.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/advisories/GHSA-x4rc-fm2g-87f7
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: $REQ.body
+        - pattern: $REQ.body.$F
+        - pattern: $REQ.query
+        - pattern: $REQ.query.$F
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: ^(req|request|httpRequest|ctx|context|ctx\.request|context\.request|this\.req|this\.request)$
+    - pattern: '@Body() $P'
+    - pattern: '@Query() $P'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $REPO.find(...)
+      - pattern: $REPO.findOne(...)
+      - pattern: $REPO.findOneOrFail(...)
+      - pattern: $REPO.findBy(...)
+      - pattern: $REPO.findOneBy(...)
+      - pattern: $REPO.findAndCount(...)
+      - pattern: $REPO.count(...)
+    # A function literal is an Array/iterator callback, never a query/filter argument.
+    - pattern-not: $REPO.$FNMETH((...) => ..., ...)
+    - pattern-not: $REPO.$FNMETH((...) => {...}, ...)
+    - pattern-not: $REPO.$FNMETH(async (...) => ..., ...)
+    - pattern-not: $REPO.$FNMETH(async (...) => {...}, ...)
+    - pattern-not: $REPO.$FNMETH(function (...) {...}, ...)
+    - pattern-not: $REPO.$FNMETH(async function (...) {...}, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.php.wordpress.ajax-hook-no-auth-audit
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A WordPress AJAX action handler is registered via add_action() on a
+      wp_ajax_nopriv_* hook (reachable by unauthenticated visitors) or a
+      wp_ajax_priv_* / wp_ajax_* hook (reachable by any logged-in user). These
+      hooks expose the callback to a broad audience, so the handler must perform
+      its own authorization (current_user_can / capability check) and request
+      integrity validation (check_ajax_referer / wp_verify_nonce). Audit each
+      registration to confirm the bound callback enforces access control;
+      missing checks lead to broken access control (CWE-862). nopriv handlers
+      are especially sensitive because they run for anonymous users.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+        - "CWE-285: Improper Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [php, wordpress]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+        - "https://developer.wordpress.org/reference/hooks/wp_ajax_nopriv_action/"
+        - "https://developer.wordpress.org/plugins/javascript/enqueuing/#ajax"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: add_action($HOOK, ...)
+      - metavariable-regex:
+          metavariable: $HOOK
+          regex: ^["'](wp_ajax_nopriv_|wp_ajax_priv_).+["']$

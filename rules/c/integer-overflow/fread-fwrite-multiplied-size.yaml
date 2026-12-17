@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.c.integer-overflow.fread-fwrite-multiplied-size
+    languages: [c]
+    severity: WARNING
+    message: >-
+      fread/fwrite take a separate element size and element count; passing a
+      pre-multiplied size (e.g. fread(buf, 1, count * size, fp)) or a product as the
+      size argument lets the multiplication overflow (CWE-190) so the call transfers a
+      wrapped, smaller number of bytes than the destination buffer was sized for,
+      while later logic assumes the full amount was read/written (CWE-131 /
+      out-of-bounds access). Pass the element size and count as the two distinct
+      arguments and validate the count against the buffer capacity.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://en.cppreference.com/w/c/io/fread"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: fread($BUF, $A * $B, $N, $FP)
+          - pattern: fread($BUF, 1, $A * $B, $FP)
+          - pattern: fwrite($BUF, $A * $B, $N, $FP)
+          - pattern: fwrite($BUF, 1, $A * $B, $FP)
+      - metavariable-pattern:
+          metavariable: $A
+          patterns:
+            - pattern-not-regex: '^[0-9]+$'
+            - pattern-not-regex: '^sizeof'

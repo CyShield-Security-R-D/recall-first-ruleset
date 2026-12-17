@@ -1,0 +1,130 @@
+rules:
+- id: vygl.python.pymongo.string-built-filter-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is concatenated / interpolated into a JSON or BSON string that is then
+    parsed (json.loads / bson.json_util.loads) and used as a MongoDB query. Building a query string by
+    hand from user input is the NoSQL analogue of SQL string concatenation: the attacker can break out
+    of the intended value and inject operators ($ne, $where, $regex) or extra keys. Pass values through
+    the driver as native Python objects with type-coerced scalars; never assemble a query as a formatted
+    string.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://owasp.org/www-community/Injection_Flaws
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://www.mongodb.com/docs/manual/reference/operator/query/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pymongo
+
+          ...
+
+          '
+      - pattern-inside: 'from pymongo import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import bson
+
+          ...
+
+          '
+      - pattern-inside: 'from bson import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import motor
+
+          ...
+
+          '
+      - pattern-inside: 'from motor import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.body
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+  pattern-propagators:
+  - pattern: '"..." + $X'
+    from: $X
+    to: $RESULT
+  - pattern: $X + "..."
+    from: $X
+    to: $RESULT
+  - pattern: '"..." % $X'
+    from: $X
+    to: $RESULT
+  - pattern: '"...".format(..., $X, ...)'
+    from: $X
+    to: $RESULT
+  - pattern: f"...{$X}..."
+    from: $X
+    to: $RESULT
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $COLL.find(json.loads($S), ...)
+      - pattern: $COLL.find_one(json.loads($S), ...)
+      - pattern: $COLL.delete_one(json.loads($S), ...)
+      - pattern: $COLL.update_one(json.loads($S), ...)
+      - pattern: $COLL.find(bson.json_util.loads($S), ...)
+      - pattern: $COLL.find(json_util.loads($S), ...)
+      - pattern: $COLL.delete_many(json.loads($S), ...)
+      - pattern: $COLL.update_many(json.loads($S), ...)
+      - pattern: $COLL.count_documents(json.loads($S), ...)
+      - pattern: $COLL.aggregate(json.loads($S), ...)
+    - focus-metavariable: $S

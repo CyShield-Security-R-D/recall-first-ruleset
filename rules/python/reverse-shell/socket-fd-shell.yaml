@@ -1,0 +1,58 @@
+rules:
+- id: vygl.python.reverse-shell.socket-fd-shell
+  languages:
+  - python
+  severity: ERROR
+  message: |
+    This code duplicates a network socket's file descriptor onto the process's
+    standard streams (`os.dup2(sock.fileno(), 0/1/2)`) and/or spawns an
+    interactive shell via `pty.spawn(...)` or `subprocess.call(["/bin/sh", ...])`.
+    Wiring a connected socket to stdin/stdout/stderr and then launching a shell
+    is the canonical reverse- (or bind-) shell construct: it hands a remote peer
+    a live command interpreter on the host. Legitimate applications essentially
+    never redirect their standard descriptors onto a raw `socket.socket()` and
+    then exec a shell.
+
+    Such a snippet placed in an externally reachable location (an upload
+    directory, a web root, a serverless handler, a build step) is a backdoor
+    (CWE-553 / CWE-78). Remove it. If you need remote administration, use an
+    authenticated, encrypted management channel (SSH, a hardened agent) instead
+    of exposing `/bin/sh` over an unauthenticated socket. If you need to launch a
+    subprocess, pass an explicit argv list of a specific program, never an
+    interactive shell bound to a network file descriptor.
+  pattern-either:
+  - patterns:
+    - pattern-either:
+      - pattern: os.dup2($S.fileno(), $FD)
+      - pattern: dup2($S.fileno(), $FD)
+    - pattern-either:
+      - pattern-inside: |
+          $S = socket.socket(...)
+          ...
+      - pattern-inside: |
+          $S = socket.socket()
+          ...
+  - pattern: pty.spawn("/bin/sh")
+  - pattern: pty.spawn("/bin/bash")
+  - pattern: pty.spawn(["/bin/sh", ...])
+  - pattern: pty.spawn(["/bin/bash", ...])
+  - pattern: subprocess.call(["/bin/sh", "-i", ...])
+  - pattern: subprocess.call(["/bin/bash", "-i", ...])
+  metadata:
+    cwe:
+    - "CWE-553: Command Shell in Externally Accessible Directory"
+    - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: HIGH
+    category: security
+    subcategory:
+    - reverse-shell
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/os.html#os.dup2
+    - https://docs.python.org/3/library/pty.html#pty.spawn
+    - https://cwe.mitre.org/data/definitions/553.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new

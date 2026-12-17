@@ -1,0 +1,153 @@
+schema: vygl.spec/1
+id: vygl.typescript.nestjs.httpservice-ssrf
+rule: rules/typescript/nestjs/httpservice-ssrf.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: NestJS controllers whose @Query/@Param/@Body/@Headers parameters reach an HttpService (or its
+    axiosRef) request.
+  languages:
+  - typescript
+  frameworks:
+  - name: nestjs
+    detect:
+      imports:
+      - from\s+[\"']@nestjs/common[\"']
+      - require\(\s*[\"']@nestjs/common[\"']\s*\)
+      - from\s+[\"']@nestjs/axios[\"']
+      - require\(\s*[\"']@nestjs/axios[\"']\s*\)
+      manifests:
+        npm:
+        - '@nestjs/common'
+        - '@nestjs/axios'
+    versions:
+      tested: []
+      notes:
+      - Not executed; parameter decorators and HttpService (a wrapper around axios whose methods return
+        Observables) taken from the NestJS documentation.
+  libraries:
+  - '@nestjs/axios'
+  - axios
+  - rxjs
+observation:
+  statement: In a file importing @nestjs/common, @nestjs/axios, express or koa, a controller-method parameter
+    decorated with @Query/@Param/@Body/@Headers flows into the URL argument of get/post/put/patch/delete/head/options
+    or request({url}) on any receiver (typically HttpService), or on its axiosRef. Calls through functions
+    whose names match an allow-list naming pattern (e.g. isAllowedUrl, allowlistedHost) and lookups in
+    UPPER_CASE ALLOW/WHITELIST maps are sanitizers.
+  location: The URL argument.
+  bindings:
+    $URL: The URL argument.
+    $HTTP: The receiver; its type is not checked.
+  engine_scope: Intra-file taint; injected services from other files are matched by method name only.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: established
+  resolved_by: []
+  note: The source is a controller parameter bound from the request by a NestJS decorator.
+- ref: ssrf#destination-control
+  on_match: partially-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The URL argument is tainted; the tainted part may be a path segment.
+- ref: ssrf#reaches-network-request
+  on_match: partially-established
+  resolved_by:
+  - receiver-type
+  note: Any receiver's get/post/... matches; it must be an HTTP client.
+context:
+- id: destination-construction
+  question: Which part of the URL does the untrusted value control?
+  why: Only control of scheme, host or port makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $URL
+  - kind: flow-steps
+- id: validation
+  question: Is the URL parsed and its hostname compared exactly against an allow-list before the call,
+    with redirects disabled or re-validated?
+  why: Exact parsed-host allow-lists are effective; prefix and name-based checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: fetch and axios follow redirects by default.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+- id: receiver-type
+  question: Is the receiver an HttpService/axios instance?
+  why: get()/post() are common method names.
+  retrieve:
+  - kind: binding-definition
+    binding: $HTTP
+  - kind: imports
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: partially-recognized
+  idioms:
+  - this.http.get(allowedUrl(url))
+  note: Any function whose NAME matches the allow-list pattern is trusted without looking at its body;
+    a misleadingly named function that validates nothing is also trusted.
+- ref: ssrf#server-side-mapping
+  rule_handling: partially-recognized
+  idioms:
+  - ALLOWED_TARGETS[key]
+  note: UPPER_CASE ALLOW/WHITELIST maps are sanitizers.
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#scheme-check-only
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: Address checks do not stop taint.
+limitations:
+- kind: false-negative
+  statement: A function merely named like an allow-list validator is trusted as a sanitizer even when
+    it validates nothing.
+  test: knowledge/tests/vygl.typescript.nestjs.httpservice-ssrf/shapes.ts (misleading)
+- kind: scope
+  statement: Only decorated controller parameters are sources; values from DTO-transforming pipes or services
+    are not.
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/typescript/nestjs/httpservice-ssrf.ts
+  semantic:
+  - knowledge/tests/vygl.typescript.nestjs.httpservice-ssrf/shapes.ts
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://docs.nestjs.com/techniques/http-module
+  research:
+  - docs/research/typescript.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 (NestJS itself
+    not executed).
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

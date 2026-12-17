@@ -1,0 +1,51 @@
+rules:
+- id: vygl.javascript.mongoose.schema-mixed-type
+  languages:
+  - javascript
+  severity: INFO
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new mongoose.Schema({ ..., $FIELD: mongoose.Schema.Types.Mixed, ... })'
+    - pattern: 'new mongoose.Schema({ ..., $FIELD: Schema.Types.Mixed, ... })'
+    - pattern: 'new mongoose.Schema({ ..., $FIELD: { ..., type: mongoose.Schema.Types.Mixed, ... }, ... })'
+    - pattern: 'new mongoose.Schema({ ..., $FIELD: { ..., type: Schema.Types.Mixed, ... }, ... })'
+  message: A schema field is declared as Mixed (Schema.Types.Mixed). Mixed fields perform no type casting or validation, so a request that assigns this field can store arbitrary nested objects — including query-operator-shaped values that later enable NoSQL injection when the field is reused in a filter, and Mongoose cannot detect direct mutations for change tracking. Prefer a concrete type (String, Number, a sub-schema, or Map) so input is cast and validated; reserve Mixed for genuinely free-form data you fully control.
+  metadata:
+    cwe:
+    - 'CWE-20: Improper Input Validation'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - validation
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/schematypes.html#mixed
+    - https://cwe.mitre.org/data/definitions/20.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new

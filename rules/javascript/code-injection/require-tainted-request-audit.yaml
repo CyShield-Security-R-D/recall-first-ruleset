@@ -1,0 +1,102 @@
+rules:
+- id: vygl.javascript.code-injection.require-tainted-request-audit
+  languages:
+  - javascript
+  mode: taint
+  severity: WARNING
+  message: 'AUDIT TIER (low confidence). A Node.js `require()` (or `require.resolve()` / dynamic `import()`)
+    call is resolving a module specifier built from untrusted request data (`req.query` / `req.params`
+    / `req.body` / `req.headers` / `req.cookies`). Because the module path is attacker-controlled, the
+    application loads and executes an incorrectly-resolved name or reference (CWE-706): an adversary can
+    point `require` at an arbitrary file on disk (e.g. an uploaded path or a `../` traversal) or an attacker-installed
+    dependency, causing the loaded module''s top-level code to run with the privileges of the process
+    - a direct path to remote code execution (CWE-94). Never feed request input into `require`/`import`.
+    Instead, map the user-supplied value through an explicit allowlist of vetted module identifiers (e.g.
+    `const mod = ({list: ''./list'', show: ''./show''})[req.query.action]`), reject anything not in the
+    set, and resolve only fixed string literals.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-706: Use of Incorrectly-Resolved Name or Reference'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    - express
+    references:
+    - https://cwe.mitre.org/data/definitions/706.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://nodejs.org/api/modules.html#requireid
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.code-injection.require-tainted-request
+    vygl_audit_gate:
+      kind: import-or-usage
+      scope: source
+      resolved_by: technology
+      keys:
+      - express
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $RCVR.$ITER(..., (..., $X, ...) => ..., ...)
+          - pattern: $RCVR.$ITER(..., function (..., $X, ...) { ... }, ...)
+          - pattern: $RCVR.$ITER(..., function $ITERFN(..., $X, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $ITER
+            regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    - pattern-inside:
+        pattern-regex: (?ms)\A.*(?:(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"](?:express(?:-[\w.-]+)?|@types/express|body-parser|multer|cookie-parser|cookie-session|connect|serve-static|routing-controllers)['"]|\(\s*_?req(?:uest)?\s*(?::[^,()=]{1,80})?,\s*_?res(?:ponse)?\s*[:,)]).*\z
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: require($PATH)
+      - pattern: require.resolve($PATH)
+      - pattern: import($PATH)
+    - pattern-not: require("...")
+    - pattern-not: require.resolve("...")
+    - pattern-not: import("...")
+    focus-metavariable: $PATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S
+  - patterns:
+    - pattern-either:
+      - pattern: $VYGLCOLL.$VYGLITER(..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLCOLL.$VYGLITER(..., function (..., $VYGLEL, ...) { ... }, ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., (..., $VYGLEL, ...) => ..., ...)
+      - pattern: $VYGLLIB.$VYGLITER($VYGLCOLL, ..., function (..., $VYGLEL, ...) { ... }, ...)
+    - metavariable-regex:
+        metavariable: $VYGLITER
+        regex: ^(map|forEach|filter|find|findIndex|findLast|findLastIndex|some|every|reduce|reduceRight|flatMap|sort|then|catch|finally|replace|replaceAll)$
+    from: $VYGLCOLL
+    to: $VYGLEL

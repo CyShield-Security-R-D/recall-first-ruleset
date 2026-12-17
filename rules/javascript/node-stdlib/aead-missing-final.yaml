@@ -1,0 +1,123 @@
+rules:
+- id: vygl.javascript.node-stdlib.aead-missing-final
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'An AEAD decryption is performed with crypto.createDecipheriv using an authenticated mode (GCM, CCM, OCB, or ChaCha20-Poly1305), but decipher.final() is never called on the resulting Decipher object. With authenticated ciphers, the authentication tag is only verified when final() runs; skipping it returns attacker-controlled plaintext from update() WITHOUT integrity verification, defeating the entire purpose of the AEAD construction (CWE-325: a required cryptographic step is missing). Always call decipher.final() and treat any exception it throws as an authentication failure, e.g. Buffer.concat([decipher.update(data), decipher.final()]).'
+  metadata:
+    cwe:
+    - 'CWE-325: Missing Cryptographic Step'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/325.html
+    - https://nodejs.org/api/crypto.html#decipherfinaloutputencoding
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''node:crypto'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''node:crypto''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''node:crypto''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$D = $C.createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'const $D = $C.createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'let $D = $C.createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'var $D = $C.createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: '$D = createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'const $D = createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'let $D = createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+    - pattern: 'var $D = createDecipheriv($ALGO, ...);
+
+        ...
+
+        '
+  - pattern: $D.update(...)
+  - metavariable-regex:
+      metavariable: $ALGO
+      regex: (?i)^["'][a-z0-9-]*(gcm|ccm|ocb|chacha20-poly1305)["']$
+  - pattern-not-inside: '...
+
+      $D.final(...);
+
+      ...
+
+      '
+  - pattern-not-inside: '... + $D.final(...)
+
+      '
+  - pattern-not-inside: '[..., $D.final(...)]
+
+      '

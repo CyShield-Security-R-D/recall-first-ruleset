@@ -1,0 +1,57 @@
+rules:
+  - id: vygl.c.command-exec.shell-exec-api-present
+    languages: [c]
+    severity: INFO
+    message: >-
+      Use of a shell-based or PATH-resolving process-execution API
+      (system / popen / wordexp / execlp / execvp / execvpe / _wsystem / WinExec).
+      These route through a command interpreter or the PATH and are a frequent source
+      of OS command injection when any argument is influenced by external input. Review
+      the call: prefer execve()/posix_spawn() with a fixed absolute path and an explicit
+      argument vector, and validate any user-controlled component.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-676: Use of Potentially Dangerous Function"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [c, cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ENV33-C.+Do+not+call+system()"
+        - "https://cwe.mitre.org/data/definitions/676.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: system(...)
+          - pattern: popen(...)
+          - pattern: _popen(...)
+          - pattern: popen2(...)
+          - pattern: p2open(...)
+          - pattern: wordexp(...)
+          - pattern: execlp(...)
+          - pattern: execvp(...)
+          - pattern: execvpe(...)
+          - pattern: execvP(...)
+          - pattern: exect(...)
+          - pattern: g_spawn_command_line_sync(...)
+          - pattern: g_spawn_command_line_async(...)
+          - pattern: g_shell_parse_argv(...)
+          - pattern: posix_spawnp(...)
+          - pattern: _wsystem(...)
+          - pattern: _system(...)
+          - pattern: _spawnlp(...)
+          - pattern: _spawnvp(...)
+          - pattern: _wspawnlp(...)
+          - pattern: _wspawnvp(...)
+          - pattern: _execlp(...)
+          - pattern: _execvp(...)
+          - pattern: _wexeclp(...)
+          - pattern: _wexecvp(...)
+          - pattern: WinExec(...)
+          - pattern: ShellExecuteA(...)
+          - pattern: ShellExecuteW(...)
+      - pattern-not: system(NULL)

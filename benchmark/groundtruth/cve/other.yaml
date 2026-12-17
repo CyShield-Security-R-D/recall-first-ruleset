@@ -1,0 +1,106 @@
+# Real-CVE ground truth, long tail: Kotlin, Rust, Scala, Swift, Solidity.
+# See SCHEMA.md for the method. `vuln_commit` is parents[0] of `fix_commit`, read
+# off the commit object; `files[].lines` are line numbers AS THEY EXIST AT
+# vuln_commit and were re-read out of the file at that commit.
+#
+# NOTE for score_cve.py: EXT_LANG currently maps only .sol among these extensions,
+# so .kt/.rs/.scala/.swift entries are counted as skipped_missing until .kt, .rs,
+# .scala and .swift are added there. The ground truth itself is complete.
+corpus: cve-other
+generated: 2026-09-17
+entries:
+  - id: CVE-2022-0272
+    repo: https://github.com/detekt/detekt
+    vuln_commit: 08eac68caa24ced140cc017d4de3b258a470232b
+    fix_commit: c965a8d2a6bbdb9bcfc6acfa7bbffd3da81f5395
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: detekt-core/src/main/kotlin/io/gitlab/arturbosch/detekt/core/baseline/BaselineFormat.kt
+        lines: [20, 22]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "set XMLConstants.FEATURE_SECURE_PROCESSING on the SAXParserFactory before it parses the detekt baseline XML"
+    source: "https://github.com/detekt/detekt/commit/c965a8d2a6bbdb9bcfc6acfa7bbffd3da81f5395"
+
+  - id: GHSA-wfgq-w7cq-qj7j
+    repo: https://github.com/EricLBuehler/mistral.rs
+    vuln_commit: 7af17b627a88533d2fe6e192ed8db6c908e5ce5a
+    fix_commit: 74793379649febc758b6a0d4b71aa6aeabc80f9c
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: mistralrs-server-core/src/util.rs
+        lines: [61, 70, 72, 106, 115, 116]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parse_image_url/parse_audio_url no longer fetch an arbitrary image_url themselves; both go through load_media_source() with a MediaSourcePolicy, which for server requests rejects the file: scheme and non-public destinations instead of issuing the request and reading local paths"
+    source: "https://github.com/EricLBuehler/mistral.rs/commit/74793379649febc758b6a0d4b71aa6aeabc80f9c"
+
+  - id: RUSTSEC-2026-0277
+    repo: https://github.com/apimokka/apimock-rs
+    vuln_commit: 71fca6f8c67e9bedf4edbe838e0e2bc5cbe89070
+    fix_commit: ff0dd152ecfccb3bf00e15cc92bd4d57e485c854
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: crates/apimock-routing/src/util/http.rs
+        lines: [36]
+    sast_detectable: false
+    reason_if_not: "the annotated line is a string format with no filesystem call in it; the traversal only becomes a file read several crates away in file_response.rs. The defect is an ABSENT normalisation/confinement step, and an intrafile rule cannot see a sink that is not in this file."
+    fix_summary: "normalize_url_path() now strips '..' segments, and every FileResponse construction site canonicalises the candidate and refuses it (bare 404) unless it stays under the canonicalised base directory"
+    source: "https://github.com/apimokka/apimock-rs/commit/ff0dd152ecfccb3bf00e15cc92bd4d57e485c854"
+
+  - id: CVE-2026-32948
+    repo: https://github.com/sbt/sbt
+    vuln_commit: 237871908713d4d97992bcf3aa39f54f20b54ee7
+    fix_commit: 1ce945b6b79cbe3cef6c0fe9efbbd2904e0f479e
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: main/src/main/scala/sbt/Resolvers.scala
+        lines: [57, 89, 117, 138]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the \"cmd /c\" wrapper so git/hg/svn are always spawned as an argv vector, and added VcsUriFragment.validate() on the URI fragment used as the svn revision / git branch / hg branch"
+    source: "https://github.com/sbt/sbt/commit/1ce945b6b79cbe3cef6c0fe9efbbd2904e0f479e"
+
+  # The fix renames Reader.swift -> ArchiveReader.swift. The second `files` entry
+  # is that post-rename path: it makes the fix tree fetchable and gives score_cve
+  # the file to check specificity against; it carries no annotated lines.
+  - id: CVE-2026-20613
+    repo: https://github.com/apple/containerization
+    vuln_commit: bbe4159649eaae356accc2efd507e4aab82d4f31
+    fix_commit: 3e93416b9a6d7b4c25fff7e9dea22a9ca687ee52
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: Sources/ContainerizationArchive/Reader.swift
+        lines: [187, 190, 192]
+        fix_path: Sources/ContainerizationArchive/ArchiveReader.swift
+      - path: Sources/ContainerizationArchive/ArchiveReader.swift
+        lines: []
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "extractContents() no longer appends the raw archive member path to the destination URL; it opens the root as a FileDescriptor and walks members with mkdirSecure()/unlinkRecursive()/validateSymlinkTargetInRoot(), rejecting parent-traversal components and symlink targets that escape the root"
+    source: "https://github.com/apple/containerization/commit/3e93416b9a6d7b4c25fff7e9dea22a9ca687ee52"
+
+  - id: CVE-2021-41264
+    repo: https://github.com/OpenZeppelin/openzeppelin-contracts
+    vuln_commit: 6edb6dd1ca43d05a762d84c688116b3327f5e490
+    fix_commit: 024cc50df478d2e8f78539819749e94d6df60592
+    cwe: 665
+    class: unprotected-upgrade
+    severity: high
+    files:
+      - path: contracts/proxy/utils/UUPSUpgradeable.sol
+        lines: [27, 29, 40, 42]
+    sast_detectable: false
+    reason_if_not: "the annotated function looks protected in isolation -- it calls _authorizeUpgrade() first. The bug is that the UUPS implementation contract can be called DIRECTLY rather than through its proxy, so an attacker initialises the logic contract, passes _authorizeUpgrade and then reaches a delegatecall that can selfdestruct it. Deciding that requires reasoning about proxy/implementation deployment topology across UUPSUpgradeable, ERC1967Upgrade and the initializer, which is outside what a pattern or intrafile-taint rule can represent."
+    fix_summary: "added an onlyProxy modifier (address(this) != __self and _getImplementation() == __self) to upgradeTo() and upgradeToAndCall(), so an upgrade only executes in a delegatecall from a proxy whose implementation is this contract"
+    source: "https://github.com/OpenZeppelin/openzeppelin-contracts/commit/024cc50df478d2e8f78539819749e94d6df60592"

@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.c.c-memory.sprintf-unbounded
+    languages: [c]
+    severity: ERROR
+    message: >-
+      sprintf/vsprintf write to the destination buffer without any size limit. When a
+      %s or %d field expands beyond the buffer's capacity the write overflows adjacent
+      memory (stack or heap), a classic exploitable buffer overflow. Use snprintf/vsnprintf
+      with the destination size, and check the return value for truncation.
+    metadata:
+      cwe:
+        - "CWE-787: Out-of-bounds Write"
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: HIGH
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/787.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/FIO34-C.+Distinguish+between+characters+read+from+a+file+and+EOF+or+WEOF"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: sprintf($DST, $FMT, ...)
+          - pattern: vsprintf($DST, $FMT, ...)
+      - pattern-not: sprintf($DST, "...")
+      - pattern-not: sprintf($DST, "%c", ...)

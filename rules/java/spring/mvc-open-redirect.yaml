@@ -1,0 +1,70 @@
+rules:
+- id: vygl.java.spring.mvc-open-redirect
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: A Spring MVC controller returns a `redirect:` view name built from untrusted request data.
+    An attacker can supply an absolute external URL and turn this endpoint into an open redirect used
+    for phishing or OAuth token theft. Redirect only to validated, relative paths or to entries in a server-side
+    allow-list rather than echoing user input into the view name.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern: return "redirect:" + $URL;
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - pattern: $MAP.getOrDefault(...)
+  - pattern: $MAP.get(...)
+  - pattern: org.springframework.web.util.UriUtils.encodePath(...)
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - java
+    - spring
+    - mvc
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

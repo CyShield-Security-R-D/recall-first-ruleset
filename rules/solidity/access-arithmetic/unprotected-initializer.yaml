@@ -1,0 +1,82 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.unprotected-initializer
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A public/external initialize() function (proxy/upgradeable pattern) is
+      missing an `initializer` modifier and has no msg.sender authorization
+      check. An attacker can call it after deployment to seize ownership or
+      reset critical state. Add OpenZeppelin's `initializer` modifier or guard
+      against re-initialization.
+    metadata:
+      cwe:
+        - "CWE-665: Improper Initialization"
+        - "CWE-284: Improper Access Control"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum, upgradeable]
+      references:
+        - "https://swcregistry.io/docs/SWC-118"
+        - "https://cwe.mitre.org/data/definitions/665.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # visibility-agnostic matches public/external/default
+          - pattern: "function initialize(...) { ... }"
+          - pattern: "function init(...) { ... }"
+          - pattern: "function __init(...) { ... }"
+          - pattern: "function setup(...) { ... }"
+          - pattern: "function __Contract_init(...) { ... }"
+      # not externally reachable -> not exploitable
+      - pattern-not: "function $F(...) internal { ... }"
+      - pattern-not: "function $F(...) private { ... }"
+      - pattern-not: "function $F(...) internal $MOD { ... }"
+      - pattern-not: "function $F(...) private $MOD { ... }"
+      # guarded by an init/auth-shaped modifier (initializer / reinitializer /
+      # onlyInitializing / onlyOwner / ...), in any position among other
+      # modifiers. Restricted to those names via metavariable-regex so a bare
+      # `payable` / `virtual` does NOT count as a guard.
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $MOD { ... }"
+            - metavariable-regex: &initmod
+                metavariable: $MOD
+                regex: "(?i)^(initializer|reinitializer|onlyInitializing|only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*guard.*|nonReentrant)$"
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $MOD { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $MOD(...) { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $MOD(...) { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD(...) { ... }"
+            - metavariable-regex: *initmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD(...) { ... }"
+            - metavariable-regex: *initmod
+      # inline re-init / auth guards
+      - pattern-not: "function $F(...) { ... require(!$INIT, ...); ... }"
+      - pattern-not: "function $F(...) { ... require($INIT == false, ...); ... }"
+      - pattern-not: "function $F(...) { ... require(msg.sender == ...); ... }"
+      - pattern-not: "function $F(...) { ... require(msg.sender == ..., ...); ... }"
+      - pattern-not: "function $F(...) { ... require(... == msg.sender, ...); ... }"
+      - pattern-not: "function $F(...) { ... _disableInitializers(); ... }"

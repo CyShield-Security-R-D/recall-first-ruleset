@@ -1,0 +1,83 @@
+rules:
+- id: vygl.java.code-injection.constraintvalidatoreltemplate
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: "Untrusted input flows into `buildConstraintViolationWithTemplate(...)` of a\nBean Validation\
+    \ `ConstraintValidatorContext`. The supplied template string is\ninterpreted as a Jakarta/Java Expression\
+    \ Language (EL) message template. When\nattacker-controlled data reaches this argument, the EL interpreter\
+    \ evaluates it,\nallowing Expression Language injection and, ultimately, arbitrary code execution\n\
+    (CWE-94). This is the same construct behind CVE-2018-1259 and similar Hibernate\nValidator interpolation\
+    \ flaws.\n\nNever build a constraint violation template from user-supplied input. Instead pass\na\
+    \ static, hardcoded template (optionally with message parameters added via\n`addMessageParameter`/`unwrap`)\
+    \ and add the dynamic value as a parameter, e.g.:\n\n    context.disableDefaultConstraintViolation();\n\
+    \    context\n        .buildConstraintViolationWithTemplate(\"{my.static.message.key}\")\n       \
+    \ .addConstraintViolation();\n\nIf you must include dynamic text, escape EL metacharacters (`$`, `#`,\
+    \ `{`, `}`)\nor disable the EL message interpolator (`ParameterMessageInterpolator`).\n"
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "$RET $METH(..., $TYPE $SRC, ...) {\n  ...\n}\n"
+    - metavariable-regex:
+        metavariable: $TYPE
+        regex: ^(String|CharSequence|Object|Map|List|Collection|.*\[\]|.*Request.*|.*Param.*)$
+    - focus-metavariable: $SRC
+  pattern-sinks:
+  - patterns:
+    - pattern: $CTX.buildConstraintViolationWithTemplate($MSG)
+    - focus-metavariable: $MSG
+    - pattern-not: $CTX.buildConstraintViolationWithTemplate("...")
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: org.owasp.encoder.Encode.forJava(...)
+      - pattern: org.apache.commons.text.StringEscapeUtils.escapeJava(...)
+      - pattern: $X.replaceAll("...", ...)
+      - pattern: $X.replace(...)
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - java
+    - bean-validation
+    - hibernate-validator
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://nvd.nist.gov/vuln/detail/CVE-2018-1259
+    - https://jakarta.ee/specifications/bean-validation/
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

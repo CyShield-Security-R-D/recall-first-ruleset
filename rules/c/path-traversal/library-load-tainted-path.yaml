@@ -1,0 +1,84 @@
+rules:
+  - id: vygl.c.path-traversal.library-load-tainted-path
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a dynamic library / module load call
+      (dlopen/dlmopen/LoadLibrary/LoadLibraryEx) as the module path. A tainted path
+      lets an attacker traverse with "../" or supply an absolute path to load an
+      arbitrary shared object, which executes attacker code in the process (path
+      traversal escalating to code execution). Hard-code the library path, restrict
+      to an allow-listed directory, and canonicalize with realpath() before loading.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+        - "CWE-426: Untrusted Search Path"
+        - "CWE-73: External Control of File Name or Path"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c, cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cwe.mitre.org/data/definitions/426.html"
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://man7.org/linux/man-pages/man3/dlopen.3.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: secure_getenv(...)
+              - pattern: argv[$I]
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: scanf($FMT, $BUF)
+              - pattern: fscanf($F, $FMT, $BUF)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+          - focus-metavariable: $BUF
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: snprintf($DST, $N, $FMT, getenv(...))
+              - pattern: snprintf($DST, $N, $FMT, argv[$I])
+              - pattern: snprintf($DST, $N, $FMT, $TBUF)
+              - pattern: sprintf($DST, $FMT, getenv(...))
+              - pattern: sprintf($DST, $FMT, argv[$I])
+              - pattern: sprintf($DST, $FMT, $TBUF)
+              - pattern: strcat($DST, getenv(...))
+              - pattern: strcat($DST, argv[$I])
+              - pattern: strcat($DST, $TBUF)
+              - pattern: strcpy($DST, getenv(...))
+              - pattern: strcpy($DST, argv[$I])
+          - focus-metavariable: $DST
+          - metavariable-pattern:
+              metavariable: $TBUF
+              patterns:
+                - pattern-either:
+                    - pattern: getenv(...)
+                    - pattern: argv[$J]
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: realpath(...)
+              - pattern: canonicalize_file_name(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: dlopen($PATH, ...)
+              - pattern: dlmopen($LMID, $PATH, ...)
+              - pattern: LoadLibraryA($PATH)
+              - pattern: LoadLibraryW($PATH)
+              - pattern: LoadLibraryExA($PATH, ...)
+              - pattern: LoadLibraryExW($PATH, ...)
+              - pattern: LoadLibrary($PATH)
+          - focus-metavariable: $PATH

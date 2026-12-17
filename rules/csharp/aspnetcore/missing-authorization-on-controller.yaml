@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.csharp.aspnetcore.missing-authorization-on-controller
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: |
+              class $CTRL : Controller { ... }
+          - pattern: |
+              class $CTRL : ControllerBase { ... }
+      - metavariable-regex:
+          metavariable: $CTRL
+          regex: ^.*Controller$
+      # Exclude classes that DO declare an access-control attribute.
+      - pattern-not: |
+          [Authorize]
+          class $CTRL : $BASE { ... }
+      - pattern-not: |
+          [Authorize(...)]
+          class $CTRL : $BASE { ... }
+      - pattern-not: |
+          [AllowAnonymous]
+          class $CTRL : $BASE { ... }
+      - pattern-not: |
+          [AllowAnonymous(...)]
+          class $CTRL : $BASE { ... }
+    message: >-
+      This ASP.NET Core MVC/Web API controller derives from Controller or
+      ControllerBase but carries no [Authorize] or [AllowAnonymous] attribute.
+      With no class-level authorization filter and no explicit anonymous opt-in,
+      every action is reachable without an authenticated, authorized identity
+      unless a global fallback policy is configured. This is a Missing
+      Authorization (broken access control) risk: attackers can invoke
+      privileged actions directly. Annotate the controller with
+      [Authorize] (optionally with Roles/Policy) for protected endpoints, or
+      mark it [AllowAnonymous] to make the public intent explicit, and/or
+      register a global AuthorizationPolicy fallback in Program.cs.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/security/authorization/simple"
+      vygl_provenance: net-new

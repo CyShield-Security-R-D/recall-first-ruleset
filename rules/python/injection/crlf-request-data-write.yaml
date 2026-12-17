@@ -1,0 +1,71 @@
+rules:
+- id: vygl.python.injection.crlf-request-data-write
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is written directly to a file handle or response stream. If the data
+    contains CR/LF sequences it can corrupt the output, forge headers/log records, or be used for response
+    splitting (CRLF injection). Validate and neutralize CR/LF (\r, \n) before writing, or write structured/serialized
+    data instead of raw user input.
+  metadata:
+    cwe:
+    - 'CWE-93: Improper Neutralization of CRLF Sequences (''CRLF Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/93.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.QUERY_PARAMS.get(...)
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.body
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.COOKIES[...]
+    - pattern: request.META.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+  pattern-sinks:
+  - patterns:
+    - pattern: $F.write(...)
+    - pattern-not: $F.write("...")
+  pattern-sanitizers:
+  - pattern: $S.replace(...)
+  - pattern: re.sub(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

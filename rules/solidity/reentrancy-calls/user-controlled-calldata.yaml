@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.user-controlled-calldata
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      A low-level .call / .delegatecall is invoked with calldata taken directly
+      from a function parameter. Even when the target address is trusted,
+      letting the caller choose the function selector and arguments lets an
+      attacker invoke privileged or unintended functions on the target while
+      the contract is the msg.sender. Restrict the call to a fixed selector and
+      validate the encoded arguments.
+    metadata:
+      cwe:
+        - "CWE-20: Improper Input Validation"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://cwe.mitre.org/data/definitions/20.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$T.call($DATA)"
+          - pattern: "$T.call{value: $V}($DATA)"
+          - pattern: "$T.delegatecall($DATA)"
+      - pattern-inside: function $F(..., bytes $DATA, ...) { ... }

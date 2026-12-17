@@ -1,0 +1,75 @@
+rules:
+  - id: vygl.kotlin.android.content-provider-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into the selection / sortOrder clause of a
+      ContentResolver or ContentProvider query / update / delete, or into a
+      SQLiteQueryBuilder appendWhere. An attacker who controls these clauses can
+      inject SQL against the backing database (projection/selection injection),
+      reading rows the query was never intended to expose. Pass the dynamic value
+      through selectionArgs ("?") and keep the selection string a constant.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, mobile]
+      technology: [kotlin, android, contentprovider]
+      references:
+        - "https://developer.android.com/guide/topics/providers/content-provider-creating#Query"
+        - "https://developer.android.com/reference/android/content/ContentResolver"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled
+      - pattern: getIntent()
+      # Intent extras / data, anchored to a receiver named like an Intent
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getCharSequenceExtra(...)
+              - pattern: $INTENT.getExtras()
+              - pattern: $INTENT.getData()
+              - pattern: $INTENT.dataString
+              - pattern: $INTENT.data
+              - pattern: $INTENT.extras
+      # Bundle, anchored to a receiver named like a Bundle
+      - patterns:
+          - pattern: $BUNDLE.getString(...)
+          - metavariable-regex:
+              metavariable: $BUNDLE
+              regex: ^(bundle|.*Bundle|extras|args|arguments|savedInstanceState)$
+      # Uri (deep links / content URIs), anchored to a Uri-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $URI
+              regex: ^(uri|.*Uri|data)$
+          - pattern-either:
+              - pattern: $URI.getQueryParameter(...)
+              - pattern: $URI.getLastPathSegment()
+              - pattern: $URI.getPathSegments()
+      # Interactive input (concrete)
+      - pattern: readLine()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $CR.query(...)
+          - pattern: $CR.update(...)
+          - pattern: $CR.delete(...)
+          - pattern: $QB.appendWhere(...)
+          - pattern: $QB.appendWhereEscapeString(...)
+          - pattern: $QB.appendWhereStandalone(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()

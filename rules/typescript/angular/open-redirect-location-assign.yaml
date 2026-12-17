@@ -1,0 +1,83 @@
+rules:
+- id: vygl.typescript.angular.open-redirect-location-assign
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: An untrusted value (route param, query string, or DOM input) flows into a navigation sink such
+    as `window.location.href = ...`, `window.location.assign(...)`, or `window.open(...)`. An attacker
+    can set it to an arbitrary external or `javascript:` URL, producing an open redirect (phishing) or
+    DOM-based XSS. Validate the destination against an allow-list of in-app paths/hosts, or use Angular's
+    `Router.navigate([...])` with a relative route instead of assigning a raw URL.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@angular/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/common/http''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/platform-browser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@angular/router''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.route.snapshot.queryParams[...]
+        - pattern: this.route.snapshot.paramMap.get(...)
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: window.location.href = $X
+    - pattern: window.location.assign($X)
+    - pattern: window.location.replace($X)
+    - pattern: window.open($X, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

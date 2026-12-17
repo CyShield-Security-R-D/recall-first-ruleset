@@ -1,0 +1,95 @@
+rules:
+- id: vygl.python.plumbum.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a plumbum or sh-library command sink (plumbum local[<prog>], plumbum.cmd
+    / machine.run, or the sh library's sh.bash / sh.sh / sh.Command / sh.run). A tainted program name
+    lets an attacker choose which binary runs, and a tainted argument passed to a shell interpreter (e.g.
+    sh.bash("-c", value)) is interpreted as shell code, so this is OS command injection. Pin the executable
+    to a fixed, validated path, pass user data only as separate non-interpreted arguments, and shell-quote
+    with shlex.quote() / validate against an allow-list when a shell interpreter is unavoidable.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - plumbum
+    - sh
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://plumbum.readthedocs.io/en/latest/local_commands.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.data
+    - pattern: request.query_params[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.match_info[...]
+    - pattern: self.get_argument(...)
+    - pattern: os.environ.get(...)
+    - pattern: os.environ[...]
+    - pattern: os.getenv(...)
+    - pattern: sys.argv[...]
+    - pattern: input(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: local[$CMD]
+      - pattern: plumbum.local[$CMD]
+      - pattern: $MACHINE.local[$CMD]
+      - pattern: plumbum.cmd.bash($CMD, ...)
+      - pattern: plumbum.cmd.sh($CMD, ...)
+      - pattern: $MACHINE.run($CMD, ...)
+      - pattern: sh.Command($CMD)
+      - pattern: sh.Command($CMD)(...)
+    - focus-metavariable: $CMD
+  - pattern-either:
+    - pattern: sh.bash(...)
+    - pattern: sh.sh(...)
+    - pattern: sh.zsh(...)
+    - pattern: sh.run(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  - pattern: shlex.split(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

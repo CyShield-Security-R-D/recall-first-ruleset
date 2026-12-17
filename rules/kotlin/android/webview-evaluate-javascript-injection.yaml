@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.kotlin.android.webview-evaluate-javascript-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data (an Intent extra, deep-link URI, activity argument, or
+      external input) is concatenated into JavaScript executed in a WebView via
+      evaluateJavascript / loadUrl("javascript:..."). The injected value runs as
+      script in the page's origin, allowing DOM-based / reflected cross-site
+      scripting and, when a @JavascriptInterface bridge is present, escalation to
+      native code. Never build JavaScript by string concatenation with untrusted
+      input — pass values through JSON encoding (JSONObject.quote / a JSON
+      serializer) or postWebMessage instead.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss, mobile]
+      technology: [kotlin, android, webview]
+      references:
+        - "https://developer.android.com/privacy-and-security/risks/cross-app-scripting"
+        - "https://developer.android.com/reference/android/webkit/WebView#evaluateJavascript(java.lang.String,%20android.webkit.ValueCallback%3Cjava.lang.String%3E)"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled
+      - pattern: getIntent()
+      # Intent extras / data, anchored to a receiver named like an Intent
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getCharSequenceExtra(...)
+              - pattern: $INTENT.getStringArrayExtra(...)
+              - pattern: $INTENT.getData()
+              - pattern: $INTENT.data
+              - pattern: $INTENT.dataString
+              - pattern: $INTENT.getDataString()
+              - pattern: $INTENT.extras
+              - pattern: $INTENT.getExtras()
+      # Uri (deep links), anchored to a Uri-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $URI
+              regex: ^(uri|.*Uri|data)$
+          - pattern-either:
+              - pattern: $URI.getQueryParameter(...)
+              - pattern: $URI?.getQueryParameter(...)
+      # Bundle / saved state, anchored to a Bundle-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $BUNDLE
+              regex: ^(bundle|.*Bundle|extras|args|arguments|savedInstanceState)$
+          - pattern-either:
+              - pattern: $BUNDLE.getString(...)
+              - pattern: $BUNDLE?.getString(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: JSONObject.quote(...)
+          - pattern: $J.quote(...)
+          - pattern: Uri.encode(...)
+          - pattern: $V.encodeToString(...)
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $JS
+          - pattern-either:
+              - pattern: $WV.evaluateJavascript($JS, ...)
+              - pattern: $WV.evaluateJavascript($JS)
+              - pattern: $WV.loadUrl($JS)
+              - pattern: $WV.loadUrl($JS, ...)

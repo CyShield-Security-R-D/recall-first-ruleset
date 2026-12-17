@@ -1,0 +1,103 @@
+rules:
+- id: vygl.javascript.koa.nosql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Koa request data (often an entire ctx.request.body / ctx.query object) flows into
+    a MongoDB query method such as find(), findOne(), update(), or deleteOne(). Because parsed bodies/queries
+    are objects, an attacker can submit operator payloads like {"$ne": null} or {"$gt": ""} to bypass
+    authentication or exfiltrate data (NoSQL injection). Cast inputs to their expected scalar types (String(...),
+    Number(...)) and reject any value that is an object, or validate with a schema before querying.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - koa
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+          - pattern-inside: function ($CTX, $NEXT) { ... }
+          - pattern-inside: function ($CTX) { ... }
+          - pattern-inside: async function ($CTX, $NEXT) { ... }
+          - pattern-inside: async function ($CTX) { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: '(?i)^_?(koa_?)?(ctx|context)\d*$'
+      - patterns:
+        # inline route registration: the callback is a handler whatever its parameter is called
+        - pattern-either:
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, ..., async ($CTX, $NEXT) => { ... })
+        - metavariable-regex:
+            metavariable: $M
+            regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+      # application-level middleware registration
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.query
+      - pattern: $CTX.request.query.$F
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.params.$F
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - patterns:
+    # the query/filter document is the injection point: a tainted options
+    # argument, callback or receiver (req.body.items.find(cb)) is not
+    - pattern: $COL.$NM($NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|count|countDocuments|aggregate)$'
+    - pattern-not: $COL.$NM(($...CBP) => $CBB, ...)
+    - pattern-not: $COL.$NM(function (...) { ... }, ...)
+    - pattern-not: $COL.$NM(function $CBF(...) { ... }, ...)
+    - pattern-not: $COL.$NM("...", ...)
+    - focus-metavariable: $NQ
+
+  - patterns:
+    # update family: the update document (second argument) carries operators too
+    - pattern: $COL.$NM($NFILTER, $NQ, ...)
+    - metavariable-regex:
+        metavariable: $NM
+        regex: '^(findOneAndUpdate|update|updateOne|updateMany)$'
+    - focus-metavariable: $NQ
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

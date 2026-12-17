@@ -1,0 +1,158 @@
+rules:
+- id: vygl.python.django.httpresponse-xss
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is written directly into an HttpResponse body or one of its subclasses
+    (HttpResponseBadRequest / Forbidden / NotFound / ServerError / Gone / Redirect), via response.write()/writelines(),
+    via a JsonResponse forced to content_type=text/html, or marked safe with mark_safe()/SafeString()/SafeText().
+    Because the value bypasses Django template auto-escaping, an attacker can inject HTML and JavaScript,
+    resulting in cross-site scripting (XSS). Render through a template (which auto-escapes), set an explicit
+    non-HTML content type, or escape the value with django.utils.html.escape() before writing it.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/topics/security/#cross-site-scripting-xss-protection
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.data.getlist(...)
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.getlist(...)
+        - pattern: request.body
+        - pattern: request.read(...)
+        - pattern: request.FILES.get(...)
+        - pattern: request.FILES[...]
+        - pattern: request.META.get(...)
+        - pattern: request.META[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.COOKIES[...]
+        - pattern: request.path
+        - pattern: request.path_info
+        - pattern: request.get_full_path(...)
+        - pattern: request.get_full_path_info(...)
+        - pattern: request.build_absolute_uri(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.GET[...]
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.POST[...]
+        - pattern: self.request.data.get(...)
+        - pattern: self.request.query_params.get(...)
+        - pattern: self.kwargs.get(...)
+        - pattern: self.kwargs[...]
+        - pattern: request.resolver_match.kwargs.get(...)
+        - pattern: request.resolver_match.kwargs[...]
+        - patterns:
+          - pattern-either:
+            - pattern: $REQ.GET.get(...)
+            - pattern: $REQ.POST.get(...)
+          - metavariable-regex:
+              metavariable: $REQ
+              regex: ^(request|req)$
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: escape(...)
+    - pattern: django.utils.html.escape(...)
+    - pattern: conditional_escape(...)
+    - pattern: django.utils.html.conditional_escape(...)
+    - pattern: bleach.clean(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: HttpResponse(...)
+      - pattern: django.http.HttpResponse(...)
+      - pattern: HttpResponseBadRequest(...)
+      - pattern: django.http.HttpResponseBadRequest(...)
+      - pattern: HttpResponseForbidden(...)
+      - pattern: django.http.HttpResponseForbidden(...)
+      - pattern: HttpResponseNotFound(...)
+      - pattern: django.http.HttpResponseNotFound(...)
+      - pattern: HttpResponseServerError(...)
+      - pattern: django.http.HttpResponseServerError(...)
+      - pattern: HttpResponseNotAllowed(...)
+      - pattern: HttpResponseGone(...)
+      - pattern: HttpResponseRedirect(...)
+      - pattern: HttpResponsePermanentRedirect(...)
+      - pattern: StreamingHttpResponse(...)
+      - pattern: django.http.StreamingHttpResponse(...)
+      - pattern: JsonResponse(..., content_type="text/html", ...)
+      - pattern: django.http.JsonResponse(..., content_type="text/html", ...)
+      - pattern: mark_safe(...)
+      - pattern: django.utils.safestring.mark_safe(...)
+      - pattern: SafeString(...)
+      - pattern: django.utils.safestring.SafeString(...)
+      - pattern: SafeText(...)
+      - pattern: django.utils.safestring.SafeText(...)
+    - pattern-not:
+        patterns:
+        - pattern: $F(..., content_type=$CT, ...)
+        - metavariable-regex:
+            metavariable: $CT
+            regex: ^[\s(]*["']?(application/(json|pdf|zip|gzip|octet-stream|x-tar|vnd\.)|text/(csv|plain)|image/(png|jpe?g|gif|webp|bmp|tiff)|audio/|video/|font/)
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.write(...)
+      - pattern: $RESP.writelines(...)
+    - pattern-inside: '$RESP = $HR(...)
+
+        ...
+
+        '
+    - metavariable-regex:
+        metavariable: $HR
+        regex: ^(django\.http\.)?(HttpResponse|HttpResponseBadRequest|HttpResponseForbidden|HttpResponseNotFound|HttpResponseServerError|HttpResponseNotAllowed|HttpResponseGone|HttpResponseRedirect|HttpResponsePermanentRedirect|StreamingHttpResponse|FileResponse)$
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

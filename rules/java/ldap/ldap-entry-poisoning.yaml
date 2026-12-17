@@ -1,0 +1,43 @@
+rules:
+- id: vygl.java.ldap.ldap-entry-poisoning
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    LDAP entry poisoning: object deserialization is enabled on the LDAP
+    SearchControls used for a directory search. When the "returning object
+    flag" is true, the JNDI LDAP provider will instantiate (deserialize /
+    reconstruct) Java objects bound in directory entries returned by the
+    search. A malicious or compromised LDAP server (or an attacker who can
+    write entries) can return a poisoned entry whose JavaSerializedData,
+    JavaFactory or other naming reference attributes trigger arbitrary
+    object instantiation and remote code execution in the client.
+
+    Do not enable object returning unless you fully trust the directory and
+    every entry in it. Pass `false` as the 5th argument of the
+    SearchControls constructor, or call `setReturningObjFlag(false)`.
+
+    References:
+    https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    https://docs.oracle.com/javase/8/docs/api/javax/naming/directory/SearchControls.html
+  patterns:
+  - pattern-either:
+    - pattern: new SearchControls($SCOPE, $COUNT, $TIME, $ATTRS, true, $DEREF)
+    - pattern: $CTRLS.setReturningObjFlag(true);
+  metadata:
+    cwe:
+    - "CWE-90: Improper Neutralization of Special Elements used in an LDAP Query ('LDAP Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - ldap
+    - jndi
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    - https://docs.oracle.com/javase/8/docs/api/javax/naming/directory/SearchControls.html
+    vygl_provenance: net-new

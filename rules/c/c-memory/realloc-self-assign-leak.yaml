@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.c.c-memory.realloc-self-assign-leak
+    languages: [c]
+    severity: WARNING
+    message: >-
+      The result of realloc is assigned back to the same pointer that was passed in
+      ($P = realloc($P, ...)). If realloc fails it returns NULL while the original block
+      stays allocated, so overwriting $P with NULL leaks the original buffer (and on failure
+      paths can also cause a NULL dereference). Assign realloc's result to a temporary,
+      check it for NULL, and only then update the original pointer.
+    metadata:
+      cwe:
+        - "CWE-401: Missing Release of Memory after Effective Lifetime"
+        - "CWE-690: Unchecked Return Value to NULL Pointer Dereference"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/401.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM52-C.+Detect+and+handle+memory+allocation+errors"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $P = realloc($P, ...);

@@ -1,0 +1,129 @@
+rules:
+- id: vygl.javascript.express.cors-reflected-origin
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Express request data flows into the Access-Control-Allow-Origin response header.
+    Reflecting an attacker-controlled Origin value back in the CORS header effectively allows any website
+    to make cross-origin requests and read the responses, defeating the same-origin policy (especially
+    dangerous when combined with credentials). Validate the requested origin against an explicit allowlist
+    of trusted domains before echoing it, or return a fixed trusted origin.
+  metadata:
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - cors
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/942.html
+    - https://portswigger.net/web-security/cors
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''express'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: function $H($REQ, $RES) { ... }
+              - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+              - pattern-inside: async function $H($REQ, $RES) { ... }
+              - pattern-inside: ($REQ, $RES, ...) => { ... }
+              - pattern-inside: ($REQ, $RES) => { ... }
+              - pattern-inside: async ($REQ, $RES, ...) => { ... }
+              - pattern-inside: async ($REQ, $RES) => { ... }
+              - pattern-inside: function $H($ERR, $REQ, $RES, $NEXT) { ... }
+              - pattern-inside: ($ERR, $REQ, $RES, $NEXT) => { ... }
+            - metavariable-regex:
+                metavariable: $REQ
+                regex: '(?i)^_?((http|express|fastify|incoming|client|api|web|server|orig|original|raw)_?)?(req|request)\d*$'
+          - patterns:
+            # router.route(path).get(h).post(h): the handler is the only argument
+            - pattern-either:
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.route($PATH). ... .$RM(..., ($REQ, $RES, ...) => { ... })
+            - metavariable-regex:
+                metavariable: $RM
+                regex: '^(get|post|put|patch|delete|del|head|options|all)$'
+          - patterns:
+            - pattern-either:
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., function ($REQ, $RES, ...) { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES) => { ... })
+              - pattern-inside: $APP.$M($PATH, ..., ($REQ, $RES, ...) => { ... })
+              # handler passed through a wrapper: app.get(path, asyncHandler((q, s) => ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...))
+              - pattern-inside: $APP.$M($PATH, ..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...))
+            - metavariable-regex:
+                metavariable: $M
+                regex: '^(get|post|put|patch|delete|del|head|options|all|use|route|param)$'
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.origin
+          - pattern: $REQ.headers["origin"]
+          - pattern: $REQ.get("origin")
+          - pattern: $REQ.header("origin")
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+  pattern-sanitizers:
+  - pattern: $MAP[$REQ.query.$F]
+  - pattern: $MAP[$REQ.body.$F]
+  - pattern: $MAP[$REQ.headers.origin]
+  - pattern: $MAP[$REQ.get("origin")]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.set("Access-Control-Allow-Origin", $V)
+      - pattern: $RES.set("access-control-allow-origin", $V)
+      - pattern: $RES.header("Access-Control-Allow-Origin", $V)
+      - pattern: $RES.header("access-control-allow-origin", $V)
+      - pattern: $RES.setHeader("Access-Control-Allow-Origin", $V)
+      - pattern: $RES.setHeader("access-control-allow-origin", $V)
+      - pattern: '$RES.set({..., "Access-Control-Allow-Origin": $V, ...})'
+      - pattern: '$RES.set({..., "access-control-allow-origin": $V, ...})'
+      - pattern: '$RES.writeHead($S, {..., "Access-Control-Allow-Origin": $V, ...})'
+      - pattern: '$RES.writeHead($S, {..., "access-control-allow-origin": $V, ...})'
+    - focus-metavariable: $V
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

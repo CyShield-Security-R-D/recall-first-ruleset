@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.external-call-in-loop
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      An external call (.call / .transfer / .send) is made inside a loop. A
+      single recipient that reverts or consumes excessive gas will cause the
+      whole loop to fail, permanently bricking the batch operation (SWC-113
+      DoS with failed call / SWC-128 unbounded gas consumption). Prefer the
+      pull-over-push withdrawal pattern so each recipient claims independently.
+    metadata:
+      cwe:
+        - "CWE-400: Uncontrolled Resource Consumption"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [denial-of-service]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-113"
+        - "https://swcregistry.io/docs/SWC-128"
+        - "https://cwe.mitre.org/data/definitions/400.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$T.transfer(...)"
+          - pattern: "$T.send(...)"
+          - pattern: "$T.call{value: $V}(...)"
+          - pattern: "$T.call(...)"
+      - pattern-either:
+          - pattern-inside: "for (...) { ... }"
+          - pattern-inside: "while (...) { ... }"

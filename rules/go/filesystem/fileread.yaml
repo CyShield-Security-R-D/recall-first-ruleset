@@ -1,0 +1,331 @@
+# License: Apache 2.0 (c) gosec
+# source (original): https://github.com/securego/gosec/blob/master/rules/readfile.go
+# Modified for vygl-rules: rule id renamed, metadata edited, patterns changed, message changed.
+rules:
+- id: vygl.go.filesystem.fileread
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: The application dynamically constructs a file path from user-controlled input. If the path
+    information comes from user input (env, HTTP request, stdin, framework params), it could be abused
+    to read or write sensitive files outside the intended directory (path traversal). Do not use raw user
+    input to construct filesystem paths. Use filepath.Base to strip directory components, validate that
+    the cleaned path stays within a known base with strings.HasPrefix after filepath.Clean + filepath.Join,
+    or use filepath.IsLocal (Go 1.20+) to reject traversal sequences.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - go
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: go_filesystem_rule-fileread
+    vygl_license: Apache-2.0
+  pattern-sources:
+  - pattern: os.Getenv(...)
+  # A join is a path-building source only when it adds a NON-constant element: joining a base
+  # directory with literal names (Join(logDir, "application.log")) cannot introduce "../".
+  - patterns:
+    - pattern-either:
+      - pattern: filepath.Join(...)
+      - pattern: path.Join(...)
+    - pattern-not: $JPKG.Join($JBASE, "...")
+    - pattern-not: $JPKG.Join($JBASE, "...", "...")
+    - pattern-not: $JPKG.Join($JBASE, "...", "...", "...")
+    - pattern-not: $JPKG.Join($JBASE, "...", "...", "...", "...")
+  - patterns:
+    - pattern-either:
+      - pattern: '($R : *http.Request).URL.Query().Get(...)'
+      - pattern: '($R : *http.Request).URL.Query()[...]'
+      - pattern: '($R : *http.Request).FormValue(...)'
+      - pattern: '($R : *http.Request).PostFormValue(...)'
+      - pattern: '($R : *http.Request).URL.Path'
+      - pattern: '($R : *http.Request).URL.RawPath'
+      - pattern: '($R : *http.Request).URL.RawQuery'
+      - pattern: '($R : *http.Request).PathValue(...)'
+      - pattern: '($R : *http.Request).Header.Get(...)'
+      - pattern: '($R : *http.Request).Cookie(...).Value'
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+          '
+      - pattern-inside: 'func($C *gin.Context) { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+          '
+      - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+          '
+      - pattern-inside: 'func($C echo.Context) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+          '
+      - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *fiber.Ctx) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Param(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.QueryParam(...)
+      - pattern: $C.PostForm(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.Cookies(...)
+  - pattern: chi.URLParam(...)
+  - pattern: mux.Vars(...)[...]
+  - patterns:
+    - pattern-either:
+      - pattern: '... + $TAINTED'
+      - pattern: '... + $TAINTED + ...'
+      - pattern: $TAINTED + ...
+    - pattern-not: '"..." + $TAINTED'
+    - pattern-not: '"..." + $TAINTED + "..."'
+    - pattern-not: $TAINTED + "..."
+    - pattern-not: fmt.Sprintf("...", "...")
+  - patterns:
+    - pattern-either:
+      - pattern: '($REQUEST : *http.Request).$SOURCE_METHOD'
+      - pattern: '($REQUEST : http.Request).$SOURCE_METHOD'
+    - metavariable-regex:
+        metavariable: $SOURCE_METHOD
+        regex: ^(BasicAuth|Body|Cookie|Cookies|Form|FormValue|GetBody|Host|MultipartReader|ParseForm|ParseMultipartForm|PostForm|PostFormValue|Referer|RequestURI|Trailer|TransferEncoding|UserAgent|URL)$
+  # A formatted string is a path source only when a string-capable verb (%s %v %q, with any
+  # flags / width / argument index) can carry a path element, or when the format itself is
+  # not a constant. Purely numeric formats ("shard-%04d.db") cannot carry "../".
+  - pattern-either:
+    - patterns:
+      - pattern: fmt.Sprintf("$FMT", ...)
+      - metavariable-regex:
+          metavariable: $FMT
+          regex: (?s).*%[-+# 0-9.*\[\]]*[svq].*
+    - patterns:
+      - pattern: fmt.Sprintf($FMTVAR, ...)
+      - pattern-not: fmt.Sprintf("...", ...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if !strings.HasPrefix($CLEAN, "...") {...}
+
+          '
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if strings.HasPrefix($CLEAN, "...") {...}
+
+          '
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if strings.HasPrefix($CLEAN, "...") == false {...}
+
+          '
+    - metavariable-regex:
+        metavariable: $PKG
+        regex: ^((file)?path)$
+  - pattern: filepath.Base(...)
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: path.Base(...)
+  - pattern: securejoin.SecureJoin(...)
+  - patterns:
+    - pattern-either:
+      - pattern: $RPKG.Join(string(filepath.Separator), $P)
+      - pattern: $RPKG.Join("/", $P)
+      - pattern: $RPKG.Clean("/" + $P)
+      - pattern: $RPKG.Clean(string(filepath.Separator) + $P)
+    - metavariable-regex:
+        metavariable: $RPKG
+        regex: ^(filepath|path)$
+    - pattern-not-inside:
+        patterns:
+        - pattern-either:
+          - pattern: $FS.$FN($ROOTED, ...)
+          - pattern: '$RV := $ROOTED
+
+              ...
+
+              $FS.$FN($RV, ...)
+
+              '
+          - pattern: http.ServeFile($W, $RQ, $ROOTED)
+          - pattern: '$RV := $ROOTED
+
+              ...
+
+              http.ServeFile($W, $RQ, $RV)
+
+              '
+        - metavariable-regex:
+            metavariable: $FS
+            regex: ^(os|ioutil|template|http)$
+        - metavariable-regex:
+            metavariable: $ROOTED
+            regex: ^(filepath|path)\.(Join\((string\(filepath\.Separator\)|"/"),|Clean\((string\(filepath\.Separator\)|"/")\s*\+)
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !filepath.IsLocal($V) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !filepath.IsLocal($V) {\n  ...\n  panic(...)\n}\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if !strings.HasPrefix($V, $BASE) || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "if $CA || !strings.HasPrefix($V, $BASE) {\n  ...\n  panic(...)\n}\n...\n"
+    - pattern-either:
+      - pattern-inside: "$V := $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V = $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V, $CERR := $CPKG.$CF(...)\n...\n"
+      - pattern-inside: "$V, $CERR = $CPKG.$CF(...)\n...\n"
+    - metavariable-regex:
+        metavariable: $CPKG
+        regex: ^(filepath|path|securejoin)$
+    - metavariable-regex:
+        metavariable: $CF
+        regex: ^(Join|Clean|Abs|EvalSymlinks|SecureJoin)$
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  return ...\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  continue\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif strings.HasPrefix($REL, \"..\") || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || strings.HasPrefix($REL, \"..\") {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $REL == \"..\" || $CB {\n  ...\n  panic(...)\n}\n...\n"
+      - pattern-inside: "$REL, $ERR := filepath.Rel($BASE, $V)\n...\nif $CA || $REL == \"..\" {\n  ...\n  panic(...)\n}\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "if strings.HasPrefix($V, $BASE) {\n  ...\n}\n"
+        - pattern-either:
+          - pattern-inside: '$V := $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V = $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V, $CERR := $CPKG.$CF(...)
+
+              ...
+
+              '
+          - pattern-inside: '$V, $CERR = $CPKG.$CF(...)
+
+              ...
+
+              '
+        - metavariable-regex:
+            metavariable: $CPKG
+            regex: ^(filepath|path|securejoin)$
+        - metavariable-regex:
+            metavariable: $CF
+            regex: ^(Join|Clean|Abs|EvalSymlinks|SecureJoin)$
+      - pattern-inside: "if filepath.IsLocal($V) {\n  ...\n}\n"
+  - patterns:
+    - pattern-either:
+      - pattern: os.WriteFile($PATH, $DATA, $PERM)
+      - pattern: ioutil.WriteFile($PATH, $DATA, $PERM)
+      - pattern: os.OpenFile($PATH, $DATA, $PERM)
+      - pattern: os.Mkdir($PATH, $PERM)
+      - pattern: os.MkdirAll($PATH, $PERM)
+      - pattern: os.Chmod($PATH, $PERM)
+      - pattern: os.Chown($PATH, $DATA, $PERM)
+      - pattern: os.Truncate($PATH, $PERM)
+    - focus-metavariable:
+      - $DATA
+      - $PERM
+  pattern-sinks:
+  - pattern: os.Open(...)
+  - pattern: os.OpenFile(...)
+  - pattern: os.ReadFile(...)
+  - pattern: os.WriteFile(...)
+  - pattern: os.Create(...)
+  - pattern: os.Stat(...)
+  - pattern: os.Lstat(...)
+  - pattern: os.Remove(...)
+  - pattern: os.RemoveAll(...)
+  - pattern: os.Rename(...)
+  - pattern: os.Mkdir(...)
+  - pattern: os.MkdirAll(...)
+  - pattern: os.Truncate(...)
+  - pattern: os.Chmod(...)
+  - pattern: os.Chown(...)
+  - pattern: os.Symlink(...)
+  - pattern: os.Link(...)
+  - pattern: ioutil.ReadFile(...)
+  - pattern: ioutil.WriteFile(...)
+  - pattern: template.ParseFiles(...)
+  - pattern: template.ParseGlob(...)
+  - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

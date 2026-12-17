@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.php.symfony.permissive-cors
+    languages: [php]
+    severity: WARNING
+    message: >-
+      This Symfony response sets a permissive Cross-Origin Resource Sharing
+      (CORS) policy by emitting 'Access-Control-Allow-Origin: *'. A wildcard
+      origin lets any website read this response cross-origin, which can leak
+      sensitive data to attacker-controlled pages and defeats the same-origin
+      policy. Reflect only an explicit allow-list of trusted origins instead of
+      '*' (and never combine '*' with credentialed requests).
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [cors]
+      technology: [php, symfony]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/942.html"
+        - "https://symfony.com/doc/current/components/http_foundation.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: new Response(..., [..., 'Access-Control-Allow-Origin' => '*', ...])
+          - pattern: new Response(..., array(..., 'Access-Control-Allow-Origin' => '*', ...))
+          - pattern: new $RESP(..., [..., 'Access-Control-Allow-Origin' => '*', ...])
+          - pattern: new $RESP(..., array(..., 'Access-Control-Allow-Origin' => '*', ...))
+          - pattern: $H = [..., 'Access-Control-Allow-Origin' => '*', ...];
+          - patterns:
+              - pattern: $RESPONSE->headers->set($HDR, $VAL)
+              - metavariable-regex:
+                  metavariable: $HDR
+                  regex: (?i)^["']\s*access-control-allow-origin\s*["']$
+              - metavariable-regex:
+                  metavariable: $VAL
+                  regex: ^["']\s*\*\s*["']$

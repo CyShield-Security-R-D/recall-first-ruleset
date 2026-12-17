@@ -1,0 +1,148 @@
+rules:
+- id: vygl.typescript.trustbound.express-session-trust-boundary
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data (`req.body`, `req.query`, `req.params`, `req.headers`, `req.cookies`)
+    is stored directly into `req.session` (express-session). A trust-boundary violation occurs because
+    the session is a server-side trusted store — writing attacker-controlled values into it (especially
+    `role`, `isAdmin`, `userId`) lets a caller forge identity or privilege. Validate and allowlist fields
+    with zod/joi/yup before assignment; derive identity from a DB lookup on a verified principal, not
+    from request input.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - express
+    - express-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.npmjs.com/package/express-session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?:_?req|_?request|\w*(?:Req|Request)|ctx|context|event)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., ($REQ, $RES, ...) => { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function ($REQ, $RES, ...) { ... }, ...)
+          - pattern-inside: $APP.$VERB(..., function $H($REQ, $RES, ...) { ... }, ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+      # TypeScript: a first parameter typed as an HTTP request is a request whatever
+      # it is called (`(r: Request, w: Response) => ...`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'function $H($REQ: $REQT, $RES, ...) { ... }'
+          - pattern-inside: '($REQ: $REQT, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $REQT
+            regex: ^(?:\w+\.)?(?:\w*(?:Request|Req)(?:With\w*|Like|Ext\w*|Body|Query|Params)?|IncomingMessage)(?:<[\s\S]*>)?$
+      # A handler is also recognised by its other parameters: a conventionally named
+      # response/reply second parameter or a Koa-style `next` second parameter (unless the
+      # first is an error: `(err, res) =>` is a client callback), or an Express `next`
+      # third parameter.
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $RES
+            regex: ^(?:_?res|_?resp|_?response|_?reply|_?next|\w*(?:Res|Resp|Response|Reply))$
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(?!_?(?:e|err|error|ex|exception)$)\w+$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, $NEXT, ...) { ... }
+          - pattern-inside: ($REQ, $RES, $NEXT, ...) => { ... }
+        - metavariable-regex:
+            metavariable: $NEXT
+            regex: ^_?next$
+      # A function bound to a handler-typed name (`const h: RequestHandler = (q, s) => ...`).
+      - patterns:
+        - pattern-inside: 'const $HVAR: $HTYPE = ($REQ, $RES, ...) => { ... }'
+        - metavariable-regex:
+            metavariable: $HTYPE
+            regex: ^(?:\w+\.)?\w*(?:RequestHandler|RouteHandler\w*|ApiHandler|Middleware)(?:<[\s\S]*>)?$
+      # A handler passed to a router verb through a wrapper (`app.get(p, asyncHandler((q, s) => ...))`).
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., ($REQ, $RES, ...) => { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function ($REQ, $RES, ...) { ... }, ...), ...)
+          - pattern-inside: $APP.$VERB(..., $WRAP(..., function $H($REQ, $RES, ...) { ... }, ...), ...)
+        - metavariable-regex:
+            metavariable: $VERB
+            regex: ^(?:get|post|put|patch|delete|all|use|head|options)$
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[...]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[...]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[...]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[...]
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.header(...)
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.signedCookies
+      - pattern: $REQ.signedCookies.$F
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REQ.session.$KEY = ...
+    - pattern: $REQ.session[...] = ...
+    - pattern: Object.assign($REQ.session, ...)
+    - pattern: Object.assign($REQ.session, $SRC)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

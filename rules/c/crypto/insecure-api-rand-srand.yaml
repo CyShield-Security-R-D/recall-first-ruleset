@@ -1,0 +1,43 @@
+rules:
+- id: vygl.c.crypto.insecure-api-rand-srand
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Cryptographic Issues
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    cwe:
+    - 'CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)'
+    - 'CWE-330: Use of Insufficiently Random Values'
+    owasp:
+    - A04:2025 - Cryptographic Failures
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-insecure-api-rand-srand
+    vygl_license: MIT
+  message: The rand() PRNG should not be used in applications intended to be  portable
+    when good randomness is needed. Instead, the use of random()  is recommended.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - pattern: rand(...)
+  - pattern: srand(...)
+  - pattern: drand48(...)
+  - pattern: erand48(...)
+  - pattern: lrand48(...)
+  - pattern: nrand48(...)
+  - pattern: mrand48(...)
+  - pattern: jrand48(...)
+  - pattern: lcong48(...)
+  - pattern: srand48(...)
+  - pattern: seed48(...)

@@ -1,0 +1,24 @@
+# Per-vulnerability ground truth for DSVW (vendor/dsvw/dsvw.py), anchored to the author's own
+# documented vulnerability catalog — the 26-entry CASES tuple (dsvw.py:12). Each documented
+# case is mapped to its REAL sink line in do_GET(); cases that share a sink (the 3 blind/UNION
+# SQLi techniques on ?id=; XXE local+remote; reflected-XSS + frame-injection on ?v=) collapse to
+# one sink, since a SAST tool fires once per sink. Out of scope (documented but not a server-side
+# code sink a pattern/taint SAST can see): HTTP Parameter Pollution, DOM XSS, CSRF, clickjacking,
+# full-path / source-code disclosure, memory DoS.
+file: dsvw.py
+window: 4
+vulns:
+  - {name: sqli-id,           line: 30, cwe: [89]}            # blind(bool/time) + UNION SQLi on ?id=
+  - {name: sqli-login,        line: 67, cwe: [89]}            # login bypass
+  - {name: reflected-xss,     line: 33, cwe: [79, 80]}        # reflected XSS + frame injection (?v=)
+  - {name: stored-xss,        line: 54, cwe: [79, 80]}        # stored comment rendered back
+  - {name: jsonp-xss,         line: 65, cwe: [79, 80]}        # reflected JSONP callback
+  - {name: pickle-deser,      line: 35, cwe: [502]}           # pickle.loads(?object=)
+  - {name: path-traversal,    line: 37, cwe: [22, 23, 98]}    # open(?path=) (+ source disclosure)
+  - {name: ssrf,              line: 37, cwe: [918]}           # urlopen(?path=)
+  - {name: command-injection, line: 39, cwe: [78]}            # "Arbitrary Code Execution": subprocess shell
+  - {name: xxe,               line: 41, cwe: [611]}           # XXE local + remote
+  - {name: xpath-injection,   line: 43, cwe: [643, 91]}       # blind XPath
+  - {name: file-inclusion,    line: 57, cwe: [98, 94, 95, 829]} # RFI -> exec(program)
+  - {name: open-redirect,     line: 61, cwe: [601]}           # ?redir= meta refresh
+  - {name: header-injection,  line: 78, cwe: [113, 93]}       # ?charset= response-header injection

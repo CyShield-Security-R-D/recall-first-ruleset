@@ -1,0 +1,83 @@
+rules:
+- id: vygl.python.stdlib.cleartext-network-protocol
+  languages:
+  - python
+  severity: WARNING
+  message: A cleartext network protocol client is used (ftplib.FTP, telnetlib.Telnet, smtplib.SMTP without STARTTLS, poplib.POP3, imaplib.IMAP4, or nntplib.NNTP). Credentials and data traverse the network unencrypted and can be read or modified by anyone on the path, and STARTTLS-based upgrades are vulnerable to stripping. Use the TLS variants instead (ftplib.FTP_TLS, smtplib.SMTP_SSL or an explicit .starttls(), poplib.POP3_SSL, imaplib.IMAP4_SSL, nntplib.NNTP_SSL) or tunnel over SSH.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/319.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ftplib
+
+        ...
+
+        '
+    - pattern-inside: 'from ftplib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import telnetlib
+
+        ...
+
+        '
+    - pattern-inside: 'from telnetlib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import poplib
+
+        ...
+
+        '
+    - pattern-inside: 'from poplib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import imaplib
+
+        ...
+
+        '
+    - pattern-inside: 'from imaplib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import nntplib
+
+        ...
+
+        '
+    - pattern-inside: 'from nntplib import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: ftplib.FTP(...)
+    - pattern: telnetlib.Telnet(...)
+    - pattern: poplib.POP3(...)
+    - pattern: imaplib.IMAP4(...)
+    - pattern: nntplib.NNTP(...)
+  - pattern-not: ftplib.FTP_TLS(...)
+  - pattern-not: poplib.POP3_SSL(...)
+  - pattern-not: imaplib.IMAP4_SSL(...)
+  - pattern-not: nntplib.NNTP_SSL(...)
