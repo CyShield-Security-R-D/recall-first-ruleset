@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.graphql.context-jwt-no-verify
+  languages:
+  - javascript
+  severity: ERROR
+  message: The GraphQL context builds the authenticated user from a JWT that is decoded without signature verification (jwt.decode) or verified with the 'none' algorithm. An attacker can forge any token payload and impersonate any user across every resolver that reads the context. Always use jwt.verify with the server's secret/public key and an explicit allowlist of strong algorithms (e.g. ['RS256']); never trust jwt.decode for auth.
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - authentication
+    technology:
+    - javascript
+    - graphql
+    - jwt
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/347.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jwt.decode(...)
+    - pattern: 'jwt.verify(..., {..., algorithms: [''none''], ...})'
+    - pattern: 'jwt.verify(..., {..., algorithms: ["none"], ...})'

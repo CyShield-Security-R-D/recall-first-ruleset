@@ -1,0 +1,122 @@
+rules:
+- id: vygl.go.gin-echo.gin-sql-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin/Echo request data (c.Query / c.Param / c.PostForm / c.FormValue) flows into a
+    SQL query string built with fmt.Sprintf or string concatenation and is passed to database/sql (Query/Exec/QueryRow
+    and their *Context variants). An attacker can alter the query logic to read or modify arbitrary data
+    (SQL injection). Use parameterized queries with placeholders, e.g. db.Query("... WHERE id = $1", id),
+    instead of interpolating request values into the SQL text.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gin
+    - echo
+    - fiber
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://go.dev/doc/database/sql-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.GetQuery(...)
+          - pattern: $C.QueryArray(...)
+          - pattern: $C.QueryMap(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.DefaultPostForm(...)
+          - pattern: $C.PostFormArray(...)
+          - pattern: $C.PostFormMap(...)
+          - pattern: $C.GetPostForm(...)
+          - pattern: $C.FormValue(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.ParamValues(...)
+          - pattern: $C.FormParams(...)
+          - pattern: $C.GetHeader(...)
+          - pattern: $C.Cookie(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.QueryContext($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($Q, ...)
+      - pattern: $DB.QueryRowContext($CTX, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+      - pattern: $DB.Prepare($Q)
+      - pattern: $DB.PrepareContext($CTX, $Q)
+    - focus-metavariable: $Q
+    - metavariable-pattern:
+        metavariable: $Q
+        patterns:
+        - pattern-not: '"..."'
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

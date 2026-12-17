@@ -1,0 +1,83 @@
+rules:
+- id: vygl.python.fastapi.eval-exec-on-request
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A FastAPI request parameter or request body flows into eval(), exec(), or compile(). This allows
+    an attacker to execute arbitrary Python code in the server process, leading to full remote code execution.
+    Never evaluate untrusted input as code. If you need to parse structured data use json.loads() or ast.literal_eval();
+    if you need a calculation use a safe expression evaluator with an explicit allow-list of operations.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - fastapi
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval($CODE, ...)
+    - pattern: eval($CODE)
+    - pattern: exec($CODE, ...)
+    - pattern: exec($CODE)
+    - pattern: compile($CODE, ...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: "if $VAR in $ALLOWED:\n    ...\n"
+    - pattern: $VAR
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.mongoose.aggregation-function-operator
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the body of a $function or $accumulator aggregation operator.
+    These operators run server-side JavaScript inside the MongoDB engine, so a user-controlled function
+    body (built by concatenation, a template literal, or passed straight through) is arbitrary code execution
+    in the database. Replace $function/$accumulator with native pipeline operators ($add, $cond, $reduce,
+    $group), and pass user input only as data via the args array after casting it to its expected scalar
+    type.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/aggregation/function/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '{ ..., $function: { ..., body: $B, ... }, ... }'
+      - pattern: '{ ..., $accumulator: { ..., accumulate: $B, ... }, ... }'
+      - pattern: '{ ..., $accumulator: { ..., init: $B, ... }, ... }'
+    - focus-metavariable: $B
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.csharp.session.jwt-no-expiry-validation
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: ($TVP).RequireExpirationTime = false;
+          - pattern: ($TVP).ValidateLifetime = false;
+          - pattern: "new TokenValidationParameters { ..., RequireExpirationTime = false, ... }"
+          - pattern: "new TokenValidationParameters { ..., ValidateLifetime = false, ... }"
+    message: >-
+      JWT bearer token validation is configured WITHOUT expiry enforcement:
+      RequireExpirationTime = false (accepts tokens that carry no "exp" claim)
+      and/or ValidateLifetime = false (skips checking the "exp"/"nbf" claims).
+      With expiry validation disabled, a token never effectively expires, so a
+      captured or leaked token can be replayed indefinitely and a logged-out or
+      revoked session can be reused. This is an insufficient session expiration
+      flaw. Set both RequireExpirationTime = true and ValidateLifetime = true
+      (and configure a small ClockSkew) so expired tokens are rejected.
+    metadata:
+      cwe:
+        - "CWE-613: Insufficient Session Expiration"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [session]
+      technology: [csharp, aspnetcore, jwt]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/613.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/microsoft.identitymodel.tokens.tokenvalidationparameters.validatelifetime"
+        - "https://learn.microsoft.com/en-us/dotnet/api/microsoft.identitymodel.tokens.tokenvalidationparameters.requireexpirationtime"
+      vygl_provenance: net-new

@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.solidity.multicall.msg-value-in-multicall-context
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      msg.value is read inside a contract that also exposes a multicall / batch
+      entrypoint (a function that delegatecall's an array of caller-supplied
+      calldata in a loop). msg.value is NOT reset between the inner delegatecalls
+      of a single multicall transaction, so every batched sub-call observes the
+      SAME msg.value. An attacker can therefore "spend" the same attached ETH
+      many times (e.g. mint/commit/deposit credited per sub-call while paying
+      once), draining the contract. Do not rely on msg.value inside functions
+      that are reachable through multicall/batch; pass an explicit per-call
+      amount and account for the total against address(this).balance, or make
+      the multicall non-payable.
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [multicall]
+      technology: [solidity, ethereum]
+      references:
+        - "https://github.com/Uniswap/v3-periphery/issues/52"
+        - "https://docs.uniswap.org/contracts/v3/reference/periphery/base/SelfPermit"
+        - "https://cwe.mitre.org/data/definitions/841.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # --- (A) The multicall/batch primitive itself: an array of caller-supplied
+      #     calldata delegatecall'd in a loop. This is the construct that lets
+      #     msg.value be replayed; flag the delegatecall on a loop-indexed element. ---
+      - patterns:
+          - pattern: $TARGET.delegatecall($DATA[$I])
+          - pattern-inside: |
+              for (...) { ... }
+      # --- (B) msg.value consumed inside a contract that inherits a known
+      #     batchable / multicall base contract. Reading msg.value in such a
+      #     contract is the dangerous combination this rule targets. ---
+      - patterns:
+          - pattern: msg.value
+          - pattern-not-inside: msg.value == 0
+          - pattern-not-inside: require(msg.value == 0, ...)
+          - pattern-either:
+              - pattern-inside: "contract $C is ..., Multicall, ... { ... }"
+              - pattern-inside: "contract $C is Multicall { ... }"
+              - pattern-inside: "contract $C is ..., BoringBatchable, ... { ... }"
+              - pattern-inside: "contract $C is BoringBatchable { ... }"
+              - pattern-inside: "contract $C is ..., Multicallable, ... { ... }"
+              - pattern-inside: "contract $C is Multicallable { ... }"

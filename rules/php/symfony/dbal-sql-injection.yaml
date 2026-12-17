@@ -1,0 +1,77 @@
+rules:
+- id: vygl.php.symfony.dbal-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a Doctrine DBAL raw query method (Connection::executeQuery
+    / executeStatement / executeUpdate / query / fetchAssociative / fetchAllAssociative / fetchOne). When
+    request input is concatenated into the SQL string it is interpreted as SQL, enabling SQL injection.
+    Use parameterized queries: pass `?` or `:named` placeholders in the SQL and supply the values via
+    the parameters array argument (e.g. `$conn->executeQuery(''SELECT * FROM u WHERE id = ?'', [$id])`).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - symfony
+    - doctrine
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.doctrine-project.org/projects/doctrine-dbal/en/current/reference/security.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->query->all(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->request->all(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->headers->get(...)
+    - pattern: $REQ->attributes->get(...)
+    - pattern: $REQ->getContent(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CONN->executeQuery(...)
+      - pattern: $CONN->executeStatement(...)
+      - pattern: $CONN->executeUpdate(...)
+      - pattern: $CONN->query(...)
+      - pattern: $CONN->exec(...)
+      - pattern: $CONN->prepare(...)
+      - pattern: $CONN->fetchAssociative(...)
+      - pattern: $CONN->fetchAllAssociative(...)
+      - pattern: $CONN->fetchOne(...)
+      - pattern: $CONN->fetchFirstColumn(...)
+      - pattern: $CONN->fetchAllNumeric(...)
+      - pattern: $CONN->fetchNumeric(...)
+      - pattern: $CONN->fetchAssociativeIndexed(...)
+      - pattern: $CONN->iterateAssociative(...)
+      - pattern: $CONN->iterateNumeric(...)
+      - pattern: $CONN->iterateKeyValue(...)
+      - pattern: $CONN->iterateAssociativeIndexed(...)
+    - pattern-not: $CONN->$M("...", ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

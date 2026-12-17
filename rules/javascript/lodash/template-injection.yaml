@@ -1,0 +1,69 @@
+rules:
+- id: vygl.javascript.lodash.template-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the template string compiled by lodash _.template(). Lodash
+    compiles templates into JavaScript using the Function constructor, so any attacker-controlled content
+    inside the template body executes as server-side code via the "<%= %>" / "<% %>" interpolation and
+    evaluate delimiters (CWE-94, remote code execution). Never compile a template string derived from
+    user input; keep the template a fixed, trusted literal and pass user data only through the data object.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://lodash.com/docs/4.17.15#template
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.template($TPL, ...)
+    - pattern: $L.template($TPL)
+    - pattern: template($TPL, ...)
+    - pattern: template($TPL)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

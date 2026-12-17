@@ -1,0 +1,84 @@
+rules:
+- id: vygl.python.pexpect.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a pexpect command sink (pexpect.spawn, pexpect.run, pexpect.runu,
+    or pexpect.spawnu). pexpect parses the command string in a shell-like manner and, when invoked via
+    a shell, lets shell metacharacters (;, |, &&, $(), backticks) reach the OS, so attacker controlled
+    data enables OS command injection. Pass the program and its arguments separately (pexpect.spawn(prog,
+    args=[...])) with a fixed program, or shell-quote interpolated values with shlex.quote() and validate
+    them against an allow-list.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - pexpect
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://pexpect.readthedocs.io/en/stable/api/pexpect.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.data
+    - pattern: request.query_params[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.match_info[...]
+    - pattern: self.get_argument(...)
+    - pattern: os.environ.get(...)
+    - pattern: os.environ[...]
+    - pattern: os.getenv(...)
+    - pattern: sys.argv[...]
+    - pattern: input(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: pexpect.spawn(...)
+    - pattern: pexpect.spawnu(...)
+    - pattern: pexpect.run(...)
+    - pattern: pexpect.runu(...)
+    - pattern: pexpect.pty_spawn.spawn(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  - pattern: shlex.split(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

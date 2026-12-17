@@ -1,0 +1,89 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.tainted-syslog-format-string
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input is used as the format-string argument of a logging /
+      diagnostic function (syslog / vsyslog, the BSD err / errx / warn / warnx
+      and their v* variants). These all interpret the format argument like
+      printf, so attacker-controlled conversion specifiers (%x, %s, %n) can leak
+      memory, crash the process, or write to arbitrary addresses (CWE-134). Pass
+      the value as an argument under a fixed format, e.g.
+      syslog(LOG_INFO, "%s", user_input).
+    metadata:
+      cwe:
+        - "CWE-134: Use of Externally-Controlled Format String"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/134.html"
+        - "https://owasp.org/www-community/attacks/Format_string_attack"
+        - "https://man7.org/linux/man-pages/man3/syslog.3.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          - pattern: read(...)
+          - pattern: recv(...)
+          - pattern: fgets(...)
+          - pattern: fread(...)
+          - pattern: gets(...)
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.body
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: $IN >> $BUF
+              - pattern: fgets($BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $S.c_str()
+        from: $S
+        to: $S
+      - pattern: $S.data()
+        from: $S
+        to: $S
+      - pattern: $SS << $X
+        from: $X
+        to: $SS
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: syslog($PRI, $FMT, ...)
+              - pattern: vsyslog($PRI, $FMT, ...)
+              - pattern: err($EVAL, $FMT, ...)
+              - pattern: errx($EVAL, $FMT, ...)
+              - pattern: verr($EVAL, $FMT, ...)
+              - pattern: verrx($EVAL, $FMT, ...)
+              - pattern: warn($FMT, ...)
+              - pattern: warnx($FMT, ...)
+              - pattern: vwarn($FMT, ...)
+              - pattern: vwarnx($FMT, ...)
+          - focus-metavariable: $FMT

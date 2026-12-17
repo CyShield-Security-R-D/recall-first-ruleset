@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.python.graphql.introspection-enabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The GraphQL server is mounted with introspection and/or an interactive
+      explorer (GraphiQL / GraphQL Playground / Apollo Sandbox) enabled. Ariadne
+      apps default introspection=True and graphiql/explorer on; Strawberry's
+      GraphQLRouter/views default graphiql=True. In production this lets anyone
+      download the full schema and probe every type, field, and mutation,
+      dramatically easing attack discovery. Pass introspection=False and disable
+      the explorer (graphiql=False / explorer=None) in production, or gate them
+      behind authentication.
+    metadata:
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, information-disclosure]
+      technology: [python, graphql, ariadne, strawberry]
+      references:
+        - "https://www.apollographql.com/blog/why-you-should-disable-graphql-introspection-in-production"
+        - "https://cwe.mitre.org/data/definitions/200.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # Ariadne ASGI/WSGI/Django explicitly enabling introspection
+      - pattern: ariadne.asgi.GraphQL(..., introspection=True, ...)
+      - pattern: ariadne.wsgi.GraphQL(..., introspection=True, ...)
+      - pattern: GraphQL(..., introspection=True, ...)
+      - pattern: GraphQLHTTPHandler(..., introspection=True, ...)
+      # Interactive explorers enabled
+      - pattern: GraphQL(..., explorer=$E, ...)
+      - pattern: GraphQLView.as_view(..., graphiql=True, ...)
+      - pattern: GraphQLRouter($SCHEMA, ..., graphiql=True, ...)
+      - pattern: GraphQLRouter($SCHEMA, ..., graphql_ide=$IDE, ...)
+      - pattern: strawberry.django.views.GraphQLView.as_view(..., graphiql=True, ...)
+      - pattern: ExplorerGraphiQL(...)
+      - pattern: ExplorerPlayground(...)
+      - pattern: ExplorerApolloSandbox(...)

@@ -1,0 +1,105 @@
+rules:
+- id: vygl.python.django.format-html-unescaped-xss
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Django safe-string helper (mark_safe(), SafeString()/SafeText(),
+    or a format_html()/format_html_join() call whose FORMAT STRING is attacker-controlled). These mark
+    the result as safe HTML and disable Django''s auto-escaping, enabling cross-site scripting (XSS).
+    Do not mark user data safe: let the template auto-escape it, pass it only as an escaped positional
+    argument to format_html(), or sanitize with a vetted HTML sanitizer (bleach.clean).'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.safestring.mark_safe
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.body
+        - pattern: request.META.get(...)
+        - pattern: request.META[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.COOKIES[...]
+        - pattern: request.path
+        - pattern: request.get_full_path(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+        - pattern: self.kwargs.get(...)
+        - pattern: self.kwargs[...]
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: escape(...)
+    - pattern: django.utils.html.escape(...)
+    - pattern: escapejs(...)
+    - pattern: conditional_escape(...)
+    - pattern: django.utils.html.conditional_escape(...)
+    - pattern: bleach.clean(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: mark_safe(...)
+    - pattern: django.utils.safestring.mark_safe(...)
+    - pattern: SafeString(...)
+    - pattern: SafeText(...)
+    - patterns:
+      - pattern: format_html($FMT, ...)
+      - focus-metavariable: $FMT
+    - patterns:
+      - pattern: format_html_join($SEP, $FMT, ...)
+      - focus-metavariable: $FMT
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

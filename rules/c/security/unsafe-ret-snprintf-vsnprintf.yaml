@@ -1,0 +1,46 @@
+rules:
+- id: vygl.c.security.unsafe-ret-snprintf-vsnprintf
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://lwn.net/Articles/507319/
+    - https://g.co/kgs/PCHQjJ
+    - https://dustri.org/b/playing-with-weggli.html
+    cwe:
+    - CWE-131
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-unsafe-ret-snprintf-vsnprintf
+    vygl_license: MIT
+  message: The snprintf() and vsnprintf() functions return the total length of the
+    string they tried to create. Therefore, this return value can be larger than the
+    size of the destination buffer. If it is used unsafely, e.g. as an index to write
+    to the destination buffer, memory corruption might occur.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern-either:
+    - pattern: $_ = $FUN($_, $_, $FMT, ...)
+    - pattern: $_ += $FUN($_, $_, $FMT, ...)
+  - metavariable-pattern:
+      metavariable: $FUN
+      pattern-either:
+      - pattern: snprintf
+      - pattern: vsnprintf
+  - metavariable-regex:
+      metavariable: $FMT
+      regex: (".*%l?s.*"|".*%S.*"|[a-zA-Z_][a-zA-Z0-9_]*)

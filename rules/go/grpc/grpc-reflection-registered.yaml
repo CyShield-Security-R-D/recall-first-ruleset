@@ -1,0 +1,32 @@
+rules:
+- id: vygl.go.grpc.grpc-reflection-registered
+  languages:
+  - go
+  severity: WARNING
+  message: The gRPC server reflection service is registered (reflection.Register / reflection.RegisterV1). Reflection exposes the full service and message schema of the server to any client, which aids attackers in enumerating and probing RPCs. It is convenient in development but should not be enabled on production / internet-facing servers. Gate registration behind a development flag or remove it from production builds.
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - go
+    - grpc
+    references:
+    - https://github.com/grpc/grpc-go/blob/master/Documentation/server-reflection-tutorial.md
+    - https://cwe.mitre.org/data/definitions/200.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: reflection.Register(...)
+    - pattern: reflection.RegisterV1(...)

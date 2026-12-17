@@ -1,0 +1,51 @@
+rules:
+- id: vygl.php.symfony.unsafe-deserialization
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into PHP unserialize(). PHP object deserialization triggers magic
+    methods (__wakeup / __destruct) on attacker-chosen classes, enabling property-oriented programming
+    (POP) gadget chains and remote code execution. Do not unserialize request data. Use a safe, structured
+    format such as `json_decode($data, true)`, or Symfony's Serializer with an explicit type and the JSON/XML
+    encoder instead of PHP serialization.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://www.php.net/manual/en/function.unserialize.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->getContent(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  - pattern: unserialize(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

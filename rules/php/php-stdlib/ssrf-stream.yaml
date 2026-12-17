@@ -1,0 +1,67 @@
+rules:
+- id: vygl.php.php-stdlib.ssrf-stream
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a stream or file function that can make outbound network
+    requests (file_get_contents, fopen, readfile, file, get_headers, copy, getimagesize, stream_socket_client,
+    fsockopen, pfsockopen, socket_connect). An attacker can point the server at internal services, cloud
+    metadata endpoints (169.254.169.254), or use file://, gopher://, or dict:// schemes to read local
+    files or perform SSRF. Validate the URL against a strict allowlist of permitted hosts and schemes
+    (http/https only), resolve and block private/link-local/metadata IP ranges, and disable allow_url_fopen
+    where possible.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://www.php.net/manual/en/filesystem.configuration.php#ini.allow-url-fopen
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: fopen("php://input", ...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: file_get_contents($URL, ...)
+    - pattern: file_get_contents($URL)
+    - pattern: fopen($URL, ...)
+    - pattern: readfile($URL, ...)
+    - pattern: readfile($URL)
+    - pattern: file($URL, ...)
+    - pattern: file($URL)
+    - pattern: get_headers($URL, ...)
+    - pattern: get_headers($URL)
+    - pattern: copy($URL, ...)
+    - pattern: getimagesize($URL, ...)
+    - pattern: getimagesize($URL)
+    - pattern: fsockopen($HOST, ...)
+    - pattern: pfsockopen($HOST, ...)
+    - pattern: stream_socket_client($REMOTE, ...)
+    - pattern: stream_socket_client($REMOTE)
+    - pattern: socket_connect($SOCK, $HOST, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,83 @@
+rules:
+- id: vygl.c.security.pointer-subtraction
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://github.com/struct/mms
+    cwe:
+    - CWE-469
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-pointer-subtraction
+    vygl_license: MIT
+  message: The software subtracts one pointer from another in order to determine size,
+    but this calculation can be incorrect if the pointers do not exist in the same
+    memory chunk.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - pattern: (char * $_) - (char * $_)
+  - pattern: (int * $_) - (int * $_)
+  - pattern: (float * $_) - (float * $_)
+  - pattern: (double * $_) - (double * $_)
+  - patterns:
+    - pattern-either:
+      - pattern: $PTR1 - $PTR2
+      - pattern: $PTR2 - $PTR1
+    - pattern-either:
+      - pattern-inside: '$_ * $PTR1;
+
+          $_ * $PTR2;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $PTR1 = ...;
+
+          $_ * $PTR2 = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $PTR1 = ...;
+
+          $_ * $PTR2;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $PTR1;
+
+          $_ * $PTR2 = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $PTR3 = $PTR1;
+
+          $_ * $PTR2;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $PTR2;
+
+          $_ * $PTR3 = $PTR1;
+
+          ...
+
+          '

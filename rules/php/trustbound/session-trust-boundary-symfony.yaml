@@ -1,0 +1,79 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-symfony
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into a Symfony session store (SessionInterface::set(),
+    $session->set(), $request->getSession()->set(), or session->replace()), crossing the trust boundary.
+    Session data is typically trusted by downstream code. An attacker who controls keys like `role`, `is_authenticated`,
+    or `user_id` can escalate privileges or inject second-order payloads. Validate and canonicalize all
+    request-derived values before storing them in the session, or store only server-derived values.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - symfony
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://symfony.com/doc/current/session.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->query->all()
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->request->all()
+    - pattern: $REQ->headers->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->attributes->get(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->getContent()
+    - pattern: $PSRREQ->getQueryParams()
+    - pattern: $PSRREQ->getParsedBody()
+    - pattern: $PSRREQ->getCookieParams()
+    - pattern: $PSRREQ->getHeaderLine(...)
+    - pattern: $PSRREQ->getAttribute(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: (bool)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: preg_match(...)
+  - pattern: $VALIDATOR->validate(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SESSION->set(...)
+    - pattern: $SESSION->replace(...)
+    - pattern: $REQ->getSession()->set(...)
+    - pattern: $REQ->getSession()->replace(...)
+    - pattern: $SESSION->getBag(...)->set(...)
+    - pattern: $SESSION->getBag(...)->replace(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

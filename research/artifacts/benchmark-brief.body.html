@@ -1,0 +1,302 @@
+<title>vygl-rules vs Semgrep and GitLab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600;700&display=swap">
+<style>
+/* layout: one screen of answers first (verdict, three numbers), then three small charts, then two short lists */
+:root{
+  --bg:#f6f7f9;--surface:#fcfcfb;--sunken:#eceef2;
+  --ink:#0f141c;--ink-2:#414a59;--ink-3:#6b7585;--rule:#d9dee6;
+  --s-sweep:#2a78d6;--s-focus:#1baf7a;--s-semgrep:#eb6834;--s-gitlab:#6250d6;
+  --good:#0a6b4d;--caution:#a4560a;
+  --serif:"IBM Plex Serif",Georgia,serif;--sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1016;--surface:#1a1a19;--sunken:#262624;
+  --ink:#f0efec;--ink-2:#c3c2b7;--ink-3:#8f8e85;--rule:#33332f;
+  --s-sweep:#3987e5;--s-focus:#199e70;--s-semgrep:#d95926;--s-gitlab:#9085e9;
+  --good:#4fc79c;--caution:#e0a352;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0c1016;--surface:#1a1a19;--sunken:#262624;
+  --ink:#f0efec;--ink-2:#c3c2b7;--ink-3:#8f8e85;--rule:#33332f;
+  --s-sweep:#3987e5;--s-focus:#199e70;--s-semgrep:#d95926;--s-gitlab:#9085e9;
+  --good:#4fc79c;--caution:#e0a352;color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-block:40px 64px;display:flex;flex-direction:column;gap:26px}
+h1,h2{margin:0;text-wrap:balance}
+h1{font-family:var(--serif);font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.15;letter-spacing:-.015em}
+h2{font-size:1.05rem;font-weight:600;line-height:1.3}
+p{margin:0}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+header{display:flex;flex-direction:column;gap:12px}
+.verdict{font-size:1.15rem;color:var(--ink-2);max-width:62ch}
+.verdict b{color:var(--ink)}
+.names{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.88rem;color:var(--ink-2)}
+.names span{display:inline-flex;align-items:center;gap:7px}
+.names b{color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.tile{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:18px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tile .k{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.tile .n{font-size:2.5rem;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile .n small{font-size:1rem;font-weight:500;color:var(--ink-3);margin-left:6px;letter-spacing:0}
+.tile .d{font-size:.93rem;color:var(--ink-2)}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card .sub{font-size:.9rem;color:var(--ink-3);margin-top:-8px}
+.card .take{font-size:.95rem;color:var(--ink-2);border-top:1px solid var(--rule);padding-top:12px}
+.card .take b{color:var(--ink)}
+.rows{display:grid;grid-template-columns:minmax(118px,max-content) 1fr;gap:10px 14px;align-items:center}
+.lab{font-size:.92rem;color:var(--ink-2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:2px;flex:0 0 10px}
+.bar{display:flex;align-items:center;gap:10px;min-width:0}
+.fill{height:22px;border-radius:0 4px 4px 0;min-width:3px;flex:0 0 auto}
+.val{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val small{font-weight:400;color:var(--ink-3);margin-left:5px;font-size:.82rem}
+.c-sweep{background:var(--s-sweep)}.c-focus{background:var(--s-focus)}.c-semgrep{background:var(--s-semgrep)}.c-gitlab{background:var(--s-gitlab)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.pair{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pair .bar .fill{height:14px}
+.ghost{opacity:.38}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--ink-3)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:22px;height:10px;border-radius:2px;background:var(--ink-3)}
+.editions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 26px}
+.editions>div{min-width:0;display:flex;flex-direction:column;gap:6px;padding-block:4px}
+.editions h3{margin:0;font-size:1rem;font-weight:600;display:flex;align-items:center;gap:8px}
+.editions p{font-size:.93rem;color:var(--ink-2)}
+.editions .when{font-size:.86rem;color:var(--ink-3)}
+.editions .when b{color:var(--ink-2);font-weight:600}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.lists .card{gap:10px}
+.lists h2{font-family:var(--mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+.lists .do h2{color:var(--good)}.lists .watch h2{color:var(--caution)}
+ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:8px;color:var(--ink-2);font-size:.95rem}
+li b{color:var(--ink)}
+footer{font-size:.8rem;color:var(--ink-3);border-top:1px solid var(--rule);padding-top:14px;display:flex;flex-direction:column;gap:4px}
+a{color:var(--s-sweep)}
+details{font-size:.88rem;color:var(--ink-2)}
+summary{cursor:pointer;color:var(--ink-3);font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+details table{border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums;min-width:460px}
+details th,details td{padding:5px 12px 5px 0;text-align:right;border-bottom:1px solid var(--rule)}
+details th:first-child,details td:first-child{text-align:left}
+details th{font-weight:500;color:var(--ink-3);font-size:.78rem}
+.scroll{overflow-x:auto}
+:focus-visible{outline:2px solid var(--s-sweep);outline-offset:2px}
+@media (max-width:520px){.rows{grid-template-columns:1fr;gap:4px 0}.rows .bar,.rows .pair{margin-bottom:8px}.tile .n{font-size:2.1rem}}
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Security rule comparison &middot; 24 Nov 2026, updated 9 Dec 2026</div>
+  <h1>Comparing vygl-rules with Semgrep and GitLab rules</h1>
+  <p class="verdict"><b>Our ruleset catches more real vulnerabilities than Semgrep's and GitLab's free
+  rules</b>, and the new edition does it with far fewer alerts on our own code.</p>
+  <div class="names">
+    <span><i class="dot c-focus"></i><b>Vygl Focus</b> &mdash; the new low-noise edition</span>
+    <span><i class="dot c-sweep"></i><b>Vygl Sense</b> &mdash; the high-sensitivity edition (0.4.1): catches a little more, alerts far more</span>
+  </div>
+</header>
+
+<div class="tiles">
+  <div class="tile">
+    <span class="k">Real vulnerabilities caught</span>
+    <span class="n">1.7&times;<small>Semgrep</small></span>
+    <span class="d">Vygl Focus catches 72 of 252 known vulnerabilities; Semgrep 42, GitLab 22.</span>
+  </div>
+  <div class="tile">
+    <span class="k">Alerts on our own code</span>
+    <span class="n">&minus;93%</span>
+    <span class="d">From 12,491 with Vygl Sense to 897 with Vygl Focus, across 12 products.</span>
+  </div>
+  <div class="tile">
+    <span class="k">Alerts that are real, by AI review</span>
+    <span class="n">2.3&times;<small>Semgrep</small></span>
+    <span class="d">72 confirmed issues on our code; Semgrep 31, GitLab 15.</span>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Why are there two editions of vygl-rules?</h2>
+  <p class="sub">They are the same set of rules. The only difference is how sure a rule must be before it raises an alert.</p>
+  <div class="editions">
+    <div>
+      <h3><i class="dot c-sweep"></i>Vygl Sense</h3>
+      <p>Raises an alert whenever code <b>could</b> pass outside input into a risky operation, such as
+      running a command or opening a file. It misses very little and it alerts constantly, including
+      on harmless code that merely looks similar.</p>
+      <p class="when"><b>Best for:</b> a deep security review, with the AI reviewer filtering the results.</p>
+    </div>
+    <div>
+      <h3><i class="dot c-focus"></i>Vygl Focus</h3>
+      <p>Raises the alert only when the surrounding code shows the risk is <b>really there</b>: the
+      web framework is in use and the input comes from a real user request. It also reports each
+      problem once, not once per rule.</p>
+      <p class="when"><b>Best for:</b> everyday use on every code change, with or without the AI reviewer.</p>
+    </div>
+  </div>
+  <p class="take"><b>Why keep both:</b> the original ruleset (now Sense) was built to miss as little as
+  possible, and on our products that meant about 12,500 alerts. This month we tightened it into Focus,
+  which cut alerts by 93% while catching almost the same vulnerabilities. Sense stays because, paired
+  with the AI reviewer, it still digs out a few more real issues.</p>
+</section>
+
+<section class="card">
+  <h2>How many real vulnerabilities does each ruleset catch?</h2>
+  <p class="sub">252 publicly known vulnerabilities in open-source projects that none of the rulesets had been tuned on.</p>
+  <div class="rows" role="img" aria-label="Vulnerabilities caught of 252: Vygl Focus 72, Vygl Sense 75, Semgrep 42, GitLab 22">
+    <span class="lab"><i class="dot c-focus"></i>Vygl Focus</span>
+    <div class="bar" title="Vygl Focus: 72 of 252 caught"><div class="fill c-focus" style="width:57.6%"></div><span class="val">72</span></div>
+    <span class="lab"><i class="dot c-sweep"></i>Vygl Sense</span>
+    <div class="bar" title="Vygl Sense: 75 of 252 caught"><div class="fill c-sweep" style="width:60%"></div><span class="val">75</span></div>
+    <span class="lab"><i class="dot c-semgrep"></i>Semgrep rules</span>
+    <div class="bar" title="Semgrep community rules: 42 of 252 caught"><div class="fill c-semgrep" style="width:33.6%"></div><span class="val">42</span></div>
+    <span class="lab"><i class="dot c-gitlab"></i>GitLab rules</span>
+    <div class="bar" title="GitLab SAST rules: 22 of 252 caught"><div class="fill c-gitlab" style="width:17.6%"></div><span class="val">22</span></div>
+  </div>
+  <p class="take"><b>We lead clearly</b>, and the lead is statistically solid. Focus gives up almost
+  nothing against Sense: 72 against 75. No ruleset catches most of them; ours finds about one in three.</p>
+</section>
+
+<div class="two">
+  <section class="card">
+    <h2>How many alerts on our own code?</h2>
+    <p class="sub">12 production products, 1.7 million lines. Fewer is better.</p>
+    <div class="rows" role="img" aria-label="Alerts raised: Vygl Sense 12,491, Vygl Focus 897, Semgrep 460, GitLab 453">
+      <span class="lab"><i class="dot c-sweep"></i>Vygl Sense</span>
+      <div class="bar" title="Vygl Sense: 12,491 alerts"><div class="fill c-sweep" style="width:62%"></div><span class="val">12,491</span></div>
+      <span class="lab"><i class="dot c-focus"></i>Vygl Focus</span>
+      <div class="bar" title="Vygl Focus: 897 alerts"><div class="fill c-focus" style="width:4.5%"></div><span class="val">897</span></div>
+      <span class="lab"><i class="dot c-semgrep"></i>Semgrep rules</span>
+      <div class="bar" title="Semgrep community rules: 460 alerts"><div class="fill c-semgrep" style="width:2.3%"></div><span class="val">460</span></div>
+      <span class="lab"><i class="dot c-gitlab"></i>GitLab rules</span>
+      <div class="bar" title="GitLab SAST rules: 453 alerts"><div class="fill c-gitlab" style="width:2.2%"></div><span class="val">453</span></div>
+    </div>
+    <p class="take"><b>Sense raises fourteen times as many alerts as Focus.</b> Focus still raises
+    about twice as many as Semgrep's and GitLab's rules.</p>
+  </section>
+
+  <section class="card">
+    <h2>How many of those alerts are real?</h2>
+    <p class="sub">Issues an AI reviewer confirmed on the same code. More is better.</p>
+    <div class="rows" role="img" aria-label="Confirmed issues: Vygl Sense 83, Vygl Focus 72, Semgrep 31, GitLab 15">
+      <span class="lab"><i class="dot c-sweep"></i>Vygl Sense</span>
+      <div class="bar" title="Vygl Sense: 83 confirmed issues (0.9% of its alerts)"><div class="fill c-sweep" style="width:56%"></div><span class="val">83<small>1% of alerts</small></span></div>
+      <span class="lab"><i class="dot c-focus"></i>Vygl Focus</span>
+      <div class="bar" title="Vygl Focus: 72 confirmed issues (11.8% of its alerts)"><div class="fill c-focus" style="width:48.6%"></div><span class="val">72<small>12%</small></span></div>
+      <span class="lab"><i class="dot c-semgrep"></i>Semgrep rules</span>
+      <div class="bar" title="Semgrep community rules: 31 confirmed issues (7.0% of its alerts)"><div class="fill c-semgrep" style="width:20.9%"></div><span class="val">31<small>7%</small></span></div>
+      <span class="lab"><i class="dot c-gitlab"></i>GitLab rules</span>
+      <div class="bar" title="GitLab SAST rules: 15 confirmed issues (3.3% of its alerts)"><div class="fill c-gitlab" style="width:10.1%"></div><span class="val">15<small>3%</small></span></div>
+    </div>
+    <p class="take"><b>Sense and Focus find about the same number of real issues; Sense buries them
+    in fourteen times the alerts.</b> Focus has the best hit rate, and both find more than twice what
+    the others do. Repeated three times, the AI review gave Sense 77&ndash;94, Focus 72&ndash;82, Semgrep
+    31&ndash;36 and GitLab 14&ndash;17: Sense came out ahead of Focus twice and behind once. A second AI model,
+    qwen4-35b-a3b, confirmed about twice as many for every ruleset (Sense 166&ndash;179, Focus 140&ndash;145,
+    Semgrep 62&ndash;68, GitLab 28&ndash;30), with Sense ahead every time. A third, DeepSeek V4.1 Flash,
+    confirmed fewer than GLM (Sense 69&ndash;75, Focus 65&ndash;74, Semgrep 21&ndash;23, GitLab 7&ndash;8),
+    with Sense ahead twice and behind once. Judged by AI models, not yet checked by a person.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>When a bug is fixed, does the alert go away?</h2>
+  <p class="sub">Share of caught vulnerabilities where the alert disappears after the fix. Higher means the tool reacts to the bug itself. With the reviewer: average of three runs, range underneath.</p>
+  <div class="key"><span><i class="ghost"></i>rules alone</span><span><i></i>with the AI reviewer switched on</span></div>
+  <div class="rows" role="img" aria-label="Alerts closed after the fix, rules alone and with AI reviewer (average of three runs): Vygl Sense 48% and 77%; Vygl Focus 55% and 75%; Semgrep 46% and 67%; GitLab 45% and 84%">
+    <span class="lab"><i class="dot c-sweep"></i>Vygl Sense</span>
+    <div class="pair">
+      <div class="bar" title="Rules alone: 48% (29 of 61)"><div class="fill c-sweep ghost" style="width:38%"></div><span class="val">48%</span></div>
+      <div class="bar" title="With the AI reviewer, three runs: 82% (45 of 55), 76% (38 of 50), 72% (41 of 57)"><div class="fill c-sweep" style="width:61.1%"></div><span class="val">77%<small>runs 72&ndash;82%</small></span></div>
+    </div>
+    <span class="lab"><i class="dot c-focus"></i>Vygl Focus</span>
+    <div class="pair">
+      <div class="bar" title="Rules alone: 55% (32 of 58)"><div class="fill c-focus ghost" style="width:44.2%"></div><span class="val">55%</span></div>
+      <div class="bar" title="With the AI reviewer, three runs: 76% (39 of 51), 73% (37 of 51), 76% (41 of 54)"><div class="fill c-focus" style="width:59.8%"></div><span class="val">75%<small>runs 73&ndash;76%</small></span></div>
+    </div>
+    <span class="lab"><i class="dot c-semgrep"></i>Semgrep rules</span>
+    <div class="pair">
+      <div class="bar" title="Rules alone: 46% (16 of 35)"><div class="fill c-semgrep ghost" style="width:36.6%"></div><span class="val">46%</span></div>
+      <div class="bar" title="With the AI reviewer, three runs: 70% (21 of 30), 63% (17 of 27), 67% (20 of 30)"><div class="fill c-semgrep" style="width:53.1%"></div><span class="val">67%<small>runs 63&ndash;70%</small></span></div>
+    </div>
+    <span class="lab"><i class="dot c-gitlab"></i>GitLab rules</span>
+    <div class="pair">
+      <div class="bar" title="Rules alone: 45% (9 of 20)"><div class="fill c-gitlab ghost" style="width:36%"></div><span class="val">45%</span></div>
+      <div class="bar" title="With the AI reviewer, three runs: 76% (13 of 17), 88% (14 of 16), 88% (14 of 16); small numbers"><div class="fill c-gitlab" style="width:66.9%"></div><span class="val">84%<small>runs 76&ndash;88%, few cases</small></span></div>
+    </div>
+  </div>
+  <p class="take"><b>The AI reviewer makes every ruleset cleaner</b>, from about half to about three
+  quarters. With the reviewer, Sense and Focus close about the same share; the 82% Sense reached in
+  one run did not repeat. The price: the reviewer discards about one real detection in seven, and
+  run again on the same alerts it changes its mind on about one in five. A second model, qwen4-35b-a3b,
+  discards fewer and changes its mind on about one in 18; a third, DeepSeek V4.1 Flash, discards more
+  (about one in four) and changes its mind on about one in 15.</p>
+</section>
+
+<div class="lists">
+  <section class="card do">
+    <h2>What this means</h2>
+    <ul>
+      <li><b>Without the AI reviewer, use Vygl Focus.</b> Same detection as Sense (72 against 75) with
+      a fourteenth of the alerts. This is the firmly supported half of the advice.</li>
+      <li><b>With the AI reviewer, Vygl Sense's edge is small and depends on the model.</b> On the test set
+      it kept 63&ndash;69 caught vulnerabilities against 60&ndash;64 for Focus over three GLM runs and
+      64&ndash;67 against 64&ndash;65 over three qwen4 runs, but with DeepSeek Focus kept more in two runs of
+      three (55&ndash;56 against 53&ndash;57). The share closed after the fix is similar: Sense was higher in
+      four of the nine runs. On our code Sense confirmed more issues than Focus in seven of the nine runs: GLM
+      77&ndash;94 against 72&ndash;82 (ahead twice, behind once), qwen4 166&ndash;179 against 140&ndash;145
+      (ahead every time), DeepSeek 69&ndash;75 against 65&ndash;74 (ahead twice, behind once). The edge is
+      modest and costs fourteen times as many AI reviews.</li>
+      <li><b>Infrastructure code is covered by Checkov, by design.</b> vygl-rules checks application
+      code only; the Vygl stack pairs it with Checkov for Docker, Kubernetes and Terraform files.
+      Everything on this page compares application-code rules only.</li>
+      <li><b>Semgrep's rules still find some things ours miss.</b> Almost none of Semgrep's confirmed
+      issues were also found by ours, and Semgrep is better at cross-site scripting.</li>
+      <li><b>GitLab's rules add little</b> on top of the other two.</li>
+      <li><b>Switch the AI reviewer on to cut triage work,</b> knowing it trades away some real findings.</li>
+    </ul>
+  </section>
+  <section class="card watch">
+    <h2>Before we say this publicly</h2>
+    <ul>
+      <li><b>The licence is settled.</b> Since 17 Dec the ruleset is released under the MIT licence.</li>
+      <li><b>A person needs to check a sample.</b> The test answers and the &ldquo;real issue&rdquo; verdicts came
+      from AI models, and two models disagreed on about one alert in six.</li>
+      <li><b>Coverage is still modest.</b> We catch about a third of the vulnerabilities such a tool could
+      catch, and half of all real vulnerabilities are beyond any tool of this kind.</li>
+      <li><b>Versions differ.</b> GitLab's rules are from November, Semgrep's from June.</li>
+      <li><b>The test-set figures are being re-measured.</b> A second check of our measuring scripts
+      (7 Dec) found gaps that touch a handful of cases. They are fixed, every ruleset is being
+      re-scored, and a new check now compares the scripts with a real scan before any result is
+      reported. Expect small changes.</li>
+    </ul>
+  </section>
+</div>
+
+<details>
+  <summary>The numbers behind the charts</summary>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Ruleset</th><th>Caught of 252</th><th>Alerts on our code</th><th>Confirmed by AI review (first run; range)</th><th>Closed after fix</th><th>Closed, with AI reviewer (3-run average; range)</th></tr></thead>
+    <tbody>
+      <tr><td>Vygl Focus (audited ruleset)</td><td>72</td><td>897</td><td>72 (72&ndash;82)</td><td>55%</td><td>75% (73&ndash;76%)</td></tr>
+      <tr><td>Vygl Sense (version 0.4.1)</td><td>75</td><td>12,491</td><td>83 (77&ndash;94)</td><td>48%</td><td>77% (72&ndash;82%)</td></tr>
+      <tr><td>Semgrep community rules</td><td>42</td><td>460</td><td>31 (31&ndash;36)</td><td>46%</td><td>67% (63&ndash;70%)</td></tr>
+      <tr><td>GitLab SAST rules</td><td>22</td><td>453</td><td>15 (14&ndash;17)</td><td>45%</td><td>84% (76&ndash;88%)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+
+<footer>
+  <span>AI reviewer shown: GLM-5.3-flash, run three times on the same alerts. Three more models put
+  vygl-rules ahead of Semgrep and GitLab in every run: qwen3.8-27b (one run), qwen4-35b-a3b and DeepSeek
+  V4.1 Flash (three runs each).
+  &ldquo;Closed after fix&rdquo; counts only cases that could be judged.</span>
+  <span>Method, all settings and limits: the <a href="https://claude.ai/artifact/74FdZ537kBx6gRg4UKmbRq">full report</a>.</span>
+</footer>
+
+</div>

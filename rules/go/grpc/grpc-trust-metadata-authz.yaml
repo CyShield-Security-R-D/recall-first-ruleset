@@ -1,0 +1,33 @@
+rules:
+- id: vygl.go.grpc.grpc-trust-metadata-authz
+  languages:
+  - go
+  severity: WARNING
+  message: An authorization-relevant value (user id, role, tenant, is-admin, etc.) is read directly from incoming gRPC metadata via md.Get(...) on metadata.FromIncomingContext. Incoming metadata is fully attacker-controlled and is not authenticated on its own, so trusting it for identity or authorization lets a caller impersonate any user or escalate privileges. Derive identity from a verified credential (mTLS peer certificate or a validated bearer/JWT token) instead of trusting a plain metadata header.
+  metadata:
+    cwe:
+    - 'CWE-807: Reliance on Untrusted Inputs in a Security Decision'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - go
+    - grpc
+    references:
+    - https://github.com/grpc/grpc-go/tree/master/examples/features/metadata
+    - https://cwe.mitre.org/data/definitions/807.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern: $MD.Get($KEY)
+  - metavariable-regex:
+      metavariable: $KEY
+      regex: (?i)"(x-)?(user[-_]?id|userid|role|roles|is[-_]?admin|admin|tenant[-_]?id|tenant|account[-_]?id|org[-_]?id|scope|scopes|permission|permissions|sub|uid)"

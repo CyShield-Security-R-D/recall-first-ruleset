@@ -1,0 +1,79 @@
+rules:
+- id: vygl.ruby.sinatra.dynamic-template-render
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data selects which template a renderer (erb / erubi / erubis / haml
+    / slim / liquid / markdown / builder / nokogiri / rdoc / asciidoc / markaby / radius / creole / mediawiki
+    / stylus / less / sass / scss / coffee / yajl / rabl) loads. An attacker can supply arbitrary template
+    names to read templates outside the views directory (path traversal) or, with engines that evaluate
+    Ruby, achieve code execution. Map request input to a fixed allow-list of template symbols instead
+    of passing it to the renderer.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A05:2017 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - ssti
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://sinatrarb.com/intro.html#views--templates
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.path_info
+    - pattern: request.env[...]
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: erb(...)
+    - pattern: erubi(...)
+    - pattern: erubis(...)
+    - pattern: haml(...)
+    - pattern: slim(...)
+    - pattern: liquid(...)
+    - pattern: markdown(...)
+    - pattern: textile(...)
+    - pattern: builder(...)
+    - pattern: nokogiri(...)
+    - pattern: rdoc(...)
+    - pattern: asciidoc(...)
+    - pattern: markaby(...)
+    - pattern: radius(...)
+    - pattern: creole(...)
+    - pattern: mediawiki(...)
+    - pattern: stylus(...)
+    - pattern: less(...)
+    - pattern: sass(...)
+    - pattern: scss(...)
+    - pattern: coffee(...)
+    - pattern: yajl(...)
+    - pattern: rabl(...)
+    - pattern: render(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

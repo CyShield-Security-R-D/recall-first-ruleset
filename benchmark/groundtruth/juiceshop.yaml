@@ -1,0 +1,46 @@
+# Per-vulnerability ground truth for OWASP Juice Shop (vendor/noise/juice-shop), anchored to the
+# app's own machine-readable challenge catalogue `data/static/challenges.yml` (113 challenges).
+#
+# INCLUSION CRITERIA (deliberately conservative — most Juice Shop challenges are NOT SAST-visible):
+#   C1. The challenge is listed in data/static/challenges.yml.
+#   C2. Its root cause is ONE concrete expression in first-party repo source (not node_modules,
+#       not data/config files).
+#   C3. That expression belongs to a vulnerability class a pattern/taint SAST can express as a
+#       rule: SQL/NoSQL injection, code injection, deserialization, XXE, path traversal,
+#       open redirect, SSRF, XSS sanitizer bypass, weak hash, hardcoded key, Solidity reentrancy.
+#   C4. Either the sink is reachable from an HTTP request parameter WITHIN THE SAME FILE (so
+#       --taint-intrafile has a chance), or the defect is a constant (hardcoded key / md5).
+#
+# EXCLUDED (documented but out of scope): broken access control & authz (adminSection,
+# changeProduct, forgedReview, registerAdmin, basketAccess, ...), route/middleware configuration
+# (scoreBoard, web3Sandbox, tokenSale, exposedMetrics), information disclosure by exposure
+# (directoryListing, accessLogDisclosure, dbSchema-as-such, emailLeak), business logic
+# (negativeOrder, basketManipulate, christmasSpecial, nftMint, nftUnlock), crypto puzzles and
+# obfuscation (tokenSale matcher, continueCode, easterEgg), LLM prompt injection
+# (chatbotPromptInjection, chatbotGreedyInjection, systemPromptExtraction, aiDebugging),
+# SCA (knownVulnerableComponent, typosquatting, supplyChainAttack), and anything only observable
+# at runtime (timingAttack, captchaBypass, resetPassword* security questions).
+#
+# ANCHORING: entries marked `anchor: marker` sit on a line Juice Shop itself tags with
+# `// vuln-code-snippet vuln-line <challengeKey>`; entries marked `anchor: manual` were located by
+# reading the source and are cited in the report. Challenges that share one sink collapse to one
+# entry (a SAST tool fires once per sink), with all sharing keys listed in `challenges`.
+window: 4
+vulns:
+  - {name: sqli-login,            file: routes/login.ts,                line: 34,  cwe: [89],            anchor: marker, challenges: "loginAdminChallenge,loginBenderChallenge,loginJimChallenge"}
+  - {name: sqli-search,           file: routes/search.ts,               line: 23,  cwe: [89],            anchor: marker, challenges: "unionSqlInjectionChallenge,dbSchemaChallenge"}
+  - {name: nosql-update-reviews,  file: routes/updateProductReviews.ts, line: 18,  cwe: [943, 89, 94],   anchor: marker, challenges: "noSqlReviewsChallenge"}
+  - {name: nosql-where-orders,    file: routes/trackOrder.ts,           line: 18,  cwe: [943, 89, 94],   anchor: manual, challenges: "noSqlOrdersChallenge"}
+  - {name: nosql-where-reviews,   file: routes/showProductReviews.ts,   line: 36,  cwe: [943, 89, 94],   anchor: manual, challenges: "noSqlCommandChallenge"}
+  - {name: xss-trust-product-desc, file: frontend/src/app/search-result/search-result.component.ts, line: 110, cwe: [79, 80, 116], anchor: marker, challenges: "restfulXssChallenge"}
+  - {name: xss-trust-searchvalue,  file: frontend/src/app/search-result/search-result.component.ts, line: 143, cwe: [79, 80, 116], anchor: marker, challenges: "localXssChallenge,xssBonusChallenge"}
+  - {name: open-redirect,         file: routes/redirect.ts,             line: 19,  cwe: [601],           anchor: manual, challenges: "redirectChallenge"}
+  - {name: ssrf-profile-image,    file: routes/profileImageUrlUpload.ts, line: 24, cwe: [918],           anchor: manual, challenges: "ssrfChallenge"}
+  - {name: rce-vm-safeeval,       file: routes/b2bOrder.ts,             line: 23,  cwe: [94, 95, 1333],  anchor: manual, challenges: "rceChallenge,rceOccupyChallenge"}
+  - {name: xxe-parse-noent,       file: lib/xml.ts,                     line: 36,  cwe: [611, 776, 827], anchor: manual, challenges: "xxeFileDisclosureChallenge,xxeDosChallenge"}
+  - {name: yaml-deser-bomb,       file: routes/fileUpload.ts,           line: 109, cwe: [502, 1333, 400], anchor: manual, challenges: "yamlBombChallenge"}
+  - {name: zip-slip-file-write,   file: routes/fileUpload.ts,           line: 34,  cwe: [22, 23, 73],    anchor: manual, challenges: "fileWriteChallenge"}
+  - {name: weak-hash-md5,         file: lib/insecurity.ts,              line: 41,  cwe: [327, 328, 916], anchor: manual, challenges: "weakPasswordChallenge,weirdCryptoChallenge"}
+  - {name: hardcoded-private-key, file: lib/insecurity.ts,              line: 21,  cwe: [798, 321, 320], anchor: manual, challenges: "jwtForgedChallenge,jwtUnsignedChallenge"}
+  - {name: path-traversal-sendfile, file: routes/fileServer.ts,         line: 33,  cwe: [22, 23, 73],    anchor: manual, challenges: "nullByteChallenge,lfrChallenge"}
+  - {name: reentrancy-eth-wallet, file: data/static/web3-snippets/ETHWalletBank.sol, line: 32, cwe: [841, 1341, 662], anchor: marker, challenges: "web3WalletChallenge"}

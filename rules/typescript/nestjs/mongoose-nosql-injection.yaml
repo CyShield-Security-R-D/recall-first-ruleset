@@ -1,0 +1,83 @@
+rules:
+- id: vygl.typescript.nestjs.mongoose-nosql-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Request body data (`@Body`) flows unsanitized into a Mongoose query filter (`findOne`/`find`/`findOneAndUpdate`/`updateOne`/`deleteOne`).
+    When a raw object derived from the request body is used as the filter, an attacker can inject query
+    operators such as `{"$ne": null}` or `{"$gt": ""}` to bypass authentication or match unintended documents
+    (NoSQL injection). Coerce each field to its expected primitive type (e.g. `String(body.username)`)
+    or validate the DTO so only scalar values reach the filter.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - mongoose
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $M.findOne($Q, ...)
+      - pattern: $M.find($Q, ...)
+      - pattern: $M.findOneAndUpdate($Q, ...)
+      - pattern: $M.deleteOne($Q, ...)
+      - pattern: $M.updateOne($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

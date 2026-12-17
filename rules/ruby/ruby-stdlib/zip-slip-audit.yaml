@@ -1,0 +1,64 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.zip-slip-audit
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An archive entry name flows into a filesystem write/extract destination
+    (File.open / File.write / IO.write / FileUtils.* / entry.extract / entry.read) without validation.
+    A malicious archive can contain entry names like "../../etc/cron.d/x" so extraction escapes the target
+    directory and overwrites arbitrary files ("Zip Slip"). Reject or sanitize each entry name: compute
+    File.expand_path of the join with the extraction root and verify it still starts_with that root before
+    writing.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A05:2017 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - ruby
+    - rubyzip
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://security.snyk.io/research/zip-slip-vulnerability
+    - https://github.com/rubyzip/rubyzip#reading-a-zip-file
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.ruby.ruby-stdlib.zip-slip
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-inside: "def $FN(..., $X, ...)\n  ...\nend\n"
+  pattern-sinks:
+  - pattern-either:
+    - pattern: File.open(...)
+    - pattern: File.write(...)
+    - pattern: File.binwrite(...)
+    - pattern: File.new(...)
+    - pattern: IO.write(...)
+    - pattern: IO.binwrite(...)
+    - pattern: FileUtils.cp(...)
+    - pattern: FileUtils.mv(...)
+    - pattern: FileUtils.mkdir_p(...)
+    - pattern: $E.extract(...)
+    - pattern: $E.extract
+  pattern-sanitizers:
+  - pattern: File.basename(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

@@ -1,0 +1,77 @@
+rules:
+- id: vygl.java.thymeleaf.preprocessing-expression-untrusted
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: A Thymeleaf template fragment that uses expression preprocessing (the `__${...}__` double-underscore
+    syntax) is built by concatenating untrusted request data. Preprocessing expressions are evaluated
+    first and their result is spliced back into the expression that is then evaluated again, so attacker-controlled
+    content inside `__...__` is executed as SpringEL, producing Server-Side Template Injection and Remote
+    Code Execution. Never assemble preprocessing blocks from user input; bind values as context variables
+    instead.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern: $PRE + $X
+    - focus-metavariable: $X
+    - metavariable-regex:
+        metavariable: $PRE
+        regex: .*__\$.*
+  - patterns:
+    - pattern: $X + $POST
+    - focus-metavariable: $X
+    - metavariable-regex:
+        metavariable: $POST
+        regex: .*__.*
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - thymeleaf
+    references:
+    - https://www.thymeleaf.org/doc/tutorials/3.0/usingthymeleaf.html#preprocessing
+    - https://www.acunetix.com/blog/web-security-zone/exploiting-ssti-in-thymeleaf/
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

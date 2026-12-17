@@ -1,0 +1,38 @@
+rules:
+- id: vygl.go.grpc.grpc-tls-skip-verify
+  languages:
+  - go
+  severity: ERROR
+  message: 'A gRPC client builds transport credentials from a tls.Config that sets InsecureSkipVerify: true. This disables server certificate and hostname verification, so the TLS connection is vulnerable to man-in-the-middle attacks even though it appears encrypted. Remove InsecureSkipVerify and let the client verify the server certificate against a trusted CA pool.'
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - grpc
+    references:
+    - https://grpc.io/docs/guides/auth/
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'credentials.NewTLS(&tls.Config{..., InsecureSkipVerify: true, ...})'
+    - patterns:
+      - pattern-inside: '$CFG := &tls.Config{..., InsecureSkipVerify: true, ...}
+
+          ...
+
+          '
+      - pattern: credentials.NewTLS($CFG)

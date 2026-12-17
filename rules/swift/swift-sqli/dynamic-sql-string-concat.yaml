@@ -1,0 +1,68 @@
+rules:
+  - id: vygl.swift.swift-sqli.dynamic-sql-string-concat
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A SQL statement is assembled with Swift string concatenation or string
+      interpolation and then handed to a database execution sink (GRDB, FMDB,
+      SQLite.swift, or the raw sqlite3 C API). Any value spliced into the query
+      this way is interpreted as SQL syntax, so if it ultimately derives from
+      user input it becomes SQL injection (CWE-89) — the attacker can read or
+      modify arbitrary rows, bypass authorization, or destroy data. This is the
+      single most common SQLi shape and is flagged regardless of whether taint
+      tracking can prove the source. Replace the interpolation with bound
+      parameters (`?` / `:name` placeholders plus an arguments/values/bindings
+      argument), or use the framework's type-safe query builder.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [swift, sqlite, grdb, fmdb, sqlite-swift, ios, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        - "https://owasp.org/www-community/attacks/SQL_Injection"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # GRDB
+          - pattern: '$DB.execute(sql: $SQL)'
+          - pattern: 'Row.fetchAll(..., sql: $SQL)'
+          - pattern: 'Row.fetchOne(..., sql: $SQL)'
+          - pattern: 'Row.fetchCursor(..., sql: $SQL)'
+          - pattern: '$T.fetchAll(..., sql: $SQL)'
+          - pattern: '$T.fetchOne(..., sql: $SQL)'
+          - pattern: '$DB.makeStatement(sql: $SQL)'
+          - pattern: '$DB.cachedStatement(sql: $SQL)'
+          - pattern: '$DB.allStatements(sql: $SQL)'
+          - pattern: 'SQLRequest(sql: $SQL)'
+          - pattern: 'SQLRequest<$TY>(sql: $SQL)'
+          # FMDB
+          - pattern: '$DB.executeQuery($SQL)'
+          - pattern: '$DB.executeUpdate($SQL)'
+          - pattern: '$DB.executeStatements($SQL)'
+          # SQLite.swift
+          - pattern: '$DB.execute($SQL)'
+          - pattern: '$DB.prepare($SQL)'
+          - pattern: '$DB.prepareRowIterator($SQL)'
+          - pattern: '$DB.run($SQL)'
+          - pattern: '$DB.scalar($SQL)'
+          # raw sqlite3 C API
+          - pattern: sqlite3_exec($DBH, $SQL, ...)
+          - pattern: sqlite3_prepare($DBH, $SQL, ...)
+          - pattern: sqlite3_prepare_v2($DBH, $SQL, ...)
+          - pattern: sqlite3_prepare_v3($DBH, $SQL, ...)
+          - pattern: sqlite3_mprintf($SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: '"..." + ...'
+                - pattern: '... + "..."'
+                - pattern: '"...\(...)..."'
+            # A bare literal with no interpolation/concat is not dynamic.
+            - pattern-not: '"..."'

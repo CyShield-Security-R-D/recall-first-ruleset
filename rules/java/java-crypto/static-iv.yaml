@@ -1,0 +1,44 @@
+rules:
+  - id: vygl.java.java-crypto.static-iv
+    languages: [java]
+    severity: WARNING
+    message: >-
+      An IvParameterSpec is built from a hardcoded byte-array or string literal.
+      A static initialization vector defeats the randomization that CBC/CTR/GCM
+      modes rely on: identical plaintexts encrypt to identical ciphertexts and,
+      in GCM, IV reuse is catastrophic and can leak the authentication key.
+      Generate a fresh random IV per message with SecureRandom and transmit it
+      alongside the ciphertext.
+    metadata:
+      cwe:
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/329.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: new javax.crypto.spec.IvParameterSpec(new byte[]{...}, ...)
+      - pattern: new javax.crypto.spec.IvParameterSpec("...".getBytes(...), ...)
+      # The byte array is usually bound to a local or a field first, which the two
+      # inline forms above cannot see. Juliet's CWE-329 suite writes it that way in
+      # every one of its variants, and so does most real code.
+      - patterns:
+          - pattern-inside: |
+              byte[] $IV = {...};
+              ...
+          - pattern: new javax.crypto.spec.IvParameterSpec($IV, ...)
+      - patterns:
+          - pattern-inside: |
+              byte[] $IV = new byte[]{...};
+              ...
+          - pattern: new javax.crypto.spec.IvParameterSpec($IV, ...)
+      - patterns:
+          - pattern-inside: |
+              class $C { ... byte[] $IV = {...}; ... }
+          - pattern: new javax.crypto.spec.IvParameterSpec($IV, ...)

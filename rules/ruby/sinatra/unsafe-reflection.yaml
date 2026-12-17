@@ -1,0 +1,49 @@
+rules:
+- id: vygl.ruby.sinatra.unsafe-reflection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data is used to resolve a class or constant by name (Object.const_get
+    / Kernel.const_get / String#constantize / Module.const_get). An attacker can instantiate or reach
+    arbitrary classes, enabling logic abuse or, combined with other sinks, code execution. Map the request
+    value through a fixed allow-list of permitted classes instead of resolving it dynamically.
+  metadata:
+    cwe:
+    - 'CWE-470: Use of Externally-Controlled Input to Select Classes or Code (''Unsafe Reflection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/470.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Object.const_get(...)
+    - pattern: Kernel.const_get(...)
+    - pattern: Module.const_get(...)
+    - pattern: $X.const_get(...)
+    - pattern: $X.constantize
+    - pattern: $X.constantize(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

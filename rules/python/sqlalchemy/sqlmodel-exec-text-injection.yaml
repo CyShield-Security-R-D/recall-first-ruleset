@@ -1,0 +1,121 @@
+rules:
+- id: vygl.python.sqlalchemy.sqlmodel-exec-text-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted data flows into a SQLModel `session.exec(text(...))` / `session.execute(text(...))`
+    call where the `text()` SQL string is built by concatenation, %-format, .format(), or an f-string.
+    SQLModel is built on SQLAlchemy and `text()` does not neutralize interpolated input — only its `:bindparams`
+    are safe — so this is SQL injection. Use bound parameters: `session.exec(text("... WHERE id = :id"),
+    params={"id": value})` or use the SQLModel `select()` statement API with column expressions.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - sqlmodel
+    - sqlalchemy
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://sqlmodel.tiangolo.com/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import sqlalchemy
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlmodel import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import sqlmodel
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: input(...)
+        - pattern: sys.argv[...]
+        - pattern: os.environ[...]
+        - pattern: os.getenv(...)
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.cookies.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $S.exec(text($SQL))
+      - pattern: $S.exec(text($SQL), ...)
+      - pattern: $S.exec(sqlalchemy.text($SQL))
+      - pattern: $S.exec(sqlmodel.text($SQL))
+      - pattern: $S.execute(text($SQL))
+      - pattern: $S.execute(text($SQL), ...)
+    - pattern-not: $S.exec(text("..."))
+    - pattern-not: $S.exec(text("..."), ...)
+    - pattern-not: $S.exec(sqlalchemy.text("..."))
+    - pattern-not: $S.exec(sqlmodel.text("..."))
+    - pattern-not: $S.execute(text("..."))
+    - pattern-not: $S.execute(text("..."), ...)
+  pattern-sanitizers:
+  - pattern: text(...).bindparams(...)
+  - pattern: int(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

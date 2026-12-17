@@ -1,0 +1,82 @@
+rules:
+  - id: vygl.scala.play.controller-html-content-type-xss
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data is returned in a Play controller Result whose
+      content type is forced to HTML via .as("text/html") / .as(HTML) /
+      .as(ContentTypes.HTML) / withHeaders Content-Type text/html. Building a
+      String body from request input and serving it as HTML bypasses Twirl
+      auto-escaping and enables reflected cross-site scripting (XSS). Render
+      through a Twirl template (auto-escaped), HTML-encode the value, or return
+      JSON / text content types instead.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://www.playframework.com/documentation/latest/ScalaResults"
+        - "https://github.com/find-sec-bugs/find-sec-bugs/pull/203"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.queryString
+              - pattern: $REQ.getQueryString
+              - pattern: $REQ.body.asFormUrlEncoded(...)
+              - pattern: $REQ.body.asFormUrlEncoded
+              - pattern: $REQ.body.asText(...)
+              - pattern: $REQ.body.asText
+              - pattern: $REQ.body
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.headers(...)
+              - pattern: $REQ.cookies.get(...)
+              - pattern: $REQ.flash(...)
+              - pattern: $REQ.session(...)
+              - pattern: $REQ.path
+              - pattern: $REQ.rawQueryString
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+              - pattern: org.apache.commons.lang3.StringEscapeUtils.escapeHtml4(...)
+              - pattern: StringEscapeUtils.escapeHtml4(...)
+              - pattern: StringEscapeUtils.escapeHtml(...)
+              - pattern: StringEscapeUtils.escapeXml(...)
+              - pattern: $E.escapeHtml4(...)
+              - pattern: org.owasp.encoder.Encode.forHtml(...)
+              - pattern: Encode.forHtml(...)
+              - pattern: HtmlUtils.htmlEscape(...)
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RESULT($BODY).as("text/html")
+              - pattern: $RESULT($BODY).as("text/html; charset=utf-8")
+              - pattern: $RESULT($BODY).as("TEXT/HTML")
+              - pattern: $RESULT($BODY).as(HTML)
+              - pattern: $RESULT($BODY).as(ContentTypes.HTML)
+              - pattern: $RESULT($BODY).as(play.api.http.ContentTypes.HTML)
+              - pattern: $RESULT($BODY).withHeaders(("Content-Type", "text/html"))
+          - focus-metavariable: $BODY

@@ -1,0 +1,68 @@
+rules:
+- id: vygl.typescript.pathtraversal.dynamic-require-path-traversal-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted user input flows into a dynamic `require()` or `import()`
+    call. An attacker can supply a path like `../../config/secrets` to load arbitrary files or modules
+    (path traversal and arbitrary code execution — CWE-22 / CWE-94). Only allow dynamic module loading
+    from a fixed allowlist; never construct a module path from user-controlled input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.pathtraversal.dynamic-require-path-traversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: require($P)
+      - pattern: import($P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

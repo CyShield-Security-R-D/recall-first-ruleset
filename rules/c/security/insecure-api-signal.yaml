@@ -1,0 +1,38 @@
+rules:
+- id: vygl.c.security.insecure-api-signal
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Dangerous Method or Function
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://lcamtuf.coredump.cx/signals.txt
+    cwe:
+    - CWE-364
+    - CWE-479
+    - CWE-828
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: HIGH
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-insecure-api-signal
+    vygl_license: MIT
+  message: The signal() API should be regarded as deprecated. When possible, sigaction()
+    should be used instead, because it allows to precisely specify the desired behavior
+    in case two signals arrive shortly after each other thus preventing many race
+    conditions.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - pattern: signal(...)
+  - pattern: gsignal(...)
+  - pattern: ssignal(...)

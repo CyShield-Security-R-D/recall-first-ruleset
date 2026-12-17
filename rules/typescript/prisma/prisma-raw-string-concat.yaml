@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.typescript.prisma.prisma-raw-string-concat
+    languages: [typescript]
+    severity: WARNING
+    message: >-
+      `Prisma.raw(...)` is being built from string concatenation or a template
+      literal that embeds a dynamic value. `Prisma.raw` emits its argument as
+      unparameterized SQL, so any concatenated variable (a column name, table,
+      `ORDER BY` clause, or value) is injected verbatim into the query. SQL
+      identifiers cannot be parameterized — if you need a dynamic column/sort
+      direction, validate it against a strict allow-list of known-safe literals
+      before passing it to `Prisma.raw`. For values, interpolate them into the
+      `$queryRaw` tagged template so they are bound as parameters.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [typescript, prisma, sql]
+      references:
+        - "https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#dynamic-table-names-in-postgresql"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: Prisma.raw(`...${...}...`)
+          - pattern: Prisma.raw($A + $B)
+          - pattern: $P.raw(`...${...}...`)
+          - pattern: $P.raw($A + $B)
+      # Mitigated: the dynamic identifier is run through a strict allow-list
+      # check at the point it reaches Prisma.raw, which is the remediation this
+      # rule recommends for identifiers.
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: Prisma.raw($F(...) + $B)
+                - pattern: $P.raw($F(...) + $B)
+                - pattern: Prisma.raw(`"${$F(...)}"`)
+                - pattern: $P.raw(`"${$F(...)}"`)
+            - metavariable-regex:
+                metavariable: $F
+                regex: ^(assertAllowedColumn|assertAllowedIdentifier|assertAllowedTable|ensureAllowedColumn|ensureAllowedIdentifier|validateColumn|validateIdentifier|validateTable|checkColumn|safeColumn|safeIdentifier|allowedColumn)$

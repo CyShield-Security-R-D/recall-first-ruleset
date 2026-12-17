@@ -1,0 +1,175 @@
+rules:
+- id: vygl.typescript.server.template-engine-unescaped-xss
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a server-side template rendering call where the user value
+    is passed as template context data (EJS, Pug, Nunjucks, Handlebars, Mustache). When the template uses
+    unescaped output (`<%-`, `{{{...}}}`, `!=`, `| safe`) or the data itself is passed to `Handlebars.SafeString`,
+    attacker-controlled content renders as raw HTML, enabling stored/reflected Cross-Site Scripting (XSS).
+    Use the escaped interpolation form, keep autoescape enabled, and never call SafeString on user-supplied
+    data.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - typescript
+    - node
+    - express
+    - ejs
+    - handlebars
+    - pug
+    - nunjucks
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://ejs.co/#docs
+    - https://handlebarsjs.com/guide/expressions.html#html-escaping
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''express'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''ejs''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''ejs'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''pug''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''pug'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''nunjucks''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''nunjucks'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''handlebars''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''handlebars'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''hbs''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''hbs'')
+
+          ...
+
+          '
+      - pattern-inside: 'import ''mustache''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''mustache'')
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params[...]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.get(...)
+          - pattern: $REQ.cookies[...]
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.query?.$F
+          - pattern: $REQ.params?.$F
+          - pattern: $REQ.body?.$F
+          - pattern: $REQ.cookies?.$F
+  pattern-sinks:
+  - pattern-either:
+    - pattern: new Handlebars.SafeString($X)
+    - pattern: new hbs.SafeString($X)
+    - pattern: ejs.render($T, $DATA)
+    - pattern: ejs.renderFile($F, $DATA, ...)
+    - pattern: pug.render($T, $DATA)
+    - pattern: pug.renderFile($F, $DATA, ...)
+    - pattern: nunjucks.renderString($T, $DATA)
+    - pattern: nunjucks.render($F, $DATA, ...)
+    - pattern: Mustache.render($T, $DATA)
+    - pattern: $RES.render($VIEW, $DATA)
+  - patterns:
+    - pattern: $RES.render($VIEW, { ..., ...$SPREAD, ... })
+    - focus-metavariable: $SPREAD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: he.encode(...)
+    - pattern: escapeHtml(...)
+    - pattern: escape(...)
+    - pattern: sanitizeHtml(...)
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: $S.encode(...)
+    - pattern: encodeURIComponent(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

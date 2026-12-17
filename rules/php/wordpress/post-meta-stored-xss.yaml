@@ -1,0 +1,77 @@
+rules:
+- id: vygl.php.wordpress.post-meta-stored-xss
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'A value read from WordPress post meta, options, or user meta (get_post_meta / get_option /
+    get_user_meta / get_term_meta / get_site_option) is written to the page via echo / print / printf
+    without output escaping, producing stored cross-site scripting (XSS). Data stored in these WordPress
+    APIs may originate from user-submitted forms and can contain arbitrary HTML/JavaScript. Always escape
+    output with the appropriate WordPress escaping function: esc_html() for text, esc_attr() for attributes,
+    esc_url() for URLs, or wp_kses_post() for rich HTML.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    - stored-xss
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://developer.wordpress.org/apis/security/escaping/
+    - https://developer.wordpress.org/reference/functions/get_post_meta/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: get_post_meta(...)
+    - pattern: get_option(...)
+    - pattern: get_user_meta(...)
+    - pattern: get_term_meta(...)
+    - pattern: get_site_option(...)
+    - pattern: get_blog_option(...)
+    - pattern: get_comment_meta(...)
+  pattern-sanitizers:
+  - pattern: esc_html(...)
+  - pattern: esc_attr(...)
+  - pattern: esc_url(...)
+  - pattern: esc_url_raw(...)
+  - pattern: esc_textarea(...)
+  - pattern: esc_js(...)
+  - pattern: wp_kses(...)
+  - pattern: wp_kses_post(...)
+  - pattern: sanitize_text_field(...)
+  - pattern: htmlspecialchars(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: echo $SINK;
+    - pattern: echo $SINK, ...;
+    - pattern: print($SINK);
+    - pattern: print $SINK;
+    - pattern: printf($FMT, $SINK);
+    - pattern: printf($FMT, ..., $SINK);
+    - pattern: vprintf($FMT, $SINK);
+    - pattern: wp_die($SINK);
+    - pattern: wp_die($SINK, ...);
+    - pattern: die($SINK);
+    - pattern: exit($SINK);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

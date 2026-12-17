@@ -1,0 +1,71 @@
+rules:
+- id: vygl.typescript.pg.query-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a node-postgres (`pg`) `client.query(...)`
+    or `pool.query(...)` call as a concatenated or template-interpolated SQL string. The driver executes
+    the SQL text verbatim, so attacker-controlled input becomes executable SQL (SQL injection). Keep the
+    SQL text a fixed constant string and pass every dynamic value through the parameterized placeholder:
+    `client.query(''SELECT * FROM users WHERE id = $1'', [id])`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - pg
+    - postgresql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://node-postgres.com/features/queries#parameterized-query
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.pg.query-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CLIENT.query($SQL)
+      - pattern: $CLIENT.query($SQL, $VALS)
+    - pattern-not: $CLIENT.query("...", ...)
+    - pattern-not: $CLIENT.query("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

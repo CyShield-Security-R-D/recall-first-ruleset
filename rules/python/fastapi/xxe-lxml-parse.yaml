@@ -1,0 +1,88 @@
+rules:
+- id: vygl.python.fastapi.xxe-lxml-parse
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'An untrusted XML body from a FastAPI request flows into an XML parser that resolves external
+    entities by default (lxml.etree, stdlib xml.etree.ElementTree, xml.dom.minidom, or xml.sax). This
+    is an XML External Entity (XXE) vulnerability: an attacker can read local files, perform SSRF, or
+    trigger billion-laughs DoS via crafted DTD/entities. Parse untrusted XML with defusedxml (defusedxml.ElementTree
+    / defusedxml.lxml) or an lxml parser configured with resolve_entities=False, no_network=True, and
+    DTD loading disabled.'
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - python
+    - fastapi
+    - lxml
+    references:
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://github.com/tiran/defusedxml
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: await request.body()
+        - pattern: await request.json()
+        - patterns:
+          - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+          - pattern: $PARAM
+  pattern-sinks:
+  - pattern-either:
+    - pattern: lxml.etree.fromstring($DATA, ...)
+    - pattern: lxml.etree.fromstring($DATA)
+    - pattern: lxml.etree.parse($DATA, ...)
+    - pattern: lxml.etree.parse($DATA)
+    - pattern: etree.fromstring($DATA)
+    - pattern: etree.parse($DATA)
+    - pattern: xml.etree.ElementTree.fromstring($DATA)
+    - pattern: xml.etree.ElementTree.parse($DATA)
+    - pattern: ElementTree.fromstring($DATA)
+    - pattern: ET.fromstring($DATA)
+    - pattern: xml.dom.minidom.parseString($DATA)
+    - pattern: minidom.parseString($DATA)
+    - pattern: xml.sax.parseString($DATA, ...)
+  pattern-sanitizers:
+  - pattern: defusedxml.ElementTree.fromstring(...)
+  - pattern: defusedxml.lxml.fromstring(...)
+  - pattern: etree.XMLParser(resolve_entities=False, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

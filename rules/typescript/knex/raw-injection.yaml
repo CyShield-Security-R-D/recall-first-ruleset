@@ -1,0 +1,143 @@
+rules:
+- id: vygl.typescript.knex.raw-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Knex raw-SQL escape hatch: `knex.raw(...)`, `.whereRaw(...)`,
+    `.havingRaw(...)`, `.orderByRaw(...)`, `.groupByRaw(...)`, `.selectRaw(...)`, `.joinRaw(...)`, `.fromRaw(...)`,
+    `.orWhereRaw(...)`, or `knex.schema.raw(...)`. These methods inject their string argument into the
+    SQL query verbatim with no parameterization, so attacker-controlled input becomes executable SQL (SQL
+    injection). Pass dynamic values through Knex''s binding mechanism instead: `knex.raw(''WHERE id =
+    ?'', [id])` or `.whereRaw(''id = ?'', [id])`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - knex
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://knexjs.org/guide/raw.html#raw-parameter-binding
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/knex/raw-injection.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.path
+      - pattern: $REQ.originalUrl
+      - pattern: $REQ.hostname
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+    - metavariable-regex:
+        metavariable: $CTX
+        regex: ^(ctx|context)$
+  - patterns:
+    - pattern: function $M(..., @Body(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Query(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Param(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Headers(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: await $REQ.json()
+      - pattern: await $REQ.formData()
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req)$
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $KNEX.raw($SQL, ...)
+      - pattern: $KNEX.raw($SQL)
+      - pattern: $QB.whereRaw($SQL, ...)
+      - pattern: $QB.whereRaw($SQL)
+      - pattern: $QB.orWhereRaw($SQL, ...)
+      - pattern: $QB.orWhereRaw($SQL)
+      - pattern: $QB.havingRaw($SQL, ...)
+      - pattern: $QB.havingRaw($SQL)
+      - pattern: $QB.orHavingRaw($SQL, ...)
+      - pattern: $QB.orHavingRaw($SQL)
+      - pattern: $QB.orderByRaw($SQL, ...)
+      - pattern: $QB.orderByRaw($SQL)
+      - pattern: $QB.groupByRaw($SQL, ...)
+      - pattern: $QB.groupByRaw($SQL)
+      - pattern: $QB.selectRaw($SQL, ...)
+      - pattern: $QB.selectRaw($SQL)
+      - pattern: $QB.joinRaw($SQL, ...)
+      - pattern: $QB.joinRaw($SQL)
+      - pattern: $QB.fromRaw($SQL, ...)
+      - pattern: $QB.fromRaw($SQL)
+      - pattern: $SCHEMA.raw($SQL, ...)
+      - pattern: $SCHEMA.raw($SQL)
+    - pattern-not: $KNEX.raw("...", ...)
+    - pattern-not: $KNEX.raw("...")
+    - pattern-not: $QB.whereRaw("...", ...)
+    - pattern-not: $QB.whereRaw("...")
+    - pattern-not: $QB.orWhereRaw("...", ...)
+    - pattern-not: $QB.havingRaw("...", ...)
+    - pattern-not: $QB.orderByRaw("...", ...)
+    - pattern-not: $QB.groupByRaw("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

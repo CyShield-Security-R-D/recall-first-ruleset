@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.javascript.lodash.template-dynamic-string
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      lodash _.template() is called with a dynamically built template string
+      (variable, concatenation, or a template literal containing interpolations)
+      rather than a fixed string literal. Because _.template compiles the
+      template body into executable JavaScript via the Function constructor, any
+      portion of the template body that originates from outside the codebase can
+      lead to server-side code execution (CWE-94). Keep the template a constant
+      literal and inject runtime values exclusively through the data argument of
+      the compiled function.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [javascript, lodash]
+      references:
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://lodash.com/docs/4.17.15#template"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $L.template($TPL, ...)
+          - pattern: $L.template($TPL)
+          - pattern: template($TPL, ...)
+          - pattern: template($TPL)
+      - pattern-not: $L.template("...", ...)
+      - pattern-not: $L.template("...")
+      - pattern-not: template("...", ...)
+      - pattern-not: template("...")
+      - metavariable-pattern:
+          metavariable: $TPL
+          patterns:
+            - pattern-not: "\"...\""

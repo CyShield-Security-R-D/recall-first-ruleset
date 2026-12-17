@@ -1,0 +1,67 @@
+rules:
+- id: vygl.python.pymongo.where-operator-present
+  languages:
+  - python
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import pymongo
+
+        ...
+
+        '
+    - pattern-inside: 'from pymongo import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import bson
+
+        ...
+
+        '
+    - pattern-inside: 'from bson import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import motor
+
+        ...
+
+        '
+    - pattern-inside: 'from motor import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '{..., "$where": $JS, ...}'
+    - pattern: '{"$where": $JS}'
+  - metavariable-pattern:
+      metavariable: $JS
+      patterns:
+      - pattern-not: '"..."'
+  message: A MongoDB `$where` operator is used with a non-constant JavaScript body. `$where` runs its value as JavaScript on the database server, so any dynamically-built body (string concatenation, f-string, .format(), a variable, or a bson.Code) is a server-side JavaScript injection risk and a severe performance hazard (no index use, full collection scan). Replace `$where` with standard query operators; if server-side JS is unavoidable, the body must be a hardcoded string literal with no interpolation.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/where/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/www-community/Injection_Flaws
+    vygl_provenance: net-new

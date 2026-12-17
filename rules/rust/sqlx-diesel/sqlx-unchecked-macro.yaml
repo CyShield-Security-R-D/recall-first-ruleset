@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.sqlx-unchecked-macro
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      An *_unchecked! sqlx macro is used. These variants skip sqlx's compile-time
+      verification of the SQL against the live schema and disable the type
+      checking of bound parameters, removing a key safety guarantee and making
+      type-confusion / malformed-query bugs easy to introduce. Prefer the checked
+      query! / query_as! / query_scalar! macros unless verification is genuinely
+      impossible.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [rust, sqlx]
+      references:
+        - "https://docs.rs/sqlx/latest/sqlx/macro.query_unchecked.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: sqlx::query_unchecked!(...)
+      - pattern: query_unchecked!(...)
+      - pattern: sqlx::query_as_unchecked!(...)
+      - pattern: query_as_unchecked!(...)
+      - pattern: sqlx::query_scalar_unchecked!(...)
+      - pattern: query_scalar_unchecked!(...)
+      - pattern: sqlx::query_file_unchecked!(...)
+      - pattern: query_file_unchecked!(...)
+      - pattern: sqlx::query_file_as_unchecked!(...)
+      - pattern: query_file_as_unchecked!(...)
+      - pattern: sqlx::query_file_scalar_unchecked!(...)
+      - pattern: query_file_scalar_unchecked!(...)

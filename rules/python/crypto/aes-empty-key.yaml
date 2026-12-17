@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.python.crypto.aes-empty-key
+    languages: [python]
+    severity: ERROR
+    message: >-
+      AES cipher is initialized with an empty key (AES.new("") or AES.new(b"")).
+      An empty key provides no cryptographic strength: the resulting ciphertext
+      is trivially decryptable and offers no confidentiality. This typically
+      indicates a placeholder or misconfigured key that was never populated.
+      Supply a securely generated key of the correct length (16, 24, or 32 bytes)
+      via a CSPRNG (e.g. os.urandom / get_random_bytes) or a vetted KDF, and load
+      it from a secrets manager rather than hardcoding it.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [python, pycryptodome, pycrypto]
+      references:
+        - "https://cwe.mitre.org/data/definitions/327.html"
+        - "https://pycryptodome.readthedocs.io/en/latest/src/cipher/aes.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: AES.new("", ...)
+          - pattern: AES.new(b"", ...)
+          - pattern: Crypto.Cipher.AES.new("", ...)
+          - pattern: Crypto.Cipher.AES.new(b"", ...)
+          - pattern: Cryptodome.Cipher.AES.new("", ...)
+          - pattern: Cryptodome.Cipher.AES.new(b"", ...)

@@ -1,0 +1,73 @@
+rules:
+- id: vygl.java.thymeleaf.engine-process-tainted-template
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Thymeleaf TemplateEngine.process(...) (or processThrottled
+    / SpringTemplateEngine.process) call as the template argument. When the first argument is a template
+    *string* rather than a fixed template name (string template mode), Thymeleaf evaluates it as a template,
+    so attacker input is executed as SpringEL and yields Server-Side Template Injection / Remote Code
+    Execution. Pass user data only as context variables, never as the template itself.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.thymeleaf.TemplateEngine $E).process($TPL, ...)
+      - pattern: (org.thymeleaf.spring6.SpringTemplateEngine $E).process($TPL, ...)
+      - pattern: (org.thymeleaf.spring5.SpringTemplateEngine $E).process($TPL, ...)
+      - pattern: (org.thymeleaf.ITemplateEngine $E).process($TPL, ...)
+      - pattern: $E.processThrottled($TPL, ...)
+    - focus-metavariable: $TPL
+    - pattern-not: $E.process("...", ...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - thymeleaf
+    references:
+    - https://www.acunetix.com/blog/web-security-zone/exploiting-ssti-in-thymeleaf/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

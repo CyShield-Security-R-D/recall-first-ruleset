@@ -1,0 +1,104 @@
+rules:
+- id: vygl.typescript.nextjs.gssp-context-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data from the `getServerSideProps` / `getStaticProps`
+    context (`context.query`, `context.params`, `context.req.cookies`, `context.resolvedUrl`) flows into
+    a dangerous server-side sink — a raw SQL query, an OS command, or an outbound HTTP request URL. Because
+    these functions run on the server, attacker-controlled route/query values lead to SQL injection, command
+    injection, or SSRF. Parameterize SQL, use an argument array for child processes, and allowlist outbound
+    hosts.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A03:2021 - Injection
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://nextjs.org/docs/pages/building-your-application/data-fetching/get-server-side-props
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nextjs.gssp-context-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($Q, ...)
+      - pattern: $DB.query($Q)
+      - pattern: $DB.execute($Q, ...)
+      - pattern: $DB.execute($Q)
+      - pattern: $P.$queryRawUnsafe($Q, ...)
+      - pattern: $P.$executeRawUnsafe($Q, ...)
+      - pattern: $KNEX.raw($Q, ...)
+      - pattern: $KNEX.raw($Q)
+      - pattern: $QB.whereRaw($Q, ...)
+      - pattern: $QB.orderByRaw($Q, ...)
+      - pattern: $QB.havingRaw($Q, ...)
+      - pattern: Sequelize.literal($Q)
+      - pattern: $MSSQL.batch($Q)
+      - pattern: $MSSQL.batch($Q, ...)
+      - pattern: $CP.exec($Q, ...)
+      - pattern: $CP.execSync($Q, ...)
+      - pattern: $CP.spawn($Q, ...)
+      - pattern: $CP.spawnSync($Q, ...)
+      - pattern: $CP.execFile($Q, ...)
+      - pattern: $CP.execFileSync($Q, ...)
+      - pattern: $CP.fork($Q, ...)
+      - pattern: exec($Q, ...)
+      - pattern: execSync($Q, ...)
+      - pattern: spawn($Q, ...)
+      - pattern: spawnSync($Q, ...)
+      - pattern: execFile($Q, ...)
+      - pattern: execFileSync($Q, ...)
+      - pattern: fork($Q, ...)
+      - pattern: fetch($Q, ...)
+      - pattern: fetch($Q)
+      - pattern: $AX.get($Q, ...)
+      - pattern: $AX.post($Q, ...)
+      - pattern: $AX.request($Q, ...)
+    - focus-metavariable: $Q
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: 'if ($ALLOWED.includes($X)) { ... }
+
+        '
+    - pattern: $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

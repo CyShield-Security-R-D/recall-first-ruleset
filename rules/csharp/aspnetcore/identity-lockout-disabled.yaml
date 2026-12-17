@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.csharp.aspnetcore.identity-lockout-disabled
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: "$MGR.PasswordSignInAsync($USER, $PWD, $REMEMBER, lockoutOnFailure: false)"
+          - pattern: "$MGR.PasswordSignInAsync($USER, $PWD, $REMEMBER, false)"
+          - pattern: "$MGR.CheckPasswordSignInAsync($USER, $PWD, lockoutOnFailure: false)"
+          - pattern: "$MGR.CheckPasswordSignInAsync($USER, $PWD, false)"
+      - pattern-not: "$MGR.PasswordSignInAsync($USER, $PWD, $REMEMBER, lockoutOnFailure: true)"
+      - pattern-not: "$MGR.CheckPasswordSignInAsync($USER, $PWD, lockoutOnFailure: true)"
+    message: >-
+      ASP.NET Core Identity sign-in is called with account lockout disabled
+      (lockoutOnFailure: false on PasswordSignInAsync / CheckPasswordSignInAsync).
+      With lockout off, a failed password attempt is never counted toward the
+      lockout threshold, so an attacker can brute-force or credential-stuff the
+      account without ever being throttled or locked out. Pass
+      lockoutOnFailure: true so repeated failures trip the configured
+      MaxFailedAccessAttempts / DefaultLockout policy.
+    metadata:
+      cwe:
+        - "CWE-307: Improper Restriction of Excessive Authentication Attempts"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [authentication]
+      technology: [csharp, aspnetcore, identity]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/307.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.identity.signinmanager-1.passwordsigninasync"
+      vygl_provenance: net-new

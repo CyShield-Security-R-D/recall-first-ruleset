@@ -1,0 +1,73 @@
+rules:
+- id: vygl.javascript.node-stdlib.execa-command-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted input flows into an execa shell-mode sink. execa.command()
+    and execaCommand() parse the entire string through a shell, and execa() / execaSync() with {shell:true}
+    re-introduce the shell. Any injected metacharacter (;, &&, |, `$()`) executes arbitrary OS commands.
+    Use execa() with a constant command name and an argument array (shell:false, the default) and validate
+    all user-supplied values.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://github.com/sindresorhus/execa
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.execa-command-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $EXECA.command($CMD, ...)
+      - pattern: $EXECA.commandSync($CMD, ...)
+      - pattern: execaCommand($CMD, ...)
+      - pattern: execaCommandSync($CMD, ...)
+      - pattern: '$EXECA($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$EXECA.sync($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$($CMD, ..., {..., shell: true, ...})'
+    - pattern-not: $EXECA.command("...", ...)
+    - pattern-not: execaCommand("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

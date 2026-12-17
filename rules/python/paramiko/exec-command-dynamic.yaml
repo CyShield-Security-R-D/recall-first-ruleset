@@ -1,0 +1,55 @@
+rules:
+- id: vygl.python.paramiko.exec-command-dynamic
+  languages:
+  - python
+  severity: WARNING
+  message: A paramiko remote command (exec_command / invoke_shell) is built from a dynamic, non-literal value (f-string, %/format(), string concatenation, or a bare variable). Because the remote host runs the command through a shell, any attacker influence over the value enables OS command injection. Build the command from a fixed template and shell-quote interpolated values with shlex.quote(), or validate them against an allow-list.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://docs.paramiko.org/en/stable/api/client.html#paramiko.client.SSHClient.exec_command
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $CLIENT.exec_command($CMD, ...)
+    - pattern: $CLIENT.exec_command($CMD)
+    - pattern: $CLIENT.invoke_shell($CMD, ...)
+    - pattern: $CLIENT.invoke_shell($CMD)
+  - metavariable-pattern:
+      metavariable: $CMD
+      patterns:
+      - pattern-either:
+        - pattern: f"..."
+        - pattern: $A % $B
+        - pattern: $A.format(...)
+        - pattern: $A + $B
+        - pattern: $VAR
+      - pattern-not: '"..."'
+  - pattern-not: $CLIENT.exec_command(shlex.quote(...), ...)
+  - pattern-not: $CLIENT.exec_command(shlex.quote(...))
+  - pattern-not: $CLIENT.invoke_shell(shlex.quote(...), ...)
+  - pattern-not: $CLIENT.invoke_shell(shlex.quote(...))

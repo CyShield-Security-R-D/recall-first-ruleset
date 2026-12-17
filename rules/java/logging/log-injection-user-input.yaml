@@ -1,0 +1,88 @@
+rules:
+- id: vygl.java.logging.log-injection-user-input
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows unsanitized into a logging call (slf4j / Log4j2 / Log4j 1.x
+    / Logback / java.util.logging). An attacker can embed carriage-return / line-feed characters to forge
+    additional log entries (log injection / log forging), spoof other users' activity, or break log parsers
+    and SIEM ingestion. Neutralize CR/LF and control characters before logging (e.g. value.replaceAll("[\\r\\n]",
+    "_")) or use a structured/JSON log layout that encodes the value.
+  metadata:
+    cwe:
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - slf4j
+    - log4j
+    - logback
+    - servlet
+    references:
+    - https://owasp.org/www-community/attacks/Log_Injection
+    - https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/117.html
+    - https://wiki.sei.cmu.edu/confluence/display/java/IDS03-J.+Do+not+log+unsanitized+user+input
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  pattern-sinks:
+  - pattern: $LOG.trace(...)
+  - pattern: $LOG.debug(...)
+  - pattern: $LOG.info(...)
+  - pattern: $LOG.warn(...)
+  - pattern: $LOG.error(...)
+  - pattern: $LOG.fatal(...)
+  - pattern: $LOG.log(...)
+  - pattern: $LOG.logp(...)
+  pattern-sanitizers:
+  - pattern: $S.replaceAll("[\r\n]", ...)
+  - pattern: $S.replaceAll("[\\r\\n]", ...)
+  - pattern: $S.replace("\n", ...)
+  - pattern: $S.replace("\r", ...)
+  - pattern: org.owasp.encoder.Encode.forJava(...)
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

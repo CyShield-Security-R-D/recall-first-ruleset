@@ -1,0 +1,53 @@
+rules:
+  - id: vygl.ruby.rails.http-verb-confusion
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Branching on a single HTTP verb predicate (request.get? / request.post?)
+      to gate sensitive logic is unreliable. Rails routes HEAD requests through
+      the GET handler, and request.get?/request.post? do not reliably
+      distinguish every method, so an attacker can reach the "else" branch with
+      an unexpected verb (HTTP verb confusion). Authorize by route/action and
+      use explicit, exhaustive method handling (e.g. an elsif on the
+      complementary verb, a case on request.request_method, or constrain the
+      route with `via:`) instead of an open if/else on one verb.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if request.get?
+                ...
+              else
+                ...
+              end
+          - pattern: |
+              if request.post?
+                ...
+              else
+                ...
+              end
+      - pattern-not: |
+          if request.get?
+            ...
+          elsif ...
+            ...
+          end
+      - pattern-not: |
+          if request.post?
+            ...
+          elsif ...
+            ...
+          end
+    metadata:
+      cwe:
+        - "CWE-650: Trusting HTTP Permission Methods on the Server Side"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [rails]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/650.html"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://guides.rubyonrails.org/routing.html#http-verb-constraints"
+      vygl_provenance: net-new

@@ -1,0 +1,72 @@
+rules:
+  - id: vygl.scala.jwt.jwt-hardcoded-key
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A hardcoded string literal is used as the signing/verification key for a
+      jwt-scala (pdi.jwt) operation (`Jwt*.encode` / `Jwt*.decode` /
+      `Jwt*.decodeJson` / `Jwt*.decodeAll` / `Jwt*.decodeRaw`). Anyone with read
+      access to the source or the compiled artifact can recover the key and then
+      forge or tamper with tokens, defeating authentication. Load the JWT secret
+      from an environment variable, Typesafe Config, or a secrets manager at
+      runtime (e.g. `sys.env("JWT_SECRET")`), keep it out of version control, and
+      rotate any value that was committed.
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [secrets]
+      technology: [scala, jwt-scala]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/798.html"
+        - "https://github.com/jwt-scala/jwt-scala"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern: '"..."'
+          - pattern-not: '""'
+          # The literal name passed to an env/config lookup is not itself a
+          # credential — the returned value is runtime-resolved and safe.
+          - pattern-not-inside: sys.env(...)
+          - pattern-not-inside: System.getenv(...)
+          - pattern-not-inside: sys.props(...)
+          - pattern-not-inside: $CFG.getString(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: sys.env(...)
+              - pattern: sys.env.getOrElse(...)
+              - pattern: System.getenv(...)
+              - pattern: sys.props(...)
+              - pattern: $CFG.getString(...)
+              - pattern: $CFG.getString(...).getOrElse(...)
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $KEY
+          - pattern-either:
+              - pattern: $JWT.encode($CLAIM, $KEY, ...)
+              - pattern: $JWT.encode($HDR, $CLAIM, $KEY, ...)
+              - pattern: $JWT.decode($TOKEN, $KEY, ...)
+              - pattern: $JWT.decodeJson($TOKEN, $KEY, ...)
+              - pattern: $JWT.decodeJValue($TOKEN, $KEY, ...)
+              - pattern: $JWT.decodeJsonAll($TOKEN, $KEY, ...)
+              - pattern: $JWT.decodeAll($TOKEN, $KEY, ...)
+              - pattern: $JWT.decodeRaw($TOKEN, $KEY, ...)
+          - metavariable-pattern:
+              metavariable: $JWT
+              patterns:
+                - pattern-either:
+                    - pattern: Jwt
+                    - pattern: JwtJson
+                    - pattern: JwtCirce
+                    - pattern: JwtArgonaut
+                    - pattern: JwtJson4s
+                    - pattern: JwtUpickle
+                    - pattern: JwtSprayJson
+                    - pattern: JwtPlayJson
+                    - pattern: JwtZIOJson

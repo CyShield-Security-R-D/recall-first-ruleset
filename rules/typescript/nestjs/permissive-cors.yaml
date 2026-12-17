@@ -1,0 +1,49 @@
+rules:
+- id: vygl.typescript.nestjs.permissive-cors
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`app.enableCors(...)` is configured permissively: a wildcard origin (`origin: "*"`) or an any-origin-reflecting `origin: true` combined with `credentials: true`. Reflecting arbitrary origins while allowing credentials lets any site make authenticated cross-origin requests against this API. Set `origin` to an explicit allowlist of trusted origins (string or array, or a callback that validates the origin) instead of `*`/`true`.'
+  metadata:
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - typescript
+    - nestjs
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/942.html
+    - https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$APP.enableCors({..., origin: true, ..., credentials: true, ...})'
+    - pattern: '$APP.enableCors({..., credentials: true, ..., origin: true, ...})'
+    - pattern: '$APP.enableCors({..., origin: "*", ...})'

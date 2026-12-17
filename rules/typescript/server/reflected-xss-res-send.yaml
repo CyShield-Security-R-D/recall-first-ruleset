@@ -1,0 +1,147 @@
+rules:
+- id: vygl.typescript.server.reflected-xss-res-send
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data (`req.query`, `req.params`, `req.body`, `req.headers`, `req.cookies`)
+    flows into `res.send()`, `res.write()`, or `res.end()` in an Express (or compatible) route handler.
+    When the response has an HTML content type (or the browser content-sniffs it), the reflected value
+    is parsed as HTML and executes attacker-controlled scripts (reflected XSS). Never echo raw request
+    values into an HTML response body; set `Content-Type: text/plain`, HTML-encode the value with a sanitizer
+    (`he.encode`, `escape-html`), or render through a template engine with auto-escaping enabled.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - typescript
+    - node
+    - express
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''ejs''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''fastify''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''handlebars''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''hbs''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''mustache''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''nunjucks''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''pug''
+
+          ...
+
+          '
+      - pattern-inside: 'require
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params[...]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.get(...)
+          - pattern: $REQ.header(...)
+          - pattern: $REQ.cookies[...]
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.signedCookies[...]
+          - pattern: $REQ.path
+          - pattern: $REQ.originalUrl
+          - pattern: $REQ.url
+          - pattern: $REQ.query?.$F
+          - pattern: $REQ.params?.$F
+          - pattern: $REQ.body?.$F
+          - pattern: $REQ.headers?.$F
+          - pattern: $REQ.cookies?.$F
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $RES.send(...)
+      - pattern: $RES.write(...)
+      - pattern: $RES.end(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: he.encode(...)
+    - pattern: escapeHtml(...)
+    - pattern: escape(...)
+    - pattern: sanitizeHtml(...)
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: $S.encode(...)
+    - pattern: encodeURIComponent(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

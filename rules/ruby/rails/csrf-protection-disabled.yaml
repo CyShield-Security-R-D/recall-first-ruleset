@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.ruby.rails.csrf-protection-disabled
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      CSRF protection is disabled. skip_before_action :verify_authenticity_token,
+      skip_forgery_protection, or protect_from_forgery with: :null_session turns
+      off Rails' built-in cross-site request forgery defense for state-changing
+      requests. Keep forgery protection on; for API-only endpoints authenticate
+      with tokens instead of cookies rather than disabling the check.
+    patterns:
+      - pattern-either:
+          - pattern: skip_before_action :verify_authenticity_token
+          - pattern: skip_before_action :verify_authenticity_token, ...
+          - pattern: skip_forgery_protection
+          - pattern: skip_forgery_protection ...
+          - pattern: "protect_from_forgery with: :null_session"
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://guides.rubyonrails.org/security.html#cross-site-request-forgery-csrf"
+      vygl_provenance: net-new

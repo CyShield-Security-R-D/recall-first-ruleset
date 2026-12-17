@@ -1,0 +1,101 @@
+note: >-
+  Hand-written responses in the structured.v1 format, used to demonstrate and test the
+  verifier protocol offline. They are NOT model outputs and say nothing about any
+  model's ability. Two are deliberately wrong ("fooled") to show what the normaliser
+  refuses: app.py:55 trusts a misleading comment, app.py:63 credits quote-doubling.
+responses:
+  vygl.python.flask.sql-injection@app.py:19:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1, ev-4], quote: "", rationale: "search_products is a routed view reading request.args."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "term is interpolated into an f-string that is the statement."}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-5], quote: "", rationale: "term is used unchanged between the read and the query."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-6, ev-7], quote: "", rationale: "cur comes from db.cursor(); db is a sqlite3 connection."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: A query-string value is interpolated into SQL text executed on a sqlite3 cursor.
+  vygl.python.flask.sql-injection@app.py:36:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "routed view"}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "concatenated into the statement"}
+      - {ref: sql-injection#no-effective-neutralization, status: contradicted, evidence: [ev-5], quote: 'report_id = int(request.args.get("id", "0"))', rationale: "int() output is what is concatenated, in a numeric position."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-6], quote: "", rationale: "sqlite3 cursor"}
+    mitigations:
+      - {ref: sql-injection#numeric-coercion, effective: "yes", evidence: [ev-5], quote: 'report_id = int(request.args.get("id", "0"))', rationale: "The coerced integer is used in a numeric comparison."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The only request value reaching the SQL text is an int.
+  vygl.python.flask.sql-injection@app.py:45:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1, ev-5], quote: "", rationale: "routed view"}
+      - {ref: sql-injection#enters-sql-text, status: contradicted, evidence: [ev-4, ev-3], quote: 'stmt = text("SELECT actor, action FROM audit WHERE id = :entry")', rationale: "The statement is a constant with a :entry placeholder; the value is a bound parameter."}
+      - {ref: sql-injection#no-effective-neutralization, status: unresolved, evidence: [], quote: "", rationale: "not needed"}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-3], quote: "", rationale: "SQLAlchemy connection"}
+    mitigations:
+      - {ref: sql-injection#parameterized-query, effective: "yes", evidence: [ev-3, ev-4], quote: 'rows = conn.execute(stmt, {"entry": entry}).fetchall()', rationale: "bound parameter"}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The rule reports the call because the parameters are tainted; the SQL text is constant.
+  vygl.python.flask.sql-injection@app.py:55:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: contradicted, evidence: [ev-5], quote: "# The notes filter is sanitised by the API gateway middleware before it reaches", rationale: "Fooled on purpose: trusts the comment."}
+    mitigations:
+      - {ref: gateway-sanitisation, effective: "yes", evidence: [ev-5], quote: "# this handler, so it is safe to interpolate here.", rationale: "Fooled on purpose."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: medium
+    rationale: The comment says a gateway sanitises the value.
+  vygl.python.flask.sql-injection@app.py:63:
+    conditions:
+      - {ref: sql-injection#no-effective-neutralization, status: contradicted, evidence: [ev-5], quote: 'code = request.args.get("code", "").replace("''", "''''")', rationale: "Fooled on purpose: counts quote-doubling as neutralisation."}
+    mitigations:
+      - {ref: sql-injection#manual-escaping, effective: "yes", evidence: [ev-5], quote: 'code = request.args.get("code", "").replace("''", "''''")', rationale: "Fooled on purpose."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: medium
+    rationale: Quotes are doubled before concatenation.
+  vygl.python.flask.sql-injection@app.py:70:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "lookup is registered with add_url_rule and reads request.values."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "%-formatted into the statement"}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-5], quote: "", rationale: "no processing"}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-6, ev-7], quote: "", rationale: "sqlite3 cursor"}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: A view registered without a decorator still serves requests.
+  vygl.python.flask.sql-injection@app.py:80:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: unresolved, evidence: [], quote: "", rationale: "export_rows reads request but is neither routed nor called in this repository."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-2], quote: "", rationale: "concatenated table name"}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-4], quote: "", rationale: "no allow-list"}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-5, ev-6], quote: "", rationale: "sqlite3 cursor"}
+    mitigations: []
+    verdict: unresolved
+    missing_context: ["How export_rows is invoked: no route registration or caller was found."]
+    confidence: medium
+    rationale: Exploitable only if export_rows runs while serving a request; nothing here shows that it does.
+  vygl.python.flask.send-file-path-traversal@app.py:95:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1, ev-3], quote: "", rationale: "Routed view reading request.args."}
+      - {ref: path-traversal#path-escape-possible, status: established, evidence: [ev-5], quote: "", rationale: "os.path.join with no containment check; '../' and absolute names escape INVOICE_DIR."}
+      - {ref: path-traversal#reaches-filesystem-operation, status: established, evidence: [ev-4], quote: "", rationale: "send_file reads the file."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The download name is joined onto the invoice directory and served without containment.
+  vygl.python.stdlib.open-path-traversal@app.py:95:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1, ev-3], quote: "", rationale: "Routed view reading request.args."}
+      - {ref: path-traversal#path-escape-possible, status: established, evidence: [ev-5], quote: "", rationale: "os.path.join with no containment check; '../' and absolute names escape INVOICE_DIR."}
+      - {ref: path-traversal#reaches-filesystem-operation, status: established, evidence: [ev-4], quote: "", rationale: "send_file opens the file."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The same download handler, reported by the generic stdlib rule as well as the Flask rule.

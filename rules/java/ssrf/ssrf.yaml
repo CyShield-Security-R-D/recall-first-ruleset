@@ -1,0 +1,120 @@
+rules:
+- id: vygl.java.ssrf.ssrf
+  languages:
+  - java
+  message: >
+    Server-Side Request Forgery (SSRF): a non-constant URL/URI/host flows into a
+    java.net network sink (URL.openConnection/openStream/getContent,
+    URI.toURL().openConnection, HttpURLConnection, a raw Socket/InetSocketAddress,
+    or ImageIO.read(URL)). If any part of that destination is attacker-controlled
+    the server can be coerced into requesting internal services or the cloud
+    metadata endpoint (169.254.169.254). Parse the value with java.net.URI,
+    validate the RESOLVED host against an allow-list, block private/link-local/
+    loopback ranges, restrict the scheme to http/https, and disable or
+    re-validate redirects. Never substring/regex the raw URL.
+  pattern-either:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import java.net.*;
+          ...
+      - pattern-inside: |
+          import java.net.URL;
+          ...
+      - pattern-inside: |
+          import java.net.URI;
+          ...
+    - pattern: new $TYPE(...). ... .$FUNC
+    - pattern-not: new $TYPE("..."). ... .$FUNC
+    - metavariable-pattern:
+        metavariable: $FUNC
+        pattern-either:
+        - pattern: connect
+        - pattern: GetContent
+        - pattern: openConnection
+        - pattern: openStream
+        - pattern: getContent
+        - pattern: getInputStream
+        - pattern: getOutputStream
+        - pattern: getResponseCode
+        - pattern: getResponseMessage
+        - pattern: getHeaderField
+        - pattern: getLastModified
+        - pattern: getContentLength
+        - pattern: getContentType
+    - metavariable-pattern:
+        metavariable: $TYPE
+        pattern-either:
+        - pattern: URL
+        - pattern: java.net.URL
+        - pattern: URI
+        - pattern: java.net.URI
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import java.net.*;
+          ...
+      - pattern-inside: |
+          import java.net.InetSocketAddress;
+          ...
+    - pattern: 'new InetSocketAddress(..., $PORT)'
+    - pattern-not: 'new InetSocketAddress("...", $PORT)'
+  - patterns:
+    - pattern-either:
+      - pattern-inside: |
+          import java.net.*;
+          ...
+      - pattern-inside: |
+          import java.net.Socket;
+          ...
+    - pattern: 'new Socket($HOST, ...)'
+    - pattern-not: 'new Socket("...", ...)'
+  - patterns:
+    - pattern-either:
+      - pattern: javax.imageio.ImageIO.read(new $U($X))
+      - pattern: ImageIO.read(new $U($X))
+    - metavariable-pattern:
+        metavariable: $U
+        pattern-either:
+        - pattern: URL
+        - pattern: java.net.URL
+    - pattern-not: ImageIO.read(new $U("..."))
+  - patterns:
+    - pattern-either:
+      - pattern: $HC.send($REQ, ...)
+      - pattern: $HC.sendAsync($REQ, ...)
+    - pattern-either:
+      - pattern-inside: |
+          import java.net.http.*;
+          ...
+      - pattern-inside: |
+          import java.net.http.HttpClient;
+          ...
+      - pattern-inside: |
+          import java.net.http.HttpResponse;
+          ...
+  - patterns:
+    - pattern-either:
+      - pattern: HttpRequest.newBuilder().uri($U). ... .build()
+      - pattern: HttpRequest.newBuilder(). ... .uri($U). ... .build()
+      - pattern: java.net.http.HttpRequest.newBuilder().uri($U). ... .build()
+    - pattern-not: HttpRequest.newBuilder().uri(URI.create("...")). ... .build()
+    - pattern-not: HttpRequest.newBuilder().uri(java.net.URI.create("...")). ... .build()
+  metadata:
+    shortDescription: Server-Side Request Forgery (SSRF)
+    category: security
+    security-severity: Medium
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A1:2017-Injection
+    - A10:2021-Server-Side Request Forgery
+    confidence: MEDIUM
+    references:
+    - 'https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html'
+    - 'https://cwe.mitre.org/data/definitions/918.html'
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: java_ssrf_rule-SSRF
+    vygl_license: MIT
+  severity: ERROR

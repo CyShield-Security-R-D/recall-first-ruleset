@@ -1,0 +1,161 @@
+rules:
+- id: vygl.python.aiohttp.ssrf-outbound-request
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted data from an aiohttp web.Request (request.query, request.match_info, await request.post()/json()/text(),
+    headers/cookies) flows unvalidated into the URL of an outbound HTTP call (aiohttp ClientSession, requests,
+    httpx, or urllib). This is a Server-Side Request Forgery (SSRF): an attacker can point the request
+    at internal services, the cloud metadata endpoint (169.254.169.254), or localhost to reach resources
+    the server can access but the client cannot. Validate the URL against a strict allow-list of hosts/schemes
+    and resolve+block private and link-local IP ranges before making the request.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://docs.aiohttp.org/en/stable/client_quickstart.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/aiohttp/ssrf-outbound-request.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp_session import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_jinja2
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_session
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "async def $H(...):\n    ...\n"
+        - pattern-either:
+          - pattern: $REQ.query.get(...)
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query
+          - pattern: $REQ.rel_url.query.get(...)
+          - pattern: $REQ.rel_url.query[...]
+          - pattern: $REQ.match_info.get(...)
+          - pattern: $REQ.match_info[...]
+          - pattern: $REQ.match_info
+          - pattern: $REQ.query_string
+          - pattern: $REQ.headers.get(...)
+          - pattern: $REQ.cookies.get(...)
+          - pattern: $REQ.cookies[...]
+          - pattern: await $REQ.post()
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.text()
+          - pattern: await $REQ.read()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.get($URL, ...)
+      - pattern: $SESSION.get($URL)
+      - pattern: $SESSION.get(url=$URL, ...)
+      - pattern: $SESSION.post($URL, ...)
+      - pattern: $SESSION.post($URL)
+      - pattern: $SESSION.put($URL, ...)
+      - pattern: $SESSION.delete($URL, ...)
+      - pattern: $SESSION.patch($URL, ...)
+      - pattern: $SESSION.head($URL, ...)
+      - pattern: $SESSION.options($URL, ...)
+      - pattern: $SESSION.request($METHOD, $URL, ...)
+      - pattern: $SESSION.ws_connect($URL, ...)
+      - pattern: $SESSION.ws_connect($URL)
+    - pattern-either:
+      - pattern-inside: "async with $MOD.$CTOR(...) as $SESSION:\n    ...\n"
+      - pattern-inside: "with $MOD.$CTOR(...) as $SESSION:\n    ...\n"
+      - pattern-inside: '$SESSION = $MOD.$CTOR(...)
+
+          ...
+
+          '
+      - pattern-inside: '$SESSION = await $MOD.$CTOR(...)
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $MOD
+        regex: ^(aiohttp|httpx|requests|aiohttp\.client)$
+    - metavariable-regex:
+        metavariable: $CTOR
+        regex: ^(ClientSession|AsyncClient|Client|Session)$
+    - pattern-not: $REQ.query.get(...)
+    - pattern-not: $REQ.cookies.get(...)
+    - pattern-not: $REQ.match_info.get(...)
+    - pattern-not: $REQ.rel_url.query.get(...)
+    - pattern-not: $ANY.headers.get(...)
+  - pattern-either:
+    - pattern: aiohttp.ClientSession(...).get($URL, ...)
+    - pattern: requests.$M($URL, ...)
+    - pattern: requests.$M($URL)
+    - pattern: httpx.$M($URL, ...)
+    - pattern: httpx.$M($URL)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.urlopen($URL)
+  - patterns:
+    - pattern: self.$ATTR.$METHOD($URL, ...)
+    - metavariable-regex:
+        metavariable: $METHOD
+        regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect)$
+    - pattern-inside: "class $CLS:\n    ...\n    def $INIT(...):\n        ...\n        self.$ATTR = <...\
+        \ $MOD.$CTOR(...) ...>\n        ...\n    ...\n"
+    - metavariable-regex:
+        metavariable: $MOD
+        regex: ^(aiohttp|httpx|requests|urllib3)$
+  pattern-sanitizers:
+  - pattern: urllib.parse.quote(...)
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if $V in $ALLOW:\n    ...\n"
+  - pattern: ipaddress.ip_address(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

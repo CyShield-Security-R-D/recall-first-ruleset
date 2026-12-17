@@ -1,0 +1,89 @@
+rules:
+- id: vygl.typescript.nestjs.higher-level-fetcher-ssrf-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a higher-level HTTP-fetching
+    sink that is easy to overlook: `puppeteer page.goto(url)` (headless-browser SSRF), `rssParser.parseURL(url)`,
+    `getLinkPreview(url)`, `metascraper({ url })`, or `sharp(url)`. Because these APIs issue server-side
+    HTTP requests, an attacker-controlled URL enables SSRF against internal services, cloud metadata endpoints,
+    and private network ranges. Validate and allowlist the URL before passing it to these functions.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - node
+    - puppeteer
+    - rss-parser
+    - metascraper
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://pptr.dev/api/puppeteer.page.goto
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nestjs.higher-level-fetcher-ssrf
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PAGE.goto($URL, ...)
+      - pattern: $PAGE.goto($URL)
+      - pattern: $PARSER.parseURL($URL, ...)
+      - pattern: $PARSER.parseURL($URL)
+      - pattern: getLinkPreview($URL, ...)
+      - pattern: getLinkPreview($URL)
+      - pattern: getMetadata($URL, ...)
+      - pattern: 'metascraper({ url: $URL, ... })'
+      - pattern: sharp($URL, ...)
+      - pattern: sharp($URL)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $U
+    - pattern-either:
+      - pattern-inside: 'if ($ALLOW.$M(new URL($U).$PROP)) { ... }
+
+          '
+      - pattern-inside: 'if (!$ALLOW.$M(new URL($U).$PROP)) { ... }
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(has|includes)$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,128 @@
+rules:
+- id: vygl.javascript.pg-promise.raw-query-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a pg-promise / Slonik / Objection.js raw query built by string
+    concatenation or a template literal. pg-promise db.query()/.none()/.one()/.oneOrNone()/.many()/.manyOrNone()/.any()/.result()
+    execute the string verbatim, Slonik sql.unsafe`` / sql.fragment of a built string bypasses parameterization,
+    and Objection .whereRaw()/.orderByRaw() emit raw SQL - so attacker input becomes executable SQL (SQL
+    injection). Use pg-promise named/positional parameters (db.any('... WHERE id=$1', [id]) or ${prop}
+    with a values object), Slonik's parameterized sql`` tagged template, or Objection bound .where('col',
+    val).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - pg-promise
+    - slonik
+    - objection
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://vitaly-t.github.io/pg-promise/Database.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+  - pattern: args.$F
+  - pattern: input.$F
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($SQL, ...)
+      - pattern: $DB.none($SQL, ...)
+      - pattern: $DB.one($SQL, ...)
+      - pattern: $DB.oneOrNone($SQL, ...)
+      - pattern: $DB.many($SQL, ...)
+      - pattern: $DB.manyOrNone($SQL, ...)
+      - pattern: $DB.any($SQL, ...)
+      - pattern: $DB.result($SQL, ...)
+      - pattern: $DB.each($SQL, ...)
+      - pattern: $DB.map($SQL, ...)
+      - pattern: $SQL2.unsafe($SQL, ...)
+      - pattern: $DB.whereRaw($SQL, ...)
+      - pattern: $DB.orWhereRaw($SQL, ...)
+      - pattern: $DB.orderByRaw($SQL, ...)
+      - pattern: $DB.havingRaw($SQL, ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.none("...", ...)
+    - pattern-not: $DB.one("...", ...)
+    - pattern-not: $DB.oneOrNone("...", ...)
+    - pattern-not: $DB.many("...", ...)
+    - pattern-not: $DB.manyOrNone("...", ...)
+    - pattern-not: $DB.any("...", ...)
+    - pattern-not: $DB.result("...", ...)
+    - pattern-not: $DB.each("...", ...)
+    - pattern-not: $DB.map("...", ...)
+    - pattern-not: $SQL2.unsafe("...", ...)
+    - pattern-not: $DB.whereRaw("...", ...)
+    - pattern-not: $DB.orWhereRaw("...", ...)
+    - pattern-not: $DB.orderByRaw("...", ...)
+    - pattern-not: $DB.havingRaw("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

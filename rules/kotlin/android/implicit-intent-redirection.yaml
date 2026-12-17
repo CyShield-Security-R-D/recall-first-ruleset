@@ -1,0 +1,49 @@
+rules:
+  - id: vygl.kotlin.android.implicit-intent-redirection
+    languages: [kotlin]
+    severity: WARNING
+    mode: taint
+    message: >-
+      A nested Intent extracted from an incoming Intent is launched
+      (startActivity / startService / sendBroadcast) without restricting its
+      component. This "Intent redirection" lets a malicious caller proxy an
+      arbitrary Intent through your privileged component to reach internal or
+      protected components it could not invoke directly, leading to privilege
+      escalation or access to non-exported components. Validate the resolved
+      component / action against an allowlist, or set an explicit component
+      before launching.
+    metadata:
+      cwe:
+        - "CWE-927: Use of Implicit Intent for Sensitive Communication"
+        - "CWE-441: Unintended Proxy or Intermediary ('Confused Deputy')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control, mobile]
+      technology: [kotlin, android, intent]
+      references:
+        - "https://developer.android.com/privacy-and-security/risks/intent-redirection"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/927.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled;
+      # a nested Intent extra pulled from it is likewise fully attacker-controlled.
+      - pattern: getIntent()
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getParcelableExtra(...)
+              - pattern: $INTENT.getParcelableExtra(..., Intent::class.java)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: startActivity($I)
+          - pattern: startActivity($I, ...)
+          - pattern: startActivityForResult($I, ...)
+          - pattern: startService($I)
+          - pattern: sendBroadcast($I)
+          - pattern: sendBroadcast($I, ...)

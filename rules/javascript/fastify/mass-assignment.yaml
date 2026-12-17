@@ -1,0 +1,99 @@
+rules:
+- id: vygl.javascript.fastify.mass-assignment
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'The entire Fastify request body is passed directly into an ORM/model create/update call (Sequelize,
+    Mongoose, Prisma, TypeORM). An attacker can set fields that were never meant to be client-controlled
+    (e.g. role, isAdmin, ownerId), resulting in privilege escalation or data tampering (mass assignment).
+    Bind an explicit allowlist of fields, or validate the body against a strict JSON schema with additionalProperties:
+    false.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - mass-assignment
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/915.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $_.pick(...)
+    - pattern: pick(...)
+    - pattern: lodash.pick(...)
+    - pattern: _.pick(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $MODEL.create($BODY, ...)
+    - pattern: $MODEL.create($BODY)
+    - pattern: $MODEL.update($BODY, ...)
+    - pattern: $MODEL.build($BODY)
+    - pattern: $MODEL.insertMany($BODY)
+    - pattern: new $MODEL($BODY)
+    - pattern: '$MODEL.create({ data: $BODY })'
+    - pattern: $MODEL.save($BODY)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

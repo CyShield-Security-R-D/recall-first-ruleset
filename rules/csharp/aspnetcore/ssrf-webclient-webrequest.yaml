@@ -1,0 +1,122 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-webclient-webrequest
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: A URL taken from untrusted HTTP request input flows into a legacy WebClient or WebRequest outbound
+    call, enabling Server-Side Request Forgery (SSRF). An attacker can coerce the server into reaching
+    internal services, cloud metadata endpoints (169.254.169.254), or arbitrary hosts. WebClient and WebRequest
+    are deprecated; migrate to HttpClient and validate all request targets against an allow-list of permitted
+    hosts/schemes before issuing any outbound request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.net.webclient
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Headers.$M(...)
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.Cookies.$M(...)
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Body
+      - pattern: $REQ.QueryString.Value
+      - pattern: $CTX.Request.Query[...]
+      - pattern: $CTX.Request.Form[...]
+      - pattern: $CTX.Request.Headers[...]
+      - pattern: $CTX.Request.Cookies[...]
+      - pattern: $CTX.Request.RouteValues[...]
+      - pattern: $CTX.Request.Body
+      - pattern: Request.QueryString[...]
+      - pattern: Request.QueryString.Get(...)
+      - pattern: Request.Form[...]
+      - pattern: Request.Form.Get(...)
+      - pattern: Request.Params[...]
+      - pattern: Request.Headers[...]
+      - pattern: Request.Cookies[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: $RT $FN(..., HttpContext $CTX, ...) { ... }
+      - pattern-inside: '{ ...; HttpContext $CTX = ...; ... }'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: WebRequest.Create(...)
+      - pattern: WebRequest.CreateHttp(...)
+      - pattern: WebRequest.CreateDefault(...)
+      - pattern: $WC.DownloadString(...)
+      - pattern: $WC.DownloadStringAsync(...)
+      - pattern: $WC.DownloadStringTaskAsync(...)
+      - pattern: $WC.DownloadData(...)
+      - pattern: $WC.DownloadDataAsync(...)
+      - pattern: $WC.DownloadDataTaskAsync(...)
+      - pattern: $WC.DownloadFile(...)
+      - pattern: $WC.DownloadFileAsync(...)
+      - pattern: $WC.DownloadFileTaskAsync(...)
+      - pattern: $WC.OpenRead(...)
+      - pattern: $WC.OpenReadAsync(...)
+      - pattern: $WC.OpenReadTaskAsync(...)
+      - pattern: $WC.UploadString(...)
+      - pattern: $WC.UploadStringAsync(...)
+      - pattern: $WC.UploadStringTaskAsync(...)
+      - pattern: $WC.UploadData(...)
+      - pattern: $WC.UploadDataAsync(...)
+      - pattern: $WC.UploadDataTaskAsync(...)
+      - pattern: $WC.UploadFile(...)
+      - pattern: $WC.UploadFileAsync(...)
+      - pattern: $WC.UploadFileTaskAsync(...)
+      - pattern: $WC.UploadValues(...)
+      - pattern: $WC.UploadValuesAsync(...)
+      - pattern: $WC.UploadValuesTaskAsync(...)
+      - pattern: new WebClient { ..., BaseAddress = ..., ... }
+    - pattern-not: WebRequest.Create("...")
+    - pattern-not: WebRequest.CreateHttp("...")
+    - pattern-not: $WC.DownloadString("...")
+    - pattern-not: $WC.DownloadData("...")
+    - pattern-not: $WC.DownloadFile("...", ...)
+    - pattern-not: $WC.OpenRead("...")
+    - pattern-not: $WC.UploadString("...", ...)
+    - pattern-not: $WC.UploadData("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,66 @@
+rules:
+- id: vygl.php.php-stdlib.json-encode-xss
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'User-controlled data is passed to json_encode() and the result is echoed directly into a <script>
+    context without the JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT flags. Without these
+    flags the JSON output may contain unescaped `<`, `>`, `&`, `''`, `"` characters that break out of
+    the script block and introduce XSS. Always encode with: json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP
+    | JSON_HEX_APOS | JSON_HEX_QUOT) when embedding data in HTML <script> tags.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - php
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://www.php.net/manual/en/function.json-encode.php
+    - https://cheatsheetseries.owasp.org/cheatsheets/XSS_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - patterns:
+    - pattern: json_encode($X, $FLAGS, ...)
+    - pattern-not: json_encode($X, 0, ...)
+    - pattern-not: json_encode($X, JSON_PRETTY_PRINT, ...)
+    - pattern-not: json_encode($X, JSON_FORCE_OBJECT, ...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: echo json_encode($SINK);
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: echo json_encode($SINK, 0);
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: print(json_encode($SINK));
+      - focus-metavariable: $SINK
+    - patterns:
+      - pattern: print(json_encode($SINK, 0));
+      - focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

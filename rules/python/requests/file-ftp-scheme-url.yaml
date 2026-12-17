@@ -1,0 +1,103 @@
+rules:
+- id: vygl.python.requests.file-ftp-scheme-url
+  languages:
+  - python
+  severity: WARNING
+  message: A urllib urlopen/urlretrieve call targets a dangerous URL scheme (file://, ftp://, gopher://, or dict://). Unlike requests, urllib happily dereferences these schemes, allowing local file disclosure (file://), protocol smuggling (gopher://), and access to FTP/dict services - a powerful SSRF and local-read primitive when the scheme is attacker-influenced. Restrict the URL to an explicit scheme allowlist (urlparse(url).scheme in {"http","https"}) before opening it, and never pass file://, ftp://, or gopher:// URLs built from input.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - urllib
+    references:
+    - https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: urllib.request.urlopen("=~/^(file|ftp|gopher|dict):\\/\\//i", ...)
+    - pattern: urllib.request.urlretrieve("=~/^(file|ftp|gopher|dict):\\/\\//i", ...)
+    - pattern: urllib.request.Request("=~/^(file|ftp|gopher|dict):\\/\\//i", ...)

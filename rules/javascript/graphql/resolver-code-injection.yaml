@@ -1,0 +1,58 @@
+rules:
+- id: vygl.javascript.graphql.resolver-code-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver passes its arguments (args / input) into a dynamic code-execution sink (eval,
+    new Function, vm.runInNewContext, or setTimeout/setInterval with a string body). GraphQL arguments
+    are attacker-controlled, so this allows arbitrary JavaScript execution on the server. Never evaluate
+    user input as code; use a safe parser or an explicit dispatch table instead.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: args
+    - pattern: args.$F
+    - pattern: input
+    - pattern: input.$F
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: new Function(...)
+    - pattern: Function(...)
+    - pattern: vm.runInNewContext(...)
+    - pattern: vm.runInThisContext(...)
+    - pattern: vm.compileFunction(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

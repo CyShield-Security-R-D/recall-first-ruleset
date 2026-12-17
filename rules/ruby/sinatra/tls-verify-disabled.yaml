@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.ruby.sinatra.tls-verify-disabled
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      TLS certificate verification is disabled (verify_mode set to
+      OpenSSL::SSL::VERIFY_NONE, verify: false, or ssl_verify: false on an HTTP
+      client). This allows man-in-the-middle attackers to intercept or alter the
+      connection because invalid or spoofed certificates are accepted. Leave
+      verification enabled (VERIFY_PEER) and supply a proper CA bundle if needed.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto, tls]
+      technology: [ruby, sinatra, openssl]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $X.verify_mode = OpenSSL::SSL::VERIFY_NONE
+          - pattern: 'OpenSSL::SSL::SSLContext.new.verify_mode = OpenSSL::SSL::VERIFY_NONE'
+          - pattern: '$X.get(..., verify: false, ...)'
+          - pattern: '$X.post(..., verify: false, ...)'
+          - pattern: '$X.new(..., verify: false, ...)'
+          - pattern: '$X.new(..., ssl_verify: false, ...)'
+          - pattern: '{..., verify_ssl: false, ...}'

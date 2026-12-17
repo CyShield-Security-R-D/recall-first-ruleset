@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.ruby.xxe.libxml-substitute-entities
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      LibXML entity substitution is enabled (default_substitute_entities = true).
+      With entity substitution turned on, the LibXML parser will resolve XML
+      external entities (XXE), allowing an attacker who controls the parsed
+      document to read local files, perform SSRF, or trigger entity-expansion
+      denial of service. Leave entity substitution disabled
+      (default_substitute_entities = false) and do not switch the
+      ActiveSupport::XmlMini backend to a parser that resolves external entities
+      on untrusted input.
+    patterns:
+      - pattern-either:
+          - pattern: XML.default_substitute_entities = true
+          - pattern: LibXML::XML.default_substitute_entities = true
+          - pattern: $X::XML.default_substitute_entities = true
+          - pattern: XML::Parser.default_substitute_entities = true
+      - pattern-not: $ANY.default_substitute_entities = false
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [ruby, rails, libxml]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing"
+      vygl_provenance: net-new

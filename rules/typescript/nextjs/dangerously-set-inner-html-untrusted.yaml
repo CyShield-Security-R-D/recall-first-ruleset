@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.typescript.nextjs.dangerously-set-inner-html-untrusted
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      `dangerouslySetInnerHTML` is assigned a non-constant, non-sanitized value
+      in a Next.js component. In App Router pages/Server Components this value
+      often derives from `searchParams`, route `params`, `props`, or fetched
+      data — all attacker-influenceable — and is injected as raw HTML, enabling
+      reflected/stored Cross-Site Scripting. Render the value as a JSX text child
+      (`{value}`) so React escapes it, or sanitize with a vetted sanitizer
+      (e.g. `DOMPurify.sanitize(value)`) before assigning it to `__html`.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [typescript, nextjs, react]
+      references:
+        - "https://owasp.org/www-community/attacks/xss/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://nextjs.org/docs/app/building-your-application/rendering"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: "<$EL dangerouslySetInnerHTML={{ __html: $HTML }} />"
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: "..." }} />'
+      - pattern-not: "<$EL dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(...) }} />"
+      - pattern-not: "<$EL dangerouslySetInnerHTML={{ __html: $S.sanitize(...) }} />"
+      - pattern-not: "<$EL dangerouslySetInnerHTML={{ __html: sanitizeHtml(...) }} />"
+      - pattern-not: "<$EL dangerouslySetInnerHTML={{ __html: $S.render(...) }} />"

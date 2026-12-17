@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.csharp.wcf.metadata-http-get-enabled
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: $SMB.HttpGetEnabled = true;
+          - pattern: $SMB.HttpsGetEnabled = true;
+          - pattern: |
+              new ServiceMetadataBehavior { ..., HttpGetEnabled = true, ... }
+          - pattern: |
+              new ServiceMetadataBehavior { ..., HttpsGetEnabled = true, ... }
+          - pattern: |
+              new System.ServiceModel.Description.ServiceMetadataBehavior { ..., HttpGetEnabled = true, ... }
+    message: >-
+      WCF service metadata publishing (WSDL/MEX) is enabled via HttpGetEnabled or
+      HttpsGetEnabled. Publicly exposing the service contract, operation names, and
+      data schemas helps an attacker map the attack surface and is rarely needed in
+      production. Disable metadata publishing on production endpoints, or restrict it
+      to a secured internal MEX endpoint.
+    metadata:
+      cwe:
+        - "CWE-651: Exposure of WSDL File Containing Sensitive Information"
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [csharp, wcf]
+      references:
+        - "https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/publishing-metadata"
+        - "https://cwe.mitre.org/data/definitions/651.html"
+      vygl_provenance: net-new

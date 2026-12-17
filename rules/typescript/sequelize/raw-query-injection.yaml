@@ -1,0 +1,119 @@
+rules:
+- id: vygl.typescript.sequelize.raw-query-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Sequelize raw-query escape hatch: `sequelize.query(...)`,
+    `Sequelize.literal(...)`, or a `Model.findAll` `where`/`order` option built from `sequelize.literal(tainted)`.
+    These methods inject the string into the underlying SQL verbatim with no parameterization, so attacker-controlled
+    input becomes executable SQL (SQL injection). For `query()` use `{ replacements: { key: value } }`
+    or `{ bind: [...] }` with `$1` / `:key` placeholders and keep the SQL text a constant. Never pass
+    user input to `Sequelize.literal()`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://sequelize.org/docs/v6/core-concepts/raw-queries/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.path
+      - pattern: $REQ.originalUrl
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+    - metavariable-regex:
+        metavariable: $CTX
+        regex: ^(ctx|context)$
+  - patterns:
+    - pattern: function $M(..., @Body(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Query(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Param(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Headers(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: await $REQ.json()
+      - pattern: await $REQ.formData()
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req)$
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SEQ.query($SQL, ...)
+      - pattern: $SEQ.query($SQL)
+      - pattern: $SEQUELIZE.literal($SQL)
+      - pattern: Sequelize.literal($SQL)
+    - pattern-not: $SEQ.query("...", ...)
+    - pattern-not: $SEQ.query("...")
+    - pattern-not: $SEQUELIZE.literal("...")
+    - pattern-not: Sequelize.literal("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

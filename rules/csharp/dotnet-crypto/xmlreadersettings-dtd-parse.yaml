@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.xmlreadersettings-dtd-parse
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: ($SETTINGS).DtdProcessing = DtdProcessing.Parse;
+          - pattern: ($SETTINGS).ProhibitDtd = false;
+          - pattern: "new XmlReaderSettings { ..., DtdProcessing = DtdProcessing.Parse, ... }"
+          - pattern: "new XmlReaderSettings { ..., XmlResolver = new XmlUrlResolver(...), ... }"
+    message: >-
+      XmlReaderSettings is configured to process DTDs (DtdProcessing.Parse or
+      ProhibitDtd = false) or to use a live XmlUrlResolver. An XmlReader created
+      from these settings will expand external entities and parameter entities
+      in attacker-supplied XML, enabling XML External Entity (XXE) attacks: file
+      disclosure, SSRF and entity-expansion denial of service. Use
+      DtdProcessing.Prohibit (the default) and leave XmlResolver null when
+      reading untrusted XML.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new

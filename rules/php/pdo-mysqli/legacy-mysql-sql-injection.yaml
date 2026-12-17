@@ -1,0 +1,56 @@
+rules:
+- id: vygl.php.pdo-mysqli.legacy-mysql-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a legacy ext/mysql query function (mysql_query / mysql_unbuffered_query
+    / mysql_db_query). The legacy mysql extension was deprecated in PHP 5.5 and removed in PHP 7.0, but
+    it still appears in older codebases. None of these functions support prepared statements — any user
+    input concatenated into the query is SQL injection. Migrate to PDO or mysqli with parameterized queries.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - mysql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/function.mysql-query.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: mysql_real_escape_string(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: mysql_query(...)
+    - pattern: mysql_unbuffered_query(...)
+    - pattern: mysql_db_query($DB, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

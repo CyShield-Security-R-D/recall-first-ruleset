@@ -1,0 +1,71 @@
+rules:
+- id: vygl.javascript.fastify.nosql-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data flows into a MongoDB query filter
+    without validation. If the value is an object (e.g. {"$gt": ""} or {"$ne": null}), an attacker can
+    inject query operators to bypass authentication or extract data (NoSQL injection). Validate the type
+    with a JSON schema (force string), or cast/sanitize the value before building the filter.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.nosql-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COL.find($Q, ...)
+    - pattern: $COL.findOne($Q, ...)
+    - pattern: $COL.findOneAndUpdate($Q, ...)
+    - pattern: $COL.deleteOne($Q, ...)
+    - pattern: $COL.deleteMany($Q, ...)
+    - pattern: $COL.updateOne($Q, ...)
+    - pattern: $COL.count($Q, ...)
+    - pattern: $MODEL.findOne({...})
+    - pattern: $MODEL.find({...})
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

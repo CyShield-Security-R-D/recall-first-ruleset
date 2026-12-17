@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.mysql-query-format-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted string flows into a mysql / mysql_async query, query_first,
+      query_drop, exec or prep call. The mysql crates support positional (?) and
+      named (:name) parameters via params!; interpolating values with format! is
+      SQL injection (CWE-89). Pass the SQL as a static string and supply params!
+      bindings.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, mysql, mysql_async]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.rs/mysql/latest/mysql/prelude/trait.Queryable.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $CONN.query(...)
+          - pattern: $CONN.query_first(...)
+          - pattern: $CONN.query_drop(...)
+          - pattern: $CONN.query_iter(...)
+          - pattern: $CONN.query_map(...)
+          - pattern: $CONN.query_fold(...)
+          - pattern: $CONN.prep(...)
+          - pattern: $CONN.exec(...)
+          - pattern: $CONN.exec_drop(...)
+          - pattern: $CONN.exec_first(...)
+          - pattern: $CONN.exec_iter(...)
+          - pattern: $CONN.exec_map(...)
+          - pattern: $CONN.exec_fold(...)
+          - pattern: $CONN.exec_batch(...)

@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.kotlin.ktor.stacktrace-disclosure
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      An exception stack trace or message is written into the HTTP response
+      (typically from a StatusPages exception handler). Returning internal stack
+      traces or exception details to clients leaks implementation details, file
+      paths, and library versions that aid attackers. Log the exception
+      server-side and return a generic error message and status code to the
+      client.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [info-disclosure]
+      technology: [kotlin, ktor]
+      references:
+        - "https://cwe.mitre.org/data/definitions/209.html"
+        - "https://ktor.io/docs/server-status-pages.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$CALL.respondText($E.stackTraceToString(), ...)"
+          - pattern: "$CALL.respondText($E.stackTraceToString())"
+          - pattern: "$CALL.respondText($CAUSE.message, ...)"
+          - pattern: "$CALL.respond($CODE, $E.stackTraceToString())"
+          - patterns:
+              - pattern: "$CALL.respondText($MSG, ...)"
+              - metavariable-pattern:
+                  metavariable: $MSG
+                  patterns:
+                    - pattern-either:
+                        - pattern: "$E.stackTraceToString()"
+                        - pattern: "$CAUSE.message"

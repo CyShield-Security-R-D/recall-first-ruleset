@@ -1,0 +1,33 @@
+rules:
+- id: vygl.go.go-stdlib.tls-insecure-skip-verify
+  languages:
+  - go
+  severity: ERROR
+  message: '`tls.Config` is configured with `InsecureSkipVerify: true`, which disables verification of the server''s certificate chain and host name. This makes the connection trivially vulnerable to active man-in-the-middle attacks: any attacker who can intercept traffic can present their own certificate. Remove `InsecureSkipVerify` (the zero value `false` enables full verification), and if you must trust a private CA, set `RootCAs` to a `*x509.CertPool` containing that CA instead.'
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - crypto/tls
+    references:
+    - https://pkg.go.dev/crypto/tls#Config
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "crypto/tls"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+    - pattern: $CFG.InsecureSkipVerify = true

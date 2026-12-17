@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.java.struts.parametersinterceptor-accept-all
+    languages: [java]
+    severity: WARNING
+    message: >-
+      The Struts ParametersInterceptor parameter-name guardrails are being relaxed
+      at runtime — the accepted-name allowlist is widened to `.*` /
+      `setAcceptParamNames(".*")` or the excluded-pattern blocklist
+      (`excludeParams`) is cleared. These regexes are the defense that stops
+      attackers from setting arbitrary OGNL-bearing parameters such as
+      `top.action.foo` (the S2-003/S2-005 class). Keep a restrictive accept pattern
+      and the default exclude list.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, struts, struts2]
+      references:
+        - "https://cwiki.apache.org/confluence/display/WW/S2-005"
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $X.setAcceptParamNames(".*")
+      - pattern: $X.setAcceptedParamNames(".*")
+      - pattern: $X.setExcludeParams("")
+      - pattern: $X.setExcludeParams("(?!)")
+      - pattern: $X.setAdditionalExcludeParams("")
+      - pattern: $X.setParamNameMaxLength(0)

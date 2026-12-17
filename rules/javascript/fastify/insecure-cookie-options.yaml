@@ -1,0 +1,51 @@
+rules:
+- id: vygl.javascript.fastify.insecure-cookie-options
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require("fastify")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "fastify"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^@fastify[/]/")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$REPLY.setCookie($NAME, $VAL, {..., httpOnly: false, ...})'
+    - pattern: '$REPLY.setCookie($NAME, $VAL, {..., secure: false, ...})'
+    - pattern: '$REPLY.cookie($NAME, $VAL, {..., httpOnly: false, ...})'
+    - pattern: '$F.register($SESS, {..., cookie: {..., secure: false, ...}, ...})'
+    - pattern: '$F.register($SESS, {..., cookie: {..., httpOnly: false, ...}, ...})'
+  message: 'A session/auth cookie is set with weakened security flags (httpOnly: false exposes it to JavaScript / XSS theft; secure: false allows it to be sent over plaintext HTTP). Set httpOnly: true and secure: true (and an appropriate sameSite) for cookies that carry session or authentication state.'
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/1004.html
+    vygl_provenance: net-new

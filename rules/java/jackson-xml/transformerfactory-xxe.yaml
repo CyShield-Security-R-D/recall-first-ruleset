@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.java.jackson-xml.transformerfactory-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A javax.xml.transform.TransformerFactory performs a transform without restricting access to
+      external DTDs and stylesheets. By default the factory resolves external entities and
+      document()/xsl:import references, exposing XSLT processing to XXE and SSRF. Harden the
+      factory before use: setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "") and
+      setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, ""), or set FEATURE_SECURE_PROCESSING.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $FACTORY = javax.xml.transform.TransformerFactory.newInstance();
+          ...
+      - pattern: $FACTORY.newTransformer(...)
+      - pattern-not-inside: |
+          $FACTORY.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, ...);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
+          ...

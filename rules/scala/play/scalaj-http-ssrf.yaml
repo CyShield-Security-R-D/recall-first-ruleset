@@ -1,0 +1,67 @@
+rules:
+  - id: vygl.scala.play.scalaj-http-ssrf
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into the URL of a scalaj-http request
+      (Http(...) from scalaj.http). An attacker who controls this URL can
+      coerce the server into contacting internal hosts, cloud metadata
+      endpoints (e.g. 169.254.169.254), or arbitrary destinations
+      (Server-Side Request Forgery). Validate the URL against a strict
+      allow-list of approved schemes and hosts before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, scalaj-http]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://github.com/scalaj/scalaj-http"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Heuristic: a String value flowing directly into a scalaj-http request URL.
+      # Kept as a separate (unanchored, name-typed) source because scalaj-http is
+      # often called from plain helper methods, not only Play Action handlers.
+      - pattern: "($URL : String)"
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.body.asJson.get(...)
+              - pattern: $REQ.body.asText.get(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.getHeader(...)
+              - pattern: $REQ.cookies.get(...)
+              - pattern: $REQ.rawQueryString
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: scalaj.http.Http($URL, ...)
+              - pattern: Http($URL, ...)
+          - pattern-not: Http("...", ...)
+          - pattern-not: Http("...")
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

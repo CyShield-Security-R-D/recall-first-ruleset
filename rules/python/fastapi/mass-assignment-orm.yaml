@@ -1,0 +1,82 @@
+rules:
+- id: vygl.python.fastapi.mass-assignment-orm
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'An untrusted request body dict (await request.json(), a Pydantic .dict()/.model_dump(), or
+    raw form data) is spread directly into an ORM model constructor (Model(**data)) or applied via a setattr
+    loop. This is a mass-assignment / over-posting vulnerability: an attacker can set protected columns
+    they were never meant to control (is_admin, role, balance, owner_id). Bind only an explicit allow-list
+    of fields — construct the model field by field, or use .dict(include={...})/exclude= — instead of
+    spreading the whole request dict.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - mass-assignment
+    technology:
+    - python
+    - fastapi
+    - sqlalchemy
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: await request.json()
+        - pattern: await request.form()
+      - patterns:
+        - pattern-inside: "@$APP.$METHOD(...)\nasync def $H(...):\n    ...\n"
+        - pattern-either:
+          - pattern: $BODY.dict()
+          - pattern: $BODY.model_dump()
+          - pattern: $BODY.dict(...)
+          - pattern: $BODY.model_dump(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $MODEL(**$DATA)
+    - pattern: $SESSION.merge($MODEL(**$DATA))
+    - pattern: setattr($OBJ, $K, $DATA[...])
+  pattern-sanitizers:
+  - pattern: $BODY.dict(include=...)
+  - pattern: $BODY.dict(exclude=...)
+  - pattern: $BODY.model_dump(include=...)
+  - pattern: $BODY.model_dump(exclude=...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

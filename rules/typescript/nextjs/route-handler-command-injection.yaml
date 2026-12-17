@@ -1,0 +1,142 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-command-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Next.js route handler / API route (`searchParams`, `req.query`,
+    `req.body`, `request.json()`, `request.formData()`, `request.text()`, route `params`, `request.headers`)
+    flows into an OS command sink. An attacker can inject shell metacharacters and execute arbitrary commands
+    on the server. Avoid passing request data to a shell; use `execFile`/`spawn` with a fixed binary and
+    an argument array, and strictly validate any user-supplied argument.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: $REQ.nextUrl.searchParams.getAll(...)
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.formData()
+          - pattern: await $REQ.text()
+          - pattern: $REQ.headers.get(...)
+          - pattern: $REQ.headers.getAll(...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - pattern-inside: export default async function $H($REQ, $RES) { ... }
+          - pattern-inside: export default function $H($REQ, $RES) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies[...]
+      - pattern: new URL($REQ.url).searchParams.get(...)
+      - pattern: new URL($REQ.url).searchParams
+      - patterns:
+        - pattern-either:
+          - pattern-inside: export async function $METHOD($REQ, { params }) { ... }
+          - pattern-inside: export function $METHOD($REQ, { params }) { ... }
+          - pattern-inside: 'export async function $METHOD($REQ, { params }: $T) { ... }'
+          - pattern-inside: 'export function $METHOD($REQ, { params }: $T) { ... }'
+        - metavariable-regex:
+            metavariable: $METHOD
+            regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+        - pattern-either:
+          - pattern: params.$F
+          - pattern: params[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.exec($CMD)
+      - pattern: $CP.execSync($CMD, ...)
+      - pattern: $CP.execSync($CMD)
+      - pattern: exec($CMD, ...)
+      - pattern: exec($CMD)
+      - pattern: execSync($CMD, ...)
+      - pattern: execSync($CMD)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.spawn($CMD, ...)
+      - pattern: $CP.spawnSync($CMD, ...)
+      - pattern: spawn($CMD, ...)
+      - pattern: spawnSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.execFile($CMD, ...)
+      - pattern: $CP.execFileSync($CMD, ...)
+      - pattern: execFile($CMD, ...)
+      - pattern: execFileSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.fork($CMD, ...)
+      - pattern: fork($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

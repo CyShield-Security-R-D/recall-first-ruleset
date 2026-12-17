@@ -1,0 +1,262 @@
+rules:
+- id: vygl.javascript.node-stdlib.fs-path-traversal-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request input flows unsanitized into a Node.js fs file
+    path (readFile / writeFile / appendFile / open / createReadStream / createWriteStream / readdir /
+    unlink / rm / rmdir / copyFile / cp / rename / stat / lstat / access / realpath / readlink / truncate
+    / chmod / chown / mkdir and their Sync/promises variants). An attacker can supply traversal sequences
+    such as "../../etc/passwd" to read or write files outside the intended directory. Normalize the joined
+    path with path.resolve() and verify it stays within an allow-listed base directory (e.g. resolved.startsWith(baseDir
+    + path.sep)), or map the input to a fixed set of allowed filenames.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://nodejs.org/api/fs.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.fs-path-traversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile(...)
+      - pattern: $FS.readFileSync(...)
+      - pattern: $FS.writeFile(...)
+      - pattern: $FS.writeFileSync(...)
+      - pattern: $FS.appendFile(...)
+      - pattern: $FS.appendFileSync(...)
+      - pattern: $FS.open(...)
+      - pattern: $FS.openSync(...)
+      - pattern: $FS.createReadStream(...)
+      - pattern: $FS.createWriteStream(...)
+      - pattern: $FS.readdir(...)
+      - pattern: $FS.readdirSync(...)
+      - pattern: $FS.unlink(...)
+      - pattern: $FS.unlinkSync(...)
+      - pattern: $FS.rm(...)
+      - pattern: $FS.rmSync(...)
+      - pattern: $FS.rmdir(...)
+      - pattern: $FS.rmdirSync(...)
+      - pattern: $FS.copyFile(...)
+      - pattern: $FS.copyFileSync(...)
+      - pattern: $FS.cp(...)
+      - pattern: $FS.cpSync(...)
+      - pattern: $FS.rename(...)
+      - pattern: $FS.renameSync(...)
+      - pattern: $FS.stat(...)
+      - pattern: $FS.statSync(...)
+      - pattern: $FS.lstat(...)
+      - pattern: $FS.lstatSync(...)
+      - pattern: $FS.access(...)
+      - pattern: $FS.accessSync(...)
+      - pattern: $FS.realpath(...)
+      - pattern: $FS.realpathSync(...)
+      - pattern: $FS.readlink(...)
+      - pattern: $FS.readlinkSync(...)
+      - pattern: $FS.truncate(...)
+      - pattern: $FS.truncateSync(...)
+      - pattern: $FS.chmod(...)
+      - pattern: $FS.chmodSync(...)
+      - pattern: $FS.chown(...)
+      - pattern: $FS.chownSync(...)
+      - pattern: $FS.mkdir(...)
+      - pattern: $FS.mkdirSync(...)
+      - pattern: $FS.promises.readFile(...)
+      - pattern: $FS.promises.writeFile(...)
+      - pattern: $FS.promises.appendFile(...)
+      - pattern: $FS.promises.open(...)
+      - pattern: $FS.promises.readdir(...)
+      - pattern: $FS.promises.unlink(...)
+      - pattern: $FS.promises.rm(...)
+      - pattern: $FS.promises.rmdir(...)
+      - pattern: $FS.promises.copyFile(...)
+      - pattern: $FS.promises.cp(...)
+      - pattern: $FS.promises.rename(...)
+      - pattern: $FS.promises.stat(...)
+      - pattern: $FS.promises.lstat(...)
+      - pattern: $FS.promises.access(...)
+      - pattern: $FS.promises.realpath(...)
+      - pattern: $FS.promises.readlink(...)
+      - pattern: $FS.promises.truncate(...)
+      - pattern: $FS.promises.chmod(...)
+      - pattern: $FS.promises.chown(...)
+      - pattern: $FS.promises.mkdir(...)
+    - metavariable-regex:
+        metavariable: $FS
+        regex: ^(fs|FS|fsp|fsPromise|fsPromises|fsAsync|fsSync|fse|fsExtra|fsextra|gracefulFs|graceful_fs|nodeFs|nodefs|node_fs|fileSystem|filesystem|this\.fs)(\.promises)?$
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile(...)
+      - pattern: $FS.readFileSync(...)
+      - pattern: $FS.writeFile(...)
+      - pattern: $FS.writeFileSync(...)
+      - pattern: $FS.appendFile(...)
+      - pattern: $FS.appendFileSync(...)
+      - pattern: $FS.open(...)
+      - pattern: $FS.openSync(...)
+      - pattern: $FS.createReadStream(...)
+      - pattern: $FS.createWriteStream(...)
+      - pattern: $FS.readdir(...)
+      - pattern: $FS.readdirSync(...)
+      - pattern: $FS.unlink(...)
+      - pattern: $FS.unlinkSync(...)
+      - pattern: $FS.rm(...)
+      - pattern: $FS.rmSync(...)
+      - pattern: $FS.rmdir(...)
+      - pattern: $FS.rmdirSync(...)
+      - pattern: $FS.copyFile(...)
+      - pattern: $FS.copyFileSync(...)
+      - pattern: $FS.cp(...)
+      - pattern: $FS.cpSync(...)
+      - pattern: $FS.rename(...)
+      - pattern: $FS.renameSync(...)
+      - pattern: $FS.stat(...)
+      - pattern: $FS.statSync(...)
+      - pattern: $FS.lstat(...)
+      - pattern: $FS.lstatSync(...)
+      - pattern: $FS.access(...)
+      - pattern: $FS.accessSync(...)
+      - pattern: $FS.realpath(...)
+      - pattern: $FS.realpathSync(...)
+      - pattern: $FS.readlink(...)
+      - pattern: $FS.readlinkSync(...)
+      - pattern: $FS.truncate(...)
+      - pattern: $FS.truncateSync(...)
+      - pattern: $FS.chmod(...)
+      - pattern: $FS.chmodSync(...)
+      - pattern: $FS.chown(...)
+      - pattern: $FS.chownSync(...)
+      - pattern: $FS.mkdir(...)
+      - pattern: $FS.mkdirSync(...)
+      - pattern: $FS.promises.readFile(...)
+      - pattern: $FS.promises.writeFile(...)
+      - pattern: $FS.promises.appendFile(...)
+      - pattern: $FS.promises.open(...)
+      - pattern: $FS.promises.readdir(...)
+      - pattern: $FS.promises.unlink(...)
+      - pattern: $FS.promises.rm(...)
+      - pattern: $FS.promises.rmdir(...)
+      - pattern: $FS.promises.copyFile(...)
+      - pattern: $FS.promises.cp(...)
+      - pattern: $FS.promises.rename(...)
+      - pattern: $FS.promises.stat(...)
+      - pattern: $FS.promises.lstat(...)
+      - pattern: $FS.promises.access(...)
+      - pattern: $FS.promises.realpath(...)
+      - pattern: $FS.promises.readlink(...)
+      - pattern: $FS.promises.truncate(...)
+      - pattern: $FS.promises.chmod(...)
+      - pattern: $FS.promises.chown(...)
+      - pattern: $FS.promises.mkdir(...)
+    - pattern-either:
+      - pattern-inside: '$FS = require(''fs'')
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require(''node:fs'')
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require(''fs'').promises
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require(''fs/promises'')
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require(''graceful-fs'')
+
+          ...
+
+          '
+      - pattern-inside: '$FS = require(''fs-extra'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $FS from ''fs''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $FS from ''fs''
+
+          ...
+
+          '
+      - pattern-inside: 'import $FS from ''node:fs''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $FS from ''node:fs''
+
+          ...
+
+          '
+      - pattern-inside: 'import $FS from ''fs/promises''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $FS from ''fs/promises''
+
+          ...
+
+          '
+      - pattern-inside: 'import $FS from ''fs-extra''
+
+          ...
+
+          '
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

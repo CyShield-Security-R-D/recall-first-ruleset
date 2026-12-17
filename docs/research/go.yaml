@@ -1,0 +1,483 @@
+# Go SAST Detection Knowledge Base (DKB)
+# Single source of truth for Go sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every method, alias, wrapper, driver).
+# Sink notation: "pkg.Type.Method(...)" means any call of that method on that type
+# (or any value implementing the same interface). Where a method belongs to a
+# receiver obtained from a constructor (e.g. *sql.DB, *gorm.DB), the receiver type
+# is noted. Go has no method overloading, so signatures are mostly unique.
+#
+# Go-specific recall notes:
+#   * The defining SQLi/CMDi/SSRF pattern in Go is fmt.Sprintf / "+"-concatenation /
+#     string-template feeding a sink. Detect the TAINT INTO THE STRING ARGUMENT, not
+#     the mere presence of the sink. database/sql query methods are SAFE when the
+#     query is a constant with ? / $1 placeholders and args are passed separately.
+#   * gosec rule IDs are cross-referenced per class for triage parity.
+classes:
+
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    gosec: ["G201", "G202", "G701 (taint)"]
+    sinks:
+      # --- database/sql stdlib (receiver *sql.DB, *sql.Tx, *sql.Conn, *sql.Stmt) ---
+      - "(*database/sql.DB).Query(query string, args ...any)"
+      - "(*database/sql.DB).QueryContext(ctx, query, args...)"
+      - "(*database/sql.DB).QueryRow(query, args...)"
+      - "(*database/sql.DB).QueryRowContext(ctx, query, args...)"
+      - "(*database/sql.DB).Exec(query, args...)"
+      - "(*database/sql.DB).ExecContext(ctx, query, args...)"
+      - "(*database/sql.DB).Prepare(query)        # injectable if query string is concatenated"
+      - "(*database/sql.DB).PrepareContext(ctx, query)"
+      - "(*database/sql.Tx).Query / QueryContext / QueryRow / QueryRowContext / Exec / ExecContext / Prepare / PrepareContext"
+      - "(*database/sql.Conn).QueryContext / QueryRowContext / ExecContext / PrepareContext"
+      - "(*database/sql.Stmt) built from a concatenated query (binding ? after the fact does NOT help)"
+      # --- jmoiron/sqlx (embeds *sql.DB; adds struct/map scanning helpers) ---
+      - "(*sqlx.DB).Query / Queryx / QueryRow / QueryRowx / Exec"
+      - "(*sqlx.DB).Get(dest, query, args...)"
+      - "(*sqlx.DB).Select(dest, query, args...)"
+      - "(*sqlx.DB).MustExec(query, args...)"
+      - "(*sqlx.DB).NamedQuery(query, arg)   # :name binding; injectable only if query string concatenated"
+      - "(*sqlx.DB).NamedExec(query, arg)"
+      - "(*sqlx.Tx).Get / Select / Queryx / QueryRowx / Exec / MustExec / NamedQuery / NamedExec"
+      - "sqlx.In(query, args...)   # builds IN (...) clause; safe for values, NOT for identifiers"
+      - "(*sqlx.DB).Rebind(query)"
+      # --- GORM (receiver *gorm.DB) — string-condition clauses are injection sinks ---
+      - "(*gorm.DB).Raw(sql, values...)        # raw SQL, primary GORM SQLi sink"
+      - "(*gorm.DB).Exec(sql, values...)"
+      - "(*gorm.DB).Where(query, args...)      # string query concatenated = injectable"
+      - "(*gorm.DB).Or(query, args...)"
+      - "(*gorm.DB).Not(query, args...)"
+      - "(*gorm.DB).Having(query, args...)"
+      - "(*gorm.DB).Order(value)               # NO placeholder support — common injection point"
+      - "(*gorm.DB).Group(name)"
+      - "(*gorm.DB).Select(query, args...)     # column list; concatenation injectable"
+      - "(*gorm.DB).Distinct(args...)"
+      - "(*gorm.DB).Joins(query, args...)"
+      - "(*gorm.DB).InnerJoins(query, args...)"
+      - "(*gorm.DB).Table(name, args...)       # table name not parameterizable"
+      - "(*gorm.DB).Pluck(column, dest)"
+      - "(*gorm.DB).First/Last/Take/Find/FirstOrCreate/FirstOrInit with string inline condition"
+      - "(*gorm.DB).Delete(value, conds...) with string inline condition"
+      - "gorm.Expr(sql, values...)            # raw expression injected into a clause"
+      - "clause.Expr{SQL: <concatenated>}"
+      # --- Other ORMs / query builders / drivers ---
+      - "(*sqlbuilder / Masterminds/squirrel) squirrel.Expr(sql, args...) with concatenation"
+      - "squirrel.Select/Insert/Update/Delete .Where(sq.Expr(<concatenated>))"
+      - "(go-pg / pg.DB).Query / QueryOne / Exec / ExecOne with ?-bypassed via fmt.Sprintf"
+      - "(uptrace/bun).NewRaw(query, args...) / (*bun.DB).Exec/Query with concatenation"
+      - "(ent) sql.Raw(...) escape hatch"
+      - "(jackc/pgx).Query/QueryRow/Exec(ctx, sql, args...)  # $1 placeholders; injectable if sql concatenated"
+      - "(*pgx.Conn / *pgxpool.Pool).Query/QueryRow/Exec with concatenated SQL"
+      - "(go-sqlite3 / mattn) raw query via database/sql (covered above)"
+      - "(beego/orm).Raw(query, args...) / QuerySeter.Filter with raw cond"
+      - "(xorm).SQL(query, args...) / Exec / Query with concatenation"
+      - "(volatiletech/sqlboiler) queries.Raw(query, args...)"
+      # --- NoSQL injection (folded into the injection family) ---
+      - "(mongo-driver) bson.M / bson.D built from unparsed user JSON; $where with user JS"
+      - "(mgo) bson.M with $where containing user-controlled JS"
+      - "(elastic / olivere) RawStringQuery(<concatenated JSON>) / Source(<user JSON>)"
+    sources:
+      - "net/http: r.URL.Query().Get(...) / r.URL.Query()[...] / r.URL.RawQuery"
+      - "net/http: r.FormValue(...) / r.PostFormValue(...) / r.Form / r.PostForm / r.MultipartForm"
+      - "net/http: r.Header.Get(...) / r.Header[...] / r.Referer() / r.UserAgent()"
+      - "net/http: r.Cookie(name).Value / r.Cookies()"
+      - "net/http: r.URL.Path / r.URL.RawPath / r.PathValue(...) (Go 1.22 ServeMux wildcards)"
+      - "net/http: r.Body (io.ReadAll, json.NewDecoder(r.Body).Decode, xml.Decoder)"
+      - "net/http: r.FormFile(...) / multipart filenames + contents"
+      - "gin: c.Query / c.DefaultQuery / c.GetQuery / c.QueryArray / c.QueryMap"
+      - "gin: c.Param(...) (path)"
+      - "gin: c.PostForm / c.DefaultPostForm / c.PostFormArray / c.PostFormMap / c.GetPostForm"
+      - "gin: c.GetHeader / c.Request.Header / c.Cookie(...)"
+      - "gin: c.Bind / c.ShouldBind / ShouldBindJSON / ShouldBindQuery / ShouldBindUri / BindJSON / ShouldBindXML / ShouldBindYAML"
+      - "echo: c.QueryParam / c.QueryParams / c.Param / c.ParamValues / c.FormValue / c.FormParams"
+      - "echo: c.Request().Header / c.Cookie / c.Cookies / c.Bind(i) / c.FormFile"
+      - "fiber: c.Query / c.Params / c.FormValue / c.Body / c.BodyParser / c.QueryParser / c.ParamsParser / c.Get (header) / c.Cookies"
+      - "chi: chi.URLParam(r, ...) / chi.URLParamFromCtx"
+      - "gorilla/mux: mux.Vars(r)[...]"
+      - "beego: c.GetString / c.Input().Query / c.Ctx.Input.Param / c.ParseForm"
+      - "fasthttp: ctx.QueryArgs().Peek / ctx.PostArgs().Peek / ctx.UserValue / ctx.Request.Header.Peek"
+      - "gRPC request message fields (proto), gqlgen resolver args (untrusted client input)"
+      - "os.Args / flag values / os.Getenv when attacker-influenced (context dependent)"
+    sanitizers:
+      - "Constant query string with placeholders + args passed separately: ? (MySQL/SQLite), $1..$N (Postgres/pgx), :name / @name (Oracle/sqlx/GORM named)"
+      - "database/sql / pgx / sqlx Query/Exec where the query is a string LITERAL and only args are variable"
+      - "GORM clause methods using ? placeholders: db.Where(\"a = ?\", v), db.Raw(\"... ?\", v)"
+      - "GORM map/struct conditions: db.Where(map[string]any{...}) / db.Where(&User{Name:v}) (auto-escaped)"
+      - "GORM named args: db.Where(\"a = @x\", sql.Named(\"x\", v)) / map[string]any with @name"
+      - "strconv.Atoi/ParseInt/ParseFloat/ParseBool then use the typed value (forces numeric/bool)"
+      - "Allowlist mapping for un-parameterizable identifiers (ORDER BY column, table name, ASC|DESC) — switch/map to fixed constants"
+      - "sqlx.In(...) for value lists (placeholders), pq.QuoteIdentifier / pgx Identifier{}.Sanitize() for identifiers"
+    fp_traps:
+      - "Constant/literal SQL string (no concatenation, no fmt.Sprintf) — not tainted"
+      - "fmt.Sprintf used only with compile-time constants or numeric values already type-converted"
+      - "Placeholder query with ? / $1 and a separate args slice — the args are NOT a sink even if tainted"
+      - "GORM struct/map condition forms (these auto-parameterize)"
+      - "Identifier built from an allowlist switch/map returning constants"
+      - "Query built once from constants then reused; taint only in args"
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection"
+    gosec: ["G203 (template.HTML/JS marking)", "G704 (taint XSS)"]
+    sinks:
+      # --- Direct response writes (NO autoescaping) ---
+      - "net/http: w.Write([]byte(<tainted>)) on http.ResponseWriter for an HTML response"
+      - "net/http: io.WriteString(w, <tainted>)"
+      - "fmt.Fprintf(w, <html with %s tainted>) / fmt.Fprint(w, <tainted>) / fmt.Fprintln(w, ...)"
+      - "net/http: w.Header().Set(\"Content-Type\",\"text/html\") followed by tainted write"
+      # --- text/template (NEVER autoescapes — any HTML output is a sink) ---
+      - "text/template: (*template.Template).Execute / ExecuteTemplate with HTML output to a browser"
+      - "text/template.Must(text/template.New(...).Parse(<tainted or HTML>))"
+      # --- html/template ESCAPE BYPASS TYPES (mark string as pre-trusted) ---
+      - "html/template.HTML(<tainted>)        # disables contextual escaping (primary XSS sink)"
+      - "html/template.JS(<tainted>)"
+      - "html/template.JSStr(<tainted>)"
+      - "html/template.CSS(<tainted>)"
+      - "html/template.URL(<tainted>)         # disables URL sanitization (also open-redirect/SSRF feeder)"
+      - "html/template.HTMLAttr(<tainted>)"
+      - "html/template.Srcset(<tainted>)"
+      - "html/template: a template PARSED from tainted text via .Parse(<tainted>) (template injection -> XSS)"
+      # --- Framework response helpers writing raw / from typed-safe strings ---
+      - "gin: c.Data(code, \"text/html\", <tainted bytes>) / c.String(code, <html>) "
+      - "gin: c.HTML(...) with a template field of type template.HTML carrying tainted data"
+      - "echo: c.HTML(code, <tainted html string>) / c.HTMLBlob / c.String for html"
+      - "fiber: c.SendString(<tainted html>) / c.Send(<tainted>) / c.Type(\"html\") then write / c.Format"
+      - "beego: c.Ctx.WriteString(<tainted html>) / this.Data[...] piped into a text/template"
+      # --- Other contexts ---
+      - "gomarkdown/blackfriday output rendered without bluemonday sanitization"
+      - "JSON written with text/html content-type or reflected into <script> without escaping"
+    sources:
+      - "(same web source set as CWE-89): net/http r.URL.Query/FormValue/Header/Cookie/Body/PathValue"
+      - "gin c.Query/Param/PostForm/GetHeader/Cookie/Bind*; echo c.QueryParam/Param/FormValue/Bind"
+      - "fiber c.Query/Params/FormValue/Body*; chi.URLParam; mux.Vars; beego Input; fasthttp Args"
+      - "stored values previously persisted from any of the above (stored/persistent XSS)"
+    sanitizers:
+      - "html/template Execute/ExecuteTemplate with values of plain string type (contextual autoescaping ON)"
+      - "github.com/microcosm-cc/bluemonday: p.Sanitize(...) / SanitizeBytes with UGCPolicy/StrictPolicy"
+      - "html.EscapeString(...) for text node context (NOT sufficient for attribute/JS/URL contexts)"
+      - "google/safehtml + safehtml/template (compile-time-safe typed HTML)"
+      - "Setting Content-Type to text/plain or application/json (no HTML interpretation) for API responses"
+    fp_traps:
+      - "html/template with plain string values — already contextually escaped, do NOT flag"
+      - "template.HTML wrapping a COMPILE-TIME CONSTANT or already-sanitized (bluemonday) value"
+      - "w.Write with Content-Type application/json or text/plain (not rendered as HTML)"
+      - "c.JSON / c.XML / c.ProtoBuf (encoders escape) — not HTML sinks"
+      - "Output rendered into an attribute via autoescaping html/template (safe)"
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    gosec: ["G204", "G702 (taint)"]
+    sinks:
+      # --- os/exec ---
+      - "os/exec.Command(name, args...)        # name tainted = arbitrary binary; arg tainted into sh -c = injection"
+      - "os/exec.CommandContext(ctx, name, args...)"
+      - "(*exec.Cmd).Run / Start / Output / CombinedOutput  (executes the configured Cmd)"
+      - "exec.Cmd{Path: <tainted>, Args: <tainted>} struct literal then Run/Start"
+      - "exec.LookPath(<tainted>) feeding Command"
+      # --- The classic shell-interpreter pattern (argument injection) ---
+      - "exec.Command(\"sh\", \"-c\", <tainted>) / (\"bash\",\"-c\", ...) / (\"/bin/sh\",\"-c\",...)"
+      - "exec.Command(\"cmd\", \"/C\", <tainted>) / (\"powershell\",\"-Command\", ...) (Windows)"
+      - "exec.Command(\"sh\",\"-c\", fmt.Sprintf(\"... %s ...\", tainted))"
+      # --- syscall / low-level process creation ---
+      - "syscall.Exec(argv0, argv []string, envv []string)"
+      - "syscall.ForkExec(argv0, argv, attr)"
+      - "syscall.StartProcess(name, argv, attr) / os.StartProcess(...)"
+      - "syscall.CreateProcess (Windows)"
+      # --- Library / higher-level wrappers ---
+      - "github.com/go-cmd/cmd NewCmd(name, args...)"
+      - "github.com/bitfield/script Exec(<tainted command line>)"
+      - "os/exec via go-sh, shellwords-parsed strings, or any 'run this string in a shell' helper"
+      - "text/template or os/exec building a shell pipeline from user input"
+    sources:
+      - "(same web source set as CWE-89)"
+      - "os.Args / flag parsing (CLI tools), os.Getenv (when attacker-controlled), config files"
+    sanitizers:
+      - "exec.Command(<constant binary>, tainted-as-SEPARATE-args...) WITHOUT a shell — no shell metacharacter interpretation"
+      - "Strict allowlist of permitted binaries / subcommands (switch over fixed constants)"
+      - "Numeric / enum validation of arguments (strconv) before use"
+      - "Avoiding sh -c entirely; passing args as []string elements"
+    fp_traps:
+      - "exec.Command with a CONSTANT binary name and constant args (no taint)"
+      - "Tainted data passed as a discrete arg (not via sh -c) to a fixed binary — NOT shell-injectable, but still arg-injection if the binary itself interprets flags (e.g. tar, find -exec, git); flag with lower severity"
+      - "Binary chosen from an allowlist map/switch returning constants"
+
+  - cwe: "CWE-22"
+    name: "Path Traversal / File Inclusion"
+    owasp: "A01:2021 - Broken Access Control"
+    gosec: ["G304", "G305 (zip slip)", "G703/G706 (taint path)"]
+    sinks:
+      # --- File read/write/open ---
+      - "os.Open(<tainted>) / os.OpenFile(<tainted>, ...) / os.Create(<tainted>) / os.ReadFile / os.WriteFile"
+      - "os.Stat / os.Lstat / os.Remove / os.RemoveAll / os.Rename / os.Mkdir / os.MkdirAll / os.Truncate / os.Chmod / os.Chown / os.Symlink / os.Link with tainted path"
+      - "ioutil.ReadFile / ioutil.WriteFile / ioutil.ReadDir (deprecated, still common)"
+      - "os.DirFS(<tainted root>) / fs.ReadFile(fsys, <tainted>) / embed.FS misuse"
+      # --- HTTP file serving ---
+      - "net/http.ServeFile(w, r, <tainted name>)   # esp. with raw r.URL.Path"
+      - "net/http.FileServer(http.Dir(<root>)) without StripPrefix / over a tainted-rooted Dir"
+      - "(*http.ServeMux) serving r.URL.Path that wasn't cleaned (legacy traversal)"
+      - "gin: c.File(<tainted>) / c.FileAttachment(filepath, name) / router.Static / StaticFS / StaticFile"
+      - "echo: c.File(<tainted>) / c.Attachment / c.Inline / e.Static / e.File"
+      - "fiber: c.SendFile(<tainted>) / c.Download / app.Static"
+      - "beego: serving from user-controlled path"
+      # --- Archive extraction (Zip Slip / Tar Slip) ---
+      - "archive/zip: filepath.Join(dest, f.Name) where f.Name contains ../ then os.Create/Copy"
+      - "archive/tar: filepath.Join(dest, hdr.Name) with ../ in hdr.Name (also symlink escapes)"
+      - "mholt/archiver, klauspost extraction without IsLocal check"
+      # --- template parsing from file paths ---
+      - "template.ParseFiles(<tainted>) / ParseGlob(<tainted>) (file disclosure)"
+    sources:
+      - "(same web source set as CWE-89) — esp. r.URL.Path, c.Param(\"filepath\"), uploaded archive entry names (zip.File.Name, tar.Header.Name)"
+    sanitizers:
+      - "filepath.IsLocal(p) (Go 1.20+) — reject if false BEFORE join"
+      - "filepath.Localize(p) (Go 1.23+) — convert slash path to a safe local path or error"
+      - "os.Root + (*os.Root).Open/Create (Go 1.24+) — traversal-resistant, confined to a root dir"
+      - "Validate filepath.Clean(filepath.Join(base, name)) still has base as a prefix (strings.HasPrefix on cleaned absolute paths)"
+      - "Allowlist of filenames / strip to filepath.Base(name) when only a basename is expected"
+      - "http.FileServer with http.Dir + http.StripPrefix (ServeMux cleans the path)"
+      - "reject names containing '..' / absolute paths / leading separators after cleaning"
+    fp_traps:
+      - "filepath.Clean / filepath.Join alone do NOT prevent traversal (../ can still escape) — but gosec G304 often false-positives on Join; verify a containment check exists"
+      - "filepath.Base(name) used (only a basename survives) — safe"
+      - "Constant/embed path, or path from a trusted allowlist"
+      - "os.Root-confined operations — safe by construction"
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - SSRF"
+    gosec: ["G107", "G705 (taint SSRF)"]
+    sinks:
+      # --- net/http client ---
+      - "net/http.Get(<tainted url>) / http.Head / http.Post / http.PostForm"
+      - "net/http.NewRequest(method, <tainted url>, body) / NewRequestWithContext then (*http.Client).Do"
+      - "(*http.Client).Get / Head / Post / PostForm / Do(req with tainted URL)"
+      - "http.DefaultClient.Do(req) with tainted req.URL"
+      # --- low-level dial / transport ---
+      - "net.Dial(network, <tainted addr>) / net.DialTimeout / (*net.Dialer).Dial / DialContext"
+      - "net.DialTCP / DialUDP / DialIP / DialUnix with tainted address"
+      - "tls.Dial(network, <tainted addr>, cfg)"
+      - "url.Parse(<tainted>) result fed into any of the above (host swap / scheme abuse)"
+      # --- popular HTTP client libraries ---
+      - "github.com/go-resty/resty (*Client).R().Get/Post/Execute(<tainted url>)"
+      - "github.com/hashicorp/go-retryablehttp Get/Post / NewRequest(<tainted url>)"
+      - "gentleman, sling, gorequest, grequests, fasthttp.Get / (*fasthttp.Client).Do(req with tainted URI)"
+      - "github.com/imroc/req Get/Post(<tainted url>)"
+      # --- other request-forgery surfaces (host/SNI/redirect controlled) ---
+      - "webhook / callback URL taken from request and fetched server-side"
+      - "image/file proxy fetching a user-supplied URL"
+      - "OpenID/OAuth discovery, SSO metadata, or SAML endpoint URL from user input"
+      - "gRPC / WebSocket dial target from user input (websocket.Dial / grpc.Dial(<tainted>))"
+    sources:
+      - "(same web source set as CWE-89) — any user-supplied URL, host, port, scheme, or path segment"
+    sanitizers:
+      - "Allowlist of permitted hosts/domains (exact match against a fixed set AFTER url.Parse)"
+      - "Resolve hostname and reject private/loopback/link-local/metadata ranges (169.254.169.254, 127/8, 10/8, 172.16/12, 192.168/16, ::1, fc00::/7) — github.com/daenney/ssrf or custom control.Control dialer"
+      - "Custom net.Dialer with Control hook rejecting non-public IPs (defends DNS-rebinding by checking the dialed IP)"
+      - "Disable redirects: Client.CheckRedirect returning ErrUseLastResponse (prevents redirect-to-internal)"
+      - "Force scheme to https and a fixed host; only allow a user-controlled PATH/query, never the host"
+    fp_traps:
+      - "URL is a compile-time constant or built only from a fixed base + allowlisted path"
+      - "Host comes from trusted config/env (not the request)"
+      - "Request goes to a hardcoded internal service with no user-controlled host/scheme"
+
+  - cwe: "CWE-502"
+    name: "Insecure Deserialization of Untrusted Data"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    gosec: ["G708 (taint unsafe deserialization)"]
+    sinks:
+      # --- encoding/gob (can construct arbitrary registered types; DoS + type confusion) ---
+      - "encoding/gob.NewDecoder(<untrusted reader>).Decode(&v)"
+      - "encoding/gob.Decoder.DecodeValue(...)"
+      - "gob.Register / gob.RegisterName of attacker-influenced types (gadget surface)"
+      # --- YAML (RCE/DoS history; unknown-type decode) ---
+      - "gopkg.in/yaml.v2 / v3 .Unmarshal(<untrusted>, &v) / UnmarshalStrict"
+      - "(*yaml.Decoder).Decode(&v) over untrusted input"
+      - "ghodss/yaml.Unmarshal / sigs.k8s.io/yaml.Unmarshal (YAML->JSON) over untrusted input"
+      - "goccy/go-yaml Unmarshal over untrusted input"
+      # --- JSON into interface{} / dynamic / custom UnmarshalJSON ---
+      - "encoding/json.Unmarshal(<untrusted>, &v) where v is interface{} or has dangerous UnmarshalJSON side effects"
+      - "json.NewDecoder(r.Body).Decode(&v) into a polymorphic/dynamic target"
+      - "github.com/mitchellh/mapstructure.Decode of attacker map into a struct with hooks"
+      # --- XML (also XXE — see notes) ---
+      - "encoding/xml.Unmarshal / (*xml.Decoder).Decode over untrusted input (DoS / entity / type confusion)"
+      # --- Binary / msgpack / cbor / php-serialize ---
+      - "github.com/vmihailenco/msgpack .Unmarshal / Decoder.Decode over untrusted input"
+      - "github.com/ugorji/go/codec (msgpack/cbor/json) Decoder.Decode over untrusted input"
+      - "fxamacker/cbor Unmarshal over untrusted input"
+      - "github.com/elliotchance/phpserialize / kovetskiy/go-php-serialize Unmarshal of untrusted PHP-serialized data"
+      - "encoding/asn1.Unmarshal over untrusted input"
+      # --- gRPC/proto generally safe but: ---
+      - "proto.Unmarshal into messages with Any fields resolved to attacker-chosen types"
+    sources:
+      - "(same web source set as CWE-89) — esp. r.Body, request payloads, uploaded files, message-queue payloads, cookies storing serialized blobs"
+    sanitizers:
+      - "Decode into a CONCRETE, fixed struct (not interface{}) with known fields"
+      - "json.Decoder.DisallowUnknownFields() + size limits (http.MaxBytesReader / io.LimitReader)"
+      - "Schema validation / allowlist of expected types after decode; reject unexpected discriminators"
+      - "Authenticated/signed payloads (HMAC) before deserializing (integrity check)"
+      - "Avoid gob/YAML for untrusted data; prefer JSON into a typed struct"
+    fp_traps:
+      - "Decode into a concrete struct with a closed field set — low risk"
+      - "Input from a trusted internal source / signed payload"
+      - "json.Unmarshal into a typed struct (not interface{}) without side-effecting UnmarshalJSON"
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation (unvalidated request data stored into session)"
+    owasp: "A04:2021 - Insecure Design / A05 Security Misconfiguration"
+    gosec: []   # KNOWN RECALL GAP — no existing rule coverage
+    notes: >
+      The bug: data read directly from the HTTP request (params/headers/cookies/body)
+      is written into the server-side SESSION (or a signed/encrypted cookie) WITHOUT
+      validation. The session is a higher-trust store; later reads treat the value as
+      trusted (authz decisions, identity, role, flags), so the unvalidated request
+      data crosses the trust boundary. Detect: a request SOURCE flowing into a session
+      SET sink with no validator/sanitizer in between. Mirror for the read side
+      (request data flowing OUT of session reads into a privileged decision).
+    sinks:
+      # --- gorilla/sessions (the canonical Go session API) ---
+      - "(*sessions.Session).Values[<key>] = <tainted request data>   # map[interface{}]interface{} write"
+      - "session.AddFlash(<tainted>)"
+      - "(*sessions.CookieStore / FilesystemStore).Save after Values populated from request"
+      - "securecookie.Encode(name, <tainted struct>) written to a cookie"
+      # --- gin-contrib/sessions ---
+      - "sessions.Default(c).Set(key, <tainted request data>) then session.Save()"
+      - "(gin-contrib) session.Set(<key>, c.Query/PostForm/GetHeader(...))"
+      # --- echo / fiber / beego sessions ---
+      - "(echo gorilla wrapper) sess.Values[k] = <tainted>"
+      - "(gofiber/fiber/v2/middleware/session) sess.Set(key, <tainted>) then sess.Save()"
+      - "(beego) c.SetSession(name, <tainted request data>)"
+      - "(scs - alexedwards/scs) sessionManager.Put(ctx, key, <tainted request data>)"
+      # --- raw signed/encrypted cookie as a session ---
+      - "http.SetCookie(w, &http.Cookie{Value: <tainted>}) used as a trusted identity/role store"
+      - "JWT/PASETO claims populated from unvalidated request data then trusted on read"
+    sources:
+      - "net/http: r.URL.Query().Get / r.FormValue / r.PostFormValue / r.Header.Get / r.Cookie / r.Body decode"
+      - "gin: c.Query / c.PostForm / c.Param / c.GetHeader / c.Cookie / c.Bind*"
+      - "echo: c.QueryParam / c.FormValue / c.Param / c.Request().Header / c.Bind"
+      - "fiber: c.Query / c.FormValue / c.Params / c.Get / c.Body* "
+      - "chi.URLParam / mux.Vars / fasthttp args / beego Input"
+    sanitizers:
+      - "Validation/normalization between source and the session write: allowlist/enum check, strconv parse to a typed value, regex match, length/range check"
+      - "Mapping request input through a server-side lookup (e.g. exchange a code for a server-derived identity) so the stored value is server-authored, not raw request data"
+      - "Storing only an opaque server-issued ID/role derived after authentication — not the raw request field"
+      - "On read: re-validate before using session value in an authz/identity decision"
+    fp_traps:
+      - "Server-derived values written to session (user ID from authenticated DB lookup, CSRF token from securecookie.GenerateRandomKey) — not request-tainted"
+      - "Request value that passes through an explicit validator (enum switch, strconv, regexp.MatchString) before the Set"
+      - "Storing a value that is only ever displayed back (low impact) vs used for authz (high impact)"
+      - "Framework-internal session bookkeeping (session ID rotation) — not user data"
+
+  # ----------------------------- Go-specific high-value extras -----------------------------
+
+  - cwe: "CWE-601"
+    name: "Open Redirect (URL Redirection to Untrusted Site)"
+    owasp: "A01:2021 - Broken Access Control"
+    gosec: ["G707 (taint open redirect)"]
+    sinks:
+      - "net/http.Redirect(w, r, <tainted url>, code)"
+      - "w.Header().Set(\"Location\", <tainted>) + WriteHeader(3xx)"
+      - "gin: c.Redirect(code, <tainted location>)"
+      - "echo: c.Redirect(code, <tainted url>)"
+      - "fiber: c.Redirect(<tainted>) / c.RedirectToRoute / c.Location(<tainted>)"
+      - "beego: c.Redirect(<tainted url>, code)"
+      - "html/template.URL(<tainted>) used in an href/meta-refresh"
+    sources:
+      - "(same web source set) — esp. ?next=, ?url=, ?returnTo=, ?redirect= query params, Referer header"
+    sanitizers:
+      - "Allowlist of redirect targets / map of safe named routes"
+      - "Reject absolute URLs and protocol-relative (//evil.com); require leading single '/' and no host"
+      - "url.Parse then verify Host == \"\" (relative) or Host in allowlist; reject scheme other than https"
+      - "strings.HasPrefix(p, \"/\") && !strings.HasPrefix(p, \"//\") && !strings.Contains(p, \":\")"
+    fp_traps:
+      - "Redirect to a constant/relative path"
+      - "Target validated against an allowlist or forced relative before redirect"
+
+  - cwe: "CWE-94"
+    name: "Server-Side Template Injection (SSTI) / Code Injection"
+    owasp: "A03:2021 - Injection"
+    gosec: ["G203", "template taint"]
+    sinks:
+      - "text/template.New(...).Parse(<tainted>) / Must(...Parse(<tainted>)) then Execute"
+      - "html/template.New(...).Parse(<tainted>) / ParseFiles(<tainted>) / ParseGlob(<tainted>)"
+      - "(*template.Template).Parse / ParseFS with attacker-controlled template TEXT"
+      - "github.com/CloudyKit/jet, valyala/quicktemplate, flosch/pongo2 .FromString(<tainted>) / Parse(<tainted>)"
+      - "github.com/aymerick/raymond.Parse(<tainted>) (Handlebars)"
+      - "any 'eval-like' helper: go-sandbox/yaegi Eval(<tainted>), Go plugin loading of attacker code"
+    sources:
+      - "(same web source set) — template body taken from user input / DB / uploaded file"
+    sanitizers:
+      - "Templates loaded only from fixed embedded files / constants — never from request data"
+      - "Pass user data as template DATA (.) not as the template TEXT"
+      - "Sandboxed evaluator with no dangerous funcs registered"
+    fp_traps:
+      - "Template text is a constant or embed.FS file; only the data map is user-controlled (safe)"
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE) / XML issues"
+    owasp: "A05:2021 - Security Misconfiguration"
+    gosec: []
+    notes: >
+      Go's encoding/xml does NOT resolve external entities or DTDs by default, so classic
+      XXE is largely not exploitable with the stdlib. Real risks: third-party C-backed
+      parsers (libxml2 bindings like lestrrat-go/libxml2, C14N) WITH entity expansion
+      enabled, billion-laughs/DoS via entity expansion, and SAML/SOAP libraries. Flag
+      decoders that set d.Strict=false or use a libxml2 binding with external-entity loading on.
+    sinks:
+      - "lestrrat-go/libxml2 Parse with XML_PARSE_NOENT / DTD load enabled"
+      - "(*xml.Decoder) with Strict=false and a custom entity map populated from input"
+      - "SAML libs (crewjam/saml, russellhaering/gosaml2) parsing untrusted assertions without XXE-hardened parser"
+    sources:
+      - "(same web source set) — XML request bodies, uploaded XML, SAML responses"
+    sanitizers:
+      - "Use stdlib encoding/xml with defaults (no external entity resolution)"
+      - "Reject DOCTYPE/DTD; disable entity expansion in C-backed parsers"
+    fp_traps:
+      - "Plain encoding/xml.Unmarshal / Decoder with defaults — not XXE-vulnerable in Go stdlib"
+
+  - cwe: "CWE-117"
+    name: "Log Injection / Improper Output Neutralization for Logs"
+    owasp: "A09:2021 - Security Logging and Monitoring Failures"
+    gosec: ["G709 (taint log injection)"]
+    sinks:
+      - "log.Printf / log.Println / log.Print / (*log.Logger).Printf with tainted %s (CRLF -> forged log lines)"
+      - "fmt.Fprintf(logWriter, ..., <tainted>)"
+      - "log/slog, zap, zerolog, logrus message string built from raw user input with newlines"
+    sources:
+      - "(same web source set) — esp. headers, user-agent, usernames"
+    sanitizers:
+      - "Strip/replace CR/LF (strings.ReplaceAll \\n,\\r) before logging"
+      - "Structured logging with fields (slog.String(\"k\", v)) where the logger encodes values"
+    fp_traps:
+      - "Structured/JSON logging that encodes field values (newlines escaped)"
+
+  - cwe: "CWE-90"
+    name: "LDAP Injection"
+    owasp: "A03:2021 - Injection"
+    gosec: []
+    sinks:
+      - "github.com/go-ldap/ldap (*Conn).Search with a Filter built by fmt.Sprintf/concatenation of user input"
+      - "ldap.NewSearchRequest(baseDN, ..., <concatenated filter>, ...)"
+    sources:
+      - "(same web source set) — username/search term in LDAP filter"
+    sanitizers:
+      - "ldap.EscapeFilter(value) on every user-supplied filter component"
+      - "DN escaping for distinguished-name components"
+    fp_traps:
+      - "Filter component passed through ldap.EscapeFilter"
+
+  - cwe: "CWE-74"
+    name: "Other Injection (NoSQL/Mongo $where, GraphQL, header/CRLF, SMTP)"
+    owasp: "A03:2021 - Injection"
+    gosec: ["G710 (SMTP injection taint)"]
+    sinks:
+      - "mongo-driver: bson built from raw user JSON; $where with user-supplied JS"
+      - "net/http header injection: w.Header().Set(name, <tainted with CRLF>) (mostly mitigated by stdlib, but custom writers vulnerable)"
+      - "net/smtp.SendMail with tainted recipient/headers (SMTP header injection)"
+      - "os.Setenv / template funcs with tainted keys"
+    sources:
+      - "(same web source set)"
+    sanitizers:
+      - "Typed bson.M with parameterized values; reject $where"
+      - "Validate/strip CRLF from header values; net/textproto rejects invalid headers"
+    fp_traps:
+      - "stdlib net/http rejects header values containing CRLF (sanitized by default)"

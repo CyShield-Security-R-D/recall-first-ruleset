@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.weak-hash
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      MessageDigest.getInstance(...) is using a cryptographically broken hash
+      algorithm (MD2, MD5, SHA-1). These are vulnerable to collision attacks and
+      must not be used for signatures, integrity checks, or password storage.
+      Use SHA-256 / SHA-512 for integrity, and a dedicated password hash
+      (bcrypt, scrypt, Argon2, or PBKDF2) for credentials.
+    patterns:
+      - pattern-either:
+          - pattern: MessageDigest.getInstance("=~/(?i)^(md2|md5|md4)$/")
+          - pattern: MessageDigest.getInstance("=~/(?i)^sha-?1$/")
+          - pattern: MessageDigest.getInstance("=~/(?i)^(md2|md5|md4)$/", ...)
+          - pattern: MessageDigest.getInstance("=~/(?i)^sha-?1$/", ...)
+    metadata:
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [kotlin, jvm, crypto]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/328.html"
+        - "https://docs.oracle.com/javase/8/docs/api/java/security/MessageDigest.html"
+      vygl_provenance: net-new

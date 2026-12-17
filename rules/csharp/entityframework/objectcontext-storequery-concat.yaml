@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.csharp.entityframework.objectcontext-storequery-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      ObjectContext.ExecuteStoreQuery / ExecuteStoreCommand (EF6 object API) is
+      called with a SQL string built by concatenation or interpolation. These
+      methods execute the string as raw SQL, so concatenated values are injectable.
+      Use the overloads that accept positional {0} parameters with explicit
+      ObjectParameter bindings, or migrate to EF Core's
+      ExecuteSqlInterpolated / FromSqlInterpolated which auto-parameterize
+      interpolation holes.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.data.objects.objectcontext.executestorecommand"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CTX.ExecuteStoreQuery<$T>($A + $B, ...)
+          - pattern: $CTX.ExecuteStoreQuery<$T>($"...", ...)
+          - pattern: $CTX.ExecuteStoreCommand($A + $B, ...)
+          - pattern: $CTX.ExecuteStoreCommand($"...", ...)
+          - pattern: $CTX.ExecuteStoreQuery<$T>(string.Format(...), ...)
+          - pattern: $CTX.ExecuteStoreCommand(string.Format(...), ...)
+          - pattern: $CTX.ExecuteStoreQuery<$T>(string.Concat(...), ...)
+          - pattern: $CTX.ExecuteStoreCommand(string.Concat(...), ...)
+      - pattern-not: $CTX.ExecuteStoreQuery<$T>("..." + "...", ...)
+      - pattern-not: $CTX.ExecuteStoreCommand("..." + "...", ...)

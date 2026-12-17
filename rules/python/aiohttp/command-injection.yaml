@@ -1,0 +1,132 @@
+rules:
+- id: vygl.python.aiohttp.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted data from an aiohttp web.Request flows into an OS command execution sink (os.system
+    / os.popen, subprocess with shell=True, or asyncio.create_subprocess_shell / create_subprocess_exec).
+    This allows arbitrary command execution. Pass arguments as a list to create_subprocess_exec / subprocess
+    without shell=True, and never build a shell command string from request data; if you must, escape
+    with shlex.quote().
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - aiohttp
+    - asyncio
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_session
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp_session import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "async def $H(...):\n    ...\n"
+        - pattern-either:
+          - pattern: $REQ.query.get(...)
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.match_info.get(...)
+          - pattern: $REQ.match_info[...]
+          - pattern: $REQ.headers.get(...)
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.cookies.get(...)
+          - pattern: $REQ.cookies[...]
+          - pattern: $REQ.rel_url.query.get(...)
+          - pattern: await $REQ.post()
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.text()
+          - pattern: await $REQ.read()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.run(...)
+    - pattern: subprocess.call(...)
+    - pattern: subprocess.check_call(...)
+    - pattern: subprocess.check_output(...)
+    - pattern: subprocess.Popen(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: pty.spawn(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

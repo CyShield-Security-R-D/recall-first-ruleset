@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.php.code-injection.exec-dynamic-argument
+    languages: [php]
+    severity: ERROR
+    message: >-
+      A process/command execution function (exec, passthru, pcntl_exec, popen,
+      proc_open, shell_exec, or system) is invoked with a dynamically
+      constructed argument (a variable or string concatenation) rather than a
+      constant literal. Any program path, command string, or argument list that
+      is not a hardcoded constant can be influenced at runtime and may carry
+      attacker-controlled data, resulting in arbitrary code/command execution
+      (RCE). Prefer constant command strings; if a dynamic component is required,
+      pass it through escapeshellarg() / escapeshellcmd() and validate it against
+      a strict allowlist before execution.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [code-injection]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://www.php.net/manual/en/function.escapeshellarg.php"
+        - "https://www.php.net/manual/en/function.exec.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: exec($ARG, ...)
+          - pattern: passthru($ARG, ...)
+          - pattern: pcntl_exec($ARG, ...)
+          - pattern: popen($ARG, ...)
+          - pattern: proc_open($ARG, ...)
+          - pattern: shell_exec($ARG)
+          - pattern: system($ARG, ...)
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern-not: '"..."'

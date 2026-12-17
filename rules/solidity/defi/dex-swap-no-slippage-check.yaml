@@ -1,0 +1,72 @@
+rules:
+  - id: vygl.solidity.defi.dex-swap-no-slippage-check
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A DEX swap is executed with its slippage-protection bound effectively
+      disabled. For "exact input" swaps (swapExactTokensForTokens,
+      exactInputSingle, Uniswap V3 pool.swap, etc.) the minimum-output
+      parameter (amountOutMinimum / amountOutMin) is set to 0, and for
+      "exact output" swaps (swapTokensForExactTokens, exactOutputSingle) the
+      maximum-input parameter is set to an unbounded sentinel (type(uint256).max,
+      uint256(-1), 2 ** 256 - 1). With no effective bound the trade can settle
+      at any price, allowing sandwich/front-running attackers to drain value via
+      MEV. Compute and pass a real min-out / max-in derived from a trusted price
+      oracle or quoted amount with an acceptable tolerance.
+    metadata:
+      cwe:
+        - "CWE-682: Incorrect Calculation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [defi]
+      technology: [solidity, ethereum, uniswap, defi]
+      references:
+        - "https://docs.uniswap.org/contracts/v3/guides/swaps/single-swaps"
+        - "https://cwe.mitre.org/data/definitions/682.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # --- Uniswap V2-style router: exact-input variants, min-out (2nd positional
+      #     arg, or 1st for the ETH-in supporting-fee variant) hardwired to 0 ---
+      - pattern: "$R.swapExactTokensForTokens($IN, 0, ...)"
+      - pattern: "$R.swapExactTokensForETH($IN, 0, ...)"
+      - pattern: "$R.swapExactETHForTokens{value: $V}(0, ...)"
+      - pattern: "$R.swapExactTokensForTokensSupportingFeeOnTransferTokens($IN, 0, ...)"
+      - pattern: "$R.swapExactTokensForETHSupportingFeeOnTransferTokens($IN, 0, ...)"
+      - pattern: "$R.swapExactETHForTokensSupportingFeeOnTransferTokens{value: $V}(0, ...)"
+      # --- V2 exact-output variants: max-in (2nd positional) set to an unbounded
+      #     sentinel ---
+      - pattern: "$R.swapTokensForExactTokens($OUT, type(uint256).max, ...)"
+      - pattern: "$R.swapTokensForExactTokens($OUT, uint256(-1), ...)"
+      - pattern: "$R.swapTokensForExactTokens($OUT, uint(-1), ...)"
+      - pattern: "$R.swapTokensForExactTokens($OUT, 2 ** 256 - 1, ...)"
+      - pattern: "$R.swapTokensForExactETH($OUT, type(uint256).max, ...)"
+      - pattern: "$R.swapTokensForExactETH($OUT, uint256(-1), ...)"
+      - pattern: "$R.swapTokensForExactETH($OUT, uint(-1), ...)"
+      # --- Uniswap V3 router: struct-param "exact input" swaps where the
+      #     amountOutMinimum field is hardwired to 0. Solidity struct-literal
+      #     fields are not expressible as AST patterns, so the field value is
+      #     matched on the source text of the matched call expression. ---
+      - patterns:
+          - pattern: "$R.exactInputSingle($ARG)"
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: "(?s).*amountOutMinimum:\\s*0\\b.*"
+      - patterns:
+          - pattern: "$R.exactInput($ARG)"
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: "(?s).*amountOutMinimum:\\s*0\\b.*"
+      # --- Uniswap V3 router: "exact output" swaps where amountInMaximum is
+      #     set to an unbounded sentinel (type(uint256).max / uint(-1)). ---
+      - patterns:
+          - pattern: "$R.exactOutputSingle($ARG)"
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: "(?s).*amountInMaximum:\\s*(type\\(uint256\\)\\.max|uint256?\\(-1\\)).*"
+      - patterns:
+          - pattern: "$R.exactOutput($ARG)"
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: "(?s).*amountInMaximum:\\s*(type\\(uint256\\)\\.max|uint256?\\(-1\\)).*"

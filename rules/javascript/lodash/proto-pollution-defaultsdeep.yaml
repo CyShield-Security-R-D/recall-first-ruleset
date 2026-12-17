@@ -1,0 +1,73 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-defaultsdeep
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into lodash _.defaultsDeep (or _.defaults). _.defaultsDeep recursively
+    assigns source properties for keys that are undefined on the destination, and historically copied
+    __proto__ keys onto Object.prototype (prototype pollution, CVE-2018-16487 / GHSA-fvqr-27wr-82fm).
+    Do not feed raw request objects into defaultsDeep; sanitize keys or build the options object explicitly
+    from validated scalar fields.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://github.com/advisories/GHSA-fvqr-27wr-82fm
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+  - pattern: JSON.parse(...)
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.defaultsDeep($DST, ...)
+    - pattern: $L.defaults($DST, ...)
+    - pattern: defaultsDeep($DST, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

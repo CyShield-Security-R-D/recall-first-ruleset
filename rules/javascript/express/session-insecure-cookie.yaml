@@ -1,0 +1,42 @@
+rules:
+- id: vygl.javascript.express.session-insecure-cookie
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'session({..., cookie: {..., secure: false, ...}, ...})'
+    - pattern: 'session({..., cookie: {..., httpOnly: false, ...}, ...})'
+  message: 'express-session is configured with an insecure session cookie (secure: false or httpOnly: false). This exposes the session identifier to transmission over plain HTTP and/or to theft by client-side JavaScript via XSS. Set cookie.secure: true and cookie.httpOnly: true (and a strict sameSite) in production session configuration.'
+  metadata:
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - session
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/614.html
+    vygl_provenance: net-new

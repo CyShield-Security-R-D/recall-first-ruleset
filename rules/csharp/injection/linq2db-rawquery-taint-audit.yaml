@@ -1,0 +1,69 @@
+rules:
+- id: vygl.csharp.injection.linq2db-rawquery-taint-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a LINQ to DB (linq2db)
+    raw SQL method (DataConnection.Query / Execute) built by string concatenation or interpolation. LINQ
+    to DB executes the command text verbatim, so injected values alter the query logic and can leak or
+    modify data. Use the DataContext LINQ query APIs (which auto-parameterize) or pass values via named
+    DataParameter / @-placeholder bindings; never concatenate request data into the raw SQL string.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - linq2db
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://linq2db.github.io/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.linq2db-rawquery-taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query<$T>($Q, ...)
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.Execute($Q, ...)
+      - pattern: $DB.ExecuteProc($Q, ...)
+    - pattern-not: $DB.$M("...", ...)
+    - pattern-not: $DB.$M<$T>("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

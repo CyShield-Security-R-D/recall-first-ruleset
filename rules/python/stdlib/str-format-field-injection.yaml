@@ -1,0 +1,69 @@
+rules:
+- id: vygl.python.stdlib.str-format-field-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: An untrusted value (HTTP request data, sys.argv, or environment) is used as the format template
+    passed to str.format / format_map / string.Formatter().vformat. Python format strings can traverse
+    object attributes and globals (e.g. "{0.__class__.__init__.__globals__}"), so an attacker-controlled
+    template can read configuration, secrets, or other objects (information disclosure, CWE-134). Never
+    let untrusted input be the format string; keep the template a fixed literal and pass user data only
+    as arguments.
+  metadata:
+    cwe:
+    - 'CWE-134: Use of Externally-Controlled Format String'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/134.html
+    - https://docs.python.org/3/library/string.html#format-string-syntax
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: sys.argv[...]
+    - pattern: os.environ[...]
+    - pattern: os.environ.get(...)
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.match_info[...]
+    - pattern: self.get_argument(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $TPL.format(...)
+      - pattern: $TPL.format_map(...)
+      - pattern: string.Formatter().vformat($TPL, ...)
+      - pattern: $F.vformat($TPL, ...)
+    - focus-metavariable: $TPL
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

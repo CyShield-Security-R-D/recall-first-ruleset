@@ -1,0 +1,44 @@
+rules:
+- id: vygl.python.flask.app-run-production-server
+  languages:
+  - python
+  severity: WARNING
+  message: 'Flask''s app.run() launches the built-in Werkzeug development server, which is single-threaded, not security-hardened, and never meant to face untrusted traffic. Invoking app.run() at module top level (or enabling the debugger via debug=True / use_reloader=True) exposes the application to the wrong sphere: in a deployed context it can leak stack traces, expose the interactive Werkzeug console (remote code execution), and absorb trivial denial-of-service. Serve the app behind a production WSGI server (gunicorn/uWSGI) and, if you must keep a dev entrypoint, guard the call with an `if __name__ == "__main__":` block and never enable debug in production.'
+  metadata:
+    cwe:
+    - 'CWE-668: Exposure of Resource to Wrong Sphere'
+    - 'CWE-489: Active Debug Code'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - python
+    - flask
+    references:
+    - https://flask.palletsprojects.com/en/stable/deploying/
+    - https://werkzeug.palletsprojects.com/en/stable/debug/
+    - https://cwe.mitre.org/data/definitions/668.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.run(..., debug=True, ...)
+    - pattern: $APP.run(..., use_reloader=True, ...)
+    - patterns:
+      - pattern: $APP.run()
+      - pattern-not-inside: "if __name__ == \"__main__\":\n    ...\n"
+      - pattern-not-inside: "if __name__ == '__main__':\n    ...\n"
+  - pattern-not: $APP.run(..., debug=False, ...)

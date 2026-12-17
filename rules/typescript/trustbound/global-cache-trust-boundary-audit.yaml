@@ -1,0 +1,77 @@
+rules:
+- id: vygl.typescript.trustbound.global-cache-trust-boundary-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data is stored into a process-wide trusted
+    store (`app.locals`, `app.set(...)`, `Map`/`global`/`globalThis` acting as a shared cache) from a
+    request handler. Because these stores are shared across all requests and all tenants, writing attacker-controlled
+    values into them can corrupt state visible to other users (cross-tenant data leakage or poisoning).
+    Validate and scope data to the request/session context; never write raw request fields into process-global
+    state.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - express
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.trustbound.global-cache-trust-boundary
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $APP.locals.$KEY = ...
+    - pattern: $APP.locals[...] = ...
+    - pattern: $APP.set($KEY, ...)
+    - pattern: $CACHE.set($KEY, ...)
+    - pattern: global.$KEY = ...
+    - pattern: globalThis.$KEY = ...
+    - pattern: $MAP.set($KEY, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

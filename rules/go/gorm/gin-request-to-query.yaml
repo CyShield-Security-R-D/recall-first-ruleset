@@ -1,0 +1,101 @@
+rules:
+- id: vygl.go.gorm.gin-request-to-query
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin request data (Query / Param / PostForm / GetHeader / DefaultQuery) flows into
+    a GORM query method that treats its first argument as raw SQL (Raw / Exec / Where / Or / Not / Having
+    / Joins / Order / Group / Select). The request value becomes part of the executed SQL, allowing SQL
+    injection. Pass request values as placeholder arguments, e.g. db.Where("name = ?", c.Query("name")),
+    and keep the clause a constant.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gin
+    - gorm
+    references:
+    - https://gorm.io/docs/security.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.DefaultPostForm(...)
+          - pattern: $C.GetHeader(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Raw($Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.Where($Q, ...)
+      - pattern: $DB.Or($Q, ...)
+      - pattern: $DB.Not($Q, ...)
+      - pattern: $DB.Having($Q, ...)
+      - pattern: $DB.Joins($Q, ...)
+      - pattern: $DB.InnerJoins($Q, ...)
+      - pattern: $DB.Order($Q, ...)
+      - pattern: $DB.Group($Q, ...)
+      - pattern: $DB.Select($Q, ...)
+    - focus-metavariable: $Q
+    - metavariable-pattern:
+        metavariable: $Q
+        patterns:
+        - pattern-not: '"..."'
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

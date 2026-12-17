@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.csharp.entityframework.executesqlraw-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Database.ExecuteSqlRaw / ExecuteSqlRawAsync is called with a SQL string
+      assembled via + concatenation. The concatenated values are not
+      parameterized and are executed as part of the command, enabling SQL
+      injection on a write path (UPDATE/DELETE/INSERT). Use
+      ExecuteSqlInterpolated, or supply {0} placeholders to ExecuteSqlRaw with
+      the values passed as separate parameters.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Database.ExecuteSqlRaw($A + $B, ...)
+          - pattern: $DB.Database.ExecuteSqlRawAsync($A + $B, ...)
+      - pattern-not: $DB.Database.ExecuteSqlRaw("..." + "...", ...)
+      - pattern-not: $DB.Database.ExecuteSqlRawAsync("..." + "...", ...)

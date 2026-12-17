@@ -1,0 +1,54 @@
+rules:
+  - id: vygl.scala.sqli.param-built-sql-string
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A JDBC Statement is executed
+      (execute / executeQuery / executeUpdate / executeLargeUpdate / addBatch)
+      with a SQL string that is built dynamically by concatenation (+),
+      Scala s"" / f"" string interpolation, java.lang.String.format, or a
+      StringBuilder, instead of being a constant. Splicing a variable directly
+      into the SQL command text allows attacker-controlled values to change the
+      query structure, enabling SQL injection (CWE-89). Use a PreparedStatement
+      with bound `?` parameters and pass user / caller data via setString,
+      setInt, etc.; never assemble SQL text from variables.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, jdbc, jvm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $ST.executeQuery($SQL)
+          - pattern: $ST.executeUpdate($SQL)
+          - pattern: $ST.executeLargeUpdate($SQL)
+          - pattern: $ST.execute($SQL)
+          - pattern: $ST.addBatch($SQL)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: $STR + $VAR
+                - pattern: $VAR + $STR
+                - pattern: s"...$X..."
+                - pattern: f"...$X..."
+                - pattern: String.format($FMT, ...)
+                - pattern: $FMT.formatted(...)
+                - pattern: $SB.toString
+                - pattern: $SB.toString()
+                - pattern: $SB.result()
+                - pattern: $SB.mkString(...)
+            # Do not flag a query that is a single constant string literal.
+            - pattern-not: "\"...\""
+      # Concatenations of only constant string literals are not injectable.
+      - pattern-not: $ST.$M("..." + "...")
+      - pattern-not: $ST.$M("..." + "..." + "...")

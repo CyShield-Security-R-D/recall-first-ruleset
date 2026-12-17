@@ -1,0 +1,131 @@
+rules:
+- id: vygl.typescript.nestjs.higher-level-fetcher-ssrf
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a higher-level HTTP-fetching sink that is easy to overlook:
+    `puppeteer page.goto(url)` (headless-browser SSRF), `rssParser.parseURL(url)`, `getLinkPreview(url)`,
+    `metascraper({ url })`, or `sharp(url)`. Because these APIs issue server-side HTTP requests, an attacker-controlled
+    URL enables SSRF against internal services, cloud metadata endpoints, and private network ranges.
+    Validate and allowlist the URL before passing it to these functions.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - typescript
+    - node
+    - puppeteer
+    - rss-parser
+    - metascraper
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://pptr.dev/api/puppeteer.page.goto
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: req.query
+        - pattern: req.query[...]
+        - pattern: req.query.$F
+        - pattern: req.body
+        - pattern: req.body[...]
+        - pattern: req.body.$F
+        - pattern: req.params
+        - pattern: req.params.$F
+        - pattern: req.headers[...]
+        - pattern: req.cookies[...]
+        - pattern: request.query.$F
+        - pattern: request.body.$F
+        - pattern: request.params.$F
+        - pattern: ctx.query.$F
+        - pattern: ctx.request.body.$F
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PAGE.goto($URL, ...)
+      - pattern: $PAGE.goto($URL)
+      - pattern: $PARSER.parseURL($URL, ...)
+      - pattern: $PARSER.parseURL($URL)
+      - pattern: getLinkPreview($URL, ...)
+      - pattern: getLinkPreview($URL)
+      - pattern: getMetadata($URL, ...)
+      - pattern: 'metascraper({ url: $URL, ... })'
+      - pattern: sharp($URL, ...)
+      - pattern: sharp($URL)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $U
+    - pattern-either:
+      - pattern-inside: 'if ($ALLOW.$M(new URL($U).$PROP)) { ... }
+
+          '
+      - pattern-inside: 'if (!$ALLOW.$M(new URL($U).$PROP)) { ... }
+
+          ...
+
+          '
+    - metavariable-regex:
+        metavariable: $M
+        regex: ^(has|includes)$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

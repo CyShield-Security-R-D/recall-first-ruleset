@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.csharp.xxe.xmltextreader-insecure-default
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern: var $RDR = new XmlTextReader(...);
+      - pattern-not-inside: |
+          var $RDR = new XmlTextReader(...);
+          ...
+          $RDR.DtdProcessing = DtdProcessing.Prohibit;
+          ...
+      - pattern-not-inside: |
+          var $RDR = new XmlTextReader(...);
+          ...
+          $RDR.DtdProcessing = DtdProcessing.Ignore;
+          ...
+      - pattern-not-inside: |
+          var $RDR = new XmlTextReader(...);
+          ...
+          $RDR.XmlResolver = null;
+          ...
+    message: >-
+      An XmlTextReader is created without hardening its DTD handling. On the
+      legacy .NET Framework the XmlTextReader default expands DTDs and resolves
+      external entities (DtdProcessing.Parse with a live XmlUrlResolver), so
+      feeding it untrusted XML allows XML External Entity (XXE) attacks: local
+      file disclosure, SSRF, and entity-expansion denial of service. Prefer
+      XmlReader.Create with a hardened XmlReaderSettings, or set DtdProcessing =
+      DtdProcessing.Prohibit and XmlResolver = null on the reader before reading.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.xml.xmltextreader"
+      vygl_provenance: net-new

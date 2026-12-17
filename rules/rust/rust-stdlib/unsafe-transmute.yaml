@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.rust.rust-stdlib.unsafe-transmute
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      `std::mem::transmute` reinterprets a value's bits as a different type with
+      no validation. It bypasses Rust's type and lifetime guarantees and is a
+      frequent source of undefined behavior: transmuting to a type with stricter
+      validity invariants (references, `bool`, `char`, enums, fat pointers) is
+      instant UB if the bit pattern is invalid. Prefer safe conversions
+      (`as` casts, `From`/`TryFrom`, `to_*`/`from_*_bytes`, `bytemuck`) and only
+      keep transmute where its safety contract is explicitly proven.
+    metadata:
+      cwe:
+        - "CWE-704: Incorrect Type Conversion or Cast"
+        - "CWE-843: Access of Resource Using Incompatible Type ('Type Confusion')"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [memory-safety]
+      technology: [rust, rust-stdlib, unsafe]
+      references:
+        - "https://doc.rust-lang.org/std/mem/fn.transmute.html"
+        - "https://cwe.mitre.org/data/definitions/704.html"
+        - "https://anssi-fr.github.io/rust-guide/04_language.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: std::mem::transmute(...)
+      - pattern: mem::transmute(...)
+      - pattern: transmute(...)
+      - pattern: std::mem::transmute_copy(...)
+      - pattern: mem::transmute_copy(...)

@@ -1,0 +1,80 @@
+rules:
+- id: vygl.javascript.xxe.xml2json-tojson-request
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Express request data is converted from XML with the xml2json package (xml2json.toJson()/xml2json.parse()).
+    xml2json is backed by a libexpat-derived native parser and can be driven into XML External Entity
+    (XXE) resolution and entity-expansion ("billion laughs") denial of service when fed attacker-controlled
+    XML. Never parse raw request bodies, query, params, headers or cookies as XML with an entity-resolving
+    parser. Disable DTD/external-entity processing, validate against a schema, or accept JSON instead
+    of XML for untrusted input.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - javascript
+    - express
+    - xml2json
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing
+    - https://www.npmjs.com/package/xml2json
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.rawBody
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: stripDoctype(...)
+    - pattern: sanitizeXml(...)
+    - pattern: $VALIDATOR.validate(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $X2J.toJson($XML, ...)
+      - pattern: $X2J.parse($XML, ...)
+    - pattern-not: $X2J.toJson("...", ...)
+    - pattern-not: $X2J.parse("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

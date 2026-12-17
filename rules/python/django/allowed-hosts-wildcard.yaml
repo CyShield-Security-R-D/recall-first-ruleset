@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.python.django.allowed-hosts-wildcard
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Django ALLOWED_HOSTS contains the wildcard '*' (as the sole element, as one
+      element among others, appended with +=, or as the default of an environment
+      read). The wildcard disables the Host header validation that protects
+      against HTTP Host header attacks (cache poisoning, password-reset
+      poisoning, and SSRF via generated absolute URLs). List the exact domains
+      your application serves instead of '*'.
+    metadata:
+      cwe:
+        - "CWE-16: Configuration"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [python, django]
+      references:
+        - "https://docs.djangoproject.com/en/stable/ref/settings/#allowed-hosts"
+        - "https://cwe.mitre.org/data/definitions/16.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: ALLOWED_HOSTS = [..., "*", ...]
+          - pattern: ALLOWED_HOSTS = [..., '*', ...]
+          - pattern: ALLOWED_HOSTS += ["*"]
+          - pattern: ALLOWED_HOSTS += ['*']
+          - pattern: ALLOWED_HOSTS = os.environ.get($K, "*").split(...)
+          - pattern: ALLOWED_HOSTS = os.getenv($K, "*").split(...)

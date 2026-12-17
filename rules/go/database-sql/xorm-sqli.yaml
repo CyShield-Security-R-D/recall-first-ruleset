@@ -1,0 +1,72 @@
+rules:
+- id: vygl.go.database-sql.xorm-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A SQL string built with fmt.Sprintf or string concatenation flows into xorm's raw SQL execution
+    (SQL / Exec / Query / QueryInterface and their context variants). xorm passes the first argument verbatim
+    to the database driver; interpolating dynamic values enables SQL injection. Use xorm's placeholder-based
+    SQL instead, e.g. engine.SQL("SELECT * WHERE id = ?", id), and pass values as separate arguments.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - xorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://xorm.io/docs
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "xorm.io/xorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-xorm/xorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - patterns:
+          - pattern: fmt.Sprintf($FMT, ...)
+          - pattern-not: fmt.Sprintf($FMT)
+        - patterns:
+          - pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+          - pattern-not: '"..." + "..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $ENGINE.SQL($Q, ...)
+      - pattern: $ENGINE.Exec($Q, ...)
+      - pattern: $ENGINE.Query($Q, ...)
+      - pattern: $ENGINE.QueryInterface($Q, ...)
+      - pattern: $ENGINE.QueryString($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

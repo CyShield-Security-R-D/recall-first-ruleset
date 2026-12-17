@@ -1,0 +1,59 @@
+rules:
+- id: vygl.python.aiohttp.insecure-cookie-flags
+  languages:
+  - python
+  severity: WARNING
+  message: A cookie is set via response.set_cookie(...) without both the httponly and secure flags enabled (aiohttp defaults both to None / off), or with one of them explicitly disabled. Cookies missing httponly are readable by JavaScript (XSS can exfiltrate session tokens), and cookies missing secure can be sent over plaintext HTTP and intercepted. For any session or auth cookie pass httponly=True, secure=True, and an appropriate samesite value (e.g. "Lax" or "Strict").
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - cookies
+    - misconfiguration
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://cwe.mitre.org/data/definitions/1004.html
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    - https://docs.aiohttp.org/en/stable/web_reference.html#aiohttp.web.StreamResponse.set_cookie
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_session
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp_session import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_jinja2
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: $RESP.set_cookie(...)
+      - pattern-not: $RESP.set_cookie(..., httponly=True, ..., secure=True, ...)
+      - pattern-not: $RESP.set_cookie(..., secure=True, ..., httponly=True, ...)
+    - pattern: $RESP.set_cookie(..., secure=False, ...)
+    - pattern: $RESP.set_cookie(..., httponly=False, ...)
+    - pattern: EncryptedCookieStorage(..., secure=False, ...)

@@ -1,0 +1,52 @@
+rules:
+- id: vygl.typescript.angular.insecure-random-token
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`Math.random()` is used to derive a security-sensitive value such as a token, nonce, OTP, or session/CSRF identifier. `Math.random()` is not a cryptographically secure pseudo-random number generator; its output is predictable and must never seed secrets. Use the Web Crypto API (`crypto.getRandomValues(new Uint8Array(n))` or `crypto.randomUUID()`) to generate unguessable values.'
+  metadata:
+    cwe:
+    - 'CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues
+    - https://cwe.mitre.org/data/definitions/338.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@angular/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/common/http''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/platform-browser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@angular/router''
+
+        ...
+
+        '
+  - pattern: const $VAR = $EXPR
+  - metavariable-pattern:
+      metavariable: $EXPR
+      patterns:
+      - pattern: Math.random()
+  - metavariable-regex:
+      metavariable: $VAR
+      regex: (?i).*(token|nonce|otp|secret|csrf|session|salt|key).*

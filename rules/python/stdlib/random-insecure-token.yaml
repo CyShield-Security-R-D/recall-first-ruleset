@@ -1,0 +1,61 @@
+rules:
+- id: vygl.python.stdlib.random-insecure-token
+  languages:
+  - python
+  severity: WARNING
+  message: 'The random module is a deterministic Mersenne-Twister PRNG and is not cryptographically secure: its output is predictable once a few values are observed. Using random.random / randint / choice / choices / getrandbits / randbytes / shuffle / gauss / uniform, a seeded random.Random() instance, or uuid.uuid1 / uuid.uuid3 (which encode the host MAC and timestamp) to generate passwords, tokens, OTPs, session IDs, salts, or nonces lets an attacker recover or predict the secret. Use the secrets module (secrets.token_bytes / token_hex / choice / randbelow), os.urandom, or uuid.uuid4 for any security-sensitive value.'
+  metadata:
+    cwe:
+    - 'CWE-330: Use of Insufficiently Random Values'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/random.html
+    - https://docs.python.org/3/library/secrets.html
+    - https://cwe.mitre.org/data/definitions/330.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import random
+
+        ...
+
+        '
+    - pattern-inside: 'from random import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import uuid
+
+        ...
+
+        '
+    - pattern-inside: 'from uuid import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: random.random(...)
+    - pattern: random.randint(...)
+    - pattern: random.randrange(...)
+    - pattern: random.getrandbits(...)
+    - pattern: random.randbytes(...)
+    - pattern: random.choice(...)
+    - pattern: random.choices(...)
+    - pattern: random.sample(...)
+    - pattern: random.shuffle(...)
+    - pattern: random.gauss(...)
+    - pattern: random.uniform(...)
+    - pattern: random.betavariate(...)
+    - pattern: random.seed(...)
+    - pattern: random.Random(...).$M(...)
+    - pattern: uuid.uuid1(...)
+    - pattern: uuid.uuid3(...)

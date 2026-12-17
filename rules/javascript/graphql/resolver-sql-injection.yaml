@@ -1,0 +1,99 @@
+rules:
+- id: vygl.javascript.graphql.resolver-sql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver passes its "args" parameter (the second resolver argument) directly into
+    a raw SQL query built by string concatenation or a template literal. GraphQL arguments are fully attacker-controlled,
+    so this is SQL injection. Use parameterized queries (placeholders / bound parameters) instead of interpolating
+    the argument into the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: args
+    - pattern: args.$F
+    - pattern: args[$K]
+    - pattern: input
+    - pattern: input.$F
+    - pattern: input[$K]
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($SQL, ...)
+      - pattern: $DB.execute($SQL, ...)
+      - pattern: $DB.executeMany($SQL, ...)
+      - pattern: $DB.exec($SQL, ...)
+      - pattern: $DB.run($SQL, ...)
+      - pattern: $DB.get($SQL, ...)
+      - pattern: $DB.all($SQL, ...)
+      - pattern: $DB.each($SQL, ...)
+      - pattern: $DB.prepare($SQL, ...)
+      - pattern: $DB.batch($SQL, ...)
+      - pattern: $DB.raw($SQL, ...)
+      - pattern: $DB.whereRaw($SQL, ...)
+      - pattern: $DB.orWhereRaw($SQL, ...)
+      - pattern: $DB.orderByRaw($SQL, ...)
+      - pattern: $DB.havingRaw($SQL, ...)
+      - pattern: $DB.groupByRaw($SQL, ...)
+      - pattern: $DB.joinRaw($SQL, ...)
+      - pattern: $DB.fromRaw($SQL, ...)
+      - pattern: $DB.$queryRawUnsafe($SQL, ...)
+      - pattern: $DB.$executeRawUnsafe($SQL, ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.execute("...", ...)
+    - pattern-not: $DB.executeMany("...", ...)
+    - pattern-not: $DB.exec("...", ...)
+    - pattern-not: $DB.run("...", ...)
+    - pattern-not: $DB.get("...", ...)
+    - pattern-not: $DB.all("...", ...)
+    - pattern-not: $DB.each("...", ...)
+    - pattern-not: $DB.prepare("...", ...)
+    - pattern-not: $DB.batch("...", ...)
+    - pattern-not: $DB.raw("...", ...)
+    - pattern-not: $DB.whereRaw("...", ...)
+    - pattern-not: $DB.orWhereRaw("...", ...)
+    - pattern-not: $DB.orderByRaw("...", ...)
+    - pattern-not: $DB.havingRaw("...", ...)
+    - pattern-not: $DB.groupByRaw("...", ...)
+    - pattern-not: $DB.joinRaw("...", ...)
+    - pattern-not: $DB.fromRaw("...", ...)
+    - pattern-not: $DB.$queryRawUnsafe("...", ...)
+    - pattern-not: $DB.$executeRawUnsafe("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

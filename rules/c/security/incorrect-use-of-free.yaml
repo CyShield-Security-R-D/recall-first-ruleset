@@ -1,0 +1,115 @@
+rules:
+- id: vygl.c.security.incorrect-use-of-free
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: HIGH
+    technology:
+    - c
+    - cpp
+    references:
+    - https://github.com/shellphish/how2heap/blob/master/glibc_2.23/house_of_spirit.c
+    cwe:
+    - CWE-590
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-incorrect-use-of-free
+    vygl_license: MIT
+  message: The software calls free() on a pointer to memory that has a short  lifetime
+    and was not allocated using associated heap allocation  functions such as malloc(),
+    calloc(), or realloc().
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - patterns:
+    - pattern: free($PTR)
+    - pattern-either:
+      - pattern-inside: '$_ $PTR[$_];
+
+          ...
+
+          '
+      - pattern-inside: '$_ $PTR[$_] = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $PTR[] = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $ARR[$_];
+
+          ...
+
+          $PTR = $ARR;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $ARR[$_] = ...;
+
+          ...
+
+          $PTR = $ARR;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $ARR[] = ...;
+
+          ...
+
+          $PTR = $ARR;
+
+          ...
+
+          '
+  - patterns:
+    - pattern: free(&$VAR)
+    - pattern-either:
+      - pattern-inside: '$_ $VAR;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $VAR = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $VAR[$_];
+
+          ...
+
+          '
+      - pattern-inside: '$_ $VAR[$_] = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ $VAR[] = ...;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $VAR;
+
+          ...
+
+          '
+      - pattern-inside: '$_ * $VAR = ...;
+
+          ...
+
+          '

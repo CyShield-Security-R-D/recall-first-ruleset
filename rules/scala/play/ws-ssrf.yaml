@@ -1,0 +1,62 @@
+rules:
+  - id: vygl.scala.play.ws-ssrf
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data flows into a Play WS client URL (ws.url(...) /
+      wsClient.url(...)). An attacker can point the server at internal hosts,
+      cloud metadata endpoints (169.254.169.254), or arbitrary destinations
+      (Server-Side Request Forgery). Validate the URL against a strict
+      allow-list of hosts and schemes before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, play, play-ws]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://www.playframework.com/documentation/latest/ScalaWS"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.body.asJson.get(...)
+              - pattern: $REQ.body.asText.get(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.headers.apply(...)
+              - pattern: $REQ.getHeader(...)
+              - pattern: $REQ.cookies.get(...)
+              - pattern: $REQ.path
+              - pattern: $REQ.rawQueryString
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $WS.url(...)
+              - pattern: $WS.url($URL, ...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

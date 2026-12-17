@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.fastapi.missing-auth-admin-route
+  languages:
+  - python
+  severity: WARNING
+  message: A sensitive route (a state-changing verb — post/put/patch/delete — or a path containing privileged keywords like admin/internal/user/account/ payment/token/config) is declared with no authentication/authorization dependency. The decorator has no `dependencies=[...]` and the handler does not inject an auth dependency via Depends(...), so the endpoint is reachable by anyone. Protect privileged endpoints with a security dependency, e.g. add dependencies=[Depends(require_admin)] to the decorator or a `user = Depends(get_current_user)` parameter, or attach a router/app level dependency (APIRouter(dependencies=[Depends(...)])).
+  metadata:
+    cwe:
+    - 'CWE-862: Missing Authorization'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - auth
+    - access-control
+    technology:
+    - python
+    - fastapi
+    references:
+    - https://cwe.mitre.org/data/definitions/862.html
+    - https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-in-path-operation-decorators/
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import fastapi
+
+        ...
+
+        '
+    - pattern-inside: 'from fastapi import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: "@$ROUTER.$METHOD(\"=~/.*(admin|internal|delete|user|account|payment|token|key|config|debug|export|import).*/\", ...)\nasync def $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.$METHOD(\"=~/.*(admin|internal|delete|user|account|payment|token|key|config|debug|export|import).*/\", ...)\ndef $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.post(...)\nasync def $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.put(...)\nasync def $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.patch(...)\nasync def $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.delete(...)\nasync def $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.post(...)\ndef $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.put(...)\ndef $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.patch(...)\ndef $VIEW(...):\n    ...\n"
+    - pattern: "@$ROUTER.delete(...)\ndef $VIEW(...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(..., dependencies=[...], ...)\nasync def $VIEW(...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(..., dependencies=[...], ...)\ndef $VIEW(...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $A = Depends(...), ...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(...)\ndef $VIEW(..., $A = Depends(...), ...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $A: $T = Depends(...), ...):\n    ...\n"
+  - pattern-not: "@$ROUTER.$METHOD(...)\ndef $VIEW(..., $A: $T = Depends(...), ...):\n    ...\n"

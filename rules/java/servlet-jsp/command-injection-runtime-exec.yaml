@@ -1,0 +1,123 @@
+rules:
+- id: vygl.java.servlet-jsp.command-injection-runtime-exec
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into Runtime.exec / ProcessBuilder inside a servlet. An attacker
+    can inject shell metacharacters (especially when the command is a single concatenated string passed
+    to a shell) and execute arbitrary OS commands. Avoid invoking a shell; pass a fixed program plus a
+    validated argument array, and strictly allow-list any user-controlled value.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPart(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParts(...)
+  - pattern: (javax.servlet.ServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.ServletRequest $REQ).getParameterValues(...)
+  - pattern: (javax.servlet.ServletRequest $REQ).getInputStream(...)
+  - pattern: (javax.servlet.ServletRequest $REQ).getReader(...)
+  - pattern: (javax.servlet.http.Cookie $C).getValue(...)
+  - pattern: (javax.servlet.http.Part $P).getSubmittedFileName(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getCookies(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getPart(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParts(...)
+  - pattern: (jakarta.servlet.ServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.Cookie $C).getValue(...)
+  - pattern: (jakarta.servlet.http.Part $P).getSubmittedFileName(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $STR = String.format(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $STR = String.join(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RT.exec(...)
+      - pattern: new java.lang.ProcessBuilder(...)
+      - pattern: new ProcessBuilder(...)
+      - pattern: (ProcessBuilder $PB).command(...)
+      - pattern: (java.lang.ProcessBuilder $PB).command(...)
+      - pattern: (ProcessBuilder $PB).start(...)
+      - pattern: (java.lang.ProcessBuilder $PB).start(...)
+      - pattern: ProcessBuilder.startPipeline(...)
+      - pattern: java.lang.ProcessBuilder.startPipeline(...)
+      - pattern: org.apache.commons.exec.CommandLine.parse(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArgument(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArguments(...)
+      - pattern: (org.apache.commons.exec.Executor $EX).execute(...)
+      - pattern: (org.apache.commons.exec.DefaultExecutor $EX).execute(...)
+      - pattern: new org.zeroturnaround.exec.ProcessExecutor(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).command(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).commandSplit(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).execute(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).executeNoTimeout(...)
+      - pattern: (String $S).execute(...)

@@ -1,0 +1,54 @@
+rules:
+  - id: vygl.go.text-template.text-template-buffer-response
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A text/template is rendered into a buffer/string that is then written to the
+      HTTP response. This is the same XSS risk as executing directly onto the
+      ResponseWriter, just one hop removed: text/template performs no contextual
+      escaping, so any user-controlled value in the buffer reaches the browser
+      unescaped. Render HTML with html/template instead of buffering text/template
+      output and writing it to the response.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [go, text-template, net-http]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://pkg.go.dev/text/template"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          import "text/template"
+          ...
+      - pattern-either:
+          - pattern: |
+              $T.Execute(&$BUF, ...)
+              ...
+              $W.Write($BUF.Bytes())
+          - pattern: |
+              $T.Execute($BUF, ...)
+              ...
+              $W.Write($BUF.Bytes())
+          - pattern: |
+              $T.Execute(&$BUF, ...)
+              ...
+              io.WriteString($W, $BUF.String())
+          - pattern: |
+              $T.Execute($BUF, ...)
+              ...
+              io.WriteString($W, $BUF.String())
+          - pattern: |
+              $T.Execute(&$BUF, ...)
+              ...
+              fmt.Fprint($W, $BUF.String())
+          - pattern: |
+              $T.Execute($BUF, ...)
+              ...
+              fmt.Fprint($W, $BUF.String())

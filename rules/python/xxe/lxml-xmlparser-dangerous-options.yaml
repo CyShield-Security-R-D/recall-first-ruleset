@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.python.xxe.lxml-xmlparser-dangerous-options
+    languages: [python]
+    severity: ERROR
+    message: >-
+      An lxml parser is explicitly configured to resolve entities, load DTDs,
+      validate against a DTD, or reach the network (resolve_entities=True,
+      load_dtd=True, dtd_validation=True, or no_network=False). Since lxml 5.x
+      disables external entities by default, re-enabling these options reopens
+      XML External Entity (XXE) and billion-laughs attacks against untrusted
+      input. Remove the dangerous flags, or build the parser with
+      resolve_entities=False, no_network=True, and load_dtd=False (or use
+      defusedxml.lxml).
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [python, lxml]
+      references:
+        - "https://lxml.de/api/lxml.etree.XMLParser-class.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#python"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $MOD.XMLParser(..., resolve_entities=True, ...)
+          - pattern: $MOD.XMLParser(..., no_network=False, ...)
+          - pattern: $MOD.XMLParser(..., load_dtd=True, ...)
+          - pattern: $MOD.XMLParser(..., dtd_validation=True, ...)
+          - pattern: $MOD.ETCompatXMLParser(..., resolve_entities=True, ...)
+          - pattern: $MOD.ETCompatXMLParser(..., no_network=False, ...)
+          - pattern: $MOD.ETCompatXMLParser(..., load_dtd=True, ...)
+          - pattern: XMLParser(..., resolve_entities=True, ...)
+          - pattern: XMLParser(..., no_network=False, ...)
+          - pattern: XMLParser(..., load_dtd=True, ...)
+          - pattern: XMLParser(..., dtd_validation=True, ...)

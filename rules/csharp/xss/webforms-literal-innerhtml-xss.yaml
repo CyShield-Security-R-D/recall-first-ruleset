@@ -1,0 +1,101 @@
+rules:
+- id: vygl.csharp.xss.webforms-literal-innerhtml-xss
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a WebForms raw-output sink: Literal.Text with Mode=PassThrough,
+    HtmlGenericControl.InnerHtml, or Page.RegisterStartupScript / ClientScriptManager.RegisterStartupScript
+    / RegisterClientScriptBlock with tainted script text. Each of these emits the value verbatim into
+    the HTML response without encoding, producing a cross-site scripting (XSS) vulnerability. Use Literal.Mode
+    = Encode, set InnerText instead of InnerHtml, and JavaScript-encode any user value placed inside a
+    <script> block.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - csharp
+    - aspnet
+    - webforms
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.web.ui.webcontrols.literal.mode
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.RouteValues[...]
+    - pattern-either:
+      - pattern-inside: $RT $M(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: $RT $M(..., HttpContext $CTX, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; HttpContext $CTX = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: 'class $C : PageModel { ... }'
+      - pattern-inside: 'class $C : RazorPage { ... }'
+      - pattern-inside: 'class $C : RazorPage<$T> { ... }'
+      - pattern-inside: 'class $C : System.Web.UI.Page { ... }'
+      - pattern-inside: 'class $C : Page { ... }'
+  - pattern-either:
+    - pattern: Request[...]
+    - pattern: Request.QueryString[...]
+    - pattern: Request.Form[...]
+    - pattern: Request.Params[...]
+    - pattern: Request.Cookies[...]
+    - pattern: Request.Headers[...]
+    - pattern: Request.ServerVariables[...]
+    - pattern: Request.RawUrl
+    - pattern: Request.Url
+    - pattern: Request.Path
+    - pattern: Request.InputStream
+  pattern-sanitizers:
+  - pattern: $ENC.HtmlEncode(...)
+  - pattern: $ENC.HtmlAttributeEncode(...)
+  - pattern: $ENC.JavaScriptEncode(...)
+  - pattern: HtmlEncoder.Default.Encode(...)
+  - pattern: JavaScriptEncoder.Default.Encode(...)
+  - pattern: System.Net.WebUtility.HtmlEncode(...)
+  - pattern: $SAN.Sanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $LIT.Text = ...
+    - pattern: $CTRL.InnerHtml = ...
+    - pattern: $PAGE.RegisterStartupScript(...)
+    - pattern: $PAGE.RegisterClientScriptBlock(...)
+    - pattern: $CSM.RegisterStartupScript(...)
+    - pattern: $CSM.RegisterClientScriptBlock(...)
+    - pattern: ScriptManager.RegisterStartupScript(...)
+    - pattern: ScriptManager.RegisterClientScriptBlock(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

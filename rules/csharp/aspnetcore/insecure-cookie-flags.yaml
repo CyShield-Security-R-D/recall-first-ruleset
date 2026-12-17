@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.aspnetcore.insecure-cookie-flags
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: "new CookieOptions { ..., HttpOnly = false, ... }"
+          - pattern: "new CookieOptions { ..., Secure = false, ... }"
+          - pattern: ($CO).HttpOnly = false;
+          - pattern: ($CO).Secure = false;
+          - pattern: "new CookieOptions { ..., SameSite = SameSiteMode.None, ... }"
+          - pattern: ($CO).SameSite = SameSiteMode.None;
+    message: >-
+      A cookie is created with weakened security flags (HttpOnly = false,
+      Secure = false, or SameSite = None). Cookies missing HttpOnly are readable
+      by JavaScript and exfiltrated via XSS; cookies missing Secure are sent over
+      plaintext HTTP; SameSite=None without other controls exposes them to CSRF.
+      Set HttpOnly = true and Secure = true on session/auth cookies and use
+      SameSite = Strict or Lax unless a cross-site flow genuinely requires None.
+    metadata:
+      cwe:
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie"
+      vygl_provenance: net-new

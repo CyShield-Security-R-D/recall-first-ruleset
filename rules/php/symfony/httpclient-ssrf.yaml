@@ -1,0 +1,72 @@
+rules:
+- id: vygl.php.symfony.httpclient-ssrf
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the URL of a Symfony HttpClient request ($client->request(METHOD,
+    $url)), a cURL handle, or a stream/file function that performs outbound network I/O. An attacker can
+    point the request at internal services, cloud metadata endpoints (169.254.169.254), or file:// / gopher://
+    schemes (Server-Side Request Forgery). Validate the destination against a strict allowlist of hosts
+    and schemes, resolve and reject private/link-local IP ranges, and forbid redirects to internal addresses
+    before issuing the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://symfony.com/doc/current/http_client.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->headers->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->attributes->get(...)
+    - pattern: $REQ->get(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $CLIENT->request($METHOD, $URL, ...)
+    - pattern: $CLIENT->request($METHOD, $URL)
+    - pattern: curl_setopt($CH, CURLOPT_URL, $URL)
+    - pattern: curl_init($URL)
+    - pattern: curl_setopt_array($CH, ...)
+    - pattern: file_get_contents($URL, ...)
+    - pattern: file_get_contents($URL)
+    - pattern: fopen($URL, ...)
+    - pattern: readfile($URL, ...)
+    - pattern: readfile($URL)
+    - pattern: get_headers($URL, ...)
+    - pattern: get_headers($URL)
+    - pattern: fsockopen($HOST, ...)
+    - pattern: pfsockopen($HOST, ...)
+    - pattern: stream_socket_client($REMOTE, ...)
+    - pattern: stream_socket_client($REMOTE)
+  pattern-sanitizers:
+  - pattern: filter_var($X, FILTER_VALIDATE_URL, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

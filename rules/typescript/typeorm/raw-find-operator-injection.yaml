@@ -1,0 +1,50 @@
+rules:
+- id: vygl.typescript.typeorm.raw-find-operator-injection
+  languages:
+  - typescript
+  severity: ERROR
+  message: A TypeORM `Raw()` find operator builds its SQL fragment with string concatenation or template interpolation. The string returned by the `Raw((alias) => ...)` callback is injected into the generated SQL verbatim, so any interpolated value that derives from request input becomes executable SQL (SQL injection). Pass dynamic values through the second argument of `Raw` as bound parameters and keep the fragment a fixed template, e.g. `Raw((alias) => `${alias} > :date`, { date })` — note that `${alias}` is the only interpolation allowed in the fragment.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://typeorm.io/docs/working-with-entity-manager/find-options/#raw-sql-queries
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''typeorm''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''typeorm'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''typeorm''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: Raw(($ALIAS) => `...${$X}...`)
+    - pattern: Raw(($ALIAS) => `...${$X}...`, ...)
+    - pattern: Raw(($ALIAS) => $A + $B)
+    - pattern: Raw(($ALIAS) => $A + $B, ...)
+    - pattern: Raw($ALIAS => `...${$X}...`)
+    - pattern: Raw($ALIAS => `...${$X}...`, ...)
+    - pattern: Raw($ALIAS => $A + $B)
+    - pattern: Raw($ALIAS => $A + $B, ...)
+  - pattern-not: Raw($CB, {...})

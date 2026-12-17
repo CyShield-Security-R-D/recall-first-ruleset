@@ -1,0 +1,86 @@
+rules:
+- id: vygl.go.text-template.safe-css-bypass
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: Untrusted data is wrapped in template.CSS, which marks the string as known-safe CSS and is
+    emitted into a <style> block or style attribute WITHOUT escaping. Attacker-controlled CSS can exfiltrate
+    data, load remote resources, or in older browsers run script via expression()/url(javascript:). Pass
+    the value as a plain string so html/template escapes it, or validate it against a strict allowlist
+    of CSS values.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template#CSS
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "html/template"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern: '($R : *http.Request).FormValue(...)'
+      - pattern: '($R : *http.Request).PostFormValue(...)'
+      - pattern: '($R : *http.Request).URL.Query().Get(...)'
+      - pattern: '($R : *http.Request).URL.Query()[...]'
+      - pattern: '($R : *http.Request).URL.RawQuery'
+      - pattern: '($R : *http.Request).URL.Path'
+      - pattern: '($R : *http.Request).PathValue(...)'
+      - pattern: '($R : *http.Request).Header.Get(...)'
+      - pattern: '($R : *http.Request).Header[...]'
+      - pattern: '($R : *http.Request).Cookie(...)'
+      - pattern: '($R : *http.Request).UserAgent()'
+      - pattern: '($R : *http.Request).Referer()'
+      - pattern: '($C : *gin.Context).Query(...)'
+      - pattern: '($C : *gin.Context).DefaultQuery(...)'
+      - pattern: '($C : *gin.Context).Param(...)'
+      - pattern: '($C : *gin.Context).PostForm(...)'
+      - pattern: '($C : *gin.Context).GetHeader(...)'
+      - pattern: '($C : *gin.Context).Cookie(...)'
+      - pattern: '($C : echo.Context).QueryParam(...)'
+      - pattern: '($C : echo.Context).FormValue(...)'
+      - pattern: '($C : echo.Context).Param(...)'
+      - pattern: '($C : echo.Context).Cookie(...)'
+      - pattern: '($C : *fiber.Ctx).Query(...)'
+      - pattern: '($C : *fiber.Ctx).Params(...)'
+      - pattern: '($C : *fiber.Ctx).FormValue(...)'
+      - pattern: '($C : *fiber.Ctx).Body()'
+      - pattern: '($C : *fiber.Ctx).Get(...)'
+      - pattern: '($C : *fiber.Ctx).Cookies(...)'
+      - pattern: chi.URLParam(...)
+      - pattern: mux.Vars(...)[...]
+      - pattern: '($DB : *sql.DB).QueryRow(...)'
+      - pattern: '($DB : *sql.Tx).QueryRow(...)'
+  pattern-sinks:
+  - patterns:
+    - pattern: template.CSS($X)
+    - pattern-not: template.CSS("...")
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

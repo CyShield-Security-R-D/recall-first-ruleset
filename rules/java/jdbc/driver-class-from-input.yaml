@@ -1,0 +1,80 @@
+rules:
+- id: vygl.java.jdbc.driver-class-from-input
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into Class.forName / ClassLoader.loadClass, which is used to load
+    a JDBC driver (or any class) by name at runtime. Letting a caller choose the class to load enables
+    loading of arbitrary classes whose static initializers run on load, and is a stepping stone to unsafe
+    reflection and code execution. Restrict the driver/class name to a fixed allowlist instead of taking
+    it from the request.
+  metadata:
+    cwe:
+    - 'CWE-470: Use of Externally-Controlled Input to Select Classes or Code (''Unsafe Reflection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jdbc
+    references:
+    - https://cwe.mitre.org/data/definitions/470.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getQueryString(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Class.forName($C)
+      - pattern: Class.forName($C, ...)
+      - pattern: $CL.loadClass($C)
+    - focus-metavariable: $C
+    - pattern-not: Class.forName("...")
+    - pattern-not: Class.forName("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

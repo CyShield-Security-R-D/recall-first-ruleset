@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.java-crypto.hardcoded-crypto-key
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A SecretKeySpec is constructed from a hardcoded string or byte-array
+      literal. Embedding key material in source code means anyone with access to
+      the binary or repository can recover the key, and the key cannot be rotated
+      without a code change. Load keys from a secrets manager, KMS, or an
+      injected configuration value, and generate them with SecureRandom/KeyGenerator.
+    metadata:
+      cwe:
+        - "CWE-321: Use of Hard-coded Cryptographic Key"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/321.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: new javax.crypto.spec.SecretKeySpec("...".getBytes(...), $ALG)
+      - pattern: new javax.crypto.spec.SecretKeySpec(new byte[]{...}, $ALG)
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($KEY.getBytes(...), $ALG)
+          - pattern-inside: |
+              String $KEY = "...";
+              ...

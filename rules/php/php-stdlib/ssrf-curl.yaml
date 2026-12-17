@@ -1,0 +1,51 @@
+rules:
+- id: vygl.php.php-stdlib.ssrf-curl
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the target URL of an outbound cURL request (curl_init($url),
+    curl_setopt(CURLOPT_URL), or curl_setopt_array with CURLOPT_URL). An attacker can point the server
+    at internal services, cloud metadata endpoints (169.254.169.254), or file:// / gopher:// schemes,
+    causing server-side request forgery. Validate the URL against an allowlist of permitted hosts and
+    schemes (https only), resolve and block private/link-local IP ranges, and disable following redirects
+    to untrusted locations.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: fopen("php://input", ...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: curl_init($URL)
+    - pattern: curl_setopt($CH, CURLOPT_URL, $URL)
+    - pattern: curl_setopt_array($CH, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

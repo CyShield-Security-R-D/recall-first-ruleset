@@ -1,0 +1,40 @@
+rules:
+- id: vygl.python.fastapi.insecure-cookie-flags
+  languages:
+  - python
+  severity: WARNING
+  message: A cookie is set via response.set_cookie(...) without the httponly and secure flags enabled. Cookies missing httponly are readable by JavaScript (XSS can exfiltrate session tokens), and cookies missing secure can be sent over plaintext HTTP and intercepted. For any session or auth cookie pass httponly=True, secure=True, and an appropriate samesite value (e.g. "lax" or "strict").
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookies
+    - misconfiguration
+    technology:
+    - python
+    - fastapi
+    - starlette
+    references:
+    - https://cwe.mitre.org/data/definitions/1004.html
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    - https://fastapi.tiangolo.com/advanced/response-cookies/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import fastapi
+
+        ...
+
+        '
+    - pattern-inside: 'from fastapi import $ANY
+
+        ...
+
+        '
+  - pattern: $RESP.set_cookie(...)
+  - pattern-not: $RESP.set_cookie(..., httponly=True, ..., secure=True, ...)
+  - pattern-not: $RESP.set_cookie(..., secure=True, ..., httponly=True, ...)

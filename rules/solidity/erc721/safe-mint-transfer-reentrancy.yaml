@@ -1,0 +1,59 @@
+rules:
+  - id: vygl.solidity.erc721.safe-mint-transfer-reentrancy
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      An ERC721 "safe" transfer hook hands control to an untrusted recipient.
+      _checkOnERC721Received / _safeMint / _safeTransfer invoke
+      onERC721Received() on the destination contract, which can re-enter the
+      caller before the surrounding function finishes (e.g. before supply caps,
+      per-wallet limits, or accounting state are updated). Unless the function
+      strictly follows checks-effects-interactions, protect it with an
+      OpenZeppelin ReentrancyGuard nonReentrant modifier, or use the
+      non-callback _mint instead (SWC-107, CWE-841).
+    metadata:
+      cwe:
+        - "CWE-841: Improper Enforcement of Behavioral Workflow"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      # LOW: after excluding the internal library helpers, the remaining shape
+      # (a public function invoking a safe-transfer/mint receiver hook without a
+      # nonReentrant guard) is inherently heuristic — it is only a vulnerability
+      # when the surrounding function does not follow checks-effects-interactions
+      # and the recipient is untrusted. Audited wrappers over a trusted token
+      # (e.g. OZ ERC721Wrapper.depositFor) match the shape but are safe.
+      confidence: LOW
+      category: security
+      subcategory: [reentrancy]
+      technology: [solidity, smart-contracts, erc721]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://cwe.mitre.org/data/definitions/841.html"
+        - "https://www.paradigm.xyz/2021/08/the-dangers-of-surprising-code"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: _checkOnERC721Received(...)
+          - pattern: _safeMint(...)
+          - pattern: _safeTransfer(...)
+          - pattern: $T.safeTransferFrom(...)
+          - pattern: IERC721Receiver($TO).onERC721Received(...)
+      # only inside an externally reachable function body
+      - pattern-inside: function $F(...) { ... }
+      # NOT the internal/private "safe" library helpers themselves (OZ's own
+      # _safeMint / _safeTransfer / _checkOnERC721Received / _deposit): those are
+      # building blocks, not the externally-callable state-mutating entry points
+      # this rule targets. Flagging them is pure noise on audited libraries.
+      - pattern-not-inside: function $F(...) internal { ... }
+      - pattern-not-inside: function $F(...) private { ... }
+      - pattern-not-inside: function $F(...) internal $MOD { ... }
+      - pattern-not-inside: function $F(...) private $MOD { ... }
+      - pattern-not-inside: function $F(...) internal $M1 $MOD { ... }
+      - pattern-not-inside: function $F(...) private $M1 $MOD { ... }
+      # safe when the enclosing function carries a reentrancy mutex
+      - pattern-not-inside: function $F(...) nonReentrant { ... }
+      - pattern-not-inside: function $F(...) $M nonReentrant { ... }
+      - pattern-not-inside: function $F(...) nonReentrant $M { ... }
+      - pattern-not-inside: function $F(...) $M1 $M2 nonReentrant { ... }
+      - pattern-not-inside: function $F(...) $M1 nonReentrant $M2 { ... }
+      - pattern-not-inside: function $F(...) nonReentrant $M1 $M2 { ... }

@@ -1,0 +1,43 @@
+rules:
+- id: vygl.java.perm.otherswritablefilepermission
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    The application grants POSIX "others" (world) permissions when building a
+    PosixFilePermission set. Adding any of `PosixFilePermission.OTHERS_READ`,
+    `OTHERS_WRITE`, or `OTHERS_EXECUTE` to the set passed to
+    `Files.setPosixFilePermissions(...)` / `Files.createFile(...)` makes the file
+    accessible (and, for OTHERS_WRITE, modifiable) by every local user. This can
+    expose sensitive data or allow tampering with configuration and scripts.
+
+    Restrict permissions to the owner (and, where required, the group). For
+    owner-only read/write use:
+    ```
+    Set<PosixFilePermission> perms = EnumSet.of(
+        PosixFilePermission.OWNER_READ,
+        PosixFilePermission.OWNER_WRITE);
+    Files.setPosixFilePermissions(path, perms);
+    ```
+  patterns:
+  - pattern-either:
+    - pattern: ($SET).add(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE)
+    - pattern: ($SET).add(java.nio.file.attribute.PosixFilePermission.OTHERS_READ)
+    - pattern: ($SET).add(java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE)
+  metadata:
+    shortDescription: World-accessible POSIX file permissions granted via OTHERS_* flags
+    category: security
+    subcategory:
+    - perm
+    technology:
+    - java
+    confidence: HIGH
+    cwe:
+    - 'CWE-276: Incorrect Default Permissions'
+    - 'CWE-732: Incorrect Permission Assignment for Critical Resource'
+    owasp:
+    - A01:2021 - Broken Access Control
+    references:
+    - https://docs.oracle.com/javase/8/docs/api/java/nio/file/attribute/PosixFilePermission.html
+    - https://cwe.mitre.org/data/definitions/276.html
+    vygl_provenance: net-new

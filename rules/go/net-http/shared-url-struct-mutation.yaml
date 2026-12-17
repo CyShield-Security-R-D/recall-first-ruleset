@@ -1,0 +1,53 @@
+rules:
+- id: vygl.go.net-http.shared-url-struct-mutation
+  languages:
+  - go
+  severity: WARNING
+  message: A field of a *url.URL value that is aliased from a package-level (shared) variable is being mutated in place (e.g. RawQuery, Path, or Host). Because url.Parse returns a pointer, assigning the package global to a local name copies the pointer, not the struct, so the mutation races across every goroutine/request that reads the same shared URL. Concurrent handlers can observe a half-built URL or each other's query/path, leading to request smuggling, token leakage, or open-redirect-style interpretation conflicts. Build a fresh url.URL per request (e.g. parse a new value or copy the struct with `*shared`) before mutating its fields.
+  metadata:
+    cwe:
+    - 'CWE-436: Interpretation Conflict'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - insecure-design
+    technology:
+    - go
+    - net-http
+    references:
+    - https://cwe.mitre.org/data/definitions/436.html
+    - https://pkg.go.dev/net/url#Parse
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $U.RawQuery = $V
+    - pattern: $U.Path = $V
+    - pattern: $U.RawPath = $V
+    - pattern: $U.Host = $V
+    - pattern: $U.Scheme = $V
+    - pattern: $U.Fragment = $V
+    - pattern: $U.RawFragment = $V
+  - pattern-inside: '$U := $SHARED
+
+      ...
+
+      '
+  - metavariable-pattern:
+      metavariable: $SHARED
+      patterns:
+      - pattern: $SHARED
+      - pattern-not: url.Parse(...)
+      - pattern-not: url.ParseRequestURI(...)
+      - pattern-not: url.URL{...}
+      - pattern-not: '&url.URL{...}'
+  - pattern-not-inside: "func $F(...) {\n  ...\n  $SHARED, ... := url.Parse(...)\n  ...\n}\n"
+  - pattern-not-inside: "func $F(...) {\n  ...\n  $SHARED, ... := url.ParseRequestURI(...)\n  ...\n}\n"

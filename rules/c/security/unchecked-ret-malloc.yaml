@@ -1,0 +1,59 @@
+rules:
+- id: vygl.c.security.unchecked-ret-malloc
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Memory Issues
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://g.co/kgs/PCHQjJ
+    - https://github.com/struct/mms
+    - https://www.sei.cmu.edu/downloads/sei-cert-c-coding-standard-2016-v01.pdf
+    cwe:
+    - CWE-252
+    - CWE-690
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-unchecked-ret-malloc
+    vygl_license: MIT
+  message: The software does not check the return value from a method or function,
+    which can prevent it from detecting unexpected states and conditions.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern-either:
+    - pattern: $RET = $FUN(...)
+  - metavariable-pattern:
+      metavariable: $FUN
+      pattern-either:
+      - pattern: malloc
+      - pattern: calloc
+      - pattern: realloc
+      - pattern: reallocf
+      - pattern: valloc
+      - pattern: aligned_alloc
+      - pattern: strdup
+      - pattern: strndup
+  - pattern-not-inside: '$FUN(...);
+
+      ...
+
+      if (<... $RET ...>) ...
+
+      '
+  - pattern-not-inside: <... $_ == NULL ...>
+  - pattern-not-inside: <... NULL == $_ ...>
+  - pattern-not-inside: <... $_ != NULL ...>
+  - pattern-not-inside: <... NULL != $_ ...>
+  - pattern-not-inside: <... !$_ ...>

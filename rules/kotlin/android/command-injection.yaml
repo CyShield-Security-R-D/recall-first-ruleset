@@ -1,0 +1,129 @@
+rules:
+  - id: vygl.kotlin.android.command-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Android input (Intent extras, Uri query/path segments, Bundle
+      values, or external storage / clipboard data) flows into an OS command
+      execution sink (Runtime.exec, ProcessBuilder, Apache Commons Exec /
+      zt-exec, the kotlin-process helper, or a Groovy String.execute()). A
+      malicious app or crafted deep link can inject shell metacharacters and
+      execute arbitrary commands in the app's context. Never pass attacker-
+      controlled data to a shell (`sh -c`); use a fixed program plus an
+      argument list and strictly allow-list any dynamic value.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, mobile]
+      technology: [kotlin, android]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://developer.android.com/reference/kotlin/java/lang/ProcessBuilder"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled
+      - pattern: getIntent()
+      # Intent extras / data, anchored to a receiver named like an Intent
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getStringArrayExtra(...)
+              - pattern: $INTENT.getCharSequenceExtra(...)
+              - pattern: $INTENT.getExtras()
+              - pattern: $INTENT.getData()
+              - pattern: $INTENT.dataString
+              - pattern: $INTENT.data
+              - pattern: $INTENT.extras
+      # Bundle, anchored to a receiver named like a Bundle
+      - patterns:
+          - metavariable-regex:
+              metavariable: $BUNDLE
+              regex: ^(bundle|.*Bundle|extras|args|arguments|savedInstanceState)$
+          - pattern-either:
+              - pattern: $BUNDLE.getString(...)
+              - pattern: $BUNDLE.getCharSequence(...)
+      # Uri (deep links / content URIs), anchored to a Uri-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $URI
+              regex: ^(uri|.*Uri|data)$
+          - pattern-either:
+              - pattern: $URI.getQueryParameter(...)
+              - pattern: $URI.getQueryParameters(...)
+              - pattern: $URI.getLastPathSegment()
+              - pattern: $URI.getPathSegments()
+      # ClipData
+      - patterns:
+          - pattern: $CLIP.getItemAt(...)
+          - metavariable-regex:
+              metavariable: $CLIP
+              regex: ^(clip|.*Clip|clipData|.*ClipData)$
+      # Interactive / environment input (concrete)
+      - pattern: readLine()
+      - pattern: System.getenv(...)
+    pattern-propagators:
+      - pattern: $SB.append($X)
+        from: $X
+        to: $SB
+      - pattern: $S.plus($X)
+        from: $X
+        to: $S
+      - pattern: listOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: arrayOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: $LIST.add($X)
+        from: $X
+        to: $LIST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # java.lang.Runtime.exec — every overload
+              - pattern: Runtime.getRuntime().exec(...)
+              - pattern: $RT.exec(...)
+              # java.lang.ProcessBuilder
+              - pattern: ProcessBuilder(...)
+              - pattern: java.lang.ProcessBuilder(...)
+              - pattern: $PB.command(...)
+              - pattern: $PB.start(...)
+              - pattern: ProcessBuilder.startPipeline(...)
+              # Apache Commons Exec
+              - pattern: CommandLine.parse(...)
+              - pattern: $CL.addArgument(...)
+              - pattern: $CL.addArguments(...)
+              - pattern: $EX.execute($CL, ...)
+              # zt-exec
+              - pattern: ProcessExecutor(...)
+              - pattern: $PE.command(...)
+              - pattern: $PE.commandSplit(...)
+              # kotlin-process
+              - pattern: process(...)
+              # Groovy-style String.execute() / common runCommand helpers
+              - pattern: $S.execute(...)
+              - pattern: $S.runCommand(...)
+              - pattern: $S.runShellCommand(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toDouble()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()
+          - pattern: $X?.toInt()
+          - pattern: $X?.toLong()
+          - pattern: $X?.toDouble()
+          - pattern: $X?.toIntOrNull()
+          - pattern: $X?.toLongOrNull()

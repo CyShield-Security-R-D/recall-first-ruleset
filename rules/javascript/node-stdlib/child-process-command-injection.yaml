@@ -1,0 +1,134 @@
+rules:
+- id: vygl.javascript.node-stdlib.child-process-command-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a Node.js child_process command sink. exec/execSync always invoke
+    a shell (/bin/sh -c), so any injected metacharacter (;, &&, |, `$()`) executes arbitrary OS commands.
+    spawn/spawnSync/execFile/execFileSync with {shell:true} are equally dangerous. fork() with a tainted
+    modulePath allows loading attacker- chosen modules. Use execFile/spawn with shell:false (the default),
+    pass arguments as an array, keep the command name constant, and validate all user-supplied values.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: async function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+      - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+      - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $U.searchParams.get(...)
+      - pattern: $U.searchParams.getAll(...)
+  - pattern-either:
+    - pattern: process.argv
+    - pattern: process.argv[...]
+    - pattern: process.env.$VAR
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+      - pattern: 'spawn($CMD, ..., {..., shell: true, ...})'
+      - pattern: 'spawnSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: 'execFile($CMD, ..., {..., shell: true, ...})'
+      - pattern: 'execFileSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: fork($CMD, ...)
+      - patterns:
+        - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+          - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+          - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+          - pattern: $CP.fork($CMD, ...)
+        - pattern-either:
+          - pattern-inside: '$CP = require("child_process")
+
+              ...
+
+              '
+          - pattern-inside: '$CP = require("node:child_process")
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import $CP from "node:child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "child_process"
+
+              ...
+
+              '
+          - pattern-inside: 'import * as $CP from "node:child_process"
+
+              ...
+
+              '
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: execSync("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

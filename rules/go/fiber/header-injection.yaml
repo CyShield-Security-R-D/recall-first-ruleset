@@ -1,0 +1,70 @@
+rules:
+- id: vygl.go.fiber.header-injection
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: Untrusted Fiber request data flows into a response header value via c.Set, c.Append, or c.Response().Header.Set/Add.
+    If the value reaches a header that drives sensitive behavior (Location, Set-Cookie, Content-Disposition,
+    Content-Type) or if newline characters are not stripped, an attacker can forge headers, smuggle additional
+    headers, or split the response (HTTP response splitting / header injection). Validate the value against
+    an allow-list and reject CR/LF characters before writing it to a header.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - fiber
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+        '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookies(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.Body()
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.Set($K, $V)
+        - focus-metavariable: $V
+      - patterns:
+        - pattern: $C.Append($K, $V)
+        - focus-metavariable: $V
+      - patterns:
+        - pattern: $C.Response().Header.Set($K, $V)
+        - focus-metavariable: $V
+      - patterns:
+        - pattern: $C.Response().Header.Add($K, $V)
+        - focus-metavariable: $V
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

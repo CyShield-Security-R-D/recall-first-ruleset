@@ -1,0 +1,56 @@
+rules:
+- id: vygl.php.symfony.twig-ssti
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Twig template string compiled at runtime (Twig\Environment::createTemplate
+    or TemplateWrapper::renderBlock with a request-built template). Twig templates are code, so attacker-controlled
+    template source enables Server-Side Template Injection (SSTI) and remote code execution via Twig syntax
+    such as `{{ _self.env.registerUndefinedFilterCallback(...) }}`. Never build template source from input;
+    render a fixed template file and pass user data only as context variables, which are auto-escaped.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - symfony
+    - twig
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://portswigger.net/research/server-side-template-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->getContent(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  - patterns:
+    - pattern: $TWIG->createTemplate($TMPL, ...)
+    - focus-metavariable: $TMPL
+  - patterns:
+    - pattern: $TWIG->render($T, ...)
+    - pattern-not: $TWIG->render("...", ...)
+    - focus-metavariable: $T
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

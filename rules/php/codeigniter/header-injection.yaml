@@ -1,0 +1,62 @@
+rules:
+- id: vygl.php.codeigniter.header-injection
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted CodeIgniter request data flows into a response header value (header(), $this->output->set_header(),
+    or $this->response->setHeader()). Without stripping CR/LF characters an attacker can inject additional
+    headers or split the response (HTTP response splitting), enabling cache poisoning or header-based
+    XSS. Validate the value and reject/strip `\r` and `\n` before placing request data into a header.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $REQ->getGet(...)
+    - pattern: $REQ->getVar(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sanitizers:
+  - pattern: str_replace(...)
+  - pattern: preg_replace(...)
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: header($SINK)
+    - pattern: header($SINK, ...)
+    - pattern: $this->output->set_header($SINK)
+    - pattern: $this->response->setHeader($K, $SINK)
+    - pattern: $RESP->setHeader($K, $SINK)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

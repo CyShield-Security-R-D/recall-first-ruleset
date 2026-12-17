@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.php.wordpress.add-query-arg-xss
+    languages: [php]
+    severity: WARNING
+    message: >-
+      The return value of add_query_arg() / remove_query_arg() is echoed
+      without escaping. When called without an explicit URL argument these
+      functions use the raw, unescaped current request URI ($_SERVER), so the
+      result reflects attacker-controlled query data and produces XSS. Always
+      wrap the result in esc_url() before output, e.g.
+      echo esc_url( add_query_arg( ... ) ).
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [php, wordpress]
+      references:
+        - "https://owasp.org/www-community/attacks/xss/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://developer.wordpress.org/reference/functions/add_query_arg/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: echo add_query_arg(...);
+          - pattern: echo remove_query_arg(...);
+          - pattern: print add_query_arg(...);
+          - pattern: print remove_query_arg(...);
+          - pattern: print(add_query_arg(...));
+          - pattern: print(remove_query_arg(...));
+      - pattern-not: echo esc_url(...);
+      - pattern-not: echo esc_url_raw(...);
+      - pattern-not: print esc_url(...);
+      - pattern-not: print(esc_url(...));

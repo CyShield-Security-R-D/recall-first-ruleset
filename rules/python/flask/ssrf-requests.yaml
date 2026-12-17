@@ -1,0 +1,160 @@
+rules:
+- id: vygl.python.flask.ssrf-requests
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the URL of an outbound HTTP call (requests / urllib / httpx).
+    An attacker can point the server at internal services, cloud-metadata endpoints (169.254.169.254),
+    or file:// URLs to exfiltrate secrets or pivot inside the network (Server-Side Request Forgery). Validate
+    the URL against a strict allowlist of permitted hosts and schemes, resolve and block private/link-local
+    IP ranges, and disable redirects before making the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - flask
+    - requests
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/flask/ssrf-requests.yaml
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: flask.request.json[...]
+    - pattern: flask.request.json
+    - pattern: flask.request.get_json(...)
+    - pattern: flask.request.data
+    - pattern: flask.request.cookies.get(...)
+    - pattern: flask.request.headers.get(...)
+    - pattern: flask.request.view_args[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+    - pattern: request.json[...]
+    - pattern: request.json
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.cookies.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.view_args[...]
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: requests.$METH($URL, ...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: requests.request($M, $URL, ...)
+    - pattern: requests.api.request($M, $URL, ...)
+    - patterns:
+      - pattern: httpx.$METH($URL, ...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: httpx.request($M, $URL, ...)
+    - pattern: httpx.stream($M, $URL, ...)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.urlopen($URL)
+    - pattern: urllib.request.Request($URL, ...)
+    - pattern: urllib.request.Request($URL)
+    - pattern: urllib.request.urlretrieve($URL, ...)
+    - pattern: urllib3.request($M, $URL, ...)
+    - pattern: aiohttp.ClientSession(...).get($URL, ...)
+    - pattern: aiohttp.ClientSession(...).post($URL, ...)
+    - pattern: treq.$METH($URL, ...)
+    - pattern: feedparser.parse($URL, ...)
+    - pattern: feedparser.parse($URL)
+    - patterns:
+      - pattern: $SESSION.$METH($URL, ...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect)$
+      - pattern-either:
+        - patterns:
+          - pattern-inside: '$SESSION = $MOD.$CTOR(...)
+
+              ...
+
+              '
+          - metavariable-regex:
+              metavariable: $MOD
+              regex: ^(requests|httpx|aiohttp|urllib3|treq|niquests|requests_futures|httplib2)$
+        - patterns:
+          - pattern: self.$ATTR.$METHOD($URL, ...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect|urlopen)$
+          - pattern-inside: "class $CLS:\n    ...\n    def $INIT(...):\n        ...\n        self.$ATTR\
+              \ = <... $MOD.$CTOR(...) ...>\n        ...\n    ...\n"
+          - metavariable-regex:
+              metavariable: $MOD
+              regex: ^(requests|httpx|aiohttp|urllib3|treq|niquests|requests_futures|httplib2)$
+        - patterns:
+          - pattern-inside: "with $MOD.$CTOR(...) as $SESSION:\n  ...\n"
+          - metavariable-regex:
+              metavariable: $MOD
+              regex: ^(requests|httpx|aiohttp|urllib3|treq|niquests|requests_futures|httplib2)$
+        - patterns:
+          - pattern-inside: "async with $MOD.$CTOR(...) as $SESSION:\n  ...\n"
+          - metavariable-regex:
+              metavariable: $MOD
+              regex: ^(requests|httpx|aiohttp|urllib3|treq|niquests|requests_futures|httplib2)$
+        - patterns:
+          - pattern-inside: '$SESSION = $CTOR(...)
+
+              ...
+
+              '
+          - metavariable-regex:
+              metavariable: $CTOR
+              regex: ^(Session|Client|AsyncClient|ClientSession|PoolManager|ProxyManager|HTTPConnectionPool|HTTPSConnectionPool)$
+        - patterns:
+          - pattern-inside: "with $CTOR(...) as $SESSION:\n  ...\n"
+          - metavariable-regex:
+              metavariable: $CTOR
+              regex: ^(Session|Client|AsyncClient|ClientSession|PoolManager|ProxyManager|HTTPConnectionPool|HTTPSConnectionPool)$
+        - patterns:
+          - pattern-inside: "async with $CTOR(...) as $SESSION:\n  ...\n"
+          - metavariable-regex:
+              metavariable: $CTOR
+              regex: ^(Session|Client|AsyncClient|ClientSession|PoolManager|ProxyManager|HTTPConnectionPool|HTTPSConnectionPool)$
+    - patterns:
+      - pattern: $POOL.request($M, $URL, ...)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^["'](GET|POST|PUT|DELETE|HEAD|PATCH|OPTIONS)["']$
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

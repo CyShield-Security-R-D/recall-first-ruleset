@@ -1,0 +1,109 @@
+rules:
+- id: vygl.java.jooq.dslcontext-plain-sql-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted data flows into a jOOQ plain-SQL API (`DSLContext.fetch(String)` / `DSLContext.execute(String)`
+    / `DSL.sql(String)` / `DSL.field(String)` / `DSL.table(String)` / `DSL.condition(String)`) built by
+    concatenation. The plain-SQL escape hatch passes the string straight to the database with no escaping,
+    so attacker-controlled input results in SQL injection — the type-safe jOOQ DSL no longer protects
+    you here. Use bind values (`DSL.field(name, ...)` with `DSL.val(...)` / `?` placeholders and a params
+    array) or the type-safe DSL instead of concatenating into the SQL text.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jooq
+    references:
+    - https://www.jooq.org/doc/latest/manual/sql-building/plain-sql/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RT $FN(..., String $P, ...) { ... }
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., @$ANNO $TY $P, ...) { ... }
+      - pattern-inside: $RT $FN(..., @$ANNO(...) $TY $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|RequestPart|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.lang.Integer.parseInt(...)
+  - pattern: java.lang.Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.jooq.DSLContext $D).fetch($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).fetch($Q)
+      - pattern: (org.jooq.DSLContext $D).fetchOne($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).fetchOne($Q)
+      - pattern: (org.jooq.DSLContext $D).fetchAny($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).fetchLazy($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).execute($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).execute($Q)
+      - pattern: (org.jooq.DSLContext $D).resultQuery($Q, ...)
+      - pattern: (org.jooq.DSLContext $D).query($Q, ...)
+      - pattern: org.jooq.impl.DSL.sql($Q, ...)
+      - pattern: org.jooq.impl.DSL.sql($Q)
+      - pattern: org.jooq.impl.DSL.field($Q)
+      - pattern: org.jooq.impl.DSL.table($Q)
+      - pattern: org.jooq.impl.DSL.condition($Q)
+    - focus-metavariable: $Q
+    - pattern-not: $D.$M("...", ...)
+    - pattern-not: $D.$M("...")
+    - pattern-not: org.jooq.impl.DSL.$M("...", ...)
+    - pattern-not: org.jooq.impl.DSL.$M("...")

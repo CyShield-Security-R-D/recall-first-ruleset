@@ -1,0 +1,97 @@
+rules:
+- id: vygl.python.aiohttp.header-crlf-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted data from an aiohttp web.Request flows into a response header value, a Set-Cookie
+    value, or the content_type of a response. If the value contains CR/LF (or attacker-controlled cookie/header
+    text), this enables HTTP response splitting and header/cookie injection (CWE-113). Validate and strip
+    CR/LF from any request-derived value before placing it in a response header, or restrict it to a known-safe
+    enumerated set.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/113.html
+    - https://security.snyk.io/vuln/SNYK-PYTHON-AIOHTTP-1584144
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_session
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp_session import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp_jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "async def $H(...):\n    ...\n"
+        - pattern-either:
+          - pattern: $REQ.query.get(...)
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.match_info.get(...)
+          - pattern: $REQ.match_info[...]
+          - pattern: $REQ.headers.get(...)
+          - pattern: await $REQ.post()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $RESP.headers[$K] = $V
+    - pattern: $RESP.headers.add($K, $V)
+    - pattern: $RESP.set_cookie($NAME, $V, ...)
+    - pattern: $RESP.set_cookie($NAME, $V)
+    - pattern: web.Response(headers=$H, ...)
+    - pattern: web.Response(content_type=$V, ...)
+  pattern-sanitizers:
+  - pattern: int(...)
+  - patterns:
+    - pattern: $V.replace(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

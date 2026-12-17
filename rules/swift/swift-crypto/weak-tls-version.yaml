@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-tls-version
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      The minimum TLS protocol version is lowered to a deprecated, insecure version
+      (SSLv3, TLS 1.0, or TLS 1.1) via tlsMinimumSupportedProtocolVersion,
+      tlsMinimumSupportedProtocol, NSExceptionMinimumTLSVersion, or
+      kTLSProtocol1 / .tlsProtocol1. These versions have known weaknesses
+      (POODLE, BEAST, downgrade attacks). Require TLS 1.2 or higher
+      (.tlsProtocol12 / .TLSv12).
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [transport, tls]
+      technology: [swift, urlsession, ats]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06g-Testing-Network-Communication/"
+        - "https://cwe.mitre.org/data/definitions/326.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: .tlsProtocol1
+      - pattern: .tlsProtocol11
+      - pattern: .sslProtocol3
+      - pattern: kTLSProtocol1
+      - pattern: kTLSProtocol11
+      - pattern: kSSLProtocol3
+      - pattern-regex: 'tlsMinimumSupportedProtocol\w*\s*=\s*\.(TLSv1[01]?|tlsProtocol1[01]?)\b'
+      - pattern-regex: 'NSExceptionMinimumTLSVersion["\s:=]+.*(TLSv1\.0|TLSv1\.1)'

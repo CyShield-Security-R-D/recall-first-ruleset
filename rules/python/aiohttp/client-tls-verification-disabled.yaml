@@ -1,0 +1,68 @@
+rules:
+- id: vygl.python.aiohttp.client-tls-verification-disabled
+  languages:
+  - python
+  severity: ERROR
+  message: An aiohttp client call or connector disables TLS certificate verification (ssl=False, the legacy verify_ssl=False, or ssl=ssl._create_unverified_context()). With verification off, any machine on the network path can present a forged certificate and transparently man-in-the-middle the connection, exposing credentials and tampering with responses. Remove the argument so verification stays on, or pass an ssl.SSLContext built from a trusted CA bundle (ssl=ssl.create_default_context(cafile=...)).
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://docs.aiohttp.org/en/stable/client_advanced.html#ssl-control-for-tcp-sockets
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_session
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp_session import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_jinja2
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., ssl=False, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|ws_connect)$
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., verify_ssl=False, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|ws_connect)$
+    - pattern: aiohttp.TCPConnector(..., ssl=False, ...)
+    - pattern: aiohttp.TCPConnector(..., verify_ssl=False, ...)
+    - pattern: aiohttp.TCPConnector(..., ssl=ssl._create_unverified_context(), ...)
+    - patterns:
+      - pattern: $SESSION.$METHOD(..., ssl=ssl._create_unverified_context(), ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|ws_connect)$

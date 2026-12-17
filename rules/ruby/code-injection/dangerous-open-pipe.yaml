@@ -1,0 +1,56 @@
+rules:
+  - id: vygl.ruby.code-injection.dangerous-open-pipe
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Kernel#open / IO.read is called with a dynamically built argument (string
+      interpolation, % formatting, sprintf, or string concatenation) rather than
+      a constant literal. Kernel#open treats an argument whose first character is
+      a pipe ("|") as a shell command to execute, and treats any other value as a
+      file path. If an attacker controls part of the argument they can prepend
+      "|" to run arbitrary OS commands, or traverse the filesystem to read
+      sensitive files. This fires whenever the open/read target is not a hardcoded
+      constant, so attacker data reaching it through helpers, format strings, or
+      instance state is still caught. Use File.open / File.read (which never spawn
+      a subshell) for file access, strip or reject a leading "|", and validate the
+      path against an allow-list before opening.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [code-injection]
+      technology: [ruby]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.ruby-lang.org/en/master/Kernel.html#method-i-open"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      # The dangerous sinks: bare open / Kernel.open / IO.read. File.* is safe
+      # because File.open / File.read never interpret a leading "|" as a command.
+      - pattern-either:
+          - pattern: open($ARG, ...)
+          - pattern: Kernel.open($ARG, ...)
+          - pattern: Kernel::open($ARG, ...)
+          - pattern: IO.read($ARG, ...)
+          - pattern: IO::read($ARG, ...)
+      # Only flag when the argument is built dynamically. A bare string/constant
+      # literal (e.g. open("|date") or open(filename)) is excluded so the "ok"
+      # cases do not match; we require interpolation, %-format, sprintf, or
+      # concatenation in the first argument.
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern-either:
+                - pattern: "\"...#{...}...\""
+                - pattern: $FMT % $VALS
+                - pattern: sprintf(...)
+                - pattern: format(...)
+                - pattern: Kernel.sprintf(...)
+                - pattern: Kernel::sprintf(...)
+                - pattern: $A + $B

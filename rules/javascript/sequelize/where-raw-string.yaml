@@ -1,0 +1,52 @@
+rules:
+- id: vygl.javascript.sequelize.where-raw-string
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'Untrusted request data flows into the [Op.and] / [Op.or] raw string form of a Sequelize where clause built via concatenation or a template literal. A bare string in a where condition is treated as raw SQL, so attacker input is injected directly into the query (SQL injection). Use structured where objects with operator keys (e.g. { id: { [Op.eq]: value } }) whose values are parameterized, instead of assembling SQL fragments from input.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://sequelize.org/docs/v6/core-concepts/model-querying-basics/#operators
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''sequelize'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sequelize''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sequelize''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '{ [Op.and]: $A + $B }'
+    - pattern: '{ [Op.and]: `...${$X}...` }'
+    - pattern: '{ [Op.or]: $A + $B }'
+    - pattern: '{ [Op.or]: `...${$X}...` }'
+    - pattern: '{ [Op.and]: $A + $B, ... }'
+    - pattern: '{ [Op.or]: $A + $B, ... }'

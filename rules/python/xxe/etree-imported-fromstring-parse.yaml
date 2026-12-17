@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.python.xxe.etree-imported-fromstring-parse
+    languages: [python]
+    severity: WARNING
+    message: >-
+      XML is parsed with xml.etree.ElementTree via an aliased or from-imported
+      reference (e.g. `import xml.etree.ElementTree as ET; ET.fromstring(data)`
+      or `from xml.etree.ElementTree import fromstring`). The stdlib ElementTree
+      parser does not defend against malicious entity declarations, so untrusted
+      XML can trigger billion-laughs / quadratic-blowup entity-expansion denial
+      of service (and external-entity disclosure on older interpreters). Parse
+      untrusted XML with the drop-in defusedxml package
+      (defusedxml.ElementTree.fromstring / parse), which disables entity
+      expansion and DTD processing.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [python]
+      references:
+        - "https://docs.python.org/3/library/xml.html#xml-vulnerabilities"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#python"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: ET.fromstring(...)
+          - pattern: ET.parse(...)
+          - pattern: ET.iterparse(...)
+          - pattern: ET.XMLParser(...)
+          - pattern: ElementTree.fromstring(...)
+          - pattern: ElementTree.parse(...)
+          - pattern: ElementTree.iterparse(...)
+          - pattern: fromstring(...)
+          - pattern: iterparse(...)
+      - pattern-not: ET.fromstring("...")
+      - pattern-not: ElementTree.fromstring("...")
+      - pattern-not: fromstring("...")

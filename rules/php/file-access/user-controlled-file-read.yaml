@@ -1,0 +1,70 @@
+rules:
+- id: vygl.php.file-access.user-controlled-file-read
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: An untrusted request value (e.g. $_GET / $_POST / $_REQUEST / php://input) flows into a filesystem
+    read function (readfile, file_get_contents, file, fopen, fgets, fread, readgzfile). An attacker can
+    control the file name or path and read arbitrary files via directory traversal (../../etc/passwd)
+    or absolute paths, leaking source code, credentials, or other sensitive data. Do not derive the read
+    path from request input; resolve the requested item against a fixed allowlist, and validate with realpath()/basename()
+    confined to an intended base directory.
+  metadata:
+    cwe:
+    - 'CWE-73: External Control of File Name or Path'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/73.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_GET
+    - pattern: $_POST
+    - pattern: $_REQUEST
+    - pattern: $_SERVER['PATH_INFO']
+    - pattern: $_SERVER['QUERY_STRING']
+    - pattern: file_get_contents('php://input')
+    - pattern: file_get_contents("php://input")
+  pattern-sanitizers:
+  - pattern: basename(...)
+  - pattern: $MAP[$_GET[...]]
+  - pattern: $MAP[$_POST[...]]
+  - pattern: $MAP[$_REQUEST[...]]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: readfile($SINK, ...)
+      - pattern: readgzfile($SINK, ...)
+      - pattern: file_get_contents($SINK, ...)
+      - pattern: file($SINK, ...)
+      - pattern: fopen($SINK, ...)
+      - pattern: fgets($SINK, ...)
+      - pattern: fread($SINK, ...)
+      - pattern: SplFileObject($SINK, ...)
+    - focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

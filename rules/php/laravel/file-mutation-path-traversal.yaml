@@ -1,0 +1,96 @@
+rules:
+- id: vygl.php.laravel.file-mutation-path-traversal
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Laravel file write, move, delete, or mutate operation (Storage::put
+    / putFile / putFileAs / move / copy / delete / append / writeStream / File::put / move / copy / delete
+    / makeDirectory / file_put_contents / unlink / rename / copy / move_uploaded_file). Because the path
+    is attacker-controlled, ../ sequences allow overwriting or deleting arbitrary files outside the intended
+    storage directory. Validate against an allowlist, use basename() to strip directory components, or
+    resolve with realpath() and confirm containment in the storage root before use.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://laravel.com/docs/filesystem
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->post(...)
+    - pattern: $REQ->route(...)
+    - pattern: $REQ->all(...)
+    - pattern: $REQ->only(...)
+    - pattern: $REQ->header(...)
+    - pattern: $REQ->cookie(...)
+    - pattern: $REQ->segment(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  - pattern: $MAP[$REQ->input(...)]
+  - pattern: $MAP[$REQ->query(...)]
+  - pattern: $MAP[request(...)]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Storage::put(...)
+    - pattern: Storage::putFile(...)
+    - pattern: Storage::putFileAs(...)
+    - pattern: Storage::delete(...)
+    - pattern: Storage::move(...)
+    - pattern: Storage::copy(...)
+    - pattern: Storage::append(...)
+    - pattern: Storage::prepend(...)
+    - pattern: Storage::writeStream(...)
+    - pattern: Storage::disk(...)->put(...)
+    - pattern: Storage::disk(...)->putFile(...)
+    - pattern: Storage::disk(...)->putFileAs(...)
+    - pattern: Storage::disk(...)->delete(...)
+    - pattern: Storage::disk(...)->move(...)
+    - pattern: Storage::disk(...)->copy(...)
+    - pattern: Storage::disk(...)->append(...)
+    - pattern: Storage::disk(...)->writeStream(...)
+    - pattern: File::put(...)
+    - pattern: File::delete(...)
+    - pattern: File::move(...)
+    - pattern: File::copy(...)
+    - pattern: File::makeDirectory(...)
+    - pattern: file_put_contents(...)
+    - pattern: unlink(...)
+    - pattern: rename(...)
+    - pattern: copy(...)
+    - pattern: move_uploaded_file(...)
+    - pattern: mkdir(...)
+    - pattern: rmdir(...)
+    - pattern: chmod(...)
+    - pattern: touch(...)
+    - pattern: symlink(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

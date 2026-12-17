@@ -1,0 +1,156 @@
+rules:
+- id: vygl.python.trustbound.framework-session-write
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Unvalidated request data is written directly into a server-side session store — Pyramid request.session[...],
+    aiohttp_session session[...], Tornado self.set_secure_cookie(...) / self.session[...], bottle/beaker
+    or CherryPy cherrypy.session[...], or web2py session.<attr>. This is a trust-boundary violation (CWE-501):
+    untrusted request input becomes implicitly trusted once it lives in the session, and the application
+    may later rely on it for logic or authorization. Validate/coerce or allowlist the value across the
+    trust boundary BEFORE storing it, or store only a server-derived value (an opaque ID, the authenticated
+    identity). Never copy authorization fields (role / is_admin / tenant) straight from the request into
+    the session.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - python
+    - pyramid
+    - aiohttp
+    - tornado
+    - bottle
+    - cherrypy
+    - web2py
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.pylonsproject.org/projects/pyramid/en/latest/narr/sessions.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.json_body
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.body
+    - pattern: request.text
+    - pattern: request.matchdict[...]
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: request.forms.get(...)
+    - pattern: request.forms[...]
+    - pattern: request.query.get(...)
+    - pattern: request.query[...]
+    - pattern: request.media
+    - pattern: req.params.get(...)
+    - pattern: req.get_param(...)
+    - pattern: req.media
+    - pattern: cherrypy.request.params.get(...)
+    - pattern: cherrypy.request.params[...]
+    - pattern: cherrypy.request.body
+    - pattern: cherrypy.request.json
+    - pattern: request.query.get(...)
+    - pattern: request.match_info.get(...)
+    - pattern: request.match_info[...]
+    - pattern: await request.post()
+    - pattern: await request.json()
+    - pattern: await request.text()
+    - pattern: self.get_argument(...)
+    - pattern: self.get_arguments(...)
+    - pattern: self.get_query_argument(...)
+    - pattern: self.get_query_arguments(...)
+    - pattern: self.get_body_argument(...)
+    - pattern: self.get_body_arguments(...)
+    - pattern: self.get_cookie(...)
+    - pattern: self.path_args[...]
+    - pattern: self.path_kwargs[...]
+    - pattern: self.request.arguments[...]
+    - pattern: self.request.body
+    - pattern: self.request.headers.get(...)
+    - pattern: request.vars[...]
+    - pattern: request.vars.get(...)
+    - pattern: request.get_vars[...]
+    - pattern: request.post_vars[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: request.session[$K] = $V
+      - pattern: request.session.update(...)
+      - pattern: request.session.setdefault(...)
+      - pattern: self.set_secure_cookie(...)
+      - pattern: self.session[$K] = $V
+      - pattern: self.session.update(...)
+      - pattern: self.session.setdefault(...)
+      - pattern: cherrypy.session[$K] = $V
+      - pattern: cherrypy.session.update(...)
+      - pattern: cherrypy.session.setdefault(...)
+      - pattern: session.update(...)
+      - pattern: session.setdefault(...)
+      - pattern: session[$K] = $V
+      - patterns:
+        - pattern-either:
+          - pattern: $SESS[$K] = $V
+          - pattern: $SESS.update(...)
+          - pattern: $SESS.setdefault(...)
+        - pattern-either:
+          - pattern-inside: '$SESS = await get_session(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESS = await aiohttp_session.get_session(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESS = await new_session(...)
+
+              ...
+
+              '
+          - pattern-inside: '$SESS = await aiohttp_session.new_session(...)
+
+              ...
+
+              '
+  pattern-sanitizers:
+  - pattern: request.session.get(...)
+  - pattern: $SESS.get(...)
+  - pattern: self.get_secure_cookie(...)
+  - pattern: $FORM.cleaned_data[...]
+  - pattern: $SER.validated_data[...]
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

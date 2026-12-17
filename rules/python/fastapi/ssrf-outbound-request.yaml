@@ -1,0 +1,152 @@
+rules:
+- id: vygl.python.fastapi.ssrf-outbound-request
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'A FastAPI request parameter flows unvalidated into the URL of an outbound HTTP call (httpx
+    / requests / aiohttp / urllib). This is a Server-Side Request Forgery (SSRF): an attacker can point
+    the request at internal services, the cloud metadata endpoint (169.254.169.254), or localhost to reach
+    resources the server can access but the client cannot. Validate the URL against a strict allow-list
+    of hosts/schemes and resolve+block private and link-local IP ranges before making the request.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - fastapi
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/fastapi/ssrf-outbound-request.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: await request.json()
+        - pattern: await request.form()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: requests.$M($URL, ...)
+    - pattern: requests.$M($URL)
+    - pattern: requests.request($METHOD, $URL, ...)
+    - pattern: httpx.$M($URL, ...)
+    - pattern: httpx.$M($URL)
+    - pattern: httpx.stream($METHOD, $URL, ...)
+    - patterns:
+      - pattern-either:
+        - pattern: $CLIENT.$METH($URL, ...)
+        - pattern: $CLIENT.$METH($URL)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|send|stream|ws_connect|request)$
+      - pattern-either:
+        - pattern-inside: '$CLIENT = $MOD.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: "async with $MOD.$CTOR(...) as $CLIENT:\n    ...\n"
+        - pattern-inside: "with $MOD.$CTOR(...) as $CLIENT:\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(httpx|requests|aiohttp|urllib3|treq|niquests)$
+    - patterns:
+      - pattern-either:
+        - pattern: $SELF.$ATTR.$METH($URL, ...)
+        - pattern: $SELF.$ATTR.$METH($URL)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|send|stream|ws_connect|request)$
+      - pattern-inside: "class $C:\n    ...\n    def $F(...):\n        ...\n        $SELF.$ATTR = <...\
+          \ $MOD.$CTOR(...) ...>\n        ...\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(httpx|requests|aiohttp|urllib3|treq|niquests)$
+    - pattern: aiohttp.ClientSession(...).get($URL, ...)
+    - patterns:
+      - pattern-either:
+        - pattern: $POOL.request($METHOD, $URL, ...)
+        - pattern: $POOL.request($METHOD, $URL)
+      - pattern-either:
+        - pattern-inside: '$POOL = urllib3.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: "with urllib3.$CTOR(...) as $POOL:\n    ...\n"
+    - pattern: urllib3.request($METHOD, $URL, ...)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.urlopen($URL)
+    - pattern: urllib.request.Request($URL, ...)
+    - pattern: urllib.request.urlretrieve($URL, ...)
+    - pattern: treq.$M($URL, ...)
+    - pattern: feedparser.parse($URL, ...)
+    - pattern: socket.create_connection(($HOST, ...), ...)
+    - pattern: socket.create_connection(($HOST, ...))
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: "if $F($URL).hostname in $ALLOWED:\n    ...\n"
+    - pattern: $URL
+  - patterns:
+    - pattern-inside: "if $F($URL).netloc in $ALLOWED:\n    ...\n"
+    - pattern: $URL
+  - patterns:
+    - pattern: $MAP[$KEY]
+    - metavariable-regex:
+        metavariable: $MAP
+        regex: ^[A-Z][A-Z0-9_]*$
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

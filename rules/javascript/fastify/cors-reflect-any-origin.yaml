@@ -1,0 +1,49 @@
+rules:
+- id: vygl.javascript.fastify.cors-reflect-any-origin
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require("fastify")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "fastify"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^@fastify[/]/")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$F.register($CORS, {..., origin: true, ...})'
+    - pattern: '$F.register($CORS, {..., origin: "*", ...})'
+    - pattern: '$CORS($APP, {..., origin: true, ...})'
+    - pattern: '$CORS($APP, {..., origin: "*", ...})'
+  message: '@fastify/cors is configured to reflect any origin (origin: true echoes the request Origin, origin: "*" allows all). Combined with credentials this lets any website make authenticated cross-origin requests on behalf of the user. Restrict origin to an explicit allowlist of trusted domains, or a function that validates the origin.'
+  metadata:
+    cwe:
+    - 'CWE-942: Permissive Cross-domain Policy with Untrusted Domains'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cors
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/942.html
+    vygl_provenance: net-new

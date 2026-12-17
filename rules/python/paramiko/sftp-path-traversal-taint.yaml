@@ -1,0 +1,200 @@
+rules:
+- id: vygl.python.paramiko.sftp-path-traversal-taint
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a paramiko SFTP path argument (get / put / open / file / remove
+    / rename / mkdir / listdir on an SFTPClient). An attacker can use '../' sequences or absolute paths
+    to read or write files outside the intended directory on the remote or local host. Resolve the path
+    against a fixed base directory and reject any result that escapes it (e.g. os.path.realpath + prefix
+    check), or map the input to an allow-list of permitted names.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - paramiko
+    - sftp
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://docs.paramiko.org/en/stable/api/sftp.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fabric
+
+          ...
+
+          '
+      - pattern-inside: 'import fabric.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import ftplib
+
+          ...
+
+          '
+      - pattern-inside: 'import ftplib.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import invoke
+
+          ...
+
+          '
+      - pattern-inside: 'import invoke.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import paramiko
+
+          ...
+
+          '
+      - pattern-inside: 'import paramiko.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import telnetlib
+
+          ...
+
+          '
+      - pattern-inside: 'import telnetlib.$ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json[...]
+        - pattern: request.get_json(...)
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.data
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+        - pattern: os.getenv(...)
+        - pattern: sys.argv[...]
+        - pattern: input(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SFTP.get($X, ...)
+      - pattern: $SFTP.getfo($X, ...)
+      - pattern: $SFTP.put($X, ...)
+      - pattern: $SFTP.put($A, $X, ...)
+      - pattern: $SFTP.putfo($A, $X, ...)
+      - pattern: $SFTP.open($X, ...)
+      - pattern: $SFTP.file($X, ...)
+      - pattern: $SFTP.remove($X, ...)
+      - pattern: $SFTP.unlink($X, ...)
+      - pattern: $SFTP.rename($X, ...)
+      - pattern: $SFTP.rename($A, $X, ...)
+      - pattern: $SFTP.posix_rename($X, ...)
+      - pattern: $SFTP.posix_rename($A, $X, ...)
+      - pattern: $SFTP.mkdir($X, ...)
+      - pattern: $SFTP.rmdir($X, ...)
+      - pattern: $SFTP.listdir($X, ...)
+      - pattern: $SFTP.listdir_attr($X, ...)
+      - pattern: $SFTP.stat($X, ...)
+      - pattern: $SFTP.lstat($X, ...)
+      - pattern: $SFTP.chdir($X, ...)
+      - pattern: $SFTP.chmod($X, ...)
+      - pattern: $SFTP.chown($X, ...)
+      - pattern: $SFTP.symlink($X, ...)
+      - pattern: $SFTP.symlink($A, $X, ...)
+      - pattern: $SFTP.truncate($X, ...)
+      - pattern: $SFTP.readlink($X, ...)
+    - pattern-either:
+      - pattern-inside: '$SFTP = $SSH.open_sftp(...)
+
+          ...
+
+          '
+      - pattern-inside: '$SFTP = $MOD.SFTPClient.from_transport(...)
+
+          ...
+
+          '
+      - pattern-inside: '$SFTP = SFTPClient.from_transport(...)
+
+          ...
+
+          '
+      - pattern-inside: '$SFTP = $MOD.SFTPClient(...)
+
+          ...
+
+          '
+      - pattern-inside: '$SFTP = paramiko.SFTPClient(...)
+
+          ...
+
+          '
+      - pattern-inside: "with $SSH.open_sftp(...) as $SFTP:\n  ...\n"
+      - pattern-inside: "with $MOD.SFTPClient.from_transport(...) as $SFTP:\n  ...\n"
+    - pattern-not: $REQ.args.get(...)
+    - pattern-not: $REQ.form.get(...)
+    - pattern-not: $REQ.values.get(...)
+    - pattern-not: $REQ.args[...]
+    - pattern-not: $REQ.form[...]
+  pattern-sanitizers:
+  - pattern: os.path.basename(...)
+  - pattern: werkzeug.utils.secure_filename(...)
+  - pattern: secure_filename(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

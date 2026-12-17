@@ -1,0 +1,31 @@
+rules:
+- id: vygl.go.net-http.directory-listing
+  languages:
+  - go
+  severity: WARNING
+  message: An http.FileServer is being created over an http.Dir filesystem root. By default Go's http.FileServer renders a browsable HTML index for any directory that does not contain an index.html, exposing the full list of files and subdirectories to anyone who can reach the handler. This can disclose sensitive files (backups, configuration, source, dotfiles) that were never meant to be enumerated. Serve individual files with http.ServeFile, wrap the http.FileSystem to deny directory reads (return an error when the path is a directory), or place an index.html in every served directory so the listing is suppressed.
+  metadata:
+    cwe:
+    - 'CWE-548: Exposure of Information Through Directory Listing'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - information-disclosure
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/548.html
+    - https://pkg.go.dev/net/http#FileServer
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern: http.FileServer(http.Dir(...))

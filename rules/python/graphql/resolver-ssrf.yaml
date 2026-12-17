@@ -1,0 +1,110 @@
+rules:
+- id: vygl.python.graphql.resolver-ssrf
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver / mutation argument flows into the URL of an outbound HTTP request (requests,
+    httpx, aiohttp, urllib.urlopen). An attacker can point the request at internal services, cloud metadata
+    endpoints (169.254.169.254), or arbitrary hosts, causing server-side request forgery. Validate the
+    URL against an allowlist of trusted hosts/schemes and block private/link-local address ranges before
+    fetching.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - pattern: info.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+    - pattern: $INFO.variable_values[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: requests.$M($URL, ...)
+    - pattern: requests.$M($URL)
+    - pattern: requests.request($M, $URL, ...)
+    - pattern: httpx.$M($URL, ...)
+    - pattern: httpx.$M($URL)
+    - pattern: httpx.stream($M, $URL, ...)
+    - patterns:
+      - pattern: $CLIENT.$METH($URL, ...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect)$
+    - patterns:
+      - pattern: $CLIENT.$METH($URL)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options)$
+    - pattern: $SESSION.request($M, $URL, ...)
+    - pattern: aiohttp.ClientSession(...).get($URL, ...)
+    - pattern: urllib3.request($M, $URL, ...)
+    - pattern: urllib.request.urlopen($URL, ...)
+    - pattern: urllib.request.urlopen($URL)
+    - pattern: urllib.request.Request($URL, ...)
+    - pattern: urllib.request.urlretrieve($URL, ...)
+    - pattern: urlopen($URL, ...)
+    - pattern: urlopen($URL)
+    - pattern: treq.$M($URL, ...)
+    - pattern: feedparser.parse($URL, ...)
+  pattern-sanitizers:
+  - pattern: validate_url(...)
+  - pattern: is_allowed_host(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

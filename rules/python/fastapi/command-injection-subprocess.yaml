@@ -1,0 +1,114 @@
+rules:
+- id: vygl.python.fastapi.command-injection-subprocess
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'A FastAPI request parameter flows into an OS command executed via subprocess (with shell=True),
+    os.system, or os.popen. An attacker can inject shell metacharacters (;, |, &&, $()) to run arbitrary
+    commands on the server. Never build shell command strings from request data: pass the command and
+    its arguments as a list with shell=False (the default for subprocess.run/Popen), and validate any
+    argument that influences the command.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - fastapi
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.cookies.get(...)
+        - pattern: await request.json()
+        - pattern: await request.form()
+        - pattern: await request.body()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.run(...)
+    - pattern: subprocess.call(...)
+    - pattern: subprocess.check_call(...)
+    - pattern: subprocess.check_output(...)
+    - pattern: subprocess.Popen(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: pty.spawn(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

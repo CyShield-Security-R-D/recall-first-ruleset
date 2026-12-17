@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.go.fiber.csrf-insecure-cookie
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Fiber's CSRF middleware (github.com/gofiber/fiber/v2/middleware/csrf) is configured
+      with a weak cookie policy: CookieSecure is disabled (so the token cookie is sent
+      over plaintext HTTP and can be sniffed) or CookieSameSite is set to "None" (so the
+      cookie is attached to cross-site requests, undermining the SameSite defense). In
+      production set CookieSecure: true and CookieSameSite: "Lax" or "Strict" so the CSRF
+      token cookie is only sent over HTTPS and is not leaked on cross-site navigations.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [go, fiber]
+      references:
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://docs.gofiber.io/api/middleware/csrf"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              csrf.Config{..., CookieSecure: false, ...}
+          - pattern: |
+              csrf.Config{..., CookieSameSite: "None", ...}

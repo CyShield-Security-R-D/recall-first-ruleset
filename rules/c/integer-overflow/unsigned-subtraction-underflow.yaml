@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.c.integer-overflow.unsigned-subtraction-underflow
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A subtraction of two unsigned/size_t length values is used directly as an
+      allocation size or copy length (e.g. malloc(end - start), memcpy(dst, src,
+      total - offset)). If the right operand can exceed the left, the unsigned
+      subtraction wraps to a value near SIZE_MAX (CWE-191 integer underflow), and the
+      huge result drives a massive allocation or an out-of-bounds copy (CWE-787).
+      Verify left >= right before subtracting, or compute the difference in a signed
+      type and reject negative results.
+    metadata:
+      cwe:
+        - "CWE-191: Integer Underflow (Wrap or Wraparound)"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/191.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: malloc($A - $B)
+          - pattern: realloc($P, $A - $B)
+          - pattern: alloca($A - $B)
+          - pattern: memcpy($DST, $SRC, $A - $B)
+          - pattern: memmove($DST, $SRC, $A - $B)
+          - pattern: memset($DST, $C, $A - $B)
+          - pattern: calloc($A - $B, $S)
+      - pattern-not: malloc($A - sizeof(...))
+      - pattern-not: $F($A - sizeof(...))
+      - pattern-not: $F($D, $S, $A - sizeof(...))
+      - pattern-not-inside: |
+          if ($A >= $B) { ... }
+      - pattern-not-inside: |
+          if ($A > $B) { ... }

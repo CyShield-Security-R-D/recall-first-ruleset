@@ -1,0 +1,70 @@
+rules:
+- id: vygl.php.yii.db-raw-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a Yii raw SQL command (Yii::$app->db->createCommand($sql)
+    or ActiveQuery raw where/andWhere with a string expression). Concatenating user input into the SQL
+    string enables SQL injection. Use parameterized queries: pass an array of params as the second argument
+    to createCommand(), or use ActiveRecord where() with parameter binding (e.g. ->where([''id'' => $id])).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - yii
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.yiiframework.com/doc/guide/2.0/en/db-dao#executing-sql-queries
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: Yii::$app->request->get(...)
+    - pattern: Yii::$app->request->post(...)
+    - pattern: Yii::$app->request->getQueryParam(...)
+    - pattern: Yii::$app->request->getBodyParam(...)
+    - pattern: Yii::$app->request->cookies->getValue(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB->createCommand(...)
+    - pattern-not: $DB->createCommand("...", ...)
+    - pattern-not: $DB->createCommand("...")
+  - patterns:
+    - pattern: $Q->where($EXPR)
+    - pattern-not: $Q->where([...])
+    - pattern-not: $Q->where("...", ...)
+  - patterns:
+    - pattern: $Q->andWhere($EXPR)
+    - pattern-not: $Q->andWhere([...])
+    - pattern-not: $Q->andWhere("...", ...)
+  - patterns:
+    - pattern: $Q->orWhere($EXPR)
+    - pattern-not: $Q->orWhere([...])
+    - pattern-not: $Q->orWhere("...", ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

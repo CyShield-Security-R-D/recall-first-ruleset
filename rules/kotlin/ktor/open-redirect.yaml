@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.kotlin.ktor.open-redirect
+    languages: [kotlin]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted Ktor request data flows into respondRedirect as the redirect
+      target. An attacker can craft a link that bounces a victim through your
+      trusted domain to an attacker-controlled site (open redirect), aiding
+      phishing and OAuth token theft. Redirect only to a fixed set of relative
+      paths or validate the target against an allow-list of hosts.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [open-redirect]
+      technology: [kotlin, ktor]
+      references:
+        - "https://cwe.mitre.org/data/definitions/601.html"
+        - "https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.receive<$T>()
+              - pattern: $CALL.receiveText()
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CALL.respondRedirect($URL)
+              - pattern: $CALL.respondRedirect($URL, ...)
+              - pattern: $CALL.respondRedirect(url = $URL, ...)

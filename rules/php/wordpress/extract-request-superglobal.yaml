@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.php.wordpress.extract-request-superglobal
+    languages: [php]
+    severity: ERROR
+    message: >-
+      extract() is called directly on a request superglobal ($_GET / $_POST /
+      $_REQUEST / $_COOKIE) or on wp_parse_args() of one. extract() creates local
+      variables from attacker-controlled keys, allowing variable overwrite /
+      pollution: an attacker can clobber already-initialized variables (auth
+      flags, file paths, query fragments) and subvert later logic. Never extract
+      request data; read the specific keys you need explicitly.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+        - "CWE-621: Variable Extraction Error"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [php, wordpress]
+      references:
+        - "https://cwe.mitre.org/data/definitions/621.html"
+        - "https://www.php.net/manual/en/function.extract.php"
+        - "https://developer.wordpress.org/apis/security/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: extract($_GET)
+      - pattern: extract($_GET, ...)
+      - pattern: extract($_POST)
+      - pattern: extract($_POST, ...)
+      - pattern: extract($_REQUEST)
+      - pattern: extract($_REQUEST, ...)
+      - pattern: extract($_COOKIE)
+      - pattern: extract($_COOKIE, ...)
+      - pattern: extract(wp_parse_args($_GET, ...))
+      - pattern: extract(wp_parse_args($_POST, ...))
+      - pattern: extract(wp_parse_args($_REQUEST, ...))

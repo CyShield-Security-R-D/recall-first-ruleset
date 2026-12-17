@@ -1,0 +1,81 @@
+rules:
+- id: vygl.typescript.trustbound.koa-session-trust-boundary
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data (`ctx.query`, `ctx.request.body`, `ctx.params`, `ctx.headers`, `ctx.cookies.get(...)`)
+    is stored directly into `ctx.session` (koa-session / koa-generic-session). Writing raw request values
+    into the server-side session crosses a trust boundary and allows callers to forge identity or privilege
+    fields. Validate fields with zod/joi/yup and store only server-derived values (e.g. from a DB lookup)
+    into the session.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - koa
+    - koa-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/koajs/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: function $H($CTX) { ... }
+      - pattern-inside: function $H($CTX, $NEXT) { ... }
+    - pattern-either:
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.query[...]
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.request.body[...]
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.headers
+      - pattern: $CTX.headers.$F
+      - pattern: $CTX.cookies.get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $CTX.session.$KEY = ...
+    - pattern: $CTX.session[...] = ...
+    - pattern: Object.assign($CTX.session, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

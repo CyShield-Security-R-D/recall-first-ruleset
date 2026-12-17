@@ -1,0 +1,64 @@
+rules:
+  - id: vygl.php.crypto.openssl-decrypt-unchecked
+    languages: [php]
+    severity: WARNING
+    message: >-
+      The return value of openssl_decrypt() is used without validating it against
+      a boolean false. openssl_decrypt() returns false on failure (wrong key,
+      tampered ciphertext, bad IV/tag, malformed input). If the result is not
+      explicitly checked for strict equality with false, a failed/forged
+      decryption silently propagates an empty or attacker-influenced value into
+      the application, leading to authentication bypass, padding-oracle, or
+      data-integrity problems. Always verify the result with a strict
+      comparison, e.g. `if ($plaintext === false) { /* handle error */ }`
+      before trusting it.
+    metadata:
+      cwe:
+        - "CWE-252: Unchecked Return Value"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://www.php.net/manual/en/function.openssl-decrypt.php"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/252.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # decrypted value assigned to a variable
+          - patterns:
+              - pattern: $DATA = openssl_decrypt(...);
+              # a strict false-check on the decrypted value anywhere in the
+              # enclosing function means the return value IS validated
+              # strict false-checks anywhere after the call: a strict
+              # comparison of the decrypted value against false validates it.
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  if (<... $DATA === false ...>) { ... }
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  if (<... false === $DATA ...>) { ... }
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  if (<... $DATA !== false ...>) { ... }
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  if (<... false !== $DATA ...>) { ... }
+              # strict-check passed to an assertion / validation helper
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  $F(<... false !== $DATA ...>);
+              - pattern-not-inside: |
+                  $DATA = openssl_decrypt(...);
+                  ...
+                  $F(<... $DATA !== false ...>);
+          # decrypted value returned/used directly, never bound or checked
+          - pattern: return openssl_decrypt(...);

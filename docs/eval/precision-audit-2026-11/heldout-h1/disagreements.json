@@ -1,0 +1,2638 @@
+[
+  {
+    "cve": "CVE-2024-28335",
+    "ecosystem": "PyPI",
+    "rank": 13,
+    "labeller1": {
+      "cve": "CVE-2024-28335",
+      "ecosystem": "PyPI",
+      "rank": 13,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "sink_unchanged_by_fix: true. utils.py:152 is the changed line: an 'untrusted' path converter that performs no traversal sanitisation. db.py:1294 (Database.to_fs_path) is the unchanged filesystem-path construction sink that consumes it; db.py is not touched by the fix. The second half of the fix is purely added validation at the top of make_editor_session in lektor/editor.py (path first used at editor.py:41), not annotated. Detectability is uncertain: the request source is in the admin API module, the flow crosses three files (admin api -> editor.py -> db.py -> utils.py), and no single file contains both a source and a sink. Marked detectable because a concrete path-join sink on a value explicitly named untrusted exists, per the instruction to choose false only when no concrete sink can be pointed to; a reviewer preferring the cross-file criterion would flip this to false.",
+      "entry": {
+        "id": "CVE-2024-28335",
+        "repo": "https://github.com/lektor/lektor",
+        "vuln_commit": "4b5731226f5e2a3f70ecf258d6718e99a962921c",
+        "fix_commit": "7393d87bd354e43120937789956175064e4610a0",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "lektor/utils.py",
+            "lines": [
+              152
+            ]
+          },
+          {
+            "path": "lektor/db.py",
+            "lines": [
+              1294
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "untrusted_to_os_path now normalises through cleanup_path (dropping parent-directory segments) and make_editor_session rejects paths that do not round-trip through parse_path.",
+        "source": "https://github.com/lektor/lektor/commit/7393d87bd354e43120937789956175064e4610a0"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-28335",
+      "ecosystem": "PyPI",
+      "rank": 13,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Path traversal whose pieces sit in three files: the untrusted path enters via the admin API module, the inadequate normalizer is lektor/utils.py:untrusted_to_os_path, and the filesystem sinks are reached through pad.db.to_fs_path()/load_raw_data() in lektor/db.py. Neither changed file contains both an untrusted source and a file-system sink expression on the path value, so locating it needs cross-file reasoning.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "utils.py:152 is the inadequate sanitizer line (changed by fix). editor.py:41 is the first use of the unvalidated `path` argument in make_editor_session (pad.db.load_raw_data(path, ...)); the fix adds validation above it and leaves it unchanged. Detectability is a judgement call: the class (path traversal) is normally SAST-visible and editor.py does contain file operations (os.unlink/shutil.rmtree/atomic_open around lines 289-320) on values derived from self.path via self.pad.db.to_fs_path(), so a taint tracker that propagates through object attributes and unknown method calls and treats function parameters as sources could arguably reach them. I chose false because the annotated lines themselves are a string normalizer and a DB-load call, not sinks.",
+      "entry": {
+        "id": "CVE-2024-28335",
+        "repo": "https://github.com/lektor/lektor",
+        "vuln_commit": "4b5731226f5e2a3f70ecf258d6718e99a962921c",
+        "fix_commit": "7393d87bd354e43120937789956175064e4610a0",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "lektor/utils.py",
+            "lines": [
+              152
+            ]
+          },
+          {
+            "path": "lektor/editor.py",
+            "lines": [
+              41
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Path traversal whose pieces sit in three files: the untrusted path enters via the admin API module, the inadequate normalizer is lektor/utils.py:untrusted_to_os_path, and the filesystem sinks are reached through pad.db.to_fs_path()/load_raw_data() in lektor/db.py. Neither changed file contains both an untrusted source and a file-system sink expression on the path value, so locating it needs cross-file reasoning.",
+        "fix_summary": "untrusted_to_os_path() now runs the path through cleanup_path() to drop parent-directory segments, and make_editor_session() rejects non-canonical paths with BadEdit.",
+        "source": "https://github.com/lektor/lektor/commit/7393d87bd354e43120937789956175064e4610a0"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2017-1000488",
+    "ecosystem": "Packagist",
+    "rank": 14,
+    "labeller1": {
+      "cve": "CVE-2017-1000488",
+      "ecosystem": "Packagist",
+      "rank": 14,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The file contains neither a taint source nor an output sink: populateField() receives $value as a parameter (query-string value supplied by a caller in another file) and splices it into an HTML string held in a by-reference variable that is rendered elsewhere. The defect is that the custom sanitizer (strip_tags + urldecode) is inadequate for an HTML attribute context, which requires cross-file data flow plus context-sensitivity reasoning to establish.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Line 214 is the attribute-context HTML construction for text/email/hidden fields; line 272 is the insufficient sanitizer body (the line the fix actually changes; line 214 itself is unchanged by the fix but is safe afterwards because the sanitizer is fixed). The checkbox/radio/select branches (parent lines 233, 239, 246, 248, 259-260: urldecode only) are also changed, but there the value must already match an existing option/input value in the form HTML via regex/str_replace, so they are hardening rather than the primary sink and are not annotated. Detectability is a judgement call: a concrete HTML-concatenation expression does exist in the file, and a reviewer who counts intra-procedural 'parameter -> HTML string' as detectable could flip this to true; I chose false because source and render sink are both outside the file.",
+      "entry": {
+        "id": "CVE-2017-1000488",
+        "repo": "https://github.com/mautic/mautic",
+        "vuln_commit": "62106740a4dd80dd68e8dca0fa419055575bf6f5",
+        "fix_commit": "bda60c0eefbd19c759589e975e63ab1d201c1b8e",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "app/bundles/FormBundle/Helper/FormFieldHelper.php",
+            "lines": [
+              214,
+              272
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "The file contains neither a taint source nor an output sink: populateField() receives $value as a parameter (query-string value supplied by a caller in another file) and splices it into an HTML string held in a by-reference variable that is rendered elsewhere. The defect is that the custom sanitizer (strip_tags + urldecode) is inadequate for an HTML attribute context, which requires cross-file data flow plus context-sensitivity reasoning to establish.",
+        "fix_summary": "sanitizeValue() now also encodes \", < and > as HTML entities, and the checkbox/radio/select branches use sanitizeValue() instead of bare urldecode().",
+        "source": "https://github.com/mautic/mautic/commit/bda60c0eefbd19c759589e975e63ab1d201c1b8e"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2017-1000488",
+      "ecosystem": "Packagist",
+      "rank": 14,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Form auto-fill builds HTML by string concatenation with a URL-supplied value. sanitizeValue() (line 272) only does strip_tags(urldecode()), which does not stop a double quote from breaking out of value=\"...\" (line 214: inline JS event-handler injection); the checkbox/radio branches (239, 248) used bare urldecode(). Fix makes sanitizeValue() also encode quotes/angle brackets and uses it in all branches. The value arrives as a method parameter (request source is in the caller, another file) and the HTML is returned rather than echoed here, so a strict single-file taint tracker lacks a source; detectability rests on the HTML-concatenation-with-weak-sanitizer construct. Line 214 itself is textually unchanged by the fix (the sanitizer it calls changed); 239/248/272 are changed lines.",
+      "entry": {
+        "id": "CVE-2017-1000488",
+        "repo": "https://github.com/mautic/mautic",
+        "vuln_commit": "62106740a4dd80dd68e8dca0fa419055575bf6f5",
+        "fix_commit": "bda60c0eefbd19c759589e975e63ab1d201c1b8e",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "app/bundles/FormBundle/Helper/FormFieldHelper.php",
+            "lines": [
+              214,
+              239,
+              248,
+              272
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "sanitizeValue() now also replaces \", < and > with HTML entities and is applied in the checkbox, radio and select branches instead of bare urldecode().",
+        "source": "https://github.com/mautic/mautic/commit/bda60c0eefbd19c759589e975e63ab1d201c1b8e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2020-6578",
+    "ecosystem": "Packagist",
+    "rank": 18,
+    "labeller1": {
+      "cve": "CVE-2020-6578",
+      "ecosystem": "Packagist",
+      "rank": 18,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "The fix is purely added code (direct-access guards) in six files; the commit message names no specific sink. I identified the reflected sink by reading the parent files: tpl_main_page.php assigns $_GET['main_page'] to $body_id and echoes it unescaped in the <body id> attribute, which is reachable before any undefined-object fatal when the file is requested directly. These sink lines are unchanged by the fix (sink_unchanged_by_fix: true), so a tool may still report them post-fix. html_header.php and main_template_vars.php also received guards but call $zco_notifier->notify() / $template methods on undefined objects first, so I did not find a comparable reachable echo there and did not annotate them. The choice of sink is my inference, not stated by the maintainers, hence medium confidence.",
+      "entry": {
+        "id": "CVE-2020-6578",
+        "repo": "https://github.com/zencart/zencart",
+        "vuln_commit": "e06dbb1ee1fd558a9bd988d712eb61bdbf3e7143",
+        "fix_commit": "aa11e1e06c11b8a2940299a4bec0ac3dd95a7895",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "includes/templates/template_default/common/tpl_main_page.php",
+            "lines": [
+              62,
+              64
+            ]
+          },
+          {
+            "path": "includes/templates/responsive_classic/common/tpl_main_page.php",
+            "lines": [
+              86,
+              88
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added an 'if (!defined(\"IS_ADMIN_FLAG\")) die(\"Illegal Access\")' direct-access guard at the top of the common template files of both bundled templates.",
+        "source": "https://github.com/zencart/zencart/commit/aa11e1e06c11b8a2940299a4bec0ac3dd95a7895"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2020-6578",
+      "ecosystem": "Packagist",
+      "rank": 18,
+      "status": "reject",
+      "reject_reason": "fix is purely ADDED code: an \"if (!defined('IS_ADMIN_FLAG')) die('Illegal Access');\" direct-access guard prepended to six template files (24 added lines, 0 removed); no vulnerable line or identifiable sink at the parent can be pointed to with confidence.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The reflected XSS is reachable only by requesting the template files directly. The files do read $_GET['main_page'] (e.g. template_default/common/tpl_main_page.php:62, main_template_vars.php:33) but in normal operation that value is sanitised by the bootstrap, and from the diff alone I cannot tell which output is the reflected one under direct access, so I did not guess a sink line.",
+      "entry": null
+    }
+  },
+  {
+    "cve": "CVE-2023-28475",
+    "ecosystem": "Packagist",
+    "rank": 19,
+    "labeller1": {
+      "cve": "CVE-2023-28475",
+      "ecosystem": "Packagist",
+      "rank": 19,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The vulnerable line only hands a controller-action route argument to the view layer ($this->set(...)); there is no explicit request-source API and no HTML output in the file. The reflection happens in a separate view file (concrete/single_pages/account/messages.php uses $msgID), so locating the XSS needs framework knowledge that action parameters are attacker-controlled plus cross-file controller-to-view flow.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "The raw value passes UserPrivateMessage::getByID($msgID, ...) first, so the payload presumably relies on loose numeric casting in the lookup (e.g. '1<script>'); that cannot be confirmed from this commit alone. The unchanged neighbouring line 121 (View::url(..., $boxID, $msgID)) also carries the raw value and is not touched by the fix; not annotated. Detectability is a judgement call: a tool that models controller action parameters as sources and view->set as a sink could flag line 122; chose false because neither a recognisable source nor an output sink is in the file.",
+      "entry": {
+        "id": "CVE-2023-28475",
+        "repo": "https://github.com/concretecms/concretecms",
+        "vuln_commit": "8bb879091aa71e93d1e4ef7fa333551ddb38377b",
+        "fix_commit": "861ba66d248165c9ee9d6d11a0457908b97d68f0",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "concrete/controllers/single_page/account/messages.php",
+            "lines": [
+              122
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "The vulnerable line only hands a controller-action route argument to the view layer ($this->set(...)); there is no explicit request-source API and no HTML output in the file. The reflection happens in a separate view file (concrete/single_pages/account/messages.php uses $msgID), so locating the XSS needs framework knowledge that action parameters are attacker-controlled plus cross-file controller-to-view flow.",
+        "fix_summary": "The view variable is now set from $msg->getMessageID() (the id of the loaded message) rather than the raw msgID route argument.",
+        "source": "https://github.com/concretecms/concretecms/commit/861ba66d248165c9ee9d6d11a0457908b97d68f0"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2023-28475",
+      "ecosystem": "Packagist",
+      "rank": 19,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "One-line fix in Messages::reply($boxID, $msgID): the URL-path-supplied $msgID (also fed from $this->post('msgID') at line 139 via send()) was passed straight to the view, where it is printed unescaped; the fix passes the integer id of the loaded message instead. The tainted expression is on the annotated line, but the source is a controller-action route parameter and the HTML output is in the view file (another file, unchanged), so detection needs framework knowledge that action parameters are request data and that set() exposes them to a template. I marked it detectable because the injectable expression can be pointed to; a strict single-file reading could say false. Line 121 (backURL built with the same $msgID through View::url) is left unchanged by the fix and not annotated.",
+      "entry": {
+        "id": "CVE-2023-28475",
+        "repo": "https://github.com/concretecms/concretecms",
+        "vuln_commit": "8bb879091aa71e93d1e4ef7fa333551ddb38377b",
+        "fix_commit": "861ba66d248165c9ee9d6d11a0457908b97d68f0",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "concrete/controllers/single_page/account/messages.php",
+            "lines": [
+              122
+            ]
+          }
+        ],
+        "sink_note": "raw request-supplied msgID handed to the view and reflected",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "The view now receives $msg->getMessageID() (the loaded message's own id) instead of the request-supplied msgID.",
+        "source": "https://github.com/concretecms/concretecms/commit/861ba66d248165c9ee9d6d11a0457908b97d68f0"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2025-62366",
+    "ecosystem": "npm",
+    "rank": 20,
+    "labeller1": {
+      "cve": "CVE-2025-62366",
+      "ecosystem": "npm",
+      "rank": 20,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Defect is an ordering bug in a hand-rolled sanitizer: HTML tags are stripped with a regex (line 126) and only afterwards entities are decoded with he.decode (line 129), so entity-encoded markup (&lt;script&gt;) is re-materialised after stripping. Marked detectable because there is a concrete construct to point at (regex tag stripping followed by entity decode, i.e. incomplete/misordered sanitization), but this is borderline: there is no classic sink in this file (function returns a string) and a reviewer could reasonably call it logic-only. The fix only swaps the two statements, so both statements still exist after the fix in the opposite order.",
+      "entry": {
+        "id": "CVE-2025-62366",
+        "repo": "https://github.com/eladnava/mailgen",
+        "vuln_commit": "a28008ec07805e595f699d5a9c5674cf640fe625",
+        "fix_commit": "7279a983481d05c51aa451e86146f98aaa42fee9",
+        "cwe": 116,
+        "class": "xss",
+        "severity": "low",
+        "files": [
+          {
+            "path": "index.js",
+            "lines": [
+              126,
+              129
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Moved the regex HTML tag stripping to after the he.decode entity decoding.",
+        "source": "https://github.com/eladnava/mailgen/commit/7279a983481d05c51aa451e86146f98aaa42fee9"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2025-62366",
+      "ecosystem": "npm",
+      "rank": 20,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Sanitiser-ordering logic flaw (strip tags then decode entities); no dangerous API or output sink in the file, the unsafe value is only returned.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Defect is the ORDER of two sanitisation steps (strip tags, then entity-decode). There is no HTML/DOM sink in the file: the function just returns a string that the caller mails. Borderline: an analyser with a specific 'decode after sanitise' pattern could see it at these two lines, but there is no injectable sink expression to point at, so the stricter reading (false) was chosen. Both lines exist unchanged in the fix, only swapped.",
+      "entry": {
+        "id": "CVE-2025-62366",
+        "repo": "https://github.com/eladnava/mailgen",
+        "vuln_commit": "a28008ec07805e595f699d5a9c5674cf640fe625",
+        "fix_commit": "7279a983481d05c51aa451e86146f98aaa42fee9",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "low",
+        "files": [
+          {
+            "path": "index.js",
+            "lines": [
+              126,
+              129
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Sanitiser-ordering logic flaw (strip tags then decode entities); no dangerous API or output sink in the file, the unsafe value is only returned.",
+        "fix_summary": "Moved the regex tag-stripping step to after the HTML entity decode in generatePlaintext.",
+        "source": "https://github.com/eladnava/mailgen/commit/7279a983481d05c51aa451e86146f98aaa42fee9"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-24737",
+    "ecosystem": "npm",
+    "rank": 21,
+    "labeller1": {
+      "cve": "CVE-2026-24737",
+      "ecosystem": "npm",
+      "rank": 21,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "PDF object injection: caller-supplied values are concatenated unescaped into PDF name objects. Fix commit is titled 'Merge commit from fork' but has a single parent (squash), and its diff is exactly the security change. Concrete injectable concatenations exist at the annotated lines, hence detectable=true, but the output context is a PDF content stream rather than a conventional sink API, so recognising it needs domain knowledge of PDF syntax; a reviewer may prefer false. Line 750 is the pass-through of '/'-prefixed strings in arrayToPdfArray; 1397/1464/2145 are the DV, V and AS setters. Line 2298 (another `_AS = \"/\" + value`) is the same pattern but was NOT changed by the fix, so it is not annotated.",
+      "entry": {
+        "id": "CVE-2026-24737",
+        "repo": "https://github.com/parallax/jsPDF",
+        "vuln_commit": "685e41e19905fefeb3a0bee415d59a650a6a5693",
+        "fix_commit": "da291a5f01b96282545c9391996702cdb8879f79",
+        "cwe": 116,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/modules/acroform.js",
+            "lines": [
+              750,
+              1397,
+              1464,
+              2145
+            ]
+          }
+        ],
+        "sink_note": "user-controlled value written into a PDF name object without escaping delimiters, allowing injection of arbitrary PDF objects/actions",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added pdfEscapeName (hex-escapes PDF delimiters/whitespace/#) and applied it to name values in arrayToPdfArray and the DV, V and AS setters.",
+        "source": "https://github.com/parallax/jsPDF/commit/da291a5f01b96282545c9391996702cdb8879f79"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-24737",
+      "ecosystem": "npm",
+      "rank": 21,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Missing output encoding for a domain-specific format (PDF name objects) expressed as ordinary string concatenation; no generic dangerous sink API in the file.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Merge-from-fork commit with a single parent; its diff is the security change. Four distinct unescaped writes annotated (line 750 in arrayToPdfArray, 1397 _DV, 1464 _V, 2145 _AS in AcroFormButton). A second identical '_AS = \"/\" + value' at line 2298 was NOT changed by the fix and is not annotated. Judged not detectable because the 'sink' is plain string concatenation into a library-internal PDF serialisation buffer with no recognisable dangerous API; recognising it needs knowledge of PDF syntax and of where the buffer ends up. Reasonable people could argue 'injection, therefore detectable'.",
+      "entry": {
+        "id": "CVE-2026-24737",
+        "repo": "https://github.com/parallax/jsPDF",
+        "vuln_commit": "685e41e19905fefeb3a0bee415d59a650a6a5693",
+        "fix_commit": "da291a5f01b96282545c9391996702cdb8879f79",
+        "cwe": 116,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/modules/acroform.js",
+            "lines": [
+              750,
+              1397,
+              1464,
+              2145
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Missing output encoding for a domain-specific format (PDF name objects) expressed as ordinary string concatenation; no generic dangerous sink API in the file.",
+        "fix_summary": "Added pdfEscapeName() and applied it where name objects are written: arrayToPdfArray and the DV, V and appearanceState (AS) setters.",
+        "source": "https://github.com/parallax/jsPDF/commit/da291a5f01b96282545c9391996702cdb8879f79"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2015-4619",
+    "ecosystem": "RubyGems",
+    "rank": 23,
+    "labeller1": {
+      "cve": "CVE-2015-4619",
+      "ecosystem": "RubyGems",
+      "rank": 23,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code with no vulnerable or sink line at the parent: the commit only inserts protect_from_forgery into app/controllers/spina/application_controller.rb. The defect is the absence of that call; no existing statement is itself defective.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "CSRF, CWE-352, would be sast_detectable=false if accepted. The only possible anchor is the class declaration at parent line 2 (class ApplicationController < ActionController::Base). A reviewer who prefers to keep missing-protection cases can accept it with that line; rejected here by the literal 'purely ADDED code' rule, applied the same way to CVE-2017-14683 and CVE-2026-63118 in this slice.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2015-4619",
+      "ecosystem": "RubyGems",
+      "rank": 23,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "CSRF token absence: the base controller simply does not call protect_from_forgery. The defect is the absence of a call, not a dangerous expression.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Fix is purely added code; the only line that can be pointed to is the class declaration of the controller lacking protect_from_forgery, annotated as the location. A reviewer preferring the strict 'purely added code' rule could reject this instead; kept as accept because the unprotected class line exists at the parent.",
+      "entry": {
+        "id": "CVE-2015-4619",
+        "repo": "https://github.com/denkGroot/Spina",
+        "vuln_commit": "2b3e8f724a97b312a61503f378a5ce6def58bfe2",
+        "fix_commit": "bfe44f289e336f80b6593032679300c493735e75",
+        "cwe": 352,
+        "class": "csrf",
+        "severity": "high",
+        "files": [
+          {
+            "path": "app/controllers/spina/application_controller.rb",
+            "lines": [
+              2
+            ]
+          }
+        ],
+        "sink_note": "base controller declared without protect_from_forgery",
+        "sast_detectable": false,
+        "reason_if_not": "CSRF token absence: the base controller simply does not call protect_from_forgery. The defect is the absence of a call, not a dangerous expression.",
+        "fix_summary": "Added protect_from_forgery to Spina::ApplicationController.",
+        "source": "https://github.com/denkGroot/Spina/commit/bfe44f289e336f80b6593032679300c493735e75"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-23947",
+    "ecosystem": "npm",
+    "rank": 24,
+    "labeller1": {
+      "cve": "CVE-2026-23947",
+      "ecosystem": "npm",
+      "rank": 24,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "sink_unchanged_by_fix: true. The fix only changes getEnumNames/getEnumDescriptions (lines 10-26 at parent) to map values through jsStringEscape; the code-emitting template literals are untouched and are what is annotated: line 93 (description emitted into a /** */ comment, the advisory's x-enum-descriptions vector, breakable with */) and lines 99 and 156 (x-enum name emitted as a quoted key in the const / native enum). This is code injection into GENERATED source text (written to a file later, not eval'd here), so although a concrete injectable expression exists, recognising it as a code sink needs the knowledge that this string is emitted as TypeScript; the taint source (OpenAPI spec) and file write are outside this file. A reviewer may prefer sast_detectable=false. A tool may legitimately still flag these lines after the fix.",
+      "entry": {
+        "id": "CVE-2026-23947",
+        "repo": "https://github.com/orval-labs/orval",
+        "vuln_commit": "d47e831637a1dd717ae8441ca1a88d40477057ea",
+        "fix_commit": "9e5d93533904936678ba93b5d20f6bca176a4e1e",
+        "cwe": 94,
+        "class": "code-injection",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "packages/core/src/getters/enum.ts",
+            "lines": [
+              93,
+              99,
+              156
+            ]
+          }
+        ],
+        "sink_note": "unescaped OpenAPI x-enum-descriptions value emitted into generated TypeScript source",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "getEnumNames and getEnumDescriptions now pass each x-enum name/description through jsStringEscape before they reach the code templates.",
+        "source": "https://github.com/orval-labs/orval/commit/9e5d93533904936678ba93b5d20f6bca176a4e1e"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-23947",
+      "ecosystem": "npm",
+      "rank": 24,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Code-generator output injection: untrusted spec text concatenated into generated source text; no dangerous API in the file and the write-out is in other modules.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "Fix is at the source getters (lines 11-25); the lines that emit the values into generated code (93 description comment, 99 and 156 enum member names) are unchanged, hence sink_unchanged_by_fix. Judged not detectable: the injection target is a string of generated source code that is later written to disk by other modules; nothing in this file is an executing or otherwise recognisable sink, it is template-string building only.",
+      "entry": {
+        "id": "CVE-2026-23947",
+        "repo": "https://github.com/orval-labs/orval",
+        "vuln_commit": "d47e831637a1dd717ae8441ca1a88d40477057ea",
+        "fix_commit": "9e5d93533904936678ba93b5d20f6bca176a4e1e",
+        "cwe": 94,
+        "class": "code-injection",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "packages/core/src/getters/enum.ts",
+            "lines": [
+              93,
+              99,
+              156
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Code-generator output injection: untrusted spec text concatenated into generated source text; no dangerous API in the file and the write-out is in other modules.",
+        "fix_summary": "getEnumNames and getEnumDescriptions now map every x-enum name/description through jsStringEscape before returning them.",
+        "source": "https://github.com/orval-labs/orval/commit/9e5d93533904936678ba93b5d20f6bca176a4e1e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-67445",
+    "ecosystem": "Go",
+    "rank": 25,
+    "labeller1": {
+      "cve": "CVE-2026-67445",
+      "ecosystem": "Go",
+      "rank": 25,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Pre-auth memory exhaustion: command lines are read from the client socket with bufio.Reader.ReadString('\\n') on a default-sized reader, which buffers an unbounded line. Marked detectable because there is a specific dangerous construct at the annotated lines (unbounded delimiter read from a network connection in the same function/file), which is the guide's exception to 'resource exhaustion without a specific dangerous construct'; a stricter reviewer could still class it as DoS/not detectable. Annotated the two ReadString sinks (pop3/server.go:132, smtpd/smtpd.go:817); the bufio.NewReader construction lines (pop3 110, smtpd 268 and 703) were also changed to NewReaderSize but are not themselves the defect.",
+      "entry": {
+        "id": "CVE-2026-67445",
+        "repo": "https://github.com/axllent/mailpit",
+        "vuln_commit": "4b96ebf6eaac9c36375194c1714cec2c7b79a558",
+        "fix_commit": "993bed95b3c74d95231af93bd0e0d4c3d5b4db4d",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "internal/pop3/server.go",
+            "lines": [
+              132
+            ]
+          },
+          {
+            "path": "internal/smtpd/smtpd.go",
+            "lines": [
+              817
+            ]
+          }
+        ],
+        "sink_note": "unbounded line buffered from unauthenticated client socket",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Uses fixed-size readers with ReadLine and rejects/drains command lines longer than the buffer in the SMTP and POP3 handlers.",
+        "source": "https://github.com/axllent/mailpit/commit/993bed95b3c74d95231af93bd0e0d4c3d5b4db4d"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-67445",
+      "ecosystem": "Go",
+      "rank": 25,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Unbounded memory allocation from an unlimited-length protocol line: resource exhaustion that depends on the absence of a length cap on a network reader, not on an injectable expression or inherently dangerous API; bufio ReadString('\\n') is ubiquitous and benign in most contexts.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Borderline: a concrete construct can be pointed to (bufio.Reader.ReadString('\\n') on a reader wrapping a net.Conn, pre-auth), so a reviewer could argue detectable=true for a rule targeting unbounded line reads from sockets. Chosen false because the class is resource exhaustion and the call is not dangerous per se. Lines: the two unbounded ReadString calls (pop3 132, smtpd 817).",
+      "entry": {
+        "id": "CVE-2026-67445",
+        "repo": "https://github.com/axllent/mailpit",
+        "vuln_commit": "4b96ebf6eaac9c36375194c1714cec2c7b79a558",
+        "fix_commit": "993bed95b3c74d95231af93bd0e0d4c3d5b4db4d",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "internal/smtpd/smtpd.go",
+            "lines": [
+              817
+            ]
+          },
+          {
+            "path": "internal/pop3/server.go",
+            "lines": [
+              132
+            ]
+          }
+        ],
+        "sink_note": "reads an arbitrarily long SMTP/POP3 command line from the socket into memory before any length check",
+        "sast_detectable": false,
+        "reason_if_not": "Unbounded memory allocation from an unlimited-length protocol line: resource exhaustion that depends on the absence of a length cap on a network reader, not on an injectable expression or inherently dangerous API; bufio ReadString('\\n') is ubiquitous and benign in most contexts.",
+        "fix_summary": "Switched to fixed-size bufio readers with ReadLine, draining and rejecting over-long command lines in the SMTP and POP3 handlers.",
+        "source": "https://github.com/axllent/mailpit/commit/993bed95b3c74d95231af93bd0e0d4c3d5b4db4d"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2021-38188",
+    "ecosystem": "crates.io",
+    "rank": 28,
+    "labeller1": {
+      "cve": "CVE-2021-38188",
+      "ecosystem": "crates.io",
+      "rank": 28,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Raw-pointer arithmetic invariants in a hand-optimised decoder: the unsoundness (pointers formed more than one byte past the end of the input slice via ptr.add / get_unchecked, and an overflow check in the constructor that did not cover them) depends on reasoning about pointer provenance and slice bounds, not on a recognisable dangerous-API or injection pattern.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "LOW CONFIDENCE on site selection. The commit is titled 'Update comments, field types, add max-read-size const, etc' and is a refactor of ~190 lines that converts the decoder's *const u8 cursor fields to usize and rewrites the constructor's overflow check; it does not isolate a single fix line, and the commit message does not mention the advisory. I annotated the three parent expressions that perform out-of-bounds pointer arithmetic which the refactor eliminates: the read macro's bounds test data_ptr.add(SIZE - 1) (291), the constructor's data.get_unchecked(data.len()) (732), and decode()'s data_ptr.add(MAX_INSTRUCTION_LENGTH) (1203). The many 'displ_index' / wrapping_sub changes are type-narrowing fallout and are not annotated. Advisory CWE is 131; from the code I recorded 119 (out-of-bounds pointer arithmetic). A reviewer may reasonably prefer to reject this as an unfocused refactor commit.",
+      "entry": {
+        "id": "CVE-2021-38188",
+        "repo": "https://github.com/icedland/iced",
+        "vuln_commit": "8209aa94f9b62c5be606292038fb86eee232fb85",
+        "fix_commit": "3c607a003e03b773108401d109167d1840487dce",
+        "cwe": 119,
+        "class": "memory-safety",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/rust/iced-x86/src/decoder.rs",
+            "lines": [
+              291,
+              732,
+              1203
+            ]
+          }
+        ],
+        "sink_note": "ptr.add beyond one-past-the-end of the input slice (UB / possible wrap) used as the bounds check before ptr::read_unaligned",
+        "sast_detectable": false,
+        "reason_if_not": "Raw-pointer arithmetic invariants in a hand-optimised decoder: the unsoundness (pointers formed more than one byte past the end of the input slice via ptr.add / get_unchecked, and an overflow check in the constructor that did not cover them) depends on reasoning about pointer provenance and slice bounds, not on a recognisable dangerous-API or injection pattern.",
+        "fix_summary": "Reworked the decoder to track data pointers as usize, added MAX_READ_SIZE with const assertions, and rewrote the constructor's overflow check so pointer computations cannot go out of bounds or wrap.",
+        "source": "https://github.com/icedland/iced/commit/3c607a003e03b773108401d109167d1840487dce"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2021-38188",
+      "ecosystem": "crates.io",
+      "rank": 28,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Low confidence. The commit ('Update comments, field types, add max-read-size const, etc') is a broad decoder refactor (pointer fields changed from *const u8 to usize, comments, const asserts) with no message naming a security fix; the advisory summary only says 'incorrect buffer size calculation'. The clearest unsound constructs removed are unsafe slice.get_unchecked() calls at an index equal to (or possibly equal to) the slice length: `data.get_unchecked(data.len())` in the constructor (line 732) and `self.data.get_unchecked(new_pos)` with new_pos <= len in try_set_position (line 967); both are out-of-bounds unchecked indexing (UB) used to form an end pointer. I annotated those and marked detectable because get_unchecked(x.len()) is a concrete, locally matchable unsafe API misuse; line 967 needs the preceding bound check to be read as '<= len'. The unsafe pointer arithmetic in the mk_read_value! macro (data_ptr.add(SIZE - 1) possibly past the allocation) was also rewritten but is not annotated. A reviewer could reasonably reject this candidate as an unfocused refactor.",
+      "entry": {
+        "id": "CVE-2021-38188",
+        "repo": "https://github.com/icedland/iced",
+        "vuln_commit": "8209aa94f9b62c5be606292038fb86eee232fb85",
+        "fix_commit": "3c607a003e03b773108401d109167d1840487dce",
+        "cwe": 131,
+        "class": "memory-safety",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/rust/iced-x86/src/decoder.rs",
+            "lines": [
+              732,
+              967
+            ]
+          }
+        ],
+        "sink_note": "unchecked index one past the end of the input slice (out-of-bounds get_unchecked is UB)",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Decoder data pointers became usize values computed with as_ptr() as usize + len, removing the out-of-bounds get_unchecked calls and unsafe pointer add in the read macro.",
+        "source": "https://github.com/icedland/iced/commit/3c607a003e03b773108401d109167d1840487dce"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2019-10440",
+    "ecosystem": "Maven",
+    "rank": 33,
+    "labeller1": {
+      "cve": "CVE-2019-10440",
+      "ecosystem": "Maven",
+      "rank": 33,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "BORDERLINE detectability, reviewer please check. Defect: server passwords are held in a plain String field of a persisted, form-bound Jenkins describable and only base64 'B'-encoded (commons-codec BCodec, reversible, no key) before save, so they are recoverable from disk and were rendered in the config page HTML. Marked detectable because there is a concrete single-file construct to point at (String-typed password field in a @DataBoundConstructor class; reversible encoding used as password protection), but recognising it relies on a naming/framework heuristic rather than a data flow, so a strict reader could call it a storage-design flaw (false). Lines: ServerInfo.java:60 the String password field (fix changes it to hudson.util.Secret); NeoGlobalConfig.java:131 the base64 encoding of the plaintext password used as protection; PluginUtils.java:110 the BCodec encode itself. CollabServerInfo privateKey/passphrase remain Strings after the fix and are not annotated. Class slug weak-crypto is the nearest available for cleartext/reversibly-encoded credential storage (CWE-312).",
+      "entry": {
+        "id": "CVE-2019-10440",
+        "repo": "https://github.com/jenkinsci/neoload-plugin",
+        "vuln_commit": "d0ed759d25595dd25e78544a28f72c345546c8eb",
+        "fix_commit": "83c8300c8318502b4f4d4c802dd2a10cadfee4c9",
+        "cwe": 312,
+        "class": "weak-crypto",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/supporting/ServerInfo.java",
+            "lines": [
+              60
+            ]
+          },
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/NeoGlobalConfig.java",
+            "lines": [
+              131
+            ]
+          },
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/supporting/PluginUtils.java",
+            "lines": [
+              110
+            ]
+          }
+        ],
+        "sink_note": "password persisted/rendered as a plain String, protected only by reversible BCodec base64 (PluginUtils.encode(plainTextPassword))",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Changed ServerInfo.loginPassword (and constructors/consumers) to hudson.util.Secret and removed the BCodec base64 encode/decode helpers.",
+        "source": "https://github.com/jenkinsci/neoload-plugin/commit/83c8300c8318502b4f4d4c802dd2a10cadfee4c9"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2019-10440",
+      "ecosystem": "Maven",
+      "rank": 33,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Cleartext credential storage/exposure is a design flaw: the server password is held as a plain String field (only reversibly B-encoded) and therefore persisted in config XML and rendered into the job configuration page. There is no injectable expression or dangerous API call; recognising it requires knowing the field is a secret that should be a hudson.util.Secret.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Annotated the plain String password field in ServerInfo, and the reversible BCodec (base64) 'encoding' used in place of encryption (PluginUtils.encode and its call in NeoGlobalConfig.configure). A name-based heuristic on a field called loginPassword could match, but that is a naming guess rather than a visible dangerous construct, so detectable=false; a reviewer preferring to count reversible encoding as weak-crypto could argue true. Large test-file churn in the commit is irrelevant.",
+      "entry": {
+        "id": "CVE-2019-10440",
+        "repo": "https://github.com/jenkinsci/neoload-plugin",
+        "vuln_commit": "d0ed759d25595dd25e78544a28f72c345546c8eb",
+        "fix_commit": "83c8300c8318502b4f4d4c802dd2a10cadfee4c9",
+        "cwe": 312,
+        "class": "information-exposure",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/supporting/ServerInfo.java",
+            "lines": [
+              60
+            ]
+          },
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/supporting/PluginUtils.java",
+            "lines": [
+              110
+            ]
+          },
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/neoload/integration/NeoGlobalConfig.java",
+            "lines": [
+              131
+            ]
+          }
+        ],
+        "sink_note": "server password stored as plain (B-encoded, reversible) String instead of hudson.util.Secret, so it is persisted and rendered in cleartext",
+        "sast_detectable": false,
+        "reason_if_not": "Cleartext credential storage/exposure is a design flaw: the server password is held as a plain String field (only reversibly B-encoded) and therefore persisted in config XML and rendered into the job configuration page. There is no injectable expression or dangerous API call; recognising it requires knowing the field is a secret that should be a hudson.util.Secret.",
+        "fix_summary": "Changes the server login password to hudson.util.Secret throughout and removes the reversible BCodec encode/decode helpers.",
+        "source": "https://github.com/jenkinsci/neoload-plugin/commit/83c8300c8318502b4f4d4c802dd2a10cadfee4c9"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2020-4043",
+    "ecosystem": "Packagist",
+    "rank": 35,
+    "labeller1": {
+      "cve": "CVE-2020-4043",
+      "ecosystem": "Packagist",
+      "rank": 35,
+      "status": "reject",
+      "reject_reason": "fix commit is a merge of a large 'archive-overhaul' feature branch (67 files, ~47 non-test .php files incl. three new handler classes and a 1500-line rewrite of vault/functions.php), and the first parent is not a vulnerable state: it already carries an interim mitigation ('Temporarily forcibly disable archive checking due to phar vulnerability', vault/functions.php line 3966) that makes the phar:// code path unreachable. A clean vulnerable/fixed pair cannot be formed from this commit.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The phar:// stream-wrapper uses still exist textually at the parent (vault/functions.php lines 1091, 1093, 4066, 4080: scandir/is_dir/ReadFile on 'phar://' . <uploaded file>) and are removed by the merge, so a pattern tool would flag the parent; but since that path is disabled at the parent, scoring it as a true positive would be wrong. A reviewer who prefers to accept could use those lines with class deserialization (CWE-502).",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2020-4043",
+      "ecosystem": "Packagist",
+      "rank": 35,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Fix is a merge commit (PR #173 archive-overhaul); first-parent diff is the real rewrite (67 files, but only functions.php/cli.php/3 new classes are substantive; the rest are docs/lang). CAVEAT: at the parent an interim mitigation already exists (functions.php line 3966 forces check_archives=false: 'Temporarily forcibly disable archive checking due to phar vulnerability'), so the phar:// sinks are present but not reachable at the parent. A reviewer may prefer to reject on that ground. Lines chosen are every phar:// wrapper use at the parent.",
+      "entry": {
+        "id": "CVE-2020-4043",
+        "repo": "https://github.com/phpMussel/phpMussel",
+        "vuln_commit": "6bd72af30e58e3ed3d9c48269e54911a7a8a5b4c",
+        "fix_commit": "97f25973433921c1f953430f32d3081adc4851a4",
+        "cwe": 502,
+        "class": "deserialization",
+        "severity": "high",
+        "files": [
+          {
+            "path": "vault/functions.php",
+            "lines": [
+              1091,
+              1093,
+              4066,
+              4080
+            ]
+          }
+        ],
+        "sink_note": "filesystem functions on phar:// wrapper over an uploaded file trigger phar metadata unserialization",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Archive handling was rewritten with dedicated ArchiveHandler/CompressionHandler classes and all phar:// stream wrapper usage was removed.",
+        "source": "https://github.com/phpMussel/phpMussel/commit/97f25973433921c1f953430f32d3081adc4851a4"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-63118",
+    "ecosystem": "RubyGems",
+    "rank": 36,
+    "labeller1": {
+      "cve": "CVE-2026-63118",
+      "ecosystem": "RubyGems",
+      "rank": 36,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code with no vulnerable or sink line at the parent: the commit adds Host/Origin validation (new constructor options, validate_dns_rebinding/validate_host/validate_origin and a guard at the top of handle_request) to lib/mcp/server/transports/streamable_http_transport.rb. The defect is the absence of that check; no existing statement is itself defective.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "DNS-rebinding / origin validation missing, CWE-346, would be sast_detectable=false if accepted. Possible anchor if a reviewer prefers to keep it: handle_request's dispatch at parent lines 60-61 (def handle_request(request) / case request.env[\"REQUEST_METHOD\"]). The only removed line is the old initialize signature, which is not a vulnerable line.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2026-63118",
+      "ecosystem": "RubyGems",
+      "rank": 36,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Missing origin validation (DNS rebinding): the transport dispatches requests without checking Host/Origin headers. The defect is the absence of a check, not a dangerous expression.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Fix is purely added code; the annotated line is the pre-existing location where the protection is missing, not a dangerous expression. A reviewer applying the 'purely added code' rule strictly could reject this instead.",
+      "entry": {
+        "id": "CVE-2026-63118",
+        "repo": "https://github.com/modelcontextprotocol/ruby-sdk",
+        "vuln_commit": "5518e8db032517896e0025119a9073f4aa946ba4",
+        "fix_commit": "ba543083a7594e7892b29464b89091816446ff7a",
+        "cwe": 346,
+        "class": "access-control",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "lib/mcp/server/transports/streamable_http_transport.rb",
+            "lines": [
+              60
+            ]
+          }
+        ],
+        "sink_note": "request dispatch entry point performs no Host/Origin validation",
+        "sast_detectable": false,
+        "reason_if_not": "Missing origin validation (DNS rebinding): the transport dispatches requests without checking Host/Origin headers. The defect is the absence of a check, not a dangerous expression.",
+        "fix_summary": "Added Host and Origin header validation (on by default, with allow-lists) at the start of handle_request.",
+        "source": "https://github.com/modelcontextprotocol/ruby-sdk/commit/ba543083a7594e7892b29464b89091816446ff7a"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2017-14683",
+    "ecosystem": "RubyGems",
+    "rank": 39,
+    "labeller1": {
+      "cve": "CVE-2017-14683",
+      "ecosystem": "RubyGems",
+      "rank": 39,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code with no vulnerable or sink line at the parent: the commit adds require 'rack/protection' to lib/geminabox.rb and 'use Rack::Session::Pool' / 'use Rack::Protection' to lib/geminabox/server.rb. The defect is the absence of CSRF middleware; no existing statement is itself defective.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "CSRF, CWE-352, would be sast_detectable=false if accepted. Possible anchor if a reviewer prefers to keep it: parent lib/geminabox/server.rb line 3 (class Server < Sinatra::Base) or line 4 (enable :static, :methodoverride). The state-changing routes themselves are not touched by the commit.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2017-14683",
+      "ecosystem": "RubyGems",
+      "rank": 39,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "CSRF protection absence: the Sinatra server class does not use Rack::Protection / sessions. The defect is a missing middleware declaration.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Fix is purely added code; the annotated line is the pre-existing location where the protection is missing, not a dangerous expression. A reviewer applying the 'purely added code' rule strictly could reject this instead.",
+      "entry": {
+        "id": "CVE-2017-14683",
+        "repo": "https://github.com/geminabox/geminabox",
+        "vuln_commit": "9227caab8d22d32ac5172e4526d7d741dfd7b903",
+        "fix_commit": "a01c4e8b3403624109499dec75eb6ee30bd01a55",
+        "cwe": 352,
+        "class": "csrf",
+        "severity": "high",
+        "files": [
+          {
+            "path": "lib/geminabox/server.rb",
+            "lines": [
+              3
+            ]
+          }
+        ],
+        "sink_note": "Sinatra app declared without Rack::Protection, state-changing routes are forgeable",
+        "sast_detectable": false,
+        "reason_if_not": "CSRF protection absence: the Sinatra server class does not use Rack::Protection / sessions. The defect is a missing middleware declaration.",
+        "fix_summary": "Enabled a session pool and Rack::Protection middleware in Geminabox::Server.",
+        "source": "https://github.com/geminabox/geminabox/commit/a01c4e8b3403624109499dec75eb6ee30bd01a55"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2021-45701",
+    "ecosystem": "crates.io",
+    "rank": 46,
+    "labeller1": {
+      "cve": "CVE-2021-45701",
+      "ecosystem": "crates.io",
+      "rank": 46,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Use-after-free caused by the patch_in_place / merge_in_place optimisations, which obtain a shared &Value and convert it to &mut via unsafe mem::transmute under #[allow(mutable_transmutes)]. Marked detectable because the dangerous construct is a concrete, local expression (shared-to-mutable reference transmute, itself a deny-by-default compiler lint that is explicitly suppressed). The guidance lists memory lifetime bugs as generally not detectable; a strict reviewer may flip this. Caveat: the same transmute idiom also exists at parent lines 476, 489, 511 in assignment code that this fix does NOT touch, so a tool flagging the idiom will also fire after the fix elsewhere in the file. Annotated only the two transmutes in the removed functions.",
+      "entry": {
+        "id": "CVE-2021-45701",
+        "repo": "https://github.com/tremor-rs/tremor-runtime",
+        "vuln_commit": "bffc2a555bc4922bbb36b7186445477d8c0d0193",
+        "fix_commit": "1a2efcdbe68e5e7fd0a05836ac32d2cde78a0b2e",
+        "cwe": 416,
+        "class": "memory-safety",
+        "severity": "high",
+        "files": [
+          {
+            "path": "tremor-script/src/interpreter/expr.rs",
+            "lines": [
+              276,
+              306
+            ]
+          }
+        ],
+        "sink_note": "& to &mut transmute enabling aliasing mutation and use-after-free",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Removed the PatchInPlace/MergeInPlace expression variants and their unsafe in-place implementations; merge/patch assignments now compile to ordinary Assign.",
+        "source": "https://github.com/tremor-rs/tremor-runtime/commit/1a2efcdbe68e5e7fd0a05836ac32d2cde78a0b2e"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2021-45701",
+      "ecosystem": "crates.io",
+      "rank": 46,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Use-after-free from an aliasing/lifetime violation: the patch/merge 'in place' optimisation mutates a value through a shared reference while the replacement expression can still borrow from (or free parts of) the same value. Whether the &->&mut transmute is harmful depends on what else borrows the value at run time; the identical transmute construct remains elsewhere in the same file after the fix (parent lines 476, 489, 511), so the construct alone does not identify the defect.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Annotated the two &Value -> &mut Value transmutes in patch_in_place (276) and merge_in_place (306) of tremor-script/src/interpreter/expr.rs, plus the AST lowering that selects the in-place variants (tremor-script/src/ast/raw.rs 651, 662). The fix deletes both functions and the Expr::{Merge,Patch}InPlace variants. A reviewer could argue mem::transmute to &mut under #[allow(mutable_transmutes)] is pattern-visible; see reason for why I label false.",
+      "entry": {
+        "id": "CVE-2021-45701",
+        "repo": "https://github.com/tremor-rs/tremor-runtime",
+        "vuln_commit": "bffc2a555bc4922bbb36b7186445477d8c0d0193",
+        "fix_commit": "1a2efcdbe68e5e7fd0a05836ac32d2cde78a0b2e",
+        "cwe": 416,
+        "class": "memory-safety",
+        "severity": "high",
+        "files": [
+          {
+            "path": "tremor-script/src/interpreter/expr.rs",
+            "lines": [
+              276,
+              306
+            ]
+          },
+          {
+            "path": "tremor-script/src/ast/raw.rs",
+            "lines": [
+              651,
+              662
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Use-after-free from an aliasing/lifetime violation: the patch/merge 'in place' optimisation mutates a value through a shared reference while the replacement expression can still borrow from (or free parts of) the same value. Whether the &->&mut transmute is harmful depends on what else borrows the value at run time; the identical transmute construct remains elsewhere in the same file after the fix (parent lines 476, 489, 511), so the construct alone does not identify the defect.",
+        "fix_summary": "Removed the patch_in_place/merge_in_place optimisations and the corresponding AST variants so patch/merge always go through a normal assignment.",
+        "source": "https://github.com/tremor-rs/tremor-runtime/commit/1a2efcdbe68e5e7fd0a05836ac32d2cde78a0b2e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2021-25905",
+    "ecosystem": "crates.io",
+    "rank": 48,
+    "labeller1": {
+      "cve": "CVE-2021-25905",
+      "ecosystem": "crates.io",
+      "rank": 48,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "GreedyAccessReader::fill_buf builds a &mut [u8] over the Vec's uninitialised spare capacity with slice::from_raw_parts_mut, hands it to an arbitrary inner Read impl, then calls set_len(b + o) trusting the returned count. Marked detectable because the defect is the local unsafe buffer construct itself (uninitialised slice exposure + unchecked set_len), the Rust analogue of an unsafe C-style buffer call; the guidance lists most Rust unsoundness as not detectable, so a strict reviewer may flip this. Lines: the raw slice construction (203-205) and set_len (213).",
+      "entry": {
+        "id": "CVE-2021-25905",
+        "repo": "https://github.com/Enet4/bra-rs",
+        "vuln_commit": "ff2b2995f43c24193aa71a3801bf7af287e2ca98",
+        "fix_commit": "aabf5562f8c6374ab30f615b28e0cff9b5c79e5f",
+        "cwe": 908,
+        "class": "memory-safety",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/greedy.rs",
+            "lines": [
+              203,
+              204,
+              205,
+              213
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Removed all unsafe: the buffer is zero-filled with resize(), read into as a safe slice, then truncated to the bytes actually read.",
+        "source": "https://github.com/Enet4/bra-rs/commit/aabf5562f8c6374ab30f615b28e0cff9b5c79e5f"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2021-25905",
+      "ecosystem": "crates.io",
+      "rank": 48,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Rust unsoundness: an uninitialised spare-capacity slice (slice::from_raw_parts_mut over Vec capacity) is handed to an arbitrary Read implementation and the Vec length is then set from the implementation's returned count. Soundness depends on the behaviour of an unknown trait impl; not an injection or taint-visible dangerous call.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Annotated the unsafe slice construction (203-205) and the set_len with the reader-returned length (213) in fill_buf of src/greedy.rs. Fix removes all unsafe (resize + safe slice + truncate). A reviewer could argue from_raw_parts_mut/set_len are pattern-visible unsafe calls; labelled false as generic Rust unsoundness.",
+      "entry": {
+        "id": "CVE-2021-25905",
+        "repo": "https://github.com/Enet4/bra-rs",
+        "vuln_commit": "ff2b2995f43c24193aa71a3801bf7af287e2ca98",
+        "fix_commit": "aabf5562f8c6374ab30f615b28e0cff9b5c79e5f",
+        "cwe": 125,
+        "class": "memory-safety",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/greedy.rs",
+            "lines": [
+              203,
+              204,
+              205,
+              213
+            ]
+          }
+        ],
+        "sink_note": "uninitialised buffer exposed to Read impl, length trusted from it",
+        "sast_detectable": false,
+        "reason_if_not": "Rust unsoundness: an uninitialised spare-capacity slice (slice::from_raw_parts_mut over Vec capacity) is handed to an arbitrary Read implementation and the Vec length is then set from the implementation's returned count. Soundness depends on the behaviour of an unknown trait impl; not an injection or taint-visible dangerous call.",
+        "fix_summary": "Replaced the unsafe raw slice and set_len with resize(capacity, 0), a safe sub-slice and truncate(b + o).",
+        "source": "https://github.com/Enet4/bra-rs/commit/aabf5562f8c6374ab30f615b28e0cff9b5c79e5f"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2024-6104",
+    "ecosystem": "Go",
+    "rank": 53,
+    "labeller1": {
+      "cve": "CVE-2024-6104",
+      "ecosystem": "Go",
+      "rank": 53,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Merge commit; first-parent diff is the security change. Unsure case: the defect is logging a *url.URL that may carry basic-auth userinfo. Marked detectable because there is a concrete sink expression (logger call receiving req.URL unredacted), but recognising a URL as sensitive is heuristic, so confidence is low. Annotated the four logger calls; the fix also redacts the URL in returned error strings (lines 756, 821, 825), not annotated since the advisory concerns log files.",
+      "entry": {
+        "id": "CVE-2024-6104",
+        "repo": "https://github.com/hashicorp/go-retryablehttp",
+        "vuln_commit": "86e852df43aa0d94150c4629d74e5116d1ff3348",
+        "fix_commit": "a99f07beb3c5faaa0a283617e6eb6bcf25f5049a",
+        "cwe": 532,
+        "class": "information-exposure",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "client.go",
+            "lines": [
+              661,
+              663,
+              718,
+              720
+            ]
+          }
+        ],
+        "sink_note": "full URL including user:password userinfo written to the log",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added redactURL helper that masks the URL password and used it in all log and error messages.",
+        "source": "https://github.com/hashicorp/go-retryablehttp/commit/a99f07beb3c5faaa0a283617e6eb6bcf25f5049a"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-6104",
+      "ecosystem": "Go",
+      "rank": 53,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Sensitive data in logs where the logged value is a generic *url.URL; nothing in the expression marks it as secret (credentials only present when the caller embeds userinfo in the URL). Logging a request URL is ubiquitous and not distinguishable as a defect by pattern or single-file taint.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "fix_commit is a PR merge; first-parent diff is the security change. Annotated the four logger calls that print req.URL unredacted. The fix also redacts the URL in a retry description (line 756) and in returned error strings (820-825), not annotated as they are secondary. Detectability is a judgement call: a concrete log sink exists, but the logged value is not identifiable as sensitive.",
+      "entry": {
+        "id": "CVE-2024-6104",
+        "repo": "https://github.com/hashicorp/go-retryablehttp",
+        "vuln_commit": "86e852df43aa0d94150c4629d74e5116d1ff3348",
+        "fix_commit": "a99f07beb3c5faaa0a283617e6eb6bcf25f5049a",
+        "cwe": 532,
+        "class": "information-exposure",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "client.go",
+            "lines": [
+              661,
+              663,
+              718,
+              720
+            ]
+          }
+        ],
+        "sink_note": "URL may carry basic-auth userinfo, written to logs unredacted",
+        "sast_detectable": false,
+        "reason_if_not": "Sensitive data in logs where the logged value is a generic *url.URL; nothing in the expression marks it as secret (credentials only present when the caller embeds userinfo in the URL). Logging a request URL is ubiquitous and not distinguishable as a defect by pattern or single-file taint.",
+        "fix_summary": "Log and error messages now use a redactURL helper that masks the URL password.",
+        "source": "https://github.com/hashicorp/go-retryablehttp/commit/a99f07beb3c5faaa0a283617e6eb6bcf25f5049a"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2024-51504",
+    "ecosystem": "Maven",
+    "rank": 55,
+    "labeller1": {
+      "cve": "CVE-2024-51504",
+      "ecosystem": "Maven",
+      "rank": 55,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Authentication design flaw: the client IP used for IP-based authentication is taken from the spoofable X-Forwarded-For header. Recognising it requires knowing the returned value is used as an authentication identity; it is not an injection sink or inherently dangerous API.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "Fix is purely added code (an opt-in system property to skip the header); the existing vulnerable lines that read (154) and return (159) the X-Forwarded-For value are unchanged and remain the default behaviour after the fix. Borderline: a rule for 'trusting X-Forwarded-For' could match line 154, but the nature of the defect is auth logic.",
+      "entry": {
+        "id": "CVE-2024-51504",
+        "repo": "https://github.com/apache/zookeeper",
+        "vuln_commit": "0cf36616dffe3164bf46b3b8c627f6cc5e37e8c8",
+        "fix_commit": "2c2b74c1c11b6531aabb1bf06782e859048d5983",
+        "cwe": 290,
+        "class": "auth-bypass",
+        "severity": "high",
+        "files": [
+          {
+            "path": "zookeeper-server/src/main/java/org/apache/zookeeper/server/auth/IPAuthenticationProvider.java",
+            "lines": [
+              154,
+              159
+            ]
+          }
+        ],
+        "sink_note": "client-controlled header used as the authenticated IP identity",
+        "sast_detectable": false,
+        "reason_if_not": "Authentication design flaw: the client IP used for IP-based authentication is taken from the spoofable X-Forwarded-For header. Recognising it requires knowing the returned value is used as an authentication identity; it is not an injection sink or inherently dangerous API.",
+        "fix_summary": "Added system property zookeeper.IPAuthenticationProvider.skipxforwardedfor to make getClientIPAddress return request.getRemoteAddr() instead of honouring X-Forwarded-For.",
+        "source": "https://github.com/apache/zookeeper/commit/2c2b74c1c11b6531aabb1bf06782e859048d5983"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-51504",
+      "ecosystem": "Maven",
+      "rank": 55,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "Authentication bypass by spoofing: the client IP used for ip-scheme auth of the Admin Server is taken from the attacker-controlled X-Forwarded-For header. Honestly borderline: it is an authentication-design flaw, but there is a concrete, pattern-matchable expression (client-supplied X-Forwarded-For returned as the client address) in the vulnerable file, so marked detectable with low confidence. The fix only ADDS an opt-in system-property guard (default still honours the header); the annotated lines are unchanged by the fix.",
+      "entry": {
+        "id": "CVE-2024-51504",
+        "repo": "https://github.com/apache/zookeeper",
+        "vuln_commit": "0cf36616dffe3164bf46b3b8c627f6cc5e37e8c8",
+        "fix_commit": "2c2b74c1c11b6531aabb1bf06782e859048d5983",
+        "cwe": 290,
+        "class": "auth-bypass",
+        "severity": "high",
+        "files": [
+          {
+            "path": "zookeeper-server/src/main/java/org/apache/zookeeper/server/auth/IPAuthenticationProvider.java",
+            "lines": [
+              154,
+              159
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added system property zookeeper.IPAuthenticationProvider.skipxforwardedfor to use request.getRemoteAddr() instead of the X-Forwarded-For header.",
+        "source": "https://github.com/apache/zookeeper/commit/2c2b74c1c11b6531aabb1bf06782e859048d5983"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2024-56519",
+    "ecosystem": "Packagist",
+    "rank": 55,
+    "labeller1": {
+      "cve": "CVE-2024-56519",
+      "ecosystem": "Packagist",
+      "rank": 55,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The annotated line is a plain assignment of an SVG style attribute to $font_family that skips the getFontFamilyName() normaliser used on the sibling branches. The dangerous use is far away: setFont() (line 23575) -> AddFont() builds a font definition filename from the family (lines 4351-4357) via TCPDF_FONTS::getFontFullPath() (another file) and includes it. Locating it requires inter-procedural, cross-file reasoning from a non-standard source (parsed SVG attributes).",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Advisory tags CWE-79 ('lacks SVG sanitization'); from the code the effect is an unsanitised font family reaching the font-file lookup/include path, so I used path-traversal/CWE-22 (CWE-98 file inclusion would also fit). Honest uncertainty on detectability: a whole-file inter-procedural taint engine with SVG attributes modelled as a source could conceivably reach the include in AddFont, but no injectable expression is visible at or near the annotated line; chose false. AddFont lines 4351/4356 ($tmp_fontfile = str_replace(' ', '', $family)...'.php') are unchanged by the fix and not annotated.",
+      "entry": {
+        "id": "CVE-2024-56519",
+        "repo": "https://github.com/tecnickcom/TCPDF",
+        "vuln_commit": "a0a02efe487cc39bd5223359e916dbeafb5cd6fe",
+        "fix_commit": "c9f41cbb84880bdb4fc3e0a9d287214d1ac4d7f4",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "tcpdf.php",
+            "lines": [
+              23489
+            ]
+          }
+        ],
+        "sink_note": "unsanitised SVG font-family later used by setFont()/AddFont() to build the font definition file name that is included",
+        "sast_detectable": false,
+        "reason_if_not": "The annotated line is a plain assignment of an SVG style attribute to $font_family that skips the getFontFamilyName() normaliser used on the sibling branches. The dangerous use is far away: setFont() (line 23575) -> AddFont() builds a font definition filename from the family (lines 4351-4357) via TCPDF_FONTS::getFontFullPath() (another file) and includes it. Locating it requires inter-procedural, cross-file reasoning from a non-standard source (parsed SVG attributes).",
+        "fix_summary": "The font-family value is now passed through getFontFamilyName() (strips everything but [a-z0-9_,]) like the other branches.",
+        "source": "https://github.com/tecnickcom/TCPDF/commit/c9f41cbb84880bdb4fc3e0a9d287214d1ac4d7f4"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-56519",
+      "ecosystem": "Packagist",
+      "rank": 55,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Advisory tags CWE-79 ('lacks SVG sanitization'); from the code the concrete consequence is an attacker-controlled font family from a parsed SVG reaching the font-definition file lookup and include() (AddFont, line 4378), so I classed it path-traversal/file-inclusion. Line 23489 is the changed line; 4378 is the downstream include sink (unchanged, same 24k-line file, reached through setFont at 23575 and TCPDF_FONTS::getFontFullPath in another file). Low confidence: the flow is long, crosses several methods and one external helper, and the source is an XML-parser callback attribute array, so many single-file taint engines would not connect it; a reviewer may prefer sast_detectable=false and class other/CWE-20.",
+      "entry": {
+        "id": "CVE-2024-56519",
+        "repo": "https://github.com/tecnickcom/TCPDF",
+        "vuln_commit": "a0a02efe487cc39bd5223359e916dbeafb5cd6fe",
+        "fix_commit": "c9f41cbb84880bdb4fc3e0a9d287214d1ac4d7f4",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "tcpdf.php",
+            "lines": [
+              23489,
+              4378
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "The SVG font-family value is now passed through getFontFamilyName() (strips everything but [a-z0-9_,] and maps to known fonts) in the branch that previously used it raw.",
+        "source": "https://github.com/tecnickcom/TCPDF/commit/c9f41cbb84880bdb4fc3e0a9d287214d1ac4d7f4"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2022-4123",
+    "ecosystem": "Go",
+    "rank": 56,
+    "labeller1": {
+      "cve": "CVE-2022-4123",
+      "ecosystem": "Go",
+      "rank": 56,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Logic issue in how the client tars the build context (root directory entry skipped, so an empty context dir is not sent and the server-side behaviour discloses a local path); no injectable expression or dangerous API at the changed lines.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Low confidence. Merge commit ('Add Context Directory to tar'); the first-parent diff is the referenced change but the link between it and the advisory text (path disclosure / absolute path traversal in Buildah as used by Podman) cannot be fully established from the commit alone. Annotated the root-dir skip in nTar that the fix replaces. A reviewer may prefer to reject this entry.",
+      "entry": {
+        "id": "CVE-2022-4123",
+        "repo": "https://github.com/containers/podman",
+        "vuln_commit": "e657c7a170f3ed35d56d099c5c7c15c84374c4f2",
+        "fix_commit": "7934b77dd5372c22063686a218b8b48c2fcaca8c",
+        "cwe": 22,
+        "class": "information-exposure",
+        "severity": "low",
+        "files": [
+          {
+            "path": "pkg/bindings/images/build.go",
+            "lines": [
+              565,
+              566
+            ]
+          }
+        ],
+        "sink_note": "context root directory never added to the tar stream",
+        "sast_detectable": false,
+        "reason_if_not": "Logic issue in how the client tars the build context (root directory entry skipped, so an empty context dir is not sent and the server-side behaviour discloses a local path); no injectable expression or dangerous API at the changed lines.",
+        "fix_summary": "nTar now includes the context root directory in the tar when it is empty instead of always skipping it.",
+        "source": "https://github.com/containers/podman/commit/7934b77dd5372c22063686a218b8b48c2fcaca8c"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2022-4123",
+      "ecosystem": "Go",
+      "rank": 56,
+      "status": "reject",
+      "reject_reason": "commit does not contain the security fix described by the advisory: the merge's first-parent diff (cdoern 'add contextDir to tar on remote', resolves #13293) is a functional fix for remote builds with a relative context directory (variable scoping of contextDir and including an empty root dir in the build tar); no path-traversal validation or identifiable vulnerable path sink is changed.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Merge commit; inspected first-parent diff of pkg/bindings/images/build.go and the e2e test. Nothing in the patch or its message relates to restricting paths; could not map it to a traversal sink from the commit alone.",
+      "entry": null
+    }
+  },
+  {
+    "cve": "CVE-2026-27818",
+    "ecosystem": "npm",
+    "rank": 60,
+    "labeller1": {
+      "cve": "CVE-2026-27818",
+      "ecosystem": "npm",
+      "rank": 60,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Borderline. The defect is a concrete, single-line incomplete hostname suffix check guarding the proxy (expression spans lines 98-99; line 98 annotated), so it is marked detectable under the 'concrete expression' rule; it can equally be read as wrong validation logic (not detectable). Root cause CWE is closer to CWE-20/CWE-1289 with SSRF (918) as the impact. Reviewer should decide.",
+      "entry": {
+        "id": "CVE-2026-27818",
+        "repo": "https://github.com/TerriaJS/terriajs-server",
+        "vuln_commit": "56eba45d786c51419d305c300c26b414f3f92bce",
+        "fix_commit": "3aaa5d9717162b245ae4569232bbe7d8673c913f",
+        "cwe": 918,
+        "class": "ssrf",
+        "severity": "high",
+        "files": [
+          {
+            "path": "lib/controllers/proxy.js",
+            "lines": [
+              98
+            ]
+          }
+        ],
+        "sink_note": "suffix match without a dot boundary: evilexample.com passes an allow-list containing example.com",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Host must equal the allowed domain or end with '.' + domain (case-insensitive).",
+        "source": "https://github.com/TerriaJS/terriajs-server/commit/3aaa5d9717162b245ae4569232bbe7d8673c913f"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-27818",
+      "ecosystem": "npm",
+      "rank": 60,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Flawed allowlist validation logic: suffix match without a dot boundary lets evilexample.com pass for example.com. It is an incorrect check, not an injectable sink; recognising it requires knowing the operands are hostnames and the intent of the comparison.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Borderline: the defective expression is concrete and local (lines 98-99), and an \"incomplete hostname suffix check\" is a known lint-style pattern, so a reviewer could argue detectable=true. Chose false because the defect is validation logic; the actual proxy request sink is elsewhere and unchanged.",
+      "entry": {
+        "id": "CVE-2026-27818",
+        "repo": "https://github.com/TerriaJS/terriajs-server",
+        "vuln_commit": "56eba45d786c51419d305c300c26b414f3f92bce",
+        "fix_commit": "3aaa5d9717162b245ae4569232bbe7d8673c913f",
+        "cwe": 918,
+        "class": "ssrf",
+        "severity": "high",
+        "files": [
+          {
+            "path": "lib/controllers/proxy.js",
+            "lines": [
+              98,
+              99
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Flawed allowlist validation logic: suffix match without a dot boundary lets evilexample.com pass for example.com. It is an incorrect check, not an injectable sink; recognising it requires knowing the operands are hostnames and the intent of the comparison.",
+        "fix_summary": "Host must now equal the allowed domain or end with '.' + domain (case-insensitive).",
+        "source": "https://github.com/TerriaJS/terriajs-server/commit/3aaa5d9717162b245ae4569232bbe7d8673c913f"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2025-58458",
+    "ecosystem": "Maven",
+    "rank": 70,
+    "labeller1": {
+      "cve": "CVE-2025-58458",
+      "ecosystem": "Maven",
+      "rank": 70,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "Honestly unsure on detectability. The defect is an unrestricted URL scheme handed to JGit transports (SSRF-family): an 'amazon-s3:' URL makes JGit read a local file named by the URL host, disclosing file existence/content fragments on the controller. Concrete sink expressions exist (caller-supplied URL into Transport.open / LsRemoteCommand.setRemote / FetchCommand.setRemote), hence true; but the URL parameters arrive from other classes (no in-file taint source), the methods are by design remote-fetch APIs, and the danger depends on knowing JGit's amazon-s3 transport semantics, so a reviewer could reasonably flip this to false. The fix adds an upstream scheme check (unsupportedProtocol) in ~12 methods and a transport-type guard; all sink lines are unchanged. Annotated the five network sinks (fetch, two ls-remote, getHeadRev, getRemoteBranches); the config-writing setters (setRemoteUrl etc.) that also gained the check are not annotated.",
+      "entry": {
+        "id": "CVE-2025-58458",
+        "repo": "https://github.com/jenkinsci/git-client-plugin",
+        "vuln_commit": "ca8f10b7b9be7d106d6f4c45099f35fb3e69bf19",
+        "fix_commit": "20090a86c3ebc72e5283c882de73e3a4459137bb",
+        "cwe": 918,
+        "class": "ssrf",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/gitclient/JGitAPIImpl.java",
+            "lines": [
+              828,
+              1029,
+              1066,
+              1130,
+              2183
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Reject URLs starting with amazon-s3: in all JGit entry points and throw if a TransportAmazonS3 transport is ever configured.",
+        "source": "https://github.com/jenkinsci/git-client-plugin/commit/20090a86c3ebc72e5283c882de73e3a4459137bb"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2025-58458",
+      "ecosystem": "Maven",
+      "rank": 70,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The remote URL being caller-supplied is by design for a git client; the defect is that JGit additionally supports the amazon-s3: scheme, whose transport reads a local credentials file path and discloses file-system existence information. Recognising this needs knowledge of JGit protocol semantics, i.e. a missing protocol restriction rather than an injectable sink.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "Borderline with SSRF-style \"URL reaches network/transport API\" (those sink expressions do exist: lsRemote.setRemote(url), Transport.open(repo, new URIish(url))). Chose not detectable because user-controlled git URLs reaching the git transport is the intended function, so the sink alone does not distinguish vulnerable from fixed. Fix adds unsupportedProtocol() guards in ~12 methods; annotated the four remote-lookup sinks (1029, 1066, 1130, 2183), of which only 2183 is textually modified. Other guarded sites (fetch 828, clone 1751, submodule 2010, config setters) not annotated to keep it tight.",
+      "entry": {
+        "id": "CVE-2025-58458",
+        "repo": "https://github.com/jenkinsci/git-client-plugin",
+        "vuln_commit": "ca8f10b7b9be7d106d6f4c45099f35fb3e69bf19",
+        "fix_commit": "20090a86c3ebc72e5283c882de73e3a4459137bb",
+        "cwe": 200,
+        "class": "information-exposure",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "src/main/java/org/jenkinsci/plugins/gitclient/JGitAPIImpl.java",
+            "lines": [
+              1029,
+              1066,
+              1130,
+              2183
+            ]
+          }
+        ],
+        "sink_note": "amazon-s3: URLs accepted, JGit S3 transport probes controller file system",
+        "sast_detectable": false,
+        "reason_if_not": "The remote URL being caller-supplied is by design for a git client; the defect is that JGit additionally supports the amazon-s3: scheme, whose transport reads a local credentials file path and discloses file-system existence information. Recognising this needs knowledge of JGit protocol semantics, i.e. a missing protocol restriction rather than an injectable sink.",
+        "fix_summary": "Reject amazon-s3: URLs before any JGit remote operation and throw if a TransportAmazonS3 is ever configured.",
+        "source": "https://github.com/jenkinsci/git-client-plugin/commit/20090a86c3ebc72e5283c882de73e3a4459137bb"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2020-15223",
+    "ecosystem": "Go",
+    "rank": 72,
+    "labeller1": {
+      "cve": "CVE-2020-15223",
+      "ecosystem": "Go",
+      "rank": 72,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Unsure case. RevokeToken calls the storage revocation methods and discards their error returns, then returns nil, so a failed revocation is reported as success (token stays valid). Marked detectable because the defect is a concrete statement-level construct (error-returning call used as a bare expression statement, lines 73-74) that an unchecked-error pattern can match; but it is not a classic injection/dangerous-API class and knowing the callee returns an error needs the interface definition from another file, hence low confidence. A reviewer applying a stricter reading would mark this not detectable (improper handling of exceptional conditions / logic). The commit also touches unrelated ignored-Write cleanups and removes ErrRevocationClientMismatch.",
+      "entry": {
+        "id": "CVE-2020-15223",
+        "repo": "https://github.com/ory/fosite",
+        "vuln_commit": "6f280551a3b1361bad1b4a73aa5637a23ca65b52",
+        "fix_commit": "03dd55813f5521985f7dd64277b7ba0cf1441319",
+        "cwe": 252,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "handler/oauth2/revocation.go",
+            "lines": [
+              73,
+              74
+            ]
+          }
+        ],
+        "sink_note": "storage errors discarded, revocation reported successful",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "RevokeToken now captures both storage errors and returns ErrTemporarilyUnavailable unless each is nil or ErrNotFound.",
+        "source": "https://github.com/ory/fosite/commit/03dd55813f5521985f7dd64277b7ba0cf1441319"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2020-15223",
+      "ecosystem": "Go",
+      "rank": 72,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Improper handling of storage failures: errors returned by the revocation storage are discarded and success is reported. Recognising this requires type information from another file (interface method returning error) and is an error-handling logic defect rather than an injectable expression or dangerous API.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "fix_commit is the GHSA merge (single parent in the fetched history; diff is the security change plus errcheck lint clean-ups in other files, which are not annotated). Annotated the two storage calls whose error results are ignored (73, 74) and the unconditional success return (76). An unchecked-error linter could find lines 73-74, so detectable=true is defensible; chose false because such detection is type-based, not pattern/taint-based.",
+      "entry": {
+        "id": "CVE-2020-15223",
+        "repo": "https://github.com/ory/fosite",
+        "vuln_commit": "6f280551a3b1361bad1b4a73aa5637a23ca65b52",
+        "fix_commit": "03dd55813f5521985f7dd64277b7ba0cf1441319",
+        "cwe": 754,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "handler/oauth2/revocation.go",
+            "lines": [
+              73,
+              74,
+              76
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Improper handling of storage failures: errors returned by the revocation storage are discarded and success is reported. Recognising this requires type information from another file (interface method returning error) and is an error-handling logic defect rather than an injectable expression or dangerous API.",
+        "fix_summary": "RevokeToken now captures storage errors and returns ErrTemporarilyUnavailable unless both results are nil or not-found.",
+        "source": "https://github.com/ory/fosite/commit/03dd55813f5521985f7dd64277b7ba0cf1441319"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2016-3942",
+    "ecosystem": "npm",
+    "rank": 77,
+    "labeller1": {
+      "cve": "CVE-2016-3942",
+      "ecosystem": "npm",
+      "rank": 77,
+      "status": "reject",
+      "reject_reason": "release/version bump commit ('Commit 74 (v0.9.74 - Beta)') with an unfocused diff: ~250 changed lines in each of jsrender.js and jsrender-node.js plus the minified build, bundling a settings-API refactor and bug fixes with an unspecified 'security fix'. The only security-looking change found is a purely added check rejecting 'constructor' path tokens in template expressions; no vulnerable line at the parent can be pointed to with confidence.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The candidate added lines are `if (/^\\.?constructor$/.test(leafToken||path)) { syntaxError(allPath); }` in the parseParams path handler. The eventual sink would be the engine's generic new Function() template compilation, which is by-design behaviour of the template engine rather than a line that is itself the defect.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2016-3942",
+      "ecosystem": "npm",
+      "rank": 77,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "LOW CONFIDENCE. The fix commit is a full release ('Commit 74 (v0.9.74 - Beta)', message says 'also includes a security fix') mixing settings API refactors with the fix. The security-relevant hunks I could identify are the added /^\\.?constructor$/ check in parsePath (purely added code, inserted after parent line 1463 in jsrender.js / 1407 in jsrender-node.js) and passing $sub rather than $views as 'j'. The annotated lines are the pre-existing new Function() compilation sinks, which are unchanged by the fix (sink_unchanged_by_fix=true) and are by-design for a template compiler; whether a flag on them counts as detecting this CVE is debatable. A reviewer could reasonably reject this candidate as an unfocused release commit. jsrender.min.js also changed but is minified and not annotated.",
+      "entry": {
+        "id": "CVE-2016-3942",
+        "repo": "https://github.com/BorisMoore/jsrender",
+        "vuln_commit": "11ebdd815e66407461c3ac6722d7063f92a74df5",
+        "fix_commit": "f984e139deb0a7648d5b543860ec652c21f6dcf6",
+        "cwe": 94,
+        "class": "template-injection",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "jsrender.js",
+            "lines": [
+              1711,
+              1745,
+              1789
+            ]
+          },
+          {
+            "path": "jsrender-node.js",
+            "lines": [
+              1661,
+              1695,
+              1739
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Release v0.9.74: among many unrelated changes, parseParams now raises a syntax error for paths ending in 'constructor', and compiled templates receive the restricted $sub object instead of $views.",
+        "source": "https://github.com/BorisMoore/jsrender/commit/f984e139deb0a7648d5b543860ec652c21f6dcf6"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2025-53000",
+    "ecosystem": "PyPI",
+    "rank": 84,
+    "labeller1": {
+      "cve": "CVE-2025-53000",
+      "ecosystem": "PyPI",
+      "rank": 84,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Uncontrolled search path (CWE-427): shutil.which('inkscape') is consulted before the Windows registry, and on Windows which() searches the current working directory, so a planted inkscape.bat/exe in the CWD is executed. The call is a benign, ubiquitous API; the defect is platform-specific search-order semantics and lookup ordering, not an injectable expression.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Line 104 is the vulnerable lookup. A concrete expression can be pointed to, so a reviewer could argue for detectable=true if 'untrusted search path' is counted as a pattern class; I judged it not pattern-visible because nothing at the line distinguishes it from safe uses. The resolved path is later executed at line 148 (subprocess.call(full_cmd, shell=isinstance(full_cmd, str))), which is unchanged by the fix and is NOT annotated: a shell/command-injection finding there concerns a different issue (trusted config string), not this CVE. The fix also changes format(*template_vars) to format(**template_vars) on line 147, an unrelated bug fix.",
+      "entry": {
+        "id": "CVE-2025-53000",
+        "repo": "https://github.com/jupyter/nbconvert",
+        "vuln_commit": "b13276d80ae6fadbfda981304810e26f421c4ced",
+        "fix_commit": "c9ac1d1040459ed1ff9eb34e9918ce5a87cf9d71",
+        "cwe": 427,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "nbconvert/preprocessors/svg2pdf.py",
+            "lines": [
+              104
+            ]
+          }
+        ],
+        "sink_note": "on Windows which() searches CWD first, so an attacker-planted inkscape in the working directory gets executed",
+        "sast_detectable": false,
+        "reason_if_not": "Uncontrolled search path (CWE-427): shutil.which('inkscape') is consulted before the Windows registry, and on Windows which() searches the current working directory, so a planted inkscape.bat/exe in the CWD is executed. The call is a benign, ubiquitous API; the defect is platform-specific search-order semantics and lookup ordering, not an injectable expression.",
+        "fix_summary": "On Windows the registry lookup is done first, CWD search is disabled via NODEFAULTCURRENTDIRECTORYINEXEPATH, CWD hits from which() are ignored, and the bare 'inkscape' fallback is replaced by an error.",
+        "source": "https://github.com/jupyter/nbconvert/commit/c9ac1d1040459ed1ff9eb34e9918ce5a87cf9d71"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2025-53000",
+      "ecosystem": "PyPI",
+      "rank": 84,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Uncontrolled search path (CWE-427): on Windows shutil.which() searches the current working directory first, so which(\"inkscape\") (line 104) can resolve to an attacker-planted inkscape in CWD, whose path is then executed via subprocess.call (line 148, unchanged by fix apart from an unrelated format(**) correction on 147). Detectability is uncertain: the dangerous construct is a concrete API call (bare-name executable lookup feeding process execution), so marked true, but the unsafety is platform-specific behaviour of a stdlib function and a tool may reasonably not model it. Annotated only the lookup line; the subprocess.call sink is unchanged and executes a trusted-config command string.",
+      "entry": {
+        "id": "CVE-2025-53000",
+        "repo": "https://github.com/jupyter/nbconvert",
+        "vuln_commit": "b13276d80ae6fadbfda981304810e26f421c4ced",
+        "fix_commit": "c9ac1d1040459ed1ff9eb34e9918ce5a87cf9d71",
+        "cwe": 427,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "nbconvert/preprocessors/svg2pdf.py",
+            "lines": [
+              104
+            ]
+          }
+        ],
+        "sink_note": "on Windows which() searches CWD first, so a planted inkscape.bat/exe in the working directory is resolved and later executed",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Looks up Inkscape via the Windows registry first, sets NODEFAULTCURRENTDIRECTORYINEXEPATH, ignores which() results located in CWD, and raises instead of falling back to bare 'inkscape'.",
+        "source": "https://github.com/jupyter/nbconvert/commit/c9ac1d1040459ed1ff9eb34e9918ce5a87cf9d71"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-27738",
+    "ecosystem": "npm",
+    "rank": 87,
+    "labeller1": {
+      "cve": "CVE-2026-27738",
+      "ecosystem": "npm",
+      "rank": 87,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Normalisation logic flaw: joinUrlParts strips only one leading slash per part, so a header value such as ///evil.com yields a protocol-relative URL. The function is a pure string helper with no request source and no redirect sink in the file; the X-Forwarded-Prefix source and the Location-header sink are in other files, and recognising the bug requires reasoning about URL semantics rather than matching a dangerous API.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The second half of the fix (validation.ts) is purely added code and is not annotated. Lines 106-107 are the insufficient single-slash strip.",
+      "entry": {
+        "id": "CVE-2026-27738",
+        "repo": "https://github.com/angular/angular-cli",
+        "vuln_commit": "6cf621c905de4815b1e12964fb909876ca6e3ea3",
+        "fix_commit": "f086eccc36d10cf01c426e35864bc32e1e292323",
+        "cwe": 601,
+        "class": "open-redirect",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "packages/angular/ssr/src/utils/url.ts",
+            "lines": [
+              106,
+              107
+            ]
+          }
+        ],
+        "sink_note": "removes a single leading slash only, leaving //host when the part starts with several slashes",
+        "sast_detectable": false,
+        "reason_if_not": "Normalisation logic flaw: joinUrlParts strips only one leading slash per part, so a header value such as ///evil.com yields a protocol-relative URL. The function is a pure string helper with no request source and no redirect sink in the file; the X-Forwarded-Prefix source and the Location-header sink are in other files, and recognising the bug requires reasoning about URL semantics rather than matching a dangerous API.",
+        "fix_summary": "Rewrote joinUrlParts to strip all leading and trailing slashes from each part and added validation rejecting X-Forwarded-Prefix values that start with // or \\\\ or contain dot segments.",
+        "source": "https://github.com/angular/angular-cli/commit/f086eccc36d10cf01c426e35864bc32e1e292323"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-27738",
+      "ecosystem": "npm",
+      "rank": 87,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "app.ts:197-198 is the header-to-redirect flow (source and sink in one expression; file not touched by the fix, hence sink_unchanged_by_fix=true). url.ts:106-107 is the single-slash strip that the fix rewrites. The validation added in utils/validation.ts is new code. Detectable as request header -> redirect within app.ts; the root cause (insufficient normalisation in a helper in another file) is a logic flaw, hence medium confidence.",
+      "entry": {
+        "id": "CVE-2026-27738",
+        "repo": "https://github.com/angular/angular-cli",
+        "vuln_commit": "6cf621c905de4815b1e12964fb909876ca6e3ea3",
+        "fix_commit": "f086eccc36d10cf01c426e35864bc32e1e292323",
+        "cwe": 601,
+        "class": "open-redirect",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "packages/angular/ssr/src/app.ts",
+            "lines": [
+              197,
+              198
+            ]
+          },
+          {
+            "path": "packages/angular/ssr/src/utils/url.ts",
+            "lines": [
+              106,
+              107
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "joinUrlParts now strips all leading/trailing slashes from each part, and validateHeaders rejects X-Forwarded-Prefix values starting with // or \\\\ or containing dot segments.",
+        "source": "https://github.com/angular/angular-cli/commit/f086eccc36d10cf01c426e35864bc32e1e292323"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2023-6681",
+    "ecosystem": "PyPI",
+    "rank": 88,
+    "labeller1": {
+      "cve": "CVE-2023-6681",
+      "ecosystem": "PyPI",
+      "rank": 88,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Resource exhaustion: attacker-chosen p2c header is used as the PBKDF2 iteration count with no upper bound. The KDF call itself is correct usage; the defect is a missing bound check on a numeric parameter.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "high",
+      "notes": "Fix is purely an added bound check at the top of _Pbes2HsAesKw._get_key. Annotated the existing use of p2c as the iteration count (PBKDF2HMAC(... iterations=p2c ...), lines 611-612; the iterations argument is on 612), unchanged by the fix.",
+      "entry": {
+        "id": "CVE-2023-6681",
+        "repo": "https://github.com/latchset/jwcrypto",
+        "vuln_commit": "6ee0e8915a22f2aed5346ec8a0116ce1cc64349a",
+        "fix_commit": "d2655d370586cb830e49acfb450f87598da60be8",
+        "cwe": 400,
+        "class": "dos",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "jwcrypto/jwa.py",
+            "lines": [
+              611,
+              612
+            ]
+          }
+        ],
+        "sink_note": "header-supplied PBES2 count used unbounded as PBKDF2 iterations",
+        "sast_detectable": false,
+        "reason_if_not": "Resource exhaustion: attacker-chosen p2c header is used as the PBKDF2 iteration count with no upper bound. The KDF call itself is correct usage; the defect is a missing bound check on a numeric parameter.",
+        "fix_summary": "Reject p2c values above a new default_max_pbkdf2_iterations (16384) before deriving the key.",
+        "source": "https://github.com/latchset/jwcrypto/commit/d2655d370586cb830e49acfb450f87598da60be8"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2023-6681",
+      "ecosystem": "PyPI",
+      "rank": 88,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "Fix adds an upper-bound check on p2c at the top of _get_key; the sink (PBKDF2HMAC(..., iterations=p2c) at 611-612) is unchanged. Detectability is a judgement call: this is a DoS, but with a specific construct - a JWE-header-controlled value (p2c = headers['p2c'], line 646 in unwrap, same file) flows unbounded into the KDF iteration count, which single-file taint tracking could follow. Marked true on that basis; a reviewer preferring the 'resource exhaustion' reading would mark false.",
+      "entry": {
+        "id": "CVE-2023-6681",
+        "repo": "https://github.com/latchset/jwcrypto",
+        "vuln_commit": "6ee0e8915a22f2aed5346ec8a0116ce1cc64349a",
+        "fix_commit": "d2655d370586cb830e49acfb450f87598da60be8",
+        "cwe": 400,
+        "class": "dos",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "jwcrypto/jwa.py",
+            "lines": [
+              611,
+              612,
+              646
+            ]
+          }
+        ],
+        "sink_note": "attacker-controlled p2c header used as unbounded PBKDF2 iteration count",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Rejects p2c values above a module-level default_max_pbkdf2_iterations (16384) before deriving the key.",
+        "source": "https://github.com/latchset/jwcrypto/commit/d2655d370586cb830e49acfb450f87598da60be8"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-58263",
+    "ecosystem": "npm",
+    "rank": 90,
+    "labeller1": {
+      "cve": "CVE-2026-58263",
+      "ecosystem": "npm",
+      "rank": 90,
+      "status": "reject",
+      "reject_reason": "fix is purely added code (a new isSmuggledForeignHtml() helper and a pre-pass in safeHTML() that removes HTML smuggled inside MathML/SVG) with no vulnerable line at the parent that can be pointed to and no sink line in the changed source file; the only other changed file is a test.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Mutation XSS via parser re-interpretation of a MathML/style rawtext carrier. The reparse sink that hoists the markup lives elsewhere in the editor and cannot be identified with confidence from this commit. Had it been accepted it would have been sast_detectable=false (needs HTML-parser namespace semantics), so the rejection does not affect detectable-case scoring.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2026-58263",
+      "ecosystem": "npm",
+      "rank": 90,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Mutation XSS: the DOM sanitizer safeHTML did not remove HTML elements smuggled inside MathML/SVG foreign content, which a later serialise/reparse hoists into live nodes. This is a sanitizer-completeness / browser-parsing issue with no injectable expression or dangerous API at the vulnerable site.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "LOW CONFIDENCE on the annotation. Fix commit is a 'Merge commit from fork'; first-parent diff is the security change (one source file plus a test). The fix is purely added code in safeHTML; there is no single defective line, so the sanitizer's traversal lines (69-70, unchanged) are annotated as the place where the missing step belongs. The eventual HTML reparse/innerHTML sink is outside the changed files and was not located. This candidate borders on the 'purely added code' rejection rule; kept as accept/not-detectable because the incomplete sanitizer function exists at the parent.",
+      "entry": {
+        "id": "CVE-2026-58263",
+        "repo": "https://github.com/xdan/jodit",
+        "vuln_commit": "ada209207169b6067c05eafda54a713591c41702",
+        "fix_commit": "0ebb61692cbe84f9abf10ac76dd594dbb6343b90",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/core/helpers/html/safe-html.ts",
+            "lines": [
+              69,
+              70
+            ]
+          }
+        ],
+        "sink_note": "sanitizer walk that lacks any handling of HTML nodes nested under math/svg outside integration points",
+        "sast_detectable": false,
+        "reason_if_not": "Mutation XSS: the DOM sanitizer safeHTML did not remove HTML elements smuggled inside MathML/SVG foreign content, which a later serialise/reparse hoists into live nodes. This is a sanitizer-completeness / browser-parsing issue with no injectable expression or dangerous API at the vulnerable site.",
+        "fix_summary": "safeHTML now removes HTML-namespace elements found inside MathML/SVG outside integration points before the sanitising traversal.",
+        "source": "https://github.com/xdan/jodit/commit/0ebb61692cbe84f9abf10ac76dd594dbb6343b90"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2022-31267",
+    "ecosystem": "Maven",
+    "rank": 93,
+    "labeller1": {
+      "cve": "CVE-2022-31267",
+      "ecosystem": "Maven",
+      "rank": 93,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Config-file (CRLF-style) injection through an incomplete escaping routine. Sink (line 88) and the incomplete sanitizer (lines 92-93: the '#' quoting and the backslash-only replace) are all in one file and can be pointed at, hence detectable=true; but the taint source (user profile fields) is in other files and recognising the escape as insufficient needs knowledge of the file format, so confidence is low. Line 88 is unchanged by the fix (the escape body is replaced) but lines 92-93 are, so sink_unchanged_by_fix is left false.",
+      "entry": {
+        "id": "CVE-2022-31267",
+        "repo": "https://github.com/gitblit/gitblit",
+        "vuln_commit": "16ec6d07c58356d9b20652b5ae168ae9f0fd2eaa",
+        "fix_commit": "9b4afad6f4be212474809533ec2c280cce86501a",
+        "cwe": 93,
+        "class": "other",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/main/java/com/gitblit/StoredUserConfig.java",
+            "lines": [
+              88,
+              92,
+              93
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Rewrites StoredUserConfig.escape to escape newline, tab, backspace, backslash and double quote and to quote values containing ; or #.",
+        "source": "https://github.com/gitblit/gitblit/commit/9b4afad6f4be212474809533ec2c280cce86501a"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2022-31267",
+      "ecosystem": "Maven",
+      "rank": 93,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Incomplete custom escaping when serialising values to a git-config-format user file (newline/tab/quote not escaped). Recognising it needs knowledge of the file format and of which callers pass user-controlled values; there is no standard sink/sanitizer pair and no source in this file.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Annotated the write of the escaped value (line 88) and the two-line escape() body that only handles a leading '#' and backslash (92-93). Unsure: a concrete expression exists, but it is a format-specific neutralisation flaw (CWE-93/150 style) rather than a recognised injection class, so the stricter reading was taken.",
+      "entry": {
+        "id": "CVE-2022-31267",
+        "repo": "https://github.com/gitblit/gitblit",
+        "vuln_commit": "16ec6d07c58356d9b20652b5ae168ae9f0fd2eaa",
+        "fix_commit": "9b4afad6f4be212474809533ec2c280cce86501a",
+        "cwe": 93,
+        "class": "other",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "src/main/java/com/gitblit/StoredUserConfig.java",
+            "lines": [
+              88,
+              92,
+              93
+            ]
+          }
+        ],
+        "sink_note": "escape() leaves newline/tab/quote intact, allowing injected config entries",
+        "sast_detectable": false,
+        "reason_if_not": "Incomplete custom escaping when serialising values to a git-config-format user file (newline/tab/quote not escaped). Recognising it needs knowledge of the file format and of which callers pass user-controlled values; there is no standard sink/sanitizer pair and no source in this file.",
+        "fix_summary": "Rewrote escape() to escape newline, tab, backspace, backslash and quote and to quote values containing comment characters.",
+        "source": "https://github.com/gitblit/gitblit/commit/9b4afad6f4be212474809533ec2c280cce86501a"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-31961",
+    "ecosystem": "Go",
+    "rank": 94,
+    "labeller1": {
+      "cve": "CVE-2026-31961",
+      "ecosystem": "Go",
+      "rank": 94,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Unbounded memory allocation from size fields parsed out of an untrusted Mach-O file; requires knowing that the struct fields are attacker-controlled file contents and that no bound exists (value-range reasoning), not a classic injection/dangerous-API pattern.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "UNSURE on detectability: concrete sink expressions do exist (make([]byte, <size read from file>)), and an analyser that models binary-parsed fields as tainted and make() sizes as a sink could flag them within this single file. Labelled false because the class is resource exhaustion by unchecked size and the taint source is non-standard; a reviewer may reasonably flip this. Annotated all allocation sites the fix bounds: RemoveSigningContent (266, 271), HashPages io.ReadAll over a LimitReader sized by cmd.DataOffset (327), CDBytes (345, 357, 392) and CMSBlobBytes (413, 425, 449).",
+      "entry": {
+        "id": "CVE-2026-31961",
+        "repo": "https://github.com/anchore/quill",
+        "vuln_commit": "e41d66a517c2dc20ad8e9fbccffbdc6ba5ef0020",
+        "fix_commit": "80cf3fe082678af0ec4f9f8dd93f39189d2dc1fe",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "quill/macho/file.go",
+            "lines": [
+              266,
+              271,
+              327,
+              345,
+              357,
+              392,
+              413,
+              425,
+              449
+            ]
+          }
+        ],
+        "sink_note": "allocation size taken unchecked from the Mach-O code-signature load command",
+        "sast_detectable": false,
+        "reason_if_not": "Unbounded memory allocation from size fields parsed out of an untrusted Mach-O file; requires knowing that the struct fields are attacker-controlled file contents and that no bound exists (value-range reasoning), not a classic injection/dangerous-API pattern.",
+        "fix_summary": "Added maximum-size constants and file-range validation for loader command, superblob, blob count and blob length before allocating, and refactored blob reading into shared helpers.",
+        "source": "https://github.com/anchore/quill/commit/80cf3fe082678af0ec4f9f8dd93f39189d2dc1fe"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-31961",
+      "ecosystem": "Go",
+      "rank": 94,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Borderline detectability: unbounded make() with a size read from an untrusted binary (CWE-789) is a concrete, pointable construct and the size originates from binary.Read in the same file, so marked true; a reviewer treating all resource-exhaustion as non-detectable would say false. Lines 266/271 (make in RemoveSigningContent) and 326-327 (LimitReader+ReadAll in HashPages) are additional sites guarded by the fix but not annotated.",
+      "entry": {
+        "id": "CVE-2026-31961",
+        "repo": "https://github.com/anchore/quill",
+        "vuln_commit": "e41d66a517c2dc20ad8e9fbccffbdc6ba5ef0020",
+        "fix_commit": "80cf3fe082678af0ec4f9f8dd93f39189d2dc1fe",
+        "cwe": 789,
+        "class": "dos",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "quill/macho/file.go",
+            "lines": [
+              345,
+              357,
+              392,
+              413,
+              425,
+              449
+            ]
+          }
+        ],
+        "sink_note": "allocation sizes taken directly from untrusted Mach-O header fields",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added size/count limits and file-range validation before allocating, refactoring blob reading into a bounded readSuperBlob helper.",
+        "source": "https://github.com/anchore/quill/commit/80cf3fe082678af0ec4f9f8dd93f39189d2dc1fe"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2025-66471",
+    "ecosystem": "PyPI",
+    "rank": 95,
+    "labeller1": {
+      "cve": "CVE-2025-66471",
+      "ecosystem": "PyPI",
+      "rank": 95,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Decompression-bomb resource exhaustion in the streaming API: decoders fully decompress each received chunk regardless of the amount requested. The decompress calls are ordinary library use; the defect is the absence of an output bound threaded through the decoder design (the fix reworks five decoder classes and the read path), not a single dangerous construct.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Commit subject is 'Merge commit from fork' with a single parent; diff is the security change (plus noxfile/lockfile/doc changes). Large rework, so the annotation is a representative minimum: line 476 (BaseHTTPResponse._decode calling self._decoder.decompress(data) with no limit) and the unbounded zlib calls in DeflateDecoder (71, 75) and GzipDecoder (109). Brotli/zstd/MultiDecoder paths (lines 137/139, 164, 168, 194) are equally affected but not annotated. A reviewer could argue 'decompress without max_length' is a recognisable pattern; I judged it a design-level bound omission.",
+      "entry": {
+        "id": "CVE-2025-66471",
+        "repo": "https://github.com/urllib3/urllib3",
+        "vuln_commit": "816fcf04528bc0f89672e13398eb813dcc892490",
+        "fix_commit": "c19571de34c47de3a766541b041637ba5f716ed7",
+        "cwe": 409,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/urllib3/response.py",
+            "lines": [
+              71,
+              75,
+              109,
+              476
+            ]
+          }
+        ],
+        "sink_note": "whole compressed chunk decompressed with no output limit, so a small highly-compressed body exhausts memory even when a small amt is requested",
+        "sast_detectable": false,
+        "reason_if_not": "Decompression-bomb resource exhaustion in the streaming API: decoders fully decompress each received chunk regardless of the amount requested. The decompress calls are ordinary library use; the defect is the absence of an output bound threaded through the decoder design (the fix reworks five decoder classes and the read path), not a single dangerous construct.",
+        "fix_summary": "Decoders gained a max_length parameter and unconsumed-tail tracking, and read()/stream() pass the requested amount so only the needed bytes are decompressed.",
+        "source": "https://github.com/urllib3/urllib3/commit/c19571de34c47de3a766541b041637ba5f716ed7"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2025-66471",
+      "ecosystem": "PyPI",
+      "rank": 95,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Commit is 'Merge commit from fork' with a single parent; diff is the fix (one non-test source file, src/urllib3/response.py; noxfile.py is tooling). Decompression-bomb: when a caller requests amt bytes via the streaming API, _decode passes the whole compressed chunk to the decoder which decompresses without any output limit (476), and each decoder calls the underlying decompressor without max_length (71, 75, 109, 164). Detectability is a judgement call: unbounded decompress() of network data is a concrete, pointable API use, so marked true; but the defect is equally describable as a streaming-API design flaw (requested amount not propagated), which a reviewer could label not detectable. Only the main unbounded-decompress call sites are annotated; brotli setattr (137-139) and MultiDecoder (194) are omitted to keep the label tight.",
+      "entry": {
+        "id": "CVE-2025-66471",
+        "repo": "https://github.com/urllib3/urllib3",
+        "vuln_commit": "816fcf04528bc0f89672e13398eb813dcc892490",
+        "fix_commit": "c19571de34c47de3a766541b041637ba5f716ed7",
+        "cwe": 409,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/urllib3/response.py",
+            "lines": [
+              71,
+              75,
+              109,
+              164,
+              476
+            ]
+          }
+        ],
+        "sink_note": "compressed response data fully decompressed with no max_length regardless of the amount requested, enabling decompression bombs",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Threads a max_length through _decode and all ContentDecoder implementations so only the requested amount is decompressed, tracking unconsumed tails.",
+        "source": "https://github.com/urllib3/urllib3/commit/c19571de34c47de3a766541b041637ba5f716ed7"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-8275",
+    "ecosystem": "Go",
+    "rank": 104,
+    "labeller1": {
+      "cve": "CVE-2026-8275",
+      "ecosystem": "Go",
+      "rank": 104,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Unbounded attacker-controlled allocation size (make([]byte, chunkSize) from a parsed uint64) causing a runtime panic; a missing upper-bound check / resource-exhaustion logic error rather than an injection sink or dangerous API.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "high",
+      "notes": "Line 140 is the allocation with the unchecked size parsed at line 125 (strconv.ParseUint 64-bit). Fix adds a max-size branch before it and a recover() in the acceptor goroutine (zerogod_acceptor.go, not annotated: defensive only). Allocation line itself unchanged by the fix.",
+      "entry": {
+        "id": "CVE-2026-8275",
+        "repo": "https://github.com/bettercap/bettercap",
+        "vuln_commit": "8ab80c10a2f000bc1d4330ef314b17b09e755286",
+        "fix_commit": "3731d5576cffae9eefe3721cd46a40933304129f",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "low",
+        "files": [
+          {
+            "path": "modules/zerogod/zerogod_ipp_primitives.go",
+            "lines": [
+              140
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Unbounded attacker-controlled allocation size (make([]byte, chunkSize) from a parsed uint64) causing a runtime panic; a missing upper-bound check / resource-exhaustion logic error rather than an injection sink or dangerous API.",
+        "fix_summary": "Rejects chunk sizes above 10 MB before allocating and adds recover() around the TCP handler goroutine.",
+        "source": "https://github.com/bettercap/bettercap/commit/3731d5576cffae9eefe3721cd46a40933304129f"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-8275",
+      "ecosystem": "Go",
+      "rank": 104,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "Advisory tags CWE-190; from the code the defect is an attacker-controlled allocation size (CWE-789). Marked detectable because there is a concrete sink (make with a network-derived length) reachable by single-file taint (ParseUint of bytes read from ctx.client in the same file); a reviewer may reasonably classify it as resource-exhaustion/not detectable. The make() line is unchanged by the fix (a bound check was added in a preceding else-if branch), so sink_unchanged_by_fix=true.",
+      "entry": {
+        "id": "CVE-2026-8275",
+        "repo": "https://github.com/bettercap/bettercap",
+        "vuln_commit": "8ab80c10a2f000bc1d4330ef314b17b09e755286",
+        "fix_commit": "3731d5576cffae9eefe3721cd46a40933304129f",
+        "cwe": 789,
+        "class": "dos",
+        "severity": "low",
+        "files": [
+          {
+            "path": "modules/zerogod/zerogod_ipp_primitives.go",
+            "lines": [
+              140
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added a 10MB upper bound on chunkSize before the allocation and a recover() around the TCP handler goroutine.",
+        "source": "https://github.com/bettercap/bettercap/commit/3731d5576cffae9eefe3721cd46a40933304129f"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2024-39125",
+    "ecosystem": "PyPI",
+    "rank": 106,
+    "labeller1": {
+      "cve": "CVE-2024-39125",
+      "ecosystem": "PyPI",
+      "rank": 106,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The unsafe line stores exception args (which embed the attacker's Referer header, raised in handle_csrf at line 1527 of the same file) directly into self._error_message, bypassing the project's own escaping helper add_error_message(). There is no HTML-output sink expression at that line: the value is emitted later by TAL page templates that render error_message structurally. Recognising it requires project-specific knowledge that _error_message must only be filled through the escaping wrapper, plus template rendering semantics.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The fix commit bundles three CVEs: CVE-2024-39124 (classhelper XSS, fixed only in .html tracker templates, not scanned), CVE-2024-39125 (this one, Referer reflected XSS, client.py line 838) and CVE-2024-39126 (CSP header added for served files, client.py). Only the 39125 line is annotated. Honest uncertainty on detectability: source (self.env['HTTP_REFERER'] -> raise Unauthorised('Invalid Referer: %s')) and the unescaped store are in the same file, so an intra-file taint analysis with a custom sink could in principle connect them, but no generic XSS sink (response write / HTML construction) exists at the annotated line, so the stricter reading was chosen.",
+      "entry": {
+        "id": "CVE-2024-39125",
+        "repo": "https://github.com/roundup-tracker/roundup",
+        "vuln_commit": "77888a1a8a78582a249f3678646ef4fb1931a308",
+        "fix_commit": "860e3c8d07b05b77c6cdf5d0b6e7dbfe51b11631",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "roundup/cgi/client.py",
+            "lines": [
+              838
+            ]
+          }
+        ],
+        "sink_note": "CSRF-check exception text containing the raw Referer header is stored unescaped and later rendered as HTML",
+        "sast_detectable": false,
+        "reason_if_not": "The unsafe line stores exception args (which embed the attacker's Referer header, raised in handle_csrf at line 1527 of the same file) directly into self._error_message, bypassing the project's own escaping helper add_error_message(). There is no HTML-output sink expression at that line: the value is emitted later by TAL page templates that render error_message structurally. Recognising it requires project-specific knowledge that _error_message must only be filled through the escaping wrapper, plus template rendering semantics.",
+        "fix_summary": "Replaced the direct assignment with self.add_error_message(' '.join(msg.args)), which HTML-escapes the message.",
+        "source": "https://github.com/roundup-tracker/roundup/commit/860e3c8d07b05b77c6cdf5d0b6e7dbfe51b11631"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-39125",
+      "ecosystem": "PyPI",
+      "rank": 106,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Commit covers three CVEs; most changed files are templates/docs (CVE-2024-39124) and the CSP header addition is CVE-2024-39126. For CVE-2024-39125 (Referer header XSS) the only source change is roundup/cgi/client.py:838, where the csrf exception args (which embed the raw HTTP_REFERER, built at lines 1527-1528 in the same file) are assigned directly to self._error_message, bypassing the escaping done by add_error_message(); the message is later rendered unescaped by templates. Source (env['HTTP_REFERER']) and the unescaped assignment are in the same file, but the HTML rendering happens in the templating layer, so a tool needs to know _error_message is a raw-HTML sink: detectability is debatable, hence low confidence.",
+      "entry": {
+        "id": "CVE-2024-39125",
+        "repo": "https://github.com/roundup-tracker/roundup",
+        "vuln_commit": "77888a1a8a78582a249f3678646ef4fb1931a308",
+        "fix_commit": "860e3c8d07b05b77c6cdf5d0b6e7dbfe51b11631",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "roundup/cgi/client.py",
+            "lines": [
+              838,
+              1527,
+              1528
+            ]
+          }
+        ],
+        "sink_note": "exception text containing raw Referer header stored unescaped in the error message list rendered as HTML",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Route the csrf error text through add_error_message() (which HTML-escapes) instead of assigning msg.args directly; also adds CSP header for served files and template fixes for the sibling CVEs.",
+        "source": "https://github.com/roundup-tracker/roundup/commit/860e3c8d07b05b77c6cdf5d0b6e7dbfe51b11631"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2024-24767",
+    "ecosystem": "Go",
+    "rank": 107,
+    "labeller1": {
+      "cve": "CVE-2024-24767",
+      "ecosystem": "Go",
+      "rank": 107,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code (a global rate.Limiter and an early limiter.Allow() check in PostUserLogin, plus go.mod); no line existing at the parent is itself the defect and there is no sink line to point to (missing brute-force rate limiting, CWE-307).",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "high",
+      "notes": "Only non-test scanned file is route/v1/user.go with 13 insertions and 0 deletions. Would be sast_detectable=false had it been accepted.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2024-24767",
+      "ecosystem": "Go",
+      "rank": 107,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Missing rate limiting on login attempts (absence of a control); nothing injectable and no dangerous API at a specific line.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Fix is purely added code (limiter + early return); borderline for rejection as added-only. Accepted because the unthrottled password comparison in the existing login handler (line 117; handler starts at line 95) can be pointed to. That line is unchanged by the fix but the fix is a gate, not a sanitizer, so sink_unchanged_by_fix left false. The MD5 password hashing visible on the same line is a separate weakness and not what this CVE fixes.",
+      "entry": {
+        "id": "CVE-2024-24767",
+        "repo": "https://github.com/IceWhaleTech/CasaOS-UserService",
+        "vuln_commit": "c75063d7ca5800948e9c09c0a6efe9809b5d39f7",
+        "fix_commit": "62006f61b55951048dbace4ebd9e483274838699",
+        "cwe": 307,
+        "class": "auth-bypass",
+        "severity": "high",
+        "files": [
+          {
+            "path": "route/v1/user.go",
+            "lines": [
+              117
+            ]
+          }
+        ],
+        "sink_note": "password check in PostUserLogin reachable an unlimited number of times (no throttling)",
+        "sast_detectable": false,
+        "reason_if_not": "Missing rate limiting on login attempts (absence of a control); nothing injectable and no dangerous API at a specific line.",
+        "fix_summary": "Added a global golang.org/x/time/rate limiter (5 per minute) at the top of PostUserLogin.",
+        "source": "https://github.com/IceWhaleTech/CasaOS-UserService/commit/62006f61b55951048dbace4ebd9e483274838699"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-34828",
+    "ecosystem": "Go",
+    "rank": 117,
+    "labeller1": {
+      "cve": "CVE-2026-34828",
+      "ecosystem": "Go",
+      "rank": 117,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code (new DeleteUserSessions query/method and calls to it after password reset/change; models/queries.go change is the added struct field plus gofmt realignment). No line existing at the parent is itself the defect and there is no sink line: the vulnerability is a missing session invalidation (CWE-613).",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "high",
+      "notes": "Would be sast_detectable=false had it been accepted.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2026-34828",
+      "ecosystem": "Go",
+      "rank": 117,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Insufficient session expiration: a missing side effect (no session invalidation after a password change/reset); absence of logic, not a dangerous construct.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Fix is purely added code. Accepted (not detectable) by pointing at the three existing password-update calls after which the fix inserts session deletion: cmd/auth.go:685 (doResetPassword), cmd/users.go:168 (UpdateUser), cmd/users.go:261 (UpdateUserProfile). These lines are unchanged by the fix. A reviewer could reasonably reject as added-only.",
+      "entry": {
+        "id": "CVE-2026-34828",
+        "repo": "https://github.com/knadh/listmonk",
+        "vuln_commit": "347f5976759232c36e571cf58b4bfe33c2794f35",
+        "fix_commit": "db82035d619348949512dafdaf60c86037cafc9e",
+        "cwe": 613,
+        "class": "auth-bypass",
+        "severity": "high",
+        "files": [
+          {
+            "path": "cmd/auth.go",
+            "lines": [
+              685
+            ]
+          },
+          {
+            "path": "cmd/users.go",
+            "lines": [
+              168,
+              261
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Insufficient session expiration: a missing side effect (no session invalidation after a password change/reset); absence of logic, not a dangerous construct.",
+        "fix_summary": "Added a delete-user-sessions query and Core.DeleteUserSessions, called after password reset, admin password change and profile password change.",
+        "source": "https://github.com/knadh/listmonk/commit/db82035d619348949512dafdaf60c86037cafc9e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2020-13597",
+    "ecosystem": "Go",
+    "rank": 121,
+    "labeller1": {
+      "cve": "CVE-2020-13597",
+      "ecosystem": "Go",
+      "rank": 121,
+      "status": "reject",
+      "reject_reason": "Fix is purely added code: two added sysctl calls disabling IPv6 accept_ra on the host-side veth and bridge (plus import reordering). No line at the parent is itself the defect and there is no sink line; the vulnerability is a missing network hardening setting (rogue router advertisements).",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "high",
+      "notes": "Merge commit; first-parent diff is the security change (PR #484). Would be sast_detectable=false had it been accepted.",
+      "entry": null
+    },
+    "labeller2": {
+      "cve": "CVE-2020-13597",
+      "ecosystem": "Go",
+      "rank": 121,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Network configuration flaw: host-side veth/bridge interfaces are brought up without disabling IPv6 router-advertisement acceptance; a missing hardening step, not a code-level sink.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Merge commit (PR #484); first-parent diff is two files of purely added sysctl calls (plus import reordering). Low confidence on acceptance: there is no intrinsically vulnerable line at the parent; I point at the two LinkSetUp calls next to which the fix adds the sysctl (both unchanged by the fix). A reviewer could reasonably reject as added-only.",
+      "entry": {
+        "id": "CVE-2020-13597",
+        "repo": "https://github.com/containernetworking/plugins",
+        "vuln_commit": "f7a2fc97e4282bdf82754bd758d0a5f9d4d99525",
+        "fix_commit": "ad10b6fa91aacd720f1f9ab94341a97a82a24965",
+        "cwe": 200,
+        "class": "other",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "pkg/ip/link_linux.go",
+            "lines": [
+              158
+            ]
+          },
+          {
+            "path": "plugins/main/bridge/bridge.go",
+            "lines": [
+              251
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Network configuration flaw: host-side veth/bridge interfaces are brought up without disabling IPv6 router-advertisement acceptance; a missing hardening step, not a code-level sink.",
+        "fix_summary": "Sets sysctl net/ipv6/conf/<iface>/accept_ra=0 for the host veth and for the bridge.",
+        "source": "https://github.com/containernetworking/plugins/commit/ad10b6fa91aacd720f1f9ab94341a97a82a24965"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2019-12741",
+    "ecosystem": "Maven",
+    "rank": 126,
+    "labeller1": {
+      "cve": "CVE-2019-12741",
+      "ecosystem": "Maven",
+      "rank": 126,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Values are only stored in a view model here; the actual unescaped output happens in HTML templates (non-scanned, cross-file).",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Eight consecutive theModel.put lines (66-73) are all changed by the fix, hence more than the usual 1-4 lines. The HTML/JS sink is in Thymeleaf templates outside this commit. Borderline: a taint engine that models ModelMap.put as an XSS sink could flag these lines, but they are not output sinks in themselves, so the stricter reading was chosen.",
+      "entry": {
+        "id": "CVE-2019-12741",
+        "repo": "https://github.com/jamesagnew/hapi-fhir",
+        "vuln_commit": "5132f1f4ed0817ba8f446702c3e68563d66529ed",
+        "fix_commit": "8f41159eb147eeb964cad68b28eff97acac6ea9a",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "hapi-fhir-testpage-overlay/src/main/java/ca/uhn/fhir/to/BaseController.java",
+            "lines": [
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73
+            ]
+          }
+        ],
+        "sink_note": "request-derived values placed unsanitised into the Thymeleaf model and rendered by the testpage templates",
+        "sast_detectable": false,
+        "reason_if_not": "Values are only stored in a view model here; the actual unescaped output happens in HTML templates (non-scanned, cross-file).",
+        "fix_summary": "Wraps every request-derived model attribute in a new sanitizeInput() that replaces quotes and angle brackets.",
+        "source": "https://github.com/jamesagnew/hapi-fhir/commit/8f41159eb147eeb964cad68b28eff97acac6ea9a"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2019-12741",
+      "ecosystem": "Maven",
+      "rank": 126,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Request-derived values (HomeRequest fields bound from HTTP parameters) are put unsanitised into the Spring ModelMap and later rendered by Thymeleaf templates. The fix wraps each value in sanitizeInput() at these lines. The HTML output sink itself is in templates (not scanned), so detectability depends on treating model.put of request data as a sink; marked true with low confidence because the changed lines are concrete tainted-flow expressions in the Java file.",
+      "entry": {
+        "id": "CVE-2019-12741",
+        "repo": "https://github.com/jamesagnew/hapi-fhir",
+        "vuln_commit": "5132f1f4ed0817ba8f446702c3e68563d66529ed",
+        "fix_commit": "8f41159eb147eeb964cad68b28eff97acac6ea9a",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "hapi-fhir-testpage-overlay/src/main/java/ca/uhn/fhir/to/BaseController.java",
+            "lines": [
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73
+            ]
+          }
+        ],
+        "sink_note": "request parameter values placed in view model without sanitisation",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added sanitizeInput() replacing quotes and angle brackets and applied it to all request-derived model attributes.",
+        "source": "https://github.com/jamesagnew/hapi-fhir/commit/8f41159eb147eeb964cad68b28eff97acac6ea9a"
+      }
+    }
+  }
+]

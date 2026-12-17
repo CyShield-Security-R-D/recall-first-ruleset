@@ -1,0 +1,70 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.jdbc-sql-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a raw JDBC statement
+      (Statement.executeQuery / executeUpdate / execute / executeLargeUpdate /
+      addBatch, or a string-built PreparedStatement / CallableStatement query).
+      Concatenating or interpolating attacker input into SQL allows SQL
+      injection. Use a parameterized PreparedStatement with bound parameters
+      (setString / setInt) and never build the SQL text from user input.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [kotlin, jvm, jdbc, sql]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.oracle.com/javase/8/docs/api/java/sql/PreparedStatement.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / generic HTTP request getters, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getParameterValues|getParameterMap|getHeader|getHeaders|getQueryString|getRequestURI|getRequestURL|getPathInfo|getCookies|getInputStream|getReader)$
+      # Ktor request accessors (receiver is the ApplicationCall named `call`)
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.queryParameters[...]
+      # Interactive / environment entry points (concrete)
+      - pattern: readLine()
+      - pattern: System.getenv(...)
+      - pattern: System.getProperty(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $STMT.executeQuery(...)
+          - pattern: $STMT.executeUpdate(...)
+          - pattern: $STMT.execute(...)
+          - pattern: $STMT.executeLargeUpdate(...)
+          - pattern: $STMT.addBatch(...)
+          - pattern: $CONN.prepareStatement(...)
+          - pattern: $CONN.prepareCall(...)
+          - pattern: $CONN.nativeSQL(...)
+          - pattern: $CONN.createStatement().executeQuery(...)
+          - pattern: $CONN.createStatement().executeUpdate(...)
+          - pattern: $CONN.createStatement().execute(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.toInt()
+          - pattern: $X.toLong()
+          - pattern: $X.toIntOrNull()
+          - pattern: $X.toLongOrNull()
+          - pattern: $X.toDouble()

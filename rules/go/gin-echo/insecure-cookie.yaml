@@ -1,0 +1,46 @@
+rules:
+- id: vygl.go.gin-echo.insecure-cookie
+  languages:
+  - go
+  severity: WARNING
+  message: A cookie is set via Gin's c.SetCookie with the Secure flag disabled (the 6th argument is false) or via an http.Cookie / echo cookie with HttpOnly disabled. A non-Secure cookie is transmitted over plaintext HTTP and can be captured by a network attacker; a non-HttpOnly session cookie is readable by JavaScript and can be exfiltrated via XSS. Set Secure=true and HttpOnly=true for session and auth cookies, and use SameSite=Lax or Strict.
+  metadata:
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/614.html
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $C.SetCookie($N, $V, $MA, $P, $D, false, $HTTP)
+    - pattern: $C.SetCookie($N, $V, $MA, $P, $D, $SEC, false)
+    - pattern: '&http.Cookie{..., HttpOnly: false, ...}'
+    - pattern: 'http.Cookie{..., HttpOnly: false, ...}'

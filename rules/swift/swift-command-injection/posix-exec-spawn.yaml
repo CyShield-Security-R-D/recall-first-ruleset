@@ -1,0 +1,85 @@
+rules:
+  - id: vygl.swift.swift-command-injection.posix-exec-spawn
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a POSIX exec / spawn primitive (execv, execve,
+      execvp, execvP, execl, execle, execlp, posix_spawn, posix_spawnp) imported
+      from Darwin/Glibc. When the program path or the argument vector is
+      attacker-controlled, the process runs an unintended executable or unintended
+      arguments — OS command injection (CWE-78). Hard-code the executable path and
+      build the argv array from validated, allow-listed values only.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, darwin, glibc, posix, libc]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://man7.org/linux/man-pages/man3/exec.3.html"
+        - "https://man7.org/linux/man-pages/man3/posix_spawn.3.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.userInput/.untrustedInput) were deleted
+      # per INTERNAL-REVIEW §B1/B5 — they matched ANY property of that name,
+      # including trusted values. The remaining sources are canonical iOS/Foundation
+      # input APIs rooted at free instances with no uniform lexical wrapper, and
+      # Swift has no Semgrep metavariable-type support to constrain the receiver.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:),
+        URL.query, URLComponents.queryItems, UITextField.text, UserDefaults.string(forKey:))
+        have no lexical wrapper to anchor and Swift lacks metavariable-type; precision comes
+        from the specific POSIX exec/spawn sinks and sanitizers. Naming-convention pseudo-
+        sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $COMP.queryItems
+              # UI text input
+              - pattern: $TF.text
+              # process / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: 'ProcessInfo.processInfo.environment[...]'
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: execv(...)
+              - pattern: execve(...)
+              - pattern: execvp(...)
+              - pattern: execvP(...)
+              - pattern: execl(...)
+              - pattern: execle(...)
+              - pattern: execlp(...)
+              - pattern: posix_spawn(...)
+              - pattern: posix_spawnp(...)
+              - pattern: Darwin.execv(...)
+              - pattern: Darwin.execvp(...)
+              - pattern: Darwin.posix_spawn(...)
+              - pattern: Darwin.posix_spawnp(...)
+              - pattern: Glibc.execv(...)
+              - pattern: Glibc.execvp(...)
+              - pattern: Glibc.posix_spawn(...)
+              - pattern: Glibc.posix_spawnp(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: isAllowedExecutable(...)
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

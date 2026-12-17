@@ -1,0 +1,132 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.tainted-format-string
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input is used as the format-string argument of a printf-family
+      function (printf / fprintf / dprintf / sprintf / snprintf / asprintf, their
+      v* variants, the wide-character w* variants, and the Windows *_s / locale
+      _l variants). An attacker can inject conversion specifiers (%x, %s, %n) to
+      leak stack memory, crash the process, or write to arbitrary addresses
+      (CWE-134). Always pass the data as an argument with a fixed format string,
+      e.g. printf("%s", user_input), never printf(user_input).
+    metadata:
+      cwe:
+        - "CWE-134: Use of Externally-Controlled Format String"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/134.html"
+        - "https://owasp.org/www-community/attacks/Format_string_attack"
+        - "https://wiki.sei.cmu.edu/confluence/c/FIO30-C.+Exclude+user+input+from+format+strings"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          - pattern: read(...)
+          - pattern: recv(...)
+          - pattern: fgets(...)
+          - pattern: fread(...)
+          - pattern: gets(...)
+          - pattern: scanf(...)
+          - pattern: fscanf(...)
+          # cpp-httplib / Crow / drogon request object, anchored to a
+          # conventionally named request variable (not any receiver).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.body
+                  - pattern: $REQ.body()
+                  - pattern: $REQ->body
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: $IN >> $BUF
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+              - pattern: scanf($SFMT, $BUF)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $S.c_str()
+        from: $S
+        to: $S
+      - pattern: $S.data()
+        from: $S
+        to: $S
+      - pattern: $SS << $X
+        from: $X
+        to: $SS
+      - pattern: $SS.str()
+        from: $SS
+        to: $SS
+      - pattern: std::string($X, ...)
+        from: $X
+        to: $X
+      - pattern: $DST = strdup($SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # narrow printf family
+              - pattern: printf($FMT, ...)
+              - pattern: std::printf($FMT, ...)
+              - pattern: vprintf($FMT, ...)
+              - pattern: printf_s($FMT, ...)
+              - pattern: _printf_l($FMT, ...)
+              - pattern: fprintf($STREAM, $FMT, ...)
+              - pattern: std::fprintf($STREAM, $FMT, ...)
+              - pattern: vfprintf($STREAM, $FMT, ...)
+              - pattern: fprintf_s($STREAM, $FMT, ...)
+              - pattern: dprintf($FD, $FMT, ...)
+              - pattern: vdprintf($FD, $FMT, ...)
+              - pattern: sprintf($DST, $FMT, ...)
+              - pattern: std::sprintf($DST, $FMT, ...)
+              - pattern: vsprintf($DST, $FMT, ...)
+              - pattern: sprintf_s($DST, $FMT, ...)
+              - pattern: snprintf($DST, $N, $FMT, ...)
+              - pattern: std::snprintf($DST, $N, $FMT, ...)
+              - pattern: vsnprintf($DST, $N, $FMT, ...)
+              - pattern: snprintf_s($DST, $N, $FMT, ...)
+              - pattern: _snprintf($DST, $N, $FMT, ...)
+              - pattern: _snprintf_s($DST, $N, $FMT, ...)
+              - pattern: asprintf($DST, $FMT, ...)
+              - pattern: vasprintf($DST, $FMT, ...)
+              # wide-character variants
+              - pattern: wprintf($FMT, ...)
+              - pattern: vwprintf($FMT, ...)
+              - pattern: fwprintf($STREAM, $FMT, ...)
+              - pattern: vfwprintf($STREAM, $FMT, ...)
+              - pattern: swprintf($DST, $N, $FMT, ...)
+              - pattern: vswprintf($DST, $N, $FMT, ...)
+              # Windows count-only / locale variants
+              - pattern: _scprintf($FMT, ...)
+              - pattern: _vscprintf($FMT, ...)
+              - pattern: _scwprintf($FMT, ...)
+          - focus-metavariable: $FMT

@@ -1,0 +1,91 @@
+rules:
+- id: vygl.python.paramiko.exec-command-injection-taint
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a paramiko remote command sink (exec_command / invoke_shell on an
+    SSHClient or Channel). The remote host runs the command through a shell, so attacker-controlled data
+    enables OS command injection on the target. Build the command from a fixed template and pass user
+    values as separate, shell-quoted arguments using shlex.quote(), or validate against an allow-list.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://docs.paramiko.org/en/stable/api/client.html#paramiko.client.SSHClient.exec_command
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import paramiko
+
+          ...
+
+          '
+      - pattern-inside: 'import paramiko.$ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.data
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+        - pattern: os.getenv(...)
+        - pattern: sys.argv[...]
+        - pattern: input(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $CLIENT.exec_command($CMD, ...)
+    - pattern: $CLIENT.exec_command($CMD)
+    - pattern: $CLIENT.invoke_shell($CMD, ...)
+    - pattern: $CLIENT.invoke_shell($CMD)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  - pattern: shlex.split(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

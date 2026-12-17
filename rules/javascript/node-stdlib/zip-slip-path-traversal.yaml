@@ -1,0 +1,222 @@
+rules:
+- id: vygl.javascript.node-stdlib.zip-slip-path-traversal
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Archive entry names (from tar, unzipper, node-stream-zip, adm-zip, or similar) flow unsanitized
+    into a filesystem write path, enabling a Zip-Slip attack. A malicious archive can contain entries
+    with paths like "../../etc/cron.d/payload" that escape the extraction root and overwrite arbitrary
+    files. Before extracting any entry, validate that the resolved destination path starts with (and stays
+    within) the intended extraction directory. Use path.resolve(destDir, entryName) and check resolved.startsWith(destDir
+    + path.sep), or strip directory components with path.basename(entryName) before joining with the destination
+    directory.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - zip-slip
+    - path-traversal
+    technology:
+    - javascript
+    - node
+    references:
+    - https://security.snyk.io/research/zip-slip-vulnerability
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''tar'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''tar''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''tar''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''tar''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''adm-zip'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''adm-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''adm-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''adm-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''unzipper'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''unzipper''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''unzipper''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''unzipper''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''node-stream-zip'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''node-stream-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''node-stream-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''node-stream-zip''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''yauzl'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''yauzl''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''yauzl''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''yauzl''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''jszip'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''jszip''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''jszip''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''jszip''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: $ARCHIVE.on("entry", ($ENTRY) => { ... })
+          - pattern-inside: $ARCHIVE.on("entry", async ($ENTRY) => { ... })
+          - pattern-inside: $ARCHIVE.on("entry", function ($ENTRY) { ... })
+          - pattern-inside: $ENTRIES.forEach(($ENTRY) => { ... })
+          - pattern-inside: $ENTRIES.forEach(async ($ENTRY) => { ... })
+          - pattern-inside: $ENTRIES.forEach(function ($ENTRY) { ... })
+          - pattern-inside: $ENTRIES.map(($ENTRY) => { ... })
+          - pattern-inside: $ENTRIES.map(async ($ENTRY) => { ... })
+          - pattern-inside: for (const $ENTRY of $ITER) { ... }
+          - pattern-inside: for (let $ENTRY of $ITER) { ... }
+          - pattern-inside: for await (const $ENTRY of $ITER) { ... }
+          - pattern-inside: for await (let $ENTRY of $ITER) { ... }
+        - pattern-either:
+          - pattern: $ENTRY.path
+          - pattern: $ENTRY.header.path
+          - pattern: $ENTRY.name
+          - pattern: $ENTRY.entryName
+          - pattern: $ENTRY.fileName
+          - pattern: $ENTRY.filename
+          - pattern: $ENTRY.relativePath
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: fs.writeFile(...)
+    - pattern: fs.writeFileSync(...)
+    - pattern: fs.createWriteStream(...)
+    - pattern: fs.open(...)
+    - pattern: fs.openSync(...)
+    - pattern: fs.appendFile(...)
+    - pattern: fs.appendFileSync(...)
+    - pattern: fs.mkdir(...)
+    - pattern: fs.mkdirSync(...)
+    - pattern: fs.rename(...)
+    - pattern: fs.renameSync(...)
+    - pattern: fs.copyFile(...)
+    - pattern: fs.copyFileSync(...)
+    - pattern: fs.cp(...)
+    - pattern: fs.cpSync(...)
+    - pattern: fs.promises.writeFile(...)
+    - pattern: fs.promises.open(...)
+    - pattern: fs.promises.appendFile(...)
+    - pattern: fs.promises.mkdir(...)
+    - pattern: fs.promises.rename(...)
+    - pattern: fs.promises.copyFile(...)
+    - pattern: fs.promises.cp(...)
+    - pattern: $ZIP.extractEntryTo(...)
+    - pattern: $ZIP.extractAllTo(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

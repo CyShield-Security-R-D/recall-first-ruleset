@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.c.c-memory.strncpy-missing-nul
+    languages: [c]
+    severity: WARNING
+    message: >-
+      strncpy(dst, src, sizeof(dst)) does NOT guarantee NUL-termination: if src is at
+      least as long as the buffer, dst is left without a terminating '\0', and any later
+      strlen/strcpy/printf("%s") reads past the buffer (out-of-bounds read, info leak, or
+      crash). Either reserve a byte and terminate explicitly (strncpy(dst, src, sizeof(dst)-1);
+      dst[sizeof(dst)-1] = '\0';) or use strlcpy/snprintf which always NUL-terminate.
+    metadata:
+      cwe:
+        - "CWE-170: Improper Null Termination"
+        - "CWE-125: Out-of-bounds Read"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/170.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/STR32-C.+Do+not+pass+a+non-null-terminated+character+sequence+to+a+library+function+that+expects+a+string"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: strncpy($DST, $SRC, sizeof($DST));
+      - pattern-not-inside: |
+          strncpy($DST, $SRC, sizeof($DST));
+          ...
+          $DST[...] = '\0';
+      - pattern-not-inside: |
+          strncpy($DST, $SRC, sizeof($DST));
+          ...
+          $DST[...] = 0;

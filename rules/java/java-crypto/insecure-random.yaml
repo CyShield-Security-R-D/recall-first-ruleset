@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.java.java-crypto.insecure-random
+    languages: [java]
+    severity: WARNING
+    message: >-
+      java.util.Random (and Math.random / ThreadLocalRandom) is a statistically
+      predictable PRNG seeded from a small, guessable state. Values produced by
+      it must never be used for security-sensitive purposes such as session IDs,
+      tokens, passwords, salts, nonces, or key material. Use
+      java.security.SecureRandom instead.
+    metadata:
+      cwe:
+        - "CWE-330: Use of Insufficiently Random Values"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/330.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: new java.util.Random(...)
+      - pattern: java.lang.Math.random()
+      - pattern: java.util.concurrent.ThreadLocalRandom.current()

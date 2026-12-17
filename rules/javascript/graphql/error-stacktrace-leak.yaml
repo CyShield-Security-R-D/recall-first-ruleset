@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.graphql.error-stacktrace-leak
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'The Apollo server is configured to include stack traces / debug details in GraphQL error responses (debug: true or includeStacktraceInErrorResponses: true). This leaks internal file paths, library versions, and query internals to clients, aiding attackers. Set includeStacktraceInErrorResponses: false (the default in production) and use a formatError hook to strip sensitive details before returning errors.'
+  metadata:
+    cwe:
+    - 'CWE-209: Generation of Error Message Containing Sensitive Information'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - information-disclosure
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://www.apollographql.com/docs/apollo-server/data/errors/
+    - https://cwe.mitre.org/data/definitions/209.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new ApolloServer({..., debug: true, ...})'
+    - pattern: 'new ApolloServer({..., includeStacktraceInErrorResponses: true, ...})'
+    - pattern: '{..., includeStacktraceInErrorResponses: true, ...}'

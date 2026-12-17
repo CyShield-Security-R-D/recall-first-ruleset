@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.kotlin.ktor.jwt-no-validate
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A Ktor JWT authentication provider is configured without a validate {}
+      block. Without validate the principal is accepted on signature/issuer
+      checks alone and the application performs no per-request authorization on
+      claims, so any validly-signed token (including one minted for a different
+      audience or a revoked user) is treated as authenticated. Add a validate
+      block that inspects the JWTCredential and returns a principal only when
+      the expected claims are present.
+    metadata:
+      cwe:
+        - "CWE-306: Missing Authentication for Critical Function"
+        - "CWE-287: Improper Authentication"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [kotlin, ktor, jwt]
+      references:
+        - "https://ktor.io/docs/server-jwt.html"
+        - "https://cwe.mitre.org/data/definitions/306.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          jwt($...NAME) {
+            ...
+          }
+      - pattern-not: |
+          jwt($...NAME) {
+            ...
+            validate(...)
+            ...
+          }
+      - pattern-not: |
+          jwt($...NAME) {
+            ...
+            validate { ... }
+            ...
+          }

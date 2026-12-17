@@ -1,0 +1,93 @@
+rules:
+- id: vygl.java.file.zip-slip
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: An archive entry name (`ZipEntry.getName()`, `ZipArchiveEntry.getName()`, `TarArchiveEntry.getName()`)
+    flows into a filesystem write path without canonicalization. The entry name is attacker-controlled
+    and may contain `../` sequences, so extracting it under a destination directory can write files outside
+    that directory (Zip Slip — CWE-22). Resolve the entry against the target directory, canonicalize the
+    result, and verify it still starts with the canonical target directory before writing. Reject entries
+    that escape the destination root.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - java
+    - zip
+    - archive
+    references:
+    - https://security.snyk.io/research/zip-slip-vulnerability
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (java.util.zip.ZipEntry $E).getName()
+  - pattern: (java.util.zip.ZipEntry $E).toString()
+  - pattern: (org.apache.commons.compress.archivers.zip.ZipArchiveEntry $E).getName()
+  - pattern: (org.apache.commons.compress.archivers.tar.TarArchiveEntry $E).getName()
+  - pattern: (org.apache.tools.zip.ZipEntry $E).getName()
+  - pattern: (net.lingala.zip4j.model.FileHeader $E).getFileName()
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+  - pattern: $P.getFileName()
+  - patterns:
+    - pattern-either:
+      - pattern: $C.getCanonicalPath(...)
+      - pattern: $P.normalize(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File(...)
+      - pattern: new java.io.FileOutputStream(...)
+      - pattern: new java.io.FileWriter(...)
+      - pattern: new java.io.RandomAccessFile(...)
+      - pattern: java.nio.file.Paths.get(...)
+      - pattern: java.nio.file.Path.of(...)
+      - pattern: java.nio.file.Files.copy(...)
+      - pattern: java.nio.file.Files.move(...)
+      - pattern: java.nio.file.Files.write(...)
+      - pattern: java.nio.file.Files.writeString(...)
+      - pattern: java.nio.file.Files.newOutputStream(...)
+      - pattern: java.nio.file.Files.newBufferedWriter(...)
+      - pattern: java.nio.file.Files.createFile(...)
+      - pattern: java.nio.file.Files.createDirectories(...)
+    - pattern-not: new $T("...")
+    - pattern-not: new java.io.File("...", "...")
+    - pattern-not: $C.$M("...")
+    - pattern-not: $C.$M("...", "...")

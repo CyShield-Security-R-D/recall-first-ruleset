@@ -1,0 +1,68 @@
+rules:
+  - id: vygl.rust.rust-stdlib.command-program-from-input
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (CLI args, environment variables, or stdin) is used as the
+      program name passed to a process builder (`Command::new(...)`,
+      `tokio::process::Command::new(...)`, `subprocess::Exec::cmd(...)`,
+      `duct::cmd(...)`). An attacker who controls the executable path can run an
+      arbitrary binary, bypassing any intended allowlist of commands. Resolve the
+      program from a fixed, validated set rather than from raw user input, and
+      never let callers choose the binary to execute.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://doc.rust-lang.org/std/process/struct.Command.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: args().nth(...)
+          - pattern: std::env::args_os().nth(...)
+          - pattern: env::args_os().nth(...)
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+          - pattern: std::env::var_os(...)
+          - pattern: env::var_os(...)
+          # Standard input handle (chained reads flow via taint propagation)
+          - pattern: std::io::stdin()
+          - pattern: io::stdin()
+          # named stdin handle: `let stdin = io::stdin(); stdin.read_line(..)`
+          - patterns:
+              - pattern-either:
+                  - pattern: $STDIN.read_line(...)
+                  - pattern: $STDIN.read_to_string(...)
+                  - pattern: $STDIN.lines()
+              - metavariable-regex:
+                  metavariable: $STDIN
+                  regex: ^stdin$
+    pattern-sinks:
+      - pattern-either:
+          # std / tokio / async-std / async-process / smol process builders
+          - pattern: Command::new($PROG)
+          - pattern: std::process::Command::new($PROG)
+          - pattern: process::Command::new($PROG)
+          - pattern: tokio::process::Command::new($PROG)
+          - pattern: async_std::process::Command::new($PROG)
+          - pattern: async_process::Command::new($PROG)
+          - pattern: smol::process::Command::new($PROG)
+          # third-party process/shell crates that take a program directly
+          - pattern: subprocess::Exec::cmd($PROG)
+          - pattern: Exec::cmd($PROG)
+          - pattern: duct::cmd($PROG, ...)
+          - pattern: cmd($PROG, ...)
+          - pattern: duct::cmd!($PROG, ...)
+          - pattern: execute::command($PROG)

@@ -1,0 +1,74 @@
+rules:
+- id: vygl.java.xxe.xmldecoder-taint
+  languages:
+  - java
+  severity: ERROR
+  message: Untrusted data flows into a java.beans.XMLDecoder. XMLDecoder treats the <object>/<void method="...">
+    elements in its input XML as live Java statements, so an attacker who controls the stream can instantiate
+    arbitrary classes and invoke arbitrary methods (e.g. java.lang.ProcessBuilder) to achieve remote code
+    execution, and can also abuse external-entity / DTD references (XXE) to read local files or reach
+    internal hosts. Never construct an XMLDecoder over data derived from an HTTP request, an uploaded
+    file, or any other untrusted stream. Prefer a data-binding parser bound to a concrete DTO, or pass
+    a ClassLoader that rejects unexpected class names.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - java
+    - servlet
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java
+    - https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/611.html
+    vygl_provenance: net-new
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream()
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader()
+      - pattern: (javax.servlet.http.Part $P).getInputStream()
+      - pattern: (javax.servlet.ServletContext $CTX).getResourceAsStream(...)
+      - pattern: new java.io.FileInputStream(...)
+      - pattern: java.nio.file.Files.newInputStream(...)
+  - pattern: (java.io.InputStream $IN)
+  - pattern: (java.io.Reader $IN)
+  pattern-sinks:
+  - patterns:
+    - pattern: new java.beans.XMLDecoder($SINK, ...)
+    - focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

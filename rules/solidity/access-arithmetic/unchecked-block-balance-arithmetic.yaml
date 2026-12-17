@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.unchecked-block-balance-arithmetic
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      A balance/accounting update on a mapping or array element is performed
+      inside an `unchecked { ... }` block, which disables the compiler's
+      overflow/underflow checks (even on >=0.8.0). If the operands are not
+      provably bounded, this can wrap around and corrupt balances. Confirm the
+      arithmetic cannot overflow/underflow, or move it out of the unchecked
+      block so the compiler reverts on wraparound (SWC-101, CWE-190).
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-191: Integer Underflow (Wrap or Wraparound)"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [arithmetic]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-101"
+        - "https://cwe.mitre.org/data/definitions/190.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: "unchecked { ... }"
+      # Mapping/array subscript LHS only — never a bare scalar (`++i`, `x += y`),
+      # which is the ubiquitous, safe loop-counter idiom inside unchecked blocks.
+      - pattern-either:
+          - pattern: "$BAL[$K] += $V;"
+          - pattern: "$BAL[$K] -= $V;"
+          - pattern: "$BAL[$K] *= $V;"
+          - pattern: "$BAL[$K] = $BAL[$K] + $V;"
+          - pattern: "$BAL[$K] = $BAL[$K] - $V;"
+          - pattern: "$BAL[$K] = $BAL[$K] * $V;"

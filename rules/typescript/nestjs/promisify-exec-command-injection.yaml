@@ -1,0 +1,117 @@
+rules:
+- id: vygl.typescript.nestjs.promisify-exec-command-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Request data (NestJS controller parameter) flows into a `util.promisify(exec)` or `util.promisify(execSync)`
+    call. Promisifying `child_process.exec`/`execSync` still spawns a shell and interprets metacharacters;
+    an attacker can execute arbitrary OS commands. Use `util.promisify(execFile)` with a fixed binary
+    and an argument array instead, and validate any user-supplied argument against an allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H(@Req() $REQ, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.get(...)
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: util.promisify(exec)($CMD, ...)
+      - pattern: util.promisify(execSync)($CMD, ...)
+      - pattern: util.promisify($CP.exec)($CMD, ...)
+      - pattern: util.promisify($CP.execSync)($CMD, ...)
+      - pattern: promisify(exec)($CMD, ...)
+      - pattern: promisify(execSync)($CMD, ...)
+      - pattern: promisify($CP.exec)($CMD, ...)
+      - pattern: promisify($CP.execSync)($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

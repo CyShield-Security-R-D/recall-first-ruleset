@@ -1,0 +1,41 @@
+rules:
+- id: vygl.go.go-stdlib.weak-hash-md5-sha1
+  languages:
+  - go
+  severity: WARNING
+  message: 'The MD5 or SHA-1 hash algorithm from `crypto/md5` / `crypto/sha1` is cryptographically broken: both are vulnerable to practical collision attacks and must not be used for digital signatures, certificate fingerprints, password storage, integrity protection, or any other security-sensitive purpose. Use SHA-256 or stronger (`crypto/sha256`, `crypto/sha512`) for integrity, and a dedicated password hash (`golang.org/x/crypto/bcrypt` or `argon2`) for credentials.'
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - crypto/md5
+    - crypto/sha1
+    references:
+    - https://pkg.go.dev/crypto/md5
+    - https://cwe.mitre.org/data/definitions/327.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "crypto/md5"
+
+        ...
+
+        '
+    - pattern-inside: 'import "crypto/sha1"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: md5.New()
+    - pattern: md5.Sum(...)
+    - pattern: sha1.New()
+    - pattern: sha1.Sum(...)

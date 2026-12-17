@@ -1,0 +1,80 @@
+rules:
+- id: vygl.java.logging.spring-log-injection
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted Spring MVC request data (@RequestParam / @PathVariable / @RequestHeader / @CookieValue
+    / @RequestBody controller argument) flows unsanitized into a logging call. An attacker can inject
+    CR/LF to forge log entries (log injection) and, on vulnerable Log4j2 versions, ${jndi:...} lookups.
+    Neutralize CR/LF and ${ before logging, or rely on a structured log layout that encodes the value.
+  metadata:
+    cwe:
+    - 'CWE-117: Improper Output Neutralization for Logs'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - spring
+    - spring-mvc
+    - slf4j
+    references:
+    - https://owasp.org/www-community/attacks/Log_Injection
+    - https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/117.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@org.springframework.web.bind.annotation.RequestParam String $P)
+      - pattern: (@org.springframework.web.bind.annotation.PathVariable String $P)
+      - pattern: (@org.springframework.web.bind.annotation.RequestHeader String $P)
+      - pattern: (@org.springframework.web.bind.annotation.CookieValue String $P)
+      - pattern: (@org.springframework.web.bind.annotation.RequestParam(...) String $P)
+      - pattern: (@org.springframework.web.bind.annotation.PathVariable(...) String $P)
+      - pattern: (@org.springframework.web.bind.annotation.RequestHeader(...) String $P)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $LOG.trace(...)
+      - pattern: $LOG.debug(...)
+      - pattern: $LOG.info(...)
+      - pattern: $LOG.warn(...)
+      - pattern: $LOG.error(...)
+      - pattern: $LOG.fatal(...)
+    - pattern-not: $LOG.$M("...")
+    - pattern-not: $LOG.$M("...", "...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

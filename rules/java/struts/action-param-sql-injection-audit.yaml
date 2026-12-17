@@ -1,0 +1,101 @@
+rules:
+- id: vygl.java.struts.action-param-sql-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A Struts action parameter (request parameter or a field populated
+    by the ParametersInterceptor) is concatenated into a SQL statement and executed via JDBC `Statement`
+    / `executeQuery` / `prepareStatement`. Attacker-controlled action input therefore reaches the database
+    unparameterized, enabling SQL injection. Use `PreparedStatement` with bind parameters instead of string
+    concatenation.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - struts
+    - struts2
+    - jdbc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.struts.action-param-sql-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.Statement $ST).executeQuery($Q)
+      - pattern: (java.sql.Statement $ST).execute($Q)
+      - pattern: (java.sql.Statement $ST).execute($Q, ...)
+      - pattern: (java.sql.Statement $ST).executeUpdate($Q)
+      - pattern: (java.sql.Statement $ST).executeUpdate($Q, ...)
+      - pattern: (java.sql.Statement $ST).executeLargeUpdate($Q)
+      - pattern: (java.sql.Statement $ST).addBatch($Q)
+      - pattern: (java.sql.Connection $CN).prepareStatement($Q, ...)
+      - pattern: (java.sql.Connection $CN).prepareStatement($Q)
+      - pattern: (java.sql.Connection $CN).prepareCall($Q)
+      - pattern: (java.sql.Connection $CN).nativeSQL($Q)
+      - pattern: (javax.persistence.EntityManager $EM).createQuery($Q, ...)
+      - pattern: (javax.persistence.EntityManager $EM).createQuery($Q)
+      - pattern: (javax.persistence.EntityManager $EM).createNativeQuery($Q, ...)
+      - pattern: (javax.persistence.EntityManager $EM).createNativeQuery($Q)
+      - pattern: (jakarta.persistence.EntityManager $EM).createQuery($Q, ...)
+      - pattern: (jakarta.persistence.EntityManager $EM).createNativeQuery($Q, ...)
+      - pattern: (org.hibernate.Session $H).createQuery($Q, ...)
+      - pattern: (org.hibernate.Session $H).createNativeQuery($Q, ...)
+      - pattern: (org.hibernate.Session $H).createSQLQuery($Q)
+      - pattern: $JDBC.queryForList($Q, ...)
+      - pattern: $JDBC.queryForObject($Q, ...)
+      - pattern: $JDBC.query($Q, ...)
+      - pattern: $JDBC.update($Q, ...)
+    - focus-metavariable: $Q
+    - pattern-not: $ST.$EXEC("...")
+    - pattern-not: $ST.$EXEC("...", ...)
+    - pattern-not: $CN.prepareStatement("...")

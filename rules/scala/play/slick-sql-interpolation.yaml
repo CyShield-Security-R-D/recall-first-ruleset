@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.scala.play.slick-sql-interpolation
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A Slick plain-SQL interpolation (sql"..." / sqlu"..." / tsql"...") uses the
+      literal splice operator '#$', which concatenates the value into the SQL text rather
+      than binding it. With attacker-controlled input this is SQL injection. Use a
+      plain '$value' interpolation so Slick emits a bound parameter, or validate
+      the spliced identifier against a fixed allow-list.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, play, slick]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://scala-slick.org/doc/stable/sql.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '\b(sqlu?|tsql)"("")?[^"]*#\$'

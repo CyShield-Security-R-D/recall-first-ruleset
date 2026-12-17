@@ -1,0 +1,52 @@
+rules:
+- id: vygl.go.text-template.funcmap-dangerous-func
+  languages:
+  - go
+  severity: WARNING
+  message: A dangerous function (os/exec, os.*, io read/write, or a raw-HTML helper) is registered into a template.FuncMap. Because Go templates let the template body call any registered function, exposing exec/filesystem/reflection helpers turns any Server-Side Template Injection into remote code execution or arbitrary file access, and an unescaped-HTML helper re-introduces XSS even under html/template. Only register pure, side-effect-free, output-safe helper functions; never expose command execution or filesystem access to templates.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    - 'CWE-749: Exposed Dangerous Method or Function'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - go
+    - text-template
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/749.html
+    - https://onsecurity.io/article/go-ssti-method-research/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "html/template"
+
+        ...
+
+        '
+    - pattern-inside: 'import "text/template"
+
+        ...
+
+        '
+  - pattern-inside: 'template.FuncMap{...}
+
+      '
+  - pattern-either:
+    - pattern: exec.Command
+    - pattern: exec.CommandContext
+    - pattern: os.ReadFile
+    - pattern: os.Open
+    - pattern: os.Remove
+    - pattern: os.RemoveAll
+    - pattern: ioutil.ReadFile
+    - patterns:
+      - pattern: func(...) template.HTML { ... }
+      - pattern-not: func(...) template.HTML { return template.HTML("...") }

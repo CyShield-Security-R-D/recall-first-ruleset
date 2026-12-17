@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.scala.scala-stdlib.doobie-fragment-const
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A Doobie SQL Fragment is built from a non-literal string via
+      Fragment.const(...) / Fragment.const0(...) / Fragment.apply(...). Unlike
+      the sql"..." interpolator (which emits bind parameters), Fragment.const
+      splices its argument verbatim into the query text. If the argument is
+      attacker-controlled this is SQL injection. Use the sql"..." interpolator
+      with interpolated values so Doobie binds them, or validate the spliced
+      fragment against a fixed allow-list before using Fragment.const.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, doobie, jdbc]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: Fragment.const(...)
+          - pattern: Fragment.const0(...)
+          - pattern: Fragment.apply(...)
+          - pattern: doobie.Fragment.const(...)
+          - pattern: doobie.util.fragment.Fragment.const(...)
+          - pattern: fr0($X + $Y)
+      - pattern-not: Fragment.const("...")
+      - pattern-not: Fragment.const0("...")
+      - pattern-not: Fragment.apply("...")

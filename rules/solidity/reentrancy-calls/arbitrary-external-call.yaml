@@ -1,0 +1,63 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.arbitrary-external-call
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A low-level .call is made to an address taken from a function parameter,
+      with calldata also supplied by the caller. This lets an attacker make the
+      contract invoke ANY function on ANY address while spending the contract's
+      ETH and impersonating it (msg.sender == this contract). Attackers abuse
+      this to drain token approvals, bypass access checks on other contracts,
+      and pivot reentrancy. Restrict the target to an allowlist and the calldata
+      to known selectors.
+    metadata:
+      cwe:
+        - "CWE-610: Externally Controlled Reference to a Resource in Another Sphere"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: HIGH
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-107"
+        - "https://cwe.mitre.org/data/definitions/610.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$TARGET.call($DATA)"
+          - pattern: "$TARGET.call{value: $V}($DATA)"
+      - pattern-inside: function $F(..., address $TARGET, ...) { ... }
+      # internal/private library helpers (e.g. OZ Address.functionCallWithValue,
+      # TimelockController._execute) are not attacker-reachable entry points.
+      - pattern-not-inside: function $F(...) internal { ... }
+      - pattern-not-inside: function $F(...) private { ... }
+      - pattern-not-inside: function $F(...) internal $MOD { ... }
+      - pattern-not-inside: function $F(...) private $MOD { ... }
+      # auth-gated relays (onlyOwner / onlyGovernance / ...) are trusted-caller
+      # -only; the target is still a param but only a privileged account can call.
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $MOD { ... }"
+            - metavariable-regex: &authmod
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $M3 $MOD { ... }"
+            - metavariable-regex: *authmod
+      # inline admin/owner authorization check
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require(msg.sender == $ADMIN, ...);
+            ...
+          }

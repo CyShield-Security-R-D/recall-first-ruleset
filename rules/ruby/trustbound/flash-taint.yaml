@@ -1,0 +1,83 @@
+rules:
+- id: vygl.ruby.trustbound.flash-taint
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted request data is written directly into the Rails flash (flash[...], flash.now[...],
+    flash.notice=, flash.alert=). The flash is persisted inside the session store and rendered back to
+    the user on the next request, so it crosses a trust boundary (CWE-501): raw user input placed there
+    is treated as server-trusted display state and is a common reflected-XSS and message-injection vector
+    when echoed into a view. Validate or canonicalise the value first, escape it on output, and never
+    copy raw params into the flash.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A03:2021 - Injection
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://guides.rubyonrails.org/security.html#sessions
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Ruby_on_Rails_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: params.require(...).permit(...)
+    - pattern: params.to_unsafe_h
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flash[...] = ...
+    - pattern: flash.now[...] = ...
+    - pattern: flash.notice = ...
+    - pattern: flash.alert = ...
+    - pattern: flash.now.notice = ...
+    - pattern: flash.now.alert = ...
+    - pattern: flash.store(...)
+    - pattern: flash.update(...)
+    - pattern: flash.merge!(...)
+    - pattern: 'redirect_to(..., notice: ...)'
+    - pattern: 'redirect_to(..., alert: ...)'
+    - pattern: 'redirect_back(..., notice: ...)'
+    - pattern: 'redirect_back(..., alert: ...)'
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

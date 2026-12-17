@@ -1,0 +1,76 @@
+rules:
+- id: vygl.typescript.prisma.mass-assignment-spread-body
+  languages:
+  - typescript
+  severity: WARNING
+  message: 'The raw request body is spread directly into the `data` of a Prisma `create` / `update` / `upsert` / `createMany` call (`data: { ...req.body }` or `data: req.body`). This is a mass-assignment / over-posting vulnerability: an attacker can set any column the model exposes — including sensitive fields like `role`, `isAdmin`, `emailVerified`, or `ownerId` — not just the ones your form intends. Build the `data` object explicitly from validated fields, or pass the request body through a schema (e.g. Zod) that strips unknown keys before it reaches Prisma.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A04:2021 - Insecure Design
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - mass-assignment
+    technology:
+    - typescript
+    - prisma
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/915.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''@prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''.prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''.prisma/client''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '{..., data: $REQ.body, ...}'
+    - pattern: '{..., data: {..., ...$REQ.body}, ...}'
+    - pattern: '{..., data: $REQ.body.$F, ...}'
+  - pattern-inside: $MODEL.$OP(...)
+  - metavariable-regex:
+      metavariable: $OP
+      regex: ^(create|update|upsert|createMany|updateMany|createManyAndReturn)$
+  - metavariable-regex:
+      metavariable: $REQ
+      regex: ^(req|request|ctx)$

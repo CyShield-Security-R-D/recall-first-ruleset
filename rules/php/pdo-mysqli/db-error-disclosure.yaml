@@ -1,0 +1,57 @@
+rules:
+- id: vygl.php.pdo-mysqli.db-error-disclosure
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: A database driver error message is written directly to the HTTP response via echo / print /
+    printf (mysqli_error, mysqli_connect_error, $mysqli->error / connect_error, or PDO/PDOStatement::errorInfo).
+    Driver errors leak SQL fragments, table and column names, and connection details that aid an attacker
+    in crafting injection payloads. Log the error server-side and return a generic message to the client
+    instead.
+  metadata:
+    cwe:
+    - 'CWE-209: Generation of Error Message Containing Sensitive Information'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - php
+    - pdo
+    - mysqli
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/209.html
+    - https://www.php.net/manual/en/mysqli.error.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: mysqli_error(...)
+    - pattern: mysqli_connect_error(...)
+    - pattern: mysqli_stmt_error(...)
+    - pattern: $X->error
+    - pattern: $X->connect_error
+    - pattern: $PDO->errorInfo(...)
+    - pattern: $STMT->errorInfo(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: echo $SINK;
+    - pattern: echo $SINK, ...;
+    - pattern: print($SINK);
+    - pattern: print $SINK;
+    - pattern: printf($FMT, $SINK);
+    - pattern: die($SINK);
+    - pattern: exit($SINK);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

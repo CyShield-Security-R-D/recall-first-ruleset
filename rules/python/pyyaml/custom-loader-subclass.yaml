@@ -1,0 +1,68 @@
+rules:
+- id: vygl.python.pyyaml.custom-loader-subclass
+  languages:
+  - python
+  severity: WARNING
+  message: A custom Loader subclassing an unsafe PyYAML base (Loader / FullLoader / UnsafeLoader / CLoader), or an aliased unsafe loader, is passed to yaml.load(). This re-introduces arbitrary object construction and remote code execution even though the call no longer names a built-in unsafe loader directly. Subclass yaml.SafeLoader instead, or use yaml.safe_load().
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - pyyaml
+    references:
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://pyyaml.org/wiki/PyYAMLDocumentation
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import yaml
+
+        ...
+
+        '
+    - pattern-inside: 'from yaml import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: "class $X(yaml.$BASE):\n    ...\n...\nyaml.load($DATA, Loader=$X)\n"
+      - focus-metavariable: $DATA
+      - metavariable-regex:
+          metavariable: $BASE
+          regex: ^(Loader|FullLoader|UnsafeLoader|CLoader|CFullLoader|CUnsafeLoader)$
+    - patterns:
+      - pattern: "class $X(yaml.$BASE):\n    ...\n...\nyaml.load_all($DATA, Loader=$X)\n"
+      - focus-metavariable: $DATA
+      - metavariable-regex:
+          metavariable: $BASE
+          regex: ^(Loader|FullLoader|UnsafeLoader|CLoader|CFullLoader|CUnsafeLoader)$
+    - patterns:
+      - pattern: yaml.load($DATA, Loader=$X)
+      - pattern-inside: '$X = yaml.$BASE
+
+          ...
+
+          '
+      - metavariable-regex:
+          metavariable: $BASE
+          regex: ^(Loader|FullLoader|UnsafeLoader|CLoader|CFullLoader|CUnsafeLoader)$
+    - patterns:
+      - pattern: yaml.load_all($DATA, Loader=$X)
+      - pattern-inside: '$X = yaml.$BASE
+
+          ...
+
+          '
+      - metavariable-regex:
+          metavariable: $BASE
+          regex: ^(Loader|FullLoader|UnsafeLoader|CLoader|CFullLoader|CUnsafeLoader)$

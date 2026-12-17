@@ -1,0 +1,65 @@
+rules:
+- id: vygl.php.wordpress.http-api-ssrf
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a WordPress HTTP API call (wp_remote_get / wp_remote_post
+    / wp_remote_request / wp_remote_head / wp_remote_retrieve_body / wp_safe_remote_post) as the request
+    URL. An attacker controls the destination, enabling server-side request forgery (SSRF) against internal
+    services and cloud metadata endpoints. Validate the URL against an allowlist of hosts, and prefer
+    wp_safe_remote_get() / wp_safe_remote_post() which block requests to private/loopback addresses. Note:
+    wp_safe_remote_get with a tainted URL is still flagged because the safe_ variants can be bypassed
+    via DNS rebinding; proper defence requires parsing the URL and rejecting private/link-local IP ranges
+    server-side.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://developer.wordpress.org/reference/functions/wp_safe_remote_get/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: get_query_var(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: wp_remote_get($URL, ...)
+    - pattern: wp_remote_get($URL)
+    - pattern: wp_remote_post($URL, ...)
+    - pattern: wp_remote_post($URL)
+    - pattern: wp_remote_request($URL, ...)
+    - pattern: wp_remote_request($URL)
+    - pattern: wp_remote_head($URL, ...)
+    - pattern: wp_remote_head($URL)
+    - pattern: wp_safe_remote_get($URL, ...)
+    - pattern: wp_safe_remote_get($URL)
+    - pattern: wp_safe_remote_post($URL, ...)
+    - pattern: wp_safe_remote_post($URL)
+    - pattern: wp_safe_remote_request($URL, ...)
+    - pattern: wp_safe_remote_request($URL)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

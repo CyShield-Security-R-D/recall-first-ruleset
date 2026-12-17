@@ -1,0 +1,143 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.c-stdio-posix-path-traversal
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a C stdio / POSIX filesystem call
+      (fopen, open, openat, unlink, rename, opendir, stat, ...) without being
+      canonicalized and confined to an allow-listed base directory. A value
+      containing "../" or an absolute path escapes the intended directory and
+      lets the attacker read, write, or delete arbitrary files (path traversal,
+      CWE-22). Canonicalize the path with realpath() and verify the result is a
+      prefix of the trusted base directory before using it.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [c, cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/FIO02-C.+Canonicalize+path+names+originating+from+tainted+sources"
+        - "https://man7.org/linux/man-pages/man2/open.2.html"
+        - "https://man7.org/linux/man-pages/man3/fopen.3.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: ::getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          # argv reaching a sink under any parameter name, anchored to the
+          # second parameter of main() so it is the real CLI vector.
+          - patterns:
+              - pattern: $ARGV[$I]
+              - pattern-either:
+                  - pattern-inside: "int main(int $ARGC, char **$ARGV) { ... }"
+                  - pattern-inside: "int main(int $ARGC, char *$ARGV[]) { ... }"
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.get_file_value(...)
+                  - pattern: $REQ.body
+                  - pattern: $REQ.target
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: $IN >> $BUF
+              - pattern: scanf($FMT, $BUF)
+              - pattern: fscanf($F, $FMT, $BUF)
+              - pattern: sscanf($SRC, $FMT, $BUF)
+              - pattern: gets($BUF)
+              - pattern: fgets($BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: strcat($A, $B)
+        from: $B
+        to: $A
+      - pattern: strncat($A, $B, ...)
+        from: $B
+        to: $A
+      - pattern: snprintf($A, $N, $FMT, ...)
+        from: $FMT
+        to: $A
+      - pattern: sprintf($A, $FMT, ...)
+        from: $FMT
+        to: $A
+      - pattern: $A.c_str()
+        from: $A
+        to: $A
+    pattern-sanitizers:
+      - pattern: realpath(...)
+      - pattern: canonicalize_file_name(...)
+      - pattern: std::filesystem::weakly_canonical(...)
+      - pattern: std::filesystem::canonical(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fopen($PATH, ...)
+              - pattern: fopen64($PATH, ...)
+              - pattern: fopen_s(..., $PATH, ...)
+              - pattern: freopen($PATH, ...)
+              - pattern: freopen_s(..., $PATH, ...)
+              - pattern: _wfopen($PATH, ...)
+              - pattern: open($PATH, ...)
+              - pattern: open64($PATH, ...)
+              - pattern: ::open($PATH, ...)
+              - pattern: openat($FD, $PATH, ...)
+              - pattern: creat($PATH, ...)
+              - pattern: creat64($PATH, ...)
+              - pattern: remove($PATH)
+              - pattern: unlink($PATH)
+              - pattern: unlinkat($FD, $PATH, ...)
+              - pattern: rename($PATH, ...)
+              - pattern: rename(..., $PATH)
+              - pattern: renameat($FD1, $PATH, ...)
+              - pattern: mkdir($PATH, ...)
+              - pattern: mkdirat($FD, $PATH, ...)
+              - pattern: rmdir($PATH)
+              - pattern: opendir($PATH)
+              - pattern: readlink($PATH, ...)
+              - pattern: readlinkat($FD, $PATH, ...)
+              - pattern: symlink(..., $PATH)
+              - pattern: link(..., $PATH)
+              - pattern: linkat($FD1, ..., $FD2, $PATH, ...)
+              - pattern: truncate($PATH, ...)
+              - pattern: stat($PATH, ...)
+              - pattern: lstat($PATH, ...)
+              - pattern: stat64($PATH, ...)
+              - pattern: access($PATH, ...)
+              - pattern: faccessat($FD, $PATH, ...)
+              - pattern: chmod($PATH, ...)
+              - pattern: chown($PATH, ...)
+              - pattern: lchown($PATH, ...)
+              - pattern: utime($PATH, ...)
+              - pattern: utimes($PATH, ...)
+              - pattern: mkfifo($PATH, ...)
+              - pattern: mknod($PATH, ...)
+              - pattern: chdir($PATH)
+              - pattern: chroot($PATH)
+          - focus-metavariable: $PATH

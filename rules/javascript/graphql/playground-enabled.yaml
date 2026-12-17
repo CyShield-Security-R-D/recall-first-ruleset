@@ -1,0 +1,92 @@
+rules:
+- id: vygl.javascript.graphql.playground-enabled
+  languages:
+  - javascript
+  severity: INFO
+  message: An interactive GraphQL IDE (GraphQL Playground / Apollo local landing page) is enabled. In production this exposes a fully-featured query console and schema explorer to anonymous users, expanding the attack surface and leaking schema details. Disable the playground/landing page in production (or use ApolloServerPluginLandingPageProductionDefault) and gate any IDE behind authentication.
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://www.apollographql.com/docs/apollo-server/api/plugin/landing-pages/
+    - https://cwe.mitre.org/data/definitions/200.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new ApolloServer({..., playground: true, ...})'
+    - pattern: '{..., playground: true, ...}'
+    - pattern: 'new GraphQLServer({..., playground: $P, ...})'
+    - pattern: ApolloServerPluginLandingPageGraphQLPlayground(...)
+    - pattern: ApolloServerPluginLandingPageLocalDefault(...)

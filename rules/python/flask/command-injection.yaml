@@ -1,0 +1,129 @@
+rules:
+- id: vygl.python.flask.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an OS command sink (os.system, os.popen, or subprocess called
+    with shell=True). An attacker can chain shell metacharacters (e.g. ; rm -rf /) to execute arbitrary
+    commands on the server. Never pass user input to a shell. Invoke programs with an argument list and
+    shell=False (the default), and validate inputs against a strict allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.data
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.view_args[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json
+        - pattern: request.json[...]
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.view_args[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.run(...)
+    - pattern: subprocess.call(...)
+    - pattern: subprocess.check_call(...)
+    - pattern: subprocess.check_output(...)
+    - pattern: subprocess.Popen(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: popen2.popen2(...)
+    - pattern: popen2.popen3(...)
+    - pattern: popen2.popen4(...)
+    - pattern: popen2.Popen3(...)
+    - pattern: popen2.Popen4(...)
+    - pattern: pty.spawn(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,138 @@
+rules:
+- id: vygl.typescript.nestjs.node-http-ssrf-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data (`req.query`, `req.body`, `req.params`,
+    `req.headers`, `req.cookies`) flows into the target URL of a server-side HTTP request (`fetch`, `axios`,
+    `got`, `node-fetch`, `superagent`, `needle`, `ky`, `request`, `http.request`, `https.request`, `undici.request/fetch/Client/Pool`).
+    An attacker-controlled URL lets the server be coerced into requesting internal services, cloud metadata
+    endpoints (e.g. `http://169.254.169.254/`), or private network ranges — Server-Side Request Forgery
+    (SSRF). Validate the destination against an allowlist of permitted hosts and schemes, and reject private/link-local
+    addresses (after DNS resolution) before issuing the request.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - node
+    - express
+    - fastify
+    - koa
+    - hapi
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://snyk.io/blog/preventing-server-side-request-forgery-node-js/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nestjs.node-http-ssrf
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: fetch($URL, ...)
+      - pattern: fetch($URL)
+      - pattern: axios($URL, ...)
+      - pattern: axios($URL)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.head($URL, ...)
+      - pattern: axios.options($URL, ...)
+      - pattern: '$axios.request({ url: $URL, ... })'
+      - pattern: got($URL, ...)
+      - pattern: got($URL)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: nodeFetch($URL)
+      - pattern: superagent.get($URL)
+      - pattern: superagent.post($URL)
+      - pattern: superagent.put($URL)
+      - pattern: superagent.patch($URL)
+      - pattern: superagent.delete($URL)
+      - pattern: superagent.head($URL)
+      - pattern: needle($M, $URL, ...)
+      - pattern: needle.get($URL, ...)
+      - pattern: needle.post($URL, ...)
+      - pattern: needle.put($URL, ...)
+      - pattern: needle.patch($URL, ...)
+      - pattern: needle.delete($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: ky($URL)
+      - pattern: ky.get($URL, ...)
+      - pattern: ky.post($URL, ...)
+      - pattern: ky.put($URL, ...)
+      - pattern: ky.patch($URL, ...)
+      - pattern: ky.delete($URL, ...)
+      - pattern: ky.head($URL, ...)
+      - pattern: request($URL, ...)
+      - pattern: request($URL)
+      - pattern: '$REQ_PROMISE({ url: $URL, ... })'
+      - pattern: http.request($URL, ...)
+      - pattern: http.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: new undici.Client($URL, ...)
+      - pattern: new undici.Pool($URL, ...)
+      - pattern: 'httpProxy.createProxyServer({ target: $URL, ... })'
+      - pattern: 'createProxyMiddleware({ target: $URL, ... })'
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $F(...)
+      - pattern: await $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(assert|validate|ensure|check|require|isAllowed|resolveAllowed)[A-Za-z0-9_]*(Url|Uri|Host|Hostname|Origin|Domain|Target|Endpoint|Address|Allowlist|AllowList)$
+  - patterns:
+    - pattern-either:
+      - pattern: $ALLOWED[$X]
+      - pattern: $ALLOWED.get($X)
+    - metavariable-regex:
+        metavariable: $ALLOWED
+        regex: ^(ALLOWED|ALLOW|ALLOWLIST|ALLOW_LIST|VALID|PERMITTED|SAFE|WHITELIST)[A-Za-z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,52 @@
+rules:
+- id: vygl.typescript.react.javascript-url-href
+  languages:
+  - typescript
+  severity: ERROR
+  message: A dynamic value is bound to an `href`/`src`/`xlinkHref` attribute. If the value can begin with `javascript:` (or `data:`/`vbscript:`), clicking the link or loading the resource executes attacker-controlled script in the page origin (XSS). React 16+ warns but still renders these URLs. Validate that the URL uses an allow-listed scheme (`https:`, `http:`, `mailto:`, relative paths) before rendering, e.g. with a helper that rejects any URL whose scheme is not in the allow-list.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://reactjs.org/blog/2019/08/08/react-v16.9.0.html#deprecating-javascript-urls
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: <$EL href={$URL} />
+    - pattern: <$EL src={$URL} />
+    - pattern: <$EL xlinkHref={$URL} />
+    - pattern: <$EL action={$URL} />
+    - pattern: <$EL formAction={$URL} />
+    - pattern: <$EL srcDoc={$URL} />
+  - metavariable-pattern:
+      metavariable: $URL
+      patterns:
+      - pattern-not: '"..."'
+      - pattern-not: '`...`'
+      - pattern-not: sanitizeUrl(...)
+      - pattern-not: $S.sanitizeUrl(...)
+  - metavariable-regex:
+      metavariable: $URL
+      regex: ^(?!(?:[A-Za-z][A-Za-z0-9]*\.)?(?i:(?:image|media|asset|object|preview|blob|file|thumbnail|video|audio|source|src)?url|objecturl|bloburl|datauri|src|source)$).*$

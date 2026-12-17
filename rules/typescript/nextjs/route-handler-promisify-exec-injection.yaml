@@ -1,0 +1,113 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-promisify-exec-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Next.js route handler flows into a `util.promisify(exec)` or
+    `util.promisify(execSync)` call. Promisifying `child_process.exec`/`execSync` still spawns a shell
+    and interprets metacharacters; an attacker can execute arbitrary OS commands. Use `util.promisify(execFile)`
+    with a fixed binary and an argument array instead, and validate any user-supplied argument against
+    an allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: $REQ.nextUrl.searchParams.getAll(...)
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.formData()
+          - pattern: await $REQ.text()
+          - pattern: $REQ.headers.get(...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - pattern-inside: export default async function $H($REQ, $RES) { ... }
+          - pattern-inside: export default function $H($REQ, $RES) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+      - pattern: new URL($REQ.url).searchParams.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: util.promisify(exec)($CMD, ...)
+      - pattern: util.promisify(execSync)($CMD, ...)
+      - pattern: util.promisify($CP.exec)($CMD, ...)
+      - pattern: util.promisify($CP.execSync)($CMD, ...)
+      - pattern: promisify(exec)($CMD, ...)
+      - pattern: promisify(execSync)($CMD, ...)
+      - pattern: promisify($CP.exec)($CMD, ...)
+      - pattern: promisify($CP.execSync)($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $MAP[$K]
+    - metavariable-regex:
+        metavariable: $MAP
+        regex: ^[A-Z0-9_]*(ALLOW|WHITELIST)[A-Z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

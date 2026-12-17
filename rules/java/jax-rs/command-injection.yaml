@@ -1,0 +1,110 @@
+rules:
+- id: vygl.java.jax-rs.command-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) flows into an OS command execution sink (Runtime.exec, ProcessBuilder, or the Apache Commons
+    Exec / Groovy execute helpers). An attacker can inject shell metacharacters to run arbitrary commands.
+    Avoid invoking the shell with attacker input; pass a fixed program with a strictly validated, allow-listed
+    argument array.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam String $P)
+      - pattern: (@javax.ws.rs.PathParam String $P)
+      - pattern: (@javax.ws.rs.FormParam String $P)
+      - pattern: (@javax.ws.rs.HeaderParam String $P)
+      - pattern: (@javax.ws.rs.MatrixParam String $P)
+      - pattern: (@javax.ws.rs.CookieParam String $P)
+      - pattern: (@jakarta.ws.rs.QueryParam String $P)
+      - pattern: (@jakarta.ws.rs.PathParam String $P)
+      - pattern: (@jakarta.ws.rs.FormParam String $P)
+      - pattern: (@jakarta.ws.rs.HeaderParam String $P)
+      - pattern: (@jakarta.ws.rs.MatrixParam String $P)
+      - pattern: (@jakarta.ws.rs.CookieParam String $P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $LIST.add($X)
+    from: $X
+    to: $LIST
+  - pattern: $STR = String.format(..., $X, ...)
+    from: $X
+    to: $STR
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RT.exec(...)
+      - pattern: new ProcessBuilder(...)
+      - pattern: new java.lang.ProcessBuilder(...)
+      - pattern: $PB.command(...)
+      - pattern: (ProcessBuilder $PB).start(...)
+      - pattern: (java.lang.ProcessBuilder $PB).start(...)
+      - pattern: ProcessBuilder.startPipeline(...)
+      - pattern: java.lang.ProcessBuilder.startPipeline(...)
+      - pattern: org.apache.commons.exec.CommandLine.parse(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArgument(...)
+      - pattern: (org.apache.commons.exec.CommandLine $CL).addArguments(...)
+      - pattern: (org.apache.commons.exec.Executor $EX).execute(...)
+      - pattern: (org.apache.commons.exec.DefaultExecutor $EX).execute(...)
+      - pattern: new org.zeroturnaround.exec.ProcessExecutor(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).command(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).commandSplit(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).execute(...)
+      - pattern: (org.zeroturnaround.exec.ProcessExecutor $PE).executeNoTimeout(...)
+      - pattern: (String $S).execute(...)
+    - pattern-not: $RT.exec("...")
+    - pattern-not: $RT.exec("...", ...)
+    - pattern-not: new ProcessBuilder("...")
+    - pattern-not: new ProcessBuilder("...", "...")
+    - pattern-not: new ProcessBuilder("...", "...", "...")
+    - pattern-not: $PB.command("...")
+    - pattern-not: org.apache.commons.exec.CommandLine.parse("...")

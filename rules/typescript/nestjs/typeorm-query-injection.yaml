@@ -1,0 +1,51 @@
+rules:
+- id: vygl.typescript.nestjs.typeorm-query-injection
+  languages:
+  - typescript
+  severity: ERROR
+  message: A raw SQL string built by concatenation or template interpolation is passed to a TypeORM `EntityManager`/`Repository`/`DataSource` `.query(...)` call. If any interpolated value derives from request input this allows SQL injection. Use parameterized queries by passing values as the second argument array (`.query("... WHERE id = $1", [id])`) or use the QueryBuilder with `:named` parameters and `.setParameter()`.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://typeorm.io/select-query-builder#using-parameters-to-escape-data
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $REPO.query("..." + $X, ...)
+    - pattern: $REPO.query($X + "...", ...)
+    - pattern: $REPO.query(`...${$X}...`, ...)
+  - pattern-not: $REPO.query($CONST, [...])

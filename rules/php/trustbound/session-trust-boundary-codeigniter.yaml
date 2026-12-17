@@ -1,0 +1,77 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-codeigniter
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into the CodeIgniter session ($this->session->set_userdata(),
+    $this->session->set_flashdata(), or $session->set()), crossing the trust boundary. Session data is
+    typically trusted by downstream code. An attacker who controls session keys like `role` or `is_admin`
+    can escalate privileges or inject second-order payloads. Validate and canonicalize all request-derived
+    values before storing them, or store only server-derived values.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://codeigniter.com/userguide3/libraries/sessions.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $THIS->input->get(...)
+    - pattern: $THIS->input->post(...)
+    - pattern: $THIS->input->get_post(...)
+    - pattern: $THIS->input->post_get(...)
+    - pattern: $THIS->input->cookie(...)
+    - pattern: $THIS->input->server(...)
+    - pattern: $THIS->input->input_stream(...)
+    - pattern: $THIS->request->getGet(...)
+    - pattern: $THIS->request->getPost(...)
+    - pattern: $THIS->request->getVar(...)
+    - pattern: $THIS->request->getCookie(...)
+    - pattern: $THIS->request->getHeader(...)
+    - pattern: $THIS->request->getBody()
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $THIS->session->set_userdata(...)
+    - pattern: $THIS->session->set_flashdata(...)
+    - pattern: $THIS->session->set_tempdata(...)
+    - pattern: $SESSION->set(...)
+    - pattern: $SESSION->push(...)
+    - pattern: $SESSION->setFlashdata(...)
+    - pattern: $SESSION->setTempdata(...)
+    - pattern: $SESSION->markAsFlashdata(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

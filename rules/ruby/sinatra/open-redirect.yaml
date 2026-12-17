@@ -1,0 +1,48 @@
+rules:
+- id: vygl.ruby.sinatra.open-redirect
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: Untrusted Sinatra request data flows into a redirect target (redirect / redirect to / a Location
+    header). An attacker can supply an absolute URL to an external site and use the trusted application
+    as a phishing relay (open redirect). Redirect only to a fixed allow-list of internal paths, or validate
+    that the target is a relative path under your own host.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: redirect(...)
+    - pattern: redirect to(...)
+    - pattern: headers["Location"] = $V
+    - pattern: response.headers["Location"] = $V
+    - pattern: response["Location"] = $V
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

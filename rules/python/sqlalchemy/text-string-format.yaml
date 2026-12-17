@@ -1,0 +1,70 @@
+rules:
+- id: vygl.python.sqlalchemy.text-string-format
+  languages:
+  - python
+  severity: WARNING
+  message: 'A SQLAlchemy `text()` construct is being built from a dynamically formatted SQL string (f-string, .format(), %-formatting, or concatenation) rather than from a constant literal. `text()` performs no escaping on the string it receives, so any interpolated value becomes part of the raw SQL and is a likely SQL-injection vector. Use bound parameters instead: `text("... WHERE id = :id")` and supply the value at execution time, or via `.bindparams(id=value)`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.text
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: sqlalchemy.text($A + $B)
+    - pattern: sqlalchemy.text($S.format(...))
+    - pattern: sqlalchemy.text($S % $ARGS)
+    - pattern: sqlalchemy.text(f"...{$X}...")
+    - pattern: text($A + $B)
+    - pattern: text($S.format(...))
+    - pattern: text($S % $ARGS)
+    - pattern: text(f"...{$X}...")
+  - pattern-not: sqlalchemy.text("..." + "...")
+  - pattern-not: text("..." + "...")

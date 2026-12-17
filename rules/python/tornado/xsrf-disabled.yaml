@@ -1,0 +1,48 @@
+rules:
+- id: vygl.python.tornado.xsrf-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: Tornado XSRF (CSRF) protection is disabled — either xsrf_cookies=False is passed to the Application, or a handler overrides check_xsrf_cookie() with a no-op body (pass / return). Without XSRF validation, state-changing POST / PUT / DELETE requests can be forged by other sites on behalf of an authenticated user. Enable xsrf_cookies=True and keep the default check_xsrf_cookie validation; if the endpoint is a token-authenticated API, scope the bypass narrowly instead of disabling it globally.
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - python
+    - tornado
+    references:
+    - https://www.tornadoweb.org/en/stable/guide/security.html#cross-site-request-forgery-protection
+    - https://cwe.mitre.org/data/definitions/352.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import tornado
+
+        ...
+
+        '
+    - pattern-inside: 'import tornado.$ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from tornado import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: tornado.web.Application(..., xsrf_cookies=False, ...)
+    - pattern: Application(..., xsrf_cookies=False, ...)
+    - patterns:
+      - pattern: "def check_xsrf_cookie(self):\n    pass\n"
+    - patterns:
+      - pattern: "def check_xsrf_cookie(self):\n    return\n"
+    - patterns:
+      - pattern: "def check_xsrf_cookie(self):\n    return $X\n"

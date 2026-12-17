@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.scala.slick.override-sql-interpolation
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A Slick query's `.overrideSql(...)` is called with a Scala s"" / f""
+      string-interpolated SQL command (or a string built by concatenation),
+      instead of a constant literal. `overrideSql` replaces the SQL that Slick
+      would otherwise generate with the raw string you supply, bypassing Slick's
+      typed query building and parameter binding entirely. Splicing a variable
+      directly into that raw SQL text lets attacker-controlled values change the
+      query structure, enabling SQL injection (CWE-89). Keep `overrideSql`
+      arguments as constant strings, or pass user / caller data through Slick's
+      parameterized plain-SQL interpolators (sql"..." / sqlu"...") or bound
+      parameters rather than splicing it into the command text.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, slick, jvm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://scala-slick.org/doc/stable/sql.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $Q.overrideSql($SQL)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: s"...$X..."
+                - pattern: f"...$X..."
+                - pattern: $STR + $VAR
+                - pattern: $VAR + $STR
+      # Concatenations of only constant string literals are not injectable.
+      - pattern-not: $Q.overrideSql("..." + "...")
+      - pattern-not: $Q.overrideSql("..." + "..." + "...")

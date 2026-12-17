@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.csharp.entityframework.fromsqlraw-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      An EF Core query uses FromSqlRaw / FromSqlRawAsync with a SQL string built
+      by + string concatenation. Concatenated values are placed directly into
+      the command text without parameterization, allowing SQL injection. Replace
+      concatenation with FromSqlInterpolated (which parameterizes interpolation
+      holes) or pass positional {0} placeholders to FromSqlRaw with the values
+      as separate arguments.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $SET.FromSqlRaw($A + $B, ...)
+          - pattern: $SET.FromSqlRawAsync($A + $B, ...)
+      - pattern-not: $SET.FromSqlRaw("..." + "...", ...)
+      - pattern-not: $SET.FromSqlRawAsync("..." + "...", ...)

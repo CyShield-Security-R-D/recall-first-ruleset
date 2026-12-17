@@ -1,0 +1,108 @@
+rules:
+- id: vygl.ruby.sinatra.ssrf
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data flows into a server-side HTTP request URL (Kernel#open / open-uri,
+    Net::HTTP, HTTParty, Faraday, RestClient, Typhoeus, Excon, HTTPClient, http.rb, httpx, Curl/Curb,
+    or the Down downloader). Attackers can point the request at internal services, the loopback interface,
+    or cloud metadata endpoints (169.254.169.254) — server-side request forgery (SSRF). Resolve and validate
+    the host against an allow-list, reject internal/link-local/private addresses, and restrict the URL
+    scheme to http/https.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - ruby
+    - sinatra
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request[...]
+    - pattern: request.body.read
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: open(...)
+    - pattern: Kernel.open(...)
+    - pattern: URI.open(...)
+    - pattern: URI.parse(...).open(...)
+    - pattern: URI.parse(...).open
+    - pattern: URI(...).open(...)
+    - pattern: URI(...).open
+    - pattern: Net::HTTP.get(...)
+    - pattern: Net::HTTP.get_response(...)
+    - pattern: Net::HTTP.post(...)
+    - pattern: Net::HTTP.post_form(...)
+    - pattern: Net::HTTP.start(...)
+    - pattern: Net::HTTP.new(...)
+    - pattern: Net::HTTP::Get.new(...)
+    - pattern: Net::HTTP::Post.new(...)
+    - pattern: HTTParty.get(...)
+    - pattern: HTTParty.post(...)
+    - pattern: HTTParty.put(...)
+    - pattern: HTTParty.patch(...)
+    - pattern: HTTParty.delete(...)
+    - pattern: HTTParty.head(...)
+    - pattern: RestClient.get(...)
+    - pattern: RestClient.post(...)
+    - pattern: RestClient.put(...)
+    - pattern: RestClient.patch(...)
+    - pattern: RestClient.delete(...)
+    - pattern: RestClient.head(...)
+    - pattern: RestClient::Request.execute(...)
+    - pattern: RestClient::Resource.new(...)
+    - pattern: Faraday.get(...)
+    - pattern: Faraday.post(...)
+    - pattern: Faraday.put(...)
+    - pattern: Faraday.patch(...)
+    - pattern: Faraday.delete(...)
+    - pattern: Faraday.head(...)
+    - pattern: Faraday.new(...)
+    - pattern: Typhoeus.get(...)
+    - pattern: Typhoeus.post(...)
+    - pattern: Typhoeus.put(...)
+    - pattern: Typhoeus.delete(...)
+    - pattern: Typhoeus::Request.new(...)
+    - pattern: Excon.get(...)
+    - pattern: Excon.post(...)
+    - pattern: Excon.new(...)
+    - pattern: HTTPClient.get(...)
+    - pattern: HTTPClient.get_content(...)
+    - pattern: HTTP.get(...)
+    - pattern: HTTP.post(...)
+    - pattern: HTTPX.get(...)
+    - pattern: HTTPX.post(...)
+    - pattern: Curl.get(...)
+    - pattern: Curl.post(...)
+    - pattern: Curl::Easy.perform(...)
+    - pattern: Curl::Easy.http_get(...)
+    - pattern: Down.download(...)
+    - pattern: Down.open(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

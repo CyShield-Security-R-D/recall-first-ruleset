@@ -1,0 +1,122 @@
+rules:
+- id: vygl.python.django.ssrf-requests
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the URL/host of an outbound HTTP or network client (requests
+    / httpx / aiohttp / urllib3 / urllib.urlopen / http.client / socket / feedparser) inside a Django
+    view. An attacker can point the server at internal services or cloud metadata endpoints, causing server-side
+    request forgery (SSRF). Validate the URL against an allow-list of hosts, reject internal/link-local
+    addresses, and use url_has_allowed_host_and_scheme() before making the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/django/ssrf-requests.yaml
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.GET.getlist(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.POST.getlist(...)
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.body
+    - pattern: request.read(...)
+    - pattern: request.META.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.COOKIES.get(...)
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.POST.get(...)
+    - pattern: self.request.data.get(...)
+    - pattern: self.request.query_params.get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: url_has_allowed_host_and_scheme(...)
+    - pattern: django.utils.http.url_has_allowed_host_and_scheme(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: requests.$M(...)
+    - pattern: requests.api.request(...)
+    - pattern: httpx.$M(...)
+    - pattern: httpx.stream(...)
+    - patterns:
+      - pattern: $CLIENT.$METH(...)
+      - metavariable-regex:
+          metavariable: $METH
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect)$
+      - pattern-either:
+        - pattern-inside: '$CLIENT = $MOD.$CTOR(...)
+
+            ...
+
+            '
+        - pattern-inside: "with $MOD.$CTOR(...) as $CLIENT:\n  ...\n"
+        - pattern-inside: "async with $MOD.$CTOR(...) as $CLIENT:\n  ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(requests|httpx|aiohttp|urllib3|treq|http|pycurl)$
+    - patterns:
+      - pattern: self.$ATTR.$METHOD($URL, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|delete|head|patch|options|request|send|stream|ws_connect|urlopen)$
+      - pattern-inside: "class $CLS:\n    ...\n    def $INIT(...):\n        ...\n        self.$ATTR =\
+          \ <... $MOD.$CTOR(...) ...>\n        ...\n    ...\n"
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(requests|httpx|aiohttp|urllib3|treq|http|pycurl)$
+    - pattern: requests.Session(...).$M(...)
+    - pattern: requests.sessions.Session(...).$M(...)
+    - pattern: httpx.Client(...).$M(...)
+    - pattern: httpx.AsyncClient(...).$M(...)
+    - pattern: aiohttp.ClientSession(...).get(...)
+    - pattern: aiohttp.ClientSession(...).post(...)
+    - pattern: urllib3.PoolManager(...).request(...)
+    - pattern: urllib3.request(...)
+    - pattern: urllib.request.urlopen(...)
+    - pattern: urllib.request.Request(...)
+    - pattern: urllib.request.urlretrieve(...)
+    - pattern: urlopen(...)
+    - pattern: treq.$M(...)
+    - pattern: http.client.HTTPConnection(...)
+    - pattern: http.client.HTTPSConnection(...)
+    - pattern: socket.create_connection(...)
+    - pattern: feedparser.parse(...)
+    - pattern: pycurl.Curl(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

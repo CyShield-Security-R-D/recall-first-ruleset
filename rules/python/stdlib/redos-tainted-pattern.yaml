@@ -1,0 +1,84 @@
+rules:
+- id: vygl.python.stdlib.redos-tainted-pattern
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: An untrusted value (HTTP request data, sys.argv, or environment) is used as the regular-expression
+    pattern in a re.* call. A crafted pattern can cause catastrophic backtracking that pegs the CPU (regular-expression
+    denial of service), and may also alter matching logic (regex injection). Do not compile user-supplied
+    patterns; treat user input only as the subject string against a fixed pattern, or escape it with re.escape(),
+    and consider a timeout-bounded or RE2-style engine for untrusted patterns.
+  metadata:
+    cwe:
+    - 'CWE-1333: Inefficient Regular Expression Complexity'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/1333.html
+    - https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import re
+
+          ...
+
+          '
+      - pattern-inside: 'from re import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: sys.argv[...]
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.match_info[...]
+        - pattern: self.get_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: re.compile($PAT, ...)
+    - pattern: re.match($PAT, ...)
+    - pattern: re.search($PAT, ...)
+    - pattern: re.findall($PAT, ...)
+    - pattern: re.finditer($PAT, ...)
+    - pattern: re.sub($PAT, ...)
+    - pattern: re.fullmatch($PAT, ...)
+  pattern-sanitizers:
+  - pattern: re.escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

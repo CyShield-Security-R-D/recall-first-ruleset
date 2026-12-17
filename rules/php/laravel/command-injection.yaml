@@ -1,0 +1,67 @@
+rules:
+- id: vygl.php.laravel.command-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted Laravel request data flows into an OS command execution function (exec / shell_exec
+    / system / passthru / proc_open / popen / pcntl_exec) or into the Laravel Process facade string form.
+    Because these run through the shell, attacker input enables arbitrary command injection (RCE). Use
+    the array-form Process facade or new Process([...]) with fixed command tokens; escape every user-supplied
+    argument with escapeshellarg().
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://laravel.com/docs/processes
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->all(...)
+    - pattern: $REQ->post(...)
+    - pattern: $REQ->cookie(...)
+    - pattern: $REQ->header(...)
+    - pattern: $REQ->server(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: escapeshellarg(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: exec(...)
+    - pattern: shell_exec(...)
+    - pattern: system(...)
+    - pattern: passthru(...)
+    - pattern: proc_open(...)
+    - pattern: popen(...)
+    - pattern: pcntl_exec(...)
+    - pattern: Process::run(...)
+    - pattern: Process::command(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

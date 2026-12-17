@@ -1,0 +1,38 @@
+rules:
+- id: vygl.python.paramiko.cleartext-telnet
+  languages:
+  - python
+  severity: WARNING
+  message: telnetlib.Telnet opens an unencrypted Telnet session, transmitting the login, password, and all session data in cleartext. Telnet has no confidentiality or integrity protection and is trivially sniffed or hijacked on a shared network. Replace it with an SSH session (paramiko SSHClient) for remote shell access.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - cleartext-transmission
+    technology:
+    - python
+    - telnet
+    references:
+    - https://cwe.mitre.org/data/definitions/319.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://docs.python.org/3/library/telnetlib.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import telnetlib
+
+        ...
+
+        '
+    - pattern-inside: 'import telnetlib.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: telnetlib.Telnet(...)
+    - pattern: Telnet(...)

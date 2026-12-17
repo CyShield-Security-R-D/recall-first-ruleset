@@ -1,0 +1,84 @@
+rules:
+- id: vygl.java.thymeleaf.ssti-modelandview-name-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A Spring MVC controller sets the view name of a ModelAndView
+    (via the constructor or setViewName) from untrusted request data. The Thymeleaf view resolver parses
+    the view name as a fragment expression before resolving the template, so an attacker-controlled view
+    name is evaluated as SpringEL and yields Server-Side Template Injection / RCE. Resolve the template
+    name from a fixed server-side mapping instead of request input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new org.springframework.web.servlet.ModelAndView($VIEW, ...)
+      - pattern: new ModelAndView($VIEW, ...)
+      - pattern: new ModelAndView($VIEW)
+      - pattern: $MAV.setViewName($VIEW)
+    - focus-metavariable: $VIEW
+    - pattern-not: new ModelAndView("...", ...)
+    - pattern-not: $MAV.setViewName("...")
+  pattern-sanitizers:
+  - pattern: $MAP.get(...)
+  - pattern: $MAP.getOrDefault(...)
+  - pattern: $ALLOW.contains(...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://www.veracode.com/blog/secure-development/spring-view-manipulation-vulnerability/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.thymeleaf.ssti-modelandview-name
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

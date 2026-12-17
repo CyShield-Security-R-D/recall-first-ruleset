@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.java.thymeleaf.implicit-view-name-from-request
+    languages: [java]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @$MAP($MAPARG)
+              public void $METH(...) { ... }
+          - pattern: |
+              @$MAP($MAPARG)
+              public java.util.Map<$K, $V> $METH(...) { ... }
+          - pattern: |
+              @$MAP($MAPARG)
+              public org.springframework.ui.Model $METH(...) { ... }
+          - pattern: |
+              @$MAP($MAPARG)
+              public org.springframework.ui.ModelMap $METH(...) { ... }
+      - metavariable-regex:
+          metavariable: $MAP
+          regex: (RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)
+    message: >-
+      This Spring MVC handler has no explicit view name (it returns void, Map,
+      Model or ModelMap), so Spring derives the view name from the request URI
+      via RequestToViewNameTranslator. With a Thymeleaf view resolver that
+      derived name is parsed as a fragment expression, meaning an attacker who
+      controls the request path can inject a SpringEL payload and reach
+      Server-Side Template Injection (Spring View Manipulation). Always return an
+      explicit, constant view name (or a ResponseEntity) from request handlers.
+    metadata:
+      cwe:
+        - "CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine"
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [java, spring, thymeleaf]
+      references:
+        - "https://github.com/veracode-research/spring-view-manipulation"
+        - "https://www.veracode.com/blog/secure-development/spring-view-manipulation-vulnerability/"
+      vygl_provenance: net-new

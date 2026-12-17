@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.swift.swift-crypto.insecure-server-trust
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      A URLSession authentication-challenge delegate unconditionally trusts the
+      server certificate. Calling the completion handler with .useCredential and a
+      URLCredential built from the challenge's serverTrust (without validating it),
+      or returning .performDefaultHandling after blindly accepting, defeats TLS
+      certificate validation and enables man-in-the-middle attacks. Validate the
+      trust with SecTrustEvaluateWithError (and optionally pin the certificate/key)
+      before creating the credential.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [transport, tls]
+      technology: [swift, urlsession]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06g-Testing-Network-Communication/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          func urlSession(..., didReceive challenge: URLAuthenticationChallenge, completionHandler: ...) {
+            ...
+          }
+      - pattern: "$H(.useCredential, URLCredential(trust: $T.protectionSpace.serverTrust!))"

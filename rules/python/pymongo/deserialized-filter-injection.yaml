@@ -1,0 +1,118 @@
+rules:
+- id: vygl.python.pymongo.deserialized-filter-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A request string is parsed (json.loads / ast.literal_eval / bson.json_util / eval) and the
+    resulting object is used as a MongoDB query, update, or aggregation argument. Parsing client-supplied
+    JSON into a filter gives the attacker full control of the document structure, so they can inject query
+    operators ($ne, $gt, $where, $regex), update operators, or extra pipeline stages — NoSQL injection
+    by construction. Do not deserialize a request body straight into a query; build the document field-by-field
+    from validated, type-coerced values.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://owasp.org/www-community/Injection_Flaws
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://www.mongodb.com/docs/manual/reference/operator/query/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pymongo
+
+          ...
+
+          '
+      - pattern-inside: 'from pymongo import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import bson
+
+          ...
+
+          '
+      - pattern-inside: 'from bson import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import motor
+
+          ...
+
+          '
+      - pattern-inside: 'from motor import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: json.loads(flask.request.args.get(...))
+        - pattern: json.loads(flask.request.data)
+        - pattern: json.loads(request.args.get(...))
+        - pattern: json.loads(request.form.get(...))
+        - pattern: json.loads(request.data)
+        - pattern: json.loads(request.body)
+        - pattern: json.loads(request.GET.get(...))
+        - pattern: json.loads(request.POST.get(...))
+        - pattern: ast.literal_eval(request.args.get(...))
+        - pattern: ast.literal_eval(request.form.get(...))
+        - pattern: bson.json_util.loads(request.args.get(...))
+        - pattern: bson.json_util.loads(request.data)
+        - pattern: bson.json_util.loads(request.body)
+        - pattern: json_util.loads(request.args.get(...))
+        - pattern: json_util.loads(request.data)
+        - pattern: eval(request.args.get(...))
+        - pattern: eval(request.form.get(...))
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COLL.find($Q, ...)
+    - pattern: $COLL.find_one($Q, ...)
+    - pattern: $COLL.delete_one($Q, ...)
+    - pattern: $COLL.delete_many($Q, ...)
+    - pattern: $COLL.count_documents($Q, ...)
+    - pattern: $COLL.update_one($Q, ...)
+    - pattern: $COLL.update_many($Q, ...)
+    - pattern: $COLL.replace_one($Q, ...)
+    - pattern: $COLL.aggregate($Q, ...)
+    - pattern: $COLL.find_one_and_update($Q, ...)
+    - pattern: $COLL.find_one_and_delete($Q, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

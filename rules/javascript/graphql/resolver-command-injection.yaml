@@ -1,0 +1,71 @@
+rules:
+- id: vygl.javascript.graphql.resolver-command-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver passes attacker-controlled arguments (args / input) into a shell command
+    sink, enabling arbitrary OS command execution. exec/execSync invoke /bin/sh -c. spawn/execFile with
+    {shell:true} re-introduce the shell. fork() with a tainted modulePath loads arbitrary modules. Use
+    execFile/spawn with shell:false, pass args as an array, keep the command name constant, and validate
+    inputs against a strict allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: args
+    - pattern: args.$F
+    - pattern: args[...]
+    - pattern: input
+    - pattern: input.$F
+    - pattern: input[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.execSync($CMD, ...)
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+      - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$SPAWN($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: $CP.fork($CMD, ...)
+      - pattern: fork($CMD, ...)
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: execSync("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

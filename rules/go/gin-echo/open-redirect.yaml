@@ -1,0 +1,106 @@
+rules:
+- id: vygl.go.gin-echo.open-redirect
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: Untrusted Gin/Echo request data flows into the location argument of c.Redirect (or a Location
+    response header). An attacker can craft a link that redirects the victim to an attacker-controlled
+    site, enabling phishing and OAuth token theft (open redirect). Validate the target against an allow-list
+    of known paths/hosts, or restrict redirects to relative paths that begin with a single "/".
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.FormValue(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.Redirect($CODE, $URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: $C.Header("Location", $URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: $RESP.Header().Set("Location", $URL)
+        - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

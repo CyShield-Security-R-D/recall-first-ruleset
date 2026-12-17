@@ -1,0 +1,49 @@
+rules:
+- id: vygl.python.pyyaml.joblib-load-any
+  languages:
+  - python
+  severity: WARNING
+  message: joblib.load() deserializes objects (commonly scikit-learn models) using the pickle protocol, so loading a model file from an untrusted source can execute arbitrary code via __reduce__. This is a frequent supply-chain risk when pulling pretrained models from registries, buckets, or user uploads. Only load joblib/pickle model artifacts from trusted, integrity-verified sources, or use a safe model format such as safetensors.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - joblib
+    - scikit-learn
+    references:
+    - https://joblib.readthedocs.io/en/latest/persistence.html
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import joblib
+
+        ...
+
+        '
+    - pattern-inside: 'from joblib import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sklearn.externals.joblib
+
+        ...
+
+        '
+    - pattern-inside: 'from sklearn.externals import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: joblib.load(...)
+    - pattern: sklearn.externals.joblib.load(...)

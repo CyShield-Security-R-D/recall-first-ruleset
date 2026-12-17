@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.python.graphql.missing-depth-limit
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A GraphQL server / handler is set up without a query depth or cost
+      complexity limit. GraphQL lets clients nest related fields arbitrarily; a
+      deeply nested or cyclic query can force the server to resolve an exponential
+      number of objects, exhausting CPU/memory (denial of service). Add a
+      validation rule such as graphene's depth_limit_validator, Strawberry's
+      QueryDepthLimiter / MaxTokensLimiter extension, or Ariadne's cost_validator
+      / validation_rules with a depth limiter.
+    metadata:
+      cwe:
+        - "CWE-770: Allocation of Resources Without Limits or Throttling"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [dos]
+      technology: [python, graphql, graphene, strawberry, ariadne]
+      references:
+        - "https://graphql.org/learn/security/"
+        - "https://cwe.mitre.org/data/definitions/770.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: ariadne.asgi.GraphQL($SCHEMA, ...)
+          - pattern: ariadne.wsgi.GraphQL($SCHEMA, ...)
+          - pattern: GraphQL($SCHEMA, ...)
+          - pattern: strawberry.fastapi.GraphQLRouter($SCHEMA, ...)
+          - pattern: GraphQLRouter($SCHEMA, ...)
+          - pattern: strawberry.Schema($QUERY, ...)
+          - pattern: strawberry.Schema(query=$QUERY, ...)
+      # Ariadne: validation_rules kwarg supplies the limiter
+      - pattern-not: ariadne.asgi.GraphQL($SCHEMA, ..., validation_rules=$VR, ...)
+      - pattern-not: ariadne.wsgi.GraphQL($SCHEMA, ..., validation_rules=$VR, ...)
+      - pattern-not: GraphQL($SCHEMA, ..., validation_rules=$VR, ...)
+      # Strawberry: extensions kwarg supplies QueryDepthLimiter / MaxTokensLimiter
+      - pattern-not: strawberry.Schema($QUERY, ..., extensions=$EXT, ...)
+      - pattern-not: strawberry.Schema(query=$QUERY, ..., extensions=$EXT, ...)
+      - pattern-not: strawberry.fastapi.GraphQLRouter($SCHEMA, ..., validation_rules=$VR, ...)
+      - pattern-not: GraphQLRouter($SCHEMA, ..., validation_rules=$VR, ...)

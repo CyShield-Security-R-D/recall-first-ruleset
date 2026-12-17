@@ -1,0 +1,191 @@
+rules:
+- id: vygl.javascript.fastify.sql-string-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fastify request data flows into a raw SQL query string built by string concatenation
+    or a template literal and reaches a database driver / ORM raw sink (pg/mysql/mysql2 .query()/.execute(),
+    sqlite .prepare()/ .exec()/.run()/.get()/.all()/.each(), mssql Request.query()/.batch(), oracledb
+    .execute()/.executeMany(), Sequelize.query(), knex.raw()/ .whereRaw()/.orderByRaw()/.havingRaw()/.groupByRaw()/.joinRaw()/.fromRaw(),
+    Prisma $queryRawUnsafe()/$executeRawUnsafe()). This enables SQL injection. Use parameterized queries
+    / prepared statements (pass values as a separate array argument) instead of interpolating request
+    data into the SQL text.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.headers[$K]
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.cookies[$K]
+          - pattern: $REQ.url
+          - pattern: $REQ.originalUrl
+          - pattern: $REQ.hostname
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.executeMany($SQL, ...)
+      - pattern: $DB.raw($SQL, ...)
+      - pattern: $DB.whereRaw($SQL, ...)
+      - pattern: $DB.orWhereRaw($SQL, ...)
+      - pattern: $DB.havingRaw($SQL, ...)
+      - pattern: $DB.orderByRaw($SQL, ...)
+      - pattern: $DB.groupByRaw($SQL, ...)
+      - pattern: $DB.joinRaw($SQL, ...)
+      - pattern: $DB.fromRaw($SQL, ...)
+      - pattern: $DB.$queryRawUnsafe($SQL, ...)
+      - pattern: $DB.$executeRawUnsafe($SQL, ...)
+    - pattern-not: $DB.executeMany("...", ...)
+    - pattern-not: $DB.raw("...", ...)
+    - pattern-not: $DB.whereRaw("...", ...)
+    - pattern-not: $DB.orWhereRaw("...", ...)
+    - pattern-not: $DB.havingRaw("...", ...)
+    - pattern-not: $DB.orderByRaw("...", ...)
+    - pattern-not: $DB.groupByRaw("...", ...)
+    - pattern-not: $DB.joinRaw("...", ...)
+    - pattern-not: $DB.fromRaw("...", ...)
+    - pattern-not: $DB.$queryRawUnsafe("...", ...)
+    - pattern-not: $DB.$executeRawUnsafe("...", ...)
+    - focus-metavariable: $SQL
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($SQL, ...)
+      - pattern: $DB.execute($SQL, ...)
+      - pattern: $DB.exec($SQL, ...)
+      - pattern: $DB.prepare($SQL, ...)
+      - pattern: $DB.batch($SQL, ...)
+      - pattern: $DB.each($SQL, ...)
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.execute("...", ...)
+    - pattern-not: $DB.exec("...", ...)
+    - pattern-not: $DB.prepare("...", ...)
+    - pattern-not: $DB.batch("...", ...)
+    - pattern-not: $DB.each("...", ...)
+    - pattern-either:
+      - patterns:
+        - pattern: $DB.$M(...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^([a-z_$][\w$]*\.)*(db\w*|\w*db|sqlite\w*|\w*sqlite\w*|database\w*|\w*database|pg|pgp|\w*postgres\w*|\w*mysql\w*|\w*mssql\w*|\w*oracle\w*|\w*pool|\w*conn|\w*connection|\w*client|knex|prisma|sequelize|\w*driver|\w*session|tx|trx|\w*transaction|stmt|statement)$
+      - patterns:
+        - pattern: $DB.$M(...)
+        - pattern-inside: '$DB = $POOL.request(...)
+
+            ...
+
+            '
+      - patterns:
+        - pattern: $DB.$M(...)
+        - pattern-inside: '$DB = await $POOL.$CONNECT(...)
+
+            ...
+
+            '
+    - focus-metavariable: $SQL
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.run($SQL, ...)
+      - pattern: $DB.get($SQL, ...)
+      - pattern: $DB.all($SQL, ...)
+    - pattern-not: $DB.run("...", ...)
+    - pattern-not: $DB.get("...", ...)
+    - pattern-not: $DB.all("...", ...)
+    - pattern-either:
+      - patterns:
+        - pattern: $DB.$M(...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: (?i)^([a-z_$][\w$]*\.)*(db\w*|\w*db|sqlite\w*|\w*sqlite\w*|database\w*|\w*database|stmt|statement)$
+      - pattern-inside: '$DB = new Database(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB = new $MOD.Database(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB = await open(...)
+
+          ...
+
+          '
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

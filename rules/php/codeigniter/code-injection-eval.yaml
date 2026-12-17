@@ -1,0 +1,64 @@
+rules:
+- id: vygl.php.codeigniter.code-injection-eval
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted CodeIgniter request data flows into a dynamic code-execution sink (eval, assert with
+    a string, create_function, or a dynamic callback such as call_user_func($userInput)). This allows
+    attacker-controlled PHP to run. Never pass request input to eval/assert/create_function; dispatch
+    to a fixed allowlist of handlers instead.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://www.php.net/manual/en/function.eval.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $REQ->getGet(...)
+    - pattern: $REQ->getVar(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sanitizers:
+  - pattern: $MAP[$this->input->get(...)]
+  - pattern: $MAP[$this->input->post(...)]
+  - pattern: $MAP[$this->request->getGet(...)]
+  - pattern: $MAP[$this->request->getVar(...)]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval($SINK);
+    - pattern: eval($SINK)
+    - pattern: assert($SINK)
+    - pattern: create_function(..., $SINK)
+    - pattern: call_user_func($SINK, ...)
+    - pattern: call_user_func_array($SINK, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,69 @@
+rules:
+- id: vygl.javascript.mssql.request-query-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a node-mssql / tedious Request
+    command built by string concatenation or a template literal and reaches Request.query() or Request.batch().
+    The command string is sent to SQL Server verbatim, so attacker input becomes executable SQL (SQL injection).
+    Keep the command a fixed string and bind every dynamic value with request.input(): request.input(''id'',
+    sql.Int, id); request.query(''SELECT * FROM users WHERE id = @id'').
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mssql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://github.com/tediousjs/node-mssql#queries
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mssql.request-query-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RQ.query($SQL, ...)
+      - pattern: $RQ.batch($SQL, ...)
+    - pattern-not: $RQ.query("...", ...)
+    - pattern-not: $RQ.batch("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

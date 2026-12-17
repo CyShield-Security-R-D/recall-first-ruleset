@@ -1,0 +1,71 @@
+rules:
+- id: vygl.go.database-sql.squirrel-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: 'A raw SQL expression passed to squirrel.Expr or squirrel.And/Or is built with fmt.Sprintf
+    or string concatenation. squirrel.Expr embeds the first argument verbatim into the generated SQL,
+    so interpolating dynamic values enables SQL injection. Use squirrel''s Eq / Like / Gt placeholder
+    helpers instead (sq.Eq{"id": id}) or pass values via the variadic args of Expr (sq.Expr("id = ?",
+    id)).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - squirrel
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/Masterminds/squirrel
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/Masterminds/squirrel"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - patterns:
+          - pattern: fmt.Sprintf($FMT, ...)
+          - pattern-not: fmt.Sprintf($FMT)
+        - patterns:
+          - pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+          - pattern-not: '"..." + "..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: squirrel.Expr($Q, ...)
+      - pattern: sq.Expr($Q, ...)
+      - pattern: $BUILDER.Where($Q, ...)
+      - pattern: $BUILDER.Having($Q, ...)
+      - pattern: $BUILDER.Join($Q, ...)
+      - pattern: $BUILDER.LeftJoin($Q, ...)
+      - pattern: $BUILDER.RightJoin($Q, ...)
+      - pattern: $BUILDER.InnerJoin($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

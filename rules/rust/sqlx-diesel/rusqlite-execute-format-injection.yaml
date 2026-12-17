@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.rusqlite-execute-format-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted string flows into a rusqlite Connection::execute / execute_batch
+      / prepare / query call. Interpolating values into SQLite SQL with format! is
+      SQL injection (CWE-89). Use the ?NNN / :name placeholders together with
+      params! / named_params! so rusqlite binds the values.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, rusqlite]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.rs/rusqlite/latest/rusqlite/struct.Connection.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $CONN.execute(...)
+          - pattern: $CONN.execute_batch(...)
+          - pattern: $CONN.prepare(...)
+          - pattern: $CONN.prepare_cached(...)
+          - pattern: $CONN.query_row(...)
+          - pattern: $CONN.query_row_and_then(...)
+          - pattern: $CONN.query_map(...)
+          - pattern: $CONN.query_and_then(...)

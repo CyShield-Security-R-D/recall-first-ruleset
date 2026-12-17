@@ -1,0 +1,54 @@
+rules:
+- id: vygl.javascript.bufferbounds.buffer-noassert-bounds-check-disabled
+  languages:
+  - javascript
+  severity: WARNING
+  message: |
+    A Node.js Buffer read/write accessor is called with its trailing `noAssert`
+    argument set to `true`. This disables the offset/length bounds validation that
+    these methods normally perform, so an out-of-range offset will read or write
+    memory beyond the buffer instead of throwing a RangeError.
+
+    Operating outside the bounds of the buffer can corrupt adjacent heap memory,
+    leak previously freed contents, or crash the process, and is exploitable when
+    the offset is attacker-influenced.
+
+    Remediation:
+      - Remove the `noAssert` argument (or pass `false`) so bounds checking stays on.
+      - Validate the offset against `buffer.length` before reading or writing.
+
+    Note: `noAssert` was deprecated and removed in modern Node.js; bounds checking
+    is always performed there. Code relying on it is also vulnerable/outdated.
+
+    Insecure:
+        buf.writeUInt8(value, offset, true);
+        buf.readDoubleBE(offset, true);
+    Secure:
+        if (offset < buf.length) {
+          buf.writeUInt8(value, offset);
+          buf.readDoubleBE(offset);
+        }
+  patterns:
+  - pattern: $BUF.$METHOD(..., true)
+  - metavariable-regex:
+      metavariable: $METHOD
+      regex: ^(read|write)(U?Int(8|16LE|16BE|32LE|32BE)|Float(LE|BE)|Double(LE|BE))$
+  metadata:
+    cwe:
+    - "CWE-119: Improper Restriction of Operations within the Bounds of a Memory Buffer"
+    - "CWE-125: Out-of-bounds Read"
+    - "CWE-787: Out-of-bounds Write"
+    owasp:
+    - "A04:2021 - Insecure Design"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - bufferbounds
+    technology:
+    - javascript
+    - nodejs
+    references:
+    - https://nodejs.org/api/buffer.html
+    - https://cwe.mitre.org/data/definitions/119.html
+    - https://github.com/eslint-community/eslint-plugin-security/blob/main/rules/detect-buffer-noassert.js
+    vygl_provenance: net-new

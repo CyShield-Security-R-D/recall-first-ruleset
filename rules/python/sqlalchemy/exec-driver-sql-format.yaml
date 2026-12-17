@@ -1,0 +1,69 @@
+rules:
+- id: vygl.python.sqlalchemy.exec-driver-sql-format
+  languages:
+  - python
+  severity: WARNING
+  message: '`Connection.exec_driver_sql()` is being called with a dynamically built SQL string (concatenation, f-string, .format(), or %-formatting). `exec_driver_sql()` bypasses the SQLAlchemy compilation/binding layer and sends the string straight to the DBAPI driver, so any interpolated value is a SQL-injection sink. Pass a static SQL string with driver-level placeholders and supply the parameters as the second argument, or use a bound `text()` construct via `Connection.execute()`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/connections.html#sqlalchemy.engine.Connection.exec_driver_sql
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $CONN.exec_driver_sql($A + $B)
+    - pattern: $CONN.exec_driver_sql($S.format(...))
+    - pattern: $CONN.exec_driver_sql($S % $ARGS)
+    - pattern: $CONN.exec_driver_sql(f"...{$X}...")
+    - pattern: $CONN.exec_driver_sql($A + $B, ...)
+    - pattern: $CONN.exec_driver_sql($S.format(...), ...)
+    - pattern: $CONN.exec_driver_sql(f"...{$X}...", ...)
+  - pattern-not: $CONN.exec_driver_sql("..." % "...", ...)
+  - pattern-not: $CONN.exec_driver_sql("..." + "...", ...)

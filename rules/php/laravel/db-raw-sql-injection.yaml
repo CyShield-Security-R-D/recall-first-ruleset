@@ -1,0 +1,81 @@
+rules:
+- id: vygl.php.laravel.db-raw-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a raw SQL builder method (DB::raw / whereRaw / selectRaw
+    / havingRaw / orderByRaw / DB::statement / DB::select). Because these methods accept literal SQL fragments,
+    attacker input is interpreted as SQL and enables SQL injection. Use Eloquent / query builder bindings
+    instead — pass `?` placeholders with a bindings array (e.g. `->whereRaw('col = ?', [$value])`) or
+    use parameterized `where()` clauses rather than concatenating request input into the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://laravel.com/docs/queries#raw-expressions
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->post(...)
+    - pattern: $REQ->all(...)
+    - pattern: $REQ->only(...)
+    - pattern: $REQ->route(...)
+    - pattern: $REQ->header(...)
+    - pattern: $REQ->cookie(...)
+    - pattern: $REQ->json(...)
+    - pattern: request(...)
+    - pattern: request()->input(...)
+    - pattern: request()->query(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: DB::raw(...)
+      - pattern: DB::statement(...)
+      - pattern: DB::select(...)
+      - pattern: DB::insert(...)
+      - pattern: DB::update(...)
+      - pattern: DB::delete(...)
+      - pattern: DB::unprepared(...)
+      - pattern: DB::scalar(...)
+      - pattern: DB::cursor(...)
+      - pattern: $Q->whereRaw(...)
+      - pattern: $Q->orWhereRaw(...)
+      - pattern: $Q->selectRaw(...)
+      - pattern: $Q->havingRaw(...)
+      - pattern: $Q->orHavingRaw(...)
+      - pattern: $Q->orderByRaw(...)
+      - pattern: $Q->groupByRaw(...)
+      - pattern: $Q->fromRaw(...)
+    - pattern-not: $Q->$M("...", [...])
+    - pattern-not: $Q->$M("...", $BINDINGS)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

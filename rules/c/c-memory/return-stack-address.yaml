@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.c.c-memory.return-stack-address
+    languages: [c]
+    severity: ERROR
+    message: >-
+      A function returns the address of a local (stack-allocated) variable or array. Once
+      the function returns, that stack frame is reclaimed, so the caller holds a dangling
+      pointer; reading or writing through it is undefined behavior (use-after-return) and
+      is frequently exploitable. Return heap memory allocated with malloc, take an
+      output buffer from the caller, or use a static/global buffer with appropriate care.
+    metadata:
+      cwe:
+        - "CWE-562: Return of Stack Variable Address"
+        - "CWE-825: Expired Pointer Dereference"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: HIGH
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/562.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/DCL30-C.+Declare+objects+with+appropriate+storage+durations"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $T $BUF[$N];
+                  ...
+              - pattern: return $BUF;
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      $T $V;
+                      ...
+                  - pattern-inside: |
+                      $T $V = $INIT;
+                      ...
+              - pattern: return &$V;
+      - pattern-not-inside: |
+          static $T2 $BUF[...];
+          ...

@@ -1,0 +1,102 @@
+rules:
+- id: vygl.python.pyyaml.unsafe-load-tainted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Attacker-controlled input (HTTP request data, network/socket bytes, environment, CLI args,
+    base64-decoded payloads) flows into an unsafe PyYAML loader (yaml.load without SafeLoader, yaml.unsafe_load
+    / yaml.full_load and their *_all variants). Crafted YAML can instantiate arbitrary Python objects
+    and execute code, yielding remote code execution. Parse untrusted YAML with yaml.safe_load() / yaml.safe_load_all()
+    or Loader=yaml.SafeLoader.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - pyyaml
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://nvd.nist.gov/vuln/detail/CVE-2020-14343
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import yaml
+
+          ...
+
+          '
+      - pattern-inside: 'from yaml import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.$ATTR
+        - pattern: flask.request.$M(...)
+        - pattern: flask.request.$D[...]
+        - pattern: flask.request.$D.get(...)
+        - pattern: request.$ATTR
+        - pattern: request.$M(...)
+        - pattern: request.$D[...]
+        - pattern: request.$D.get(...)
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: os.getenv(...)
+        - pattern: sys.argv[...]
+        - patterns:
+          - pattern: $SOCK.recv(...)
+          - metavariable-regex:
+              metavariable: $SOCK
+              regex: ^(sock|socket|conn|connection|client|clientsock|clientsocket|s|c|sk|cli|peer|channel)$
+        - pattern: requests.$RM(...).text
+        - pattern: requests.$RM(...).content
+        - pattern: httpx.$RM(...).text
+        - pattern: httpx.$RM(...).content
+        - pattern: base64.b64decode(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: yaml.$LD($SINK, ...)
+        - metavariable-regex:
+            metavariable: $LD
+            regex: ^(load|load_all|unsafe_load|unsafe_load_all|full_load|full_load_all)$
+    - pattern-not: yaml.$LD($SINK, Loader=yaml.SafeLoader, ...)
+    - pattern-not: yaml.$LD($SINK, Loader=yaml.CSafeLoader, ...)
+    - pattern-not: yaml.$LD($SINK, Loader=yaml.BaseLoader, ...)
+    - pattern-not: yaml.$LD($SINK, Loader=yaml.CBaseLoader, ...)
+    - pattern-not: yaml.safe_load($SINK, ...)
+    - pattern-not: yaml.safe_load_all($SINK, ...)
+    focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

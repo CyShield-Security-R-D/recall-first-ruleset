@@ -1,0 +1,45 @@
+rules:
+- id: vygl.python.tornado.insecure-cookie-flags
+  languages:
+  - python
+  severity: WARNING
+  message: A Tornado cookie is set with the Secure or HttpOnly flag explicitly disabled (secure=False / httponly=False) on set_cookie() or set_secure_cookie(). Without Secure the cookie is sent over plaintext HTTP and can be intercepted; without HttpOnly it is readable by client-side JavaScript and can be stolen via XSS. For session / authentication cookies, set secure=True and httponly=True.
+  metadata:
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    - https://cwe.mitre.org/data/definitions/614.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import tornado
+
+        ...
+
+        '
+    - pattern-inside: 'import tornado.$ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from tornado import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: self.set_cookie(..., secure=False, ...)
+    - pattern: self.set_cookie(..., httponly=False, ...)
+    - pattern: self.set_secure_cookie(..., secure=False, ...)
+    - pattern: self.set_secure_cookie(..., httponly=False, ...)

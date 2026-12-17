@@ -1,0 +1,105 @@
+rules:
+- id: vygl.python.requests.session-verify-disabled
+  languages:
+  - python
+  severity: ERROR
+  message: TLS certificate verification is disabled on a requests Session via a session.verify = False assignment. Unlike a per-call verify=False, this silently turns off verification for every request made through the session, making it easy to overlook in review. A network attacker can man-in-the-middle any of those connections. Remove the assignment (verification defaults to on) or set session.verify to a trusted CA bundle path.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - requests
+    references:
+    - https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern: $S.verify = False
+  - pattern-inside: '$S = requests.Session(...)
+
+      ...
+
+      '

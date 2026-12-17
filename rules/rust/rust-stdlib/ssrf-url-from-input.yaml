@@ -1,0 +1,82 @@
+rules:
+  - id: vygl.rust.rust-stdlib.ssrf-url-from-input
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An HTTP request target is built from untrusted input (CLI args, env vars,
+      stdin) and fetched without restricting the destination. An attacker can
+      point the request at internal services, cloud metadata endpoints
+      (169.254.169.254), or `file://`/`localhost` targets — server-side request
+      forgery. Validate the host against an allowlist, reject internal/loopback/
+      link-local ranges, and disable redirects to untrusted hosts before
+      issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [rust, rust-stdlib, reqwest, ureq, isahc, surf, attohttpc, curl]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # process arguments
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: std::env::args()
+          - pattern: env::args()
+          - pattern: std::env::args_os().nth(...)
+          - pattern: env::args_os().nth(...)
+          # environment variables
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+          - pattern: std::env::var_os(...)
+          - pattern: env::var_os(...)
+          # standard input
+          - pattern: std::io::stdin().read_line(...)
+          - pattern: io::stdin().read_line(...)
+          - pattern: std::io::stdin().lines()
+          - pattern: io::stdin().lines()
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: validate_url(...)
+          - pattern: is_allowed_host(...)
+          - pattern: is_allowed_url(...)
+          - pattern: check_ssrf(...)
+    pattern-sinks:
+      - pattern-either:
+          # reqwest async + blocking free fns and client builders
+          - pattern: reqwest::get(...)
+          - pattern: reqwest::blocking::get(...)
+          - pattern: $CLIENT.get(...)
+          - pattern: $CLIENT.post(...)
+          - pattern: $CLIENT.put(...)
+          - pattern: $CLIENT.patch(...)
+          - pattern: $CLIENT.delete(...)
+          - pattern: $CLIENT.head(...)
+          - pattern: $CLIENT.request(...)
+          # ureq
+          - pattern: ureq::get(...)
+          - pattern: ureq::post(...)
+          - pattern: ureq::put(...)
+          - pattern: ureq::delete(...)
+          - pattern: ureq::head(...)
+          - pattern: ureq::request(...)
+          # isahc / surf / attohttpc free fns
+          - pattern: isahc::get(...)
+          - pattern: isahc::post(...)
+          - pattern: surf::get(...)
+          - pattern: surf::post(...)
+          - pattern: attohttpc::get(...)
+          - pattern: attohttpc::post(...)
+          # url parsing feeding a request
+          - pattern: reqwest::Url::parse(...)
+          - pattern: url::Url::parse(...)
+          - pattern: Url::parse(...)

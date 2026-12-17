@@ -1,0 +1,44 @@
+rules:
+- id: vygl.javascript.express.directory-listing
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'A directory-listing middleware is being mounted. The serve-index package (serveIndex()) renders a browsable HTML index of every file and subdirectory under the served root, exposing the full filesystem layout to anyone who can reach the route. This can disclose sensitive files (backups, configuration, source, dotfiles, .git) that were never meant to be enumerated. Remove the serve-index middleware in production, or restrict it behind authentication and to a directory that contains nothing sensitive. When using express.static, supply { index: false } only for individual files and never expose a directory whose contents should stay private.'
+  metadata:
+    cwe:
+    - 'CWE-548: Exposure of Information Through Directory Listing'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - information-disclosure
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/548.html
+    - https://www.npmjs.com/package/serve-index
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: serveIndex(...)
+    - pattern: $X.use(..., serveIndex(...))
+    - pattern: $X.use(..., serveIndex(...), ...)

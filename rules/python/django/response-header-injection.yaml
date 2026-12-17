@@ -1,0 +1,92 @@
+rules:
+- id: vygl.python.django.response-header-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is written into an HTTP response header (response['Location'], response['Content-Disposition'],
+    an arbitrary response[header] assignment, or set_cookie value). This enables HTTP response header
+    injection / splitting, Content-Disposition filename injection, and open-redirect-via-Location. Validate
+    the value against an allow-list, strip CR/LF, and for Location use url_has_allowed_host_and_scheme().
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.META.get(...)
+        - pattern: request.COOKIES.get(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+  pattern-sanitizers:
+  - pattern: url_has_allowed_host_and_scheme(...)
+  - pattern: django.utils.http.url_has_allowed_host_and_scheme(...)
+  - pattern: iri_to_uri(...)
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n...\n"
+  - patterns:
+    - pattern: $V
+    - pattern-inside: "if not django.utils.http.url_has_allowed_host_and_scheme($V, ...):\n    $V = ...\n\
+        ...\n"
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $RESP["Location"] = $X
+    - pattern: $RESP['Location'] = $X
+    - pattern: $RESP["Content-Disposition"] = $X
+    - pattern: $RESP['Content-Disposition'] = $X
+    - pattern: $RESP[$HDR] = $X
+    - pattern: $RESP.set_cookie(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

@@ -1,0 +1,155 @@
+rules:
+- id: vygl.typescript.nestjs.httpservice-ssrf
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Request data (controller `@Body`/`@Query`/`@Param`) flows into the URL of a NestJS `HttpService`
+    request (`get`/`post`/`put`/`patch`/`delete`/`head`/ `request`/`axiosRef`). An attacker-controlled
+    URL lets the server be coerced into making requests to internal hosts or cloud metadata endpoints
+    (Server-Side Request Forgery). Validate the destination against an allowlist of hosts/schemes before
+    issuing the request, and resolve and reject private or link-local addresses.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - typescript
+    - nestjs
+    - axios
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://docs.nestjs.com/techniques/http-module
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/typescript/nestjs/httpservice-ssrf.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Query() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Param() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Body() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: 'function $H(@Headers() $SRC: $T, ...) { ... }'
+        - focus-metavariable: $SRC
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $HTTP.get($URL, ...)
+      - pattern: $HTTP.post($URL, ...)
+      - pattern: $HTTP.put($URL, ...)
+      - pattern: $HTTP.patch($URL, ...)
+      - pattern: $HTTP.delete($URL, ...)
+      - pattern: $HTTP.head($URL, ...)
+      - pattern: $HTTP.options($URL, ...)
+      - pattern: '$HTTP.request({ url: $URL, ... })'
+      - pattern: $HTTP.axiosRef.get($URL, ...)
+      - pattern: $HTTP.axiosRef.post($URL, ...)
+      - pattern: $HTTP.axiosRef.put($URL, ...)
+      - pattern: $HTTP.axiosRef.patch($URL, ...)
+      - pattern: $HTTP.axiosRef.delete($URL, ...)
+      - pattern: $HTTP.axiosRef.head($URL, ...)
+      - pattern: $HTTP.axiosRef.options($URL, ...)
+      - pattern: '$HTTP.axiosRef.request({ url: $URL, ... })'
+      - pattern: $HTTP.axiosRef($URL, ...)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $O.$F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^[A-Za-z_$]*[Aa]llow(ed|list|List)?[A-Za-z_$]*(Url|URL|Uri|URI|Host|Hostname|Endpoint|Origin|Target|Destination)$
+  - patterns:
+    - pattern: $MAP[$K]
+    - metavariable-regex:
+        metavariable: $MAP
+        regex: ^[A-Z0-9_]*(ALLOW|WHITELIST)[A-Z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

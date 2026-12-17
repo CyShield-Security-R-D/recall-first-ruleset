@@ -1,0 +1,136 @@
+rules:
+- id: vygl.ruby.rails.command-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an OS command sink (system / exec / spawn / fork / Kernel#`
+    / %x / IO.popen / Open3.* / Process.exec|spawn|fork / PTY.spawn / PTY.getpty / open / URI.open / IO.*
+    or File.* read/write with a "|" pipe prefix). This allows arbitrary command execution. Pass the command
+    and each argument as separate array elements (system("cmd", arg)) so no shell is invoked, and validate
+    the input against an allowlist.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+    - https://semgrep.dev/docs/cheat-sheets/ruby-command-injection
+    - https://docs.ruby-lang.org/en/master/command_injection_rdoc.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.require(...)
+    - pattern: params.permit(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.parameters[...]
+    - pattern: request.POST[...]
+    - pattern: request.GET[...]
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: request.headers[...]
+    - pattern: request.headers.fetch(...)
+    - pattern: request.path_info
+    - pattern: request.path
+    - pattern: request.url
+    - pattern: request.fullpath
+    - pattern: request.original_url
+    - pattern: request.referer
+    - pattern: request.user_agent
+    - pattern: request.host
+    - pattern: request.remote_ip
+    - pattern: cookies[...]
+    - pattern: cookies.signed[...]
+    - pattern: cookies.encrypted[...]
+    - pattern: session[...]
+    - pattern: flash[...]
+    - pattern: JSON.parse(...)
+    - pattern: ENV[...]
+    - pattern: ENV.fetch(...)
+    - pattern: ARGV[...]
+    - pattern: gets
+    - pattern: $stdin.gets
+    - pattern: STDIN.gets
+    - pattern: STDIN.read
+    - pattern: $stdin.read
+  pattern-sinks:
+  - patterns:
+    - pattern-not: system("...", ...)
+    - pattern-not: exec("...", ...)
+    - pattern-not: spawn("...", ...)
+    - pattern-not: Kernel.system("...", ...)
+    - pattern-not: Kernel.exec("...", ...)
+    - pattern-not: Kernel.spawn("...", ...)
+    - pattern-not: Process.exec("...", ...)
+    - pattern-not: Process.spawn("...", ...)
+    - pattern-either:
+      - pattern: system(...)
+      - pattern: exec(...)
+      - pattern: spawn(...)
+      - pattern: fork(...)
+      - pattern: Kernel.system(...)
+      - pattern: Kernel.exec(...)
+      - pattern: Kernel.spawn(...)
+      - pattern: Kernel.fork(...)
+      - pattern: self.system(...)
+      - pattern: Process.exec(...)
+      - pattern: Process.spawn(...)
+      - pattern: Process.fork(...)
+      - pattern: Process.detach(...)
+      - pattern: '`...`'
+      - pattern: '%x(...)'
+      - pattern: IO.popen(...)
+      - pattern: $stdin.popen(...)
+      - pattern: Open3.popen2(...)
+      - pattern: Open3.popen2e(...)
+      - pattern: Open3.popen3(...)
+      - pattern: Open3.capture2(...)
+      - pattern: Open3.capture2e(...)
+      - pattern: Open3.capture3(...)
+      - pattern: Open3.pipeline(...)
+      - pattern: Open3.pipeline_r(...)
+      - pattern: Open3.pipeline_w(...)
+      - pattern: Open3.pipeline_rw(...)
+      - pattern: Open3.pipeline_start(...)
+      - pattern: PTY.spawn(...)
+      - pattern: PTY.getpty(...)
+      - pattern: open(...)
+      - pattern: Kernel.open(...)
+      - pattern: URI.open(...)
+      - pattern: IO.read(...)
+      - pattern: IO.readlines(...)
+      - pattern: IO.foreach(...)
+      - pattern: IO.binread(...)
+      - pattern: IO.write(...)
+      - pattern: IO.binwrite(...)
+      - pattern: File.read(...)
+      - pattern: File.readlines(...)
+      - pattern: File.foreach(...)
+      - pattern: File.binread(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

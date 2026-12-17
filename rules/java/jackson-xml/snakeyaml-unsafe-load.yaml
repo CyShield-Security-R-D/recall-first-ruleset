@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.java.jackson-xml.snakeyaml-unsafe-load
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A SnakeYAML Yaml object is constructed with the default (or Constructor-based) constructor and
+      used to load YAML. The default Yaml/Constructor honors !!javax... and arbitrary Java type tags,
+      so loading attacker-controlled YAML instantiates arbitrary classes and can lead to remote code
+      execution (e.g. ScriptEngineManager gadget). Construct the parser with a SafeConstructor
+      (new Yaml(new SafeConstructor(...))) or a strict allowlist of permitted types.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [java, snakeyaml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://bitbucket.org/snakeyaml/snakeyaml/wiki/Documentation"
+      vygl_provenance: net-new
+    patterns:
+      # Recall-first: flag every load-family call on a SnakeYAML Yaml receiver,
+      # regardless of how/where the Yaml was constructed (local, field, param,
+      # inline). The DKB notes the pre-2.0 default Constructor is unsafe, so the
+      # bare `new Yaml()` and explicit `Constructor` forms are both dangerous.
+      - pattern-either:
+          - pattern: (org.yaml.snakeyaml.Yaml $Y).load(...)
+          - pattern: (org.yaml.snakeyaml.Yaml $Y).loadAll(...)
+          - pattern: (org.yaml.snakeyaml.Yaml $Y).loadAs(...)
+          - pattern: new org.yaml.snakeyaml.Yaml().load(...)
+          - pattern: new org.yaml.snakeyaml.Yaml().loadAll(...)
+          - pattern: new org.yaml.snakeyaml.Yaml().loadAs(...)
+          - pattern: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.Constructor(...)).load(...)
+          - pattern: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.Constructor(...)).loadAll(...)
+          - pattern: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.Constructor(...)).loadAs(...)
+      # Suppress ONLY the explicitly-safe SafeConstructor form (cannot drop a TP).
+      - pattern-not: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(...)).load(...)
+      - pattern-not: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(...)).loadAll(...)
+      - pattern-not: new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(...)).loadAs(...)
+      - pattern-not-inside: |
+          org.yaml.snakeyaml.Yaml $Y = new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(...));
+          ...

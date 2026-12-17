@@ -1,0 +1,58 @@
+rules:
+  - id: vygl.rust.rust-stdlib.unsafe-int-to-pointer-deref
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An integer derived from untrusted input (parsed CLI arg / env var / bytes
+      off the wire) is cast to a raw pointer and dereferenced inside `unsafe`.
+      Letting an attacker choose the address to read or write is an arbitrary
+      memory read/write primitive and immediate undefined behavior. Never build
+      pointers from external integers; work with real references/slices and
+      bound-checked indices.
+    metadata:
+      cwe:
+        - "CWE-822: Untrusted Pointer Dereference"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [memory-safety]
+      technology: [rust, rust-stdlib, unsafe]
+      references:
+        - "https://cwe.mitre.org/data/definitions/822.html"
+        - "https://doc.rust-lang.org/std/primitive.pointer.html"
+        - "https://anssi-fr.github.io/rust-guide/04_language.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # CLI args / environment values that flow into a parsed address
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: args().nth(...)
+          - pattern: std::env::var($K)
+          - pattern: env::var($K)
+          # address decoded straight off the wire / radix string
+          - pattern: usize::from_str_radix(...)
+          - pattern: u64::from_be_bytes(...)
+          - pattern: usize::from_be_bytes(...)
+          # a string parsed into an integer address, anchored to a string-typed
+          # receiver so it is not "any .parse()" call in the program.
+          - patterns:
+              - pattern-either:
+                  - pattern: $S.parse::<usize>()
+                  - pattern: $S.parse::<u64>()
+                  - pattern: $S.parse()
+              - metavariable-type:
+                  metavariable: $S
+                  type: String
+    pattern-sinks:
+      - pattern-either:
+          - pattern: "*($ADDR as *const $T)"
+          - pattern: "*($ADDR as *mut $T)"
+          - pattern: ($ADDR as *const $T).read()
+          - pattern: ($ADDR as *mut $T).write(...)
+          - pattern: ($ADDR as *const $T).read_volatile()
+          - pattern: std::ptr::read($ADDR as *const $T)
+          - pattern: std::ptr::write($ADDR as *mut $T, ...)

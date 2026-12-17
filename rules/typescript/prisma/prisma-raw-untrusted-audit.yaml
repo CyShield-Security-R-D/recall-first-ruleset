@@ -1,0 +1,70 @@
+rules:
+- id: vygl.typescript.prisma.prisma-raw-untrusted-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into `Prisma.raw(...)`. `Prisma.raw`
+    injects its argument into a `$queryRaw` tagged template as *unescaped, unparameterized* SQL — it is
+    the explicit escape hatch that bypasses Prisma''s parameterization. Any user input passed to it is
+    a SQL injection vector. Interpolate the value directly into the tagged template instead (`$queryRaw\`...
+    ${value}\``) so it becomes a bound parameter, or strictly allow-list the value when it must be a raw
+    SQL identifier such as a column or sort direction.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - prisma
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#prismaraw
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.prisma.prisma-raw-untrusted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Prisma.raw($SQL)
+      - pattern: $P.raw($SQL)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

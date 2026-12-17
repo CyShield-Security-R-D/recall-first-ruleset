@@ -1,0 +1,50 @@
+rules:
+- id: vygl.php.php-stdlib.unsafe-deserialization
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is passed to unserialize(). PHP object deserialization instantiates
+    arbitrary classes and triggers their magic methods (__wakeup / __destruct), enabling object-injection
+    / property- oriented programming gadget chains that lead to remote code execution or file operations.
+    Never unserialize() request data. Use json_decode() for structured input, or if PHP serialization
+    is unavoidable restrict it with the allowed_classes option set to false / a strict class allow-list.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://www.php.net/manual/en/function.unserialize.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: unserialize($DATA)
+      - pattern: unserialize($DATA, ...)
+    - pattern-not: unserialize($DATA, ["allowed_classes" => false])
+    - pattern-not: unserialize($DATA, ['allowed_classes' => false])
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

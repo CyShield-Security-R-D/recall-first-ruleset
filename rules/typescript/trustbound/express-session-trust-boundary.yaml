@@ -1,0 +1,90 @@
+rules:
+- id: vygl.typescript.trustbound.express-session-trust-boundary
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data (`req.body`, `req.query`, `req.params`, `req.headers`, `req.cookies`)
+    is stored directly into `req.session` (express-session). A trust-boundary violation occurs because
+    the session is a server-side trusted store — writing attacker-controlled values into it (especially
+    `role`, `isAdmin`, `userId`) lets a caller forge identity or privilege. Validate and allowlist fields
+    with zod/joi/yup before assignment; derive identity from a DB lookup on a verified principal, not
+    from request input.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - express
+    - express-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.npmjs.com/package/express-session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[...]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[...]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[...]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[...]
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.header(...)
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.signedCookies
+      - pattern: $REQ.signedCookies.$F
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REQ.session.$KEY = ...
+    - pattern: $REQ.session[...] = ...
+    - pattern: Object.assign($REQ.session, ...)
+    - pattern: Object.assign($REQ.session, $SRC)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

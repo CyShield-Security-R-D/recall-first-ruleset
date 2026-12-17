@@ -1,0 +1,24 @@
+rules:
+  - id: vygl.kotlin.ktor.cors-anyhost
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      The Ktor CORS plugin is configured with anyHost(), which reflects/allows
+      any Origin. Combined with credentialed requests or sensitive endpoints
+      this lets any website read authenticated responses on behalf of the user.
+      Replace anyHost() with an explicit allow-list via allowHost("app.example.com").
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [misconfiguration]
+      technology: [kotlin, ktor, cors]
+      references:
+        - "https://ktor.io/docs/server-cors.html"
+        - "https://cwe.mitre.org/data/definitions/942.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: anyHost()

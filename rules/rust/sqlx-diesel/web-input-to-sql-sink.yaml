@@ -1,0 +1,64 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.web-input-to-sql-sink
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted HTTP input (an axum/actix Path/Query/Json/Form extractor value)
+      is interpolated with format! and reaches a database query sink. This is a
+      confirmed user-controlled SQL injection (CWE-89). Pass the value through a
+      bind parameter / placeholder instead of building the SQL string from the
+      request data.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [rust, axum, actix-web, sqlx]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: "($PATH: Path<$T>)"
+      - pattern: "($PATH: Query<$T>)"
+      - pattern: "($PATH: Json<$T>)"
+      - pattern: "($PATH: Form<$T>)"
+      - pattern: "($PATH: axum::extract::Path<$T>)"
+      - pattern: "($PATH: axum::extract::Query<$T>)"
+      - pattern: "($PATH: axum::extract::Json<$T>)"
+      - pattern: "($PATH: axum::extract::Form<$T>)"
+      - pattern: "($PATH: web::Path<$T>)"
+      - pattern: "($PATH: web::Query<$T>)"
+      - pattern: "($PATH: web::Json<$T>)"
+      - pattern: "($PATH: web::Form<$T>)"
+    pattern-sinks:
+      - pattern-either:
+          - pattern: sqlx::query(...)
+          - pattern: query(...)
+          - pattern: sqlx::query_as(...)
+          - pattern: sqlx::query_as::<$T>(...)
+          - pattern: sqlx::query_as::<$A, $B>(...)
+          - pattern: query_as(...)
+          - pattern: sqlx::query_scalar(...)
+          - pattern: query_scalar(...)
+          - pattern: sqlx::raw_sql(...)
+          - pattern: $C.execute(...)
+          - pattern: $C.query(...)
+          - pattern: $C.query_one(...)
+          - pattern: $C.query_opt(...)
+          - pattern: $C.query_first(...)
+          - pattern: $C.query_drop(...)
+          - pattern: $C.query_row(...)
+          - pattern: $C.exec_drop(...)
+          - pattern: $C.simple_query(...)
+          - pattern: $C.batch_execute(...)
+          - pattern: diesel::sql_query(...)
+          - pattern: sql_query(...)
+          - pattern: sql::<$T>(...)
+          - pattern: Statement::from_string(...)
+          - pattern: sea_orm::Statement::from_string(...)

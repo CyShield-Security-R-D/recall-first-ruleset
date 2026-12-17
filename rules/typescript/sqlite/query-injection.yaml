@@ -1,0 +1,133 @@
+rules:
+- id: vygl.typescript.sqlite.query-injection
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'A sqlite3 or better-sqlite3 call (`db.run`, `db.get`, `db.all`, `db.each`, `db.exec`) receives an SQL string built by string concatenation or template interpolation. These methods execute the SQL text verbatim, so any concatenated variable becomes executable SQL (SQL injection). Keep the SQL text a constant and pass every dynamic value through SQLite''s placeholder mechanism: `db.run("DELETE ... WHERE token = ?", [token])`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - sqlite3
+    - better-sqlite3
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import $VYGLIMPORT from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''node:sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import $VYGLIMPORT from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''node:sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $VYGLIMPORT from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''better-sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''node:sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sqlite''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$VYGLIMPORT} from ''sqlite3''
+
+        ...
+
+        '
+    - pattern-inside: 'require
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.run("..." + $X, ...)
+    - pattern: $DB.run($X + "...", ...)
+    - pattern: $DB.get("..." + $X, ...)
+    - pattern: $DB.get($X + "...", ...)
+    - pattern: $DB.all("..." + $X, ...)
+    - pattern: $DB.all($X + "...", ...)
+    - pattern: $DB.each("..." + $X, ...)
+    - pattern: $DB.each($X + "...", ...)
+    - pattern: $DB.exec("..." + $X)
+    - pattern: $DB.exec($X + "...")
+    - pattern: $DB.run(`...${$X}...`, ...)
+    - pattern: $DB.get(`...${$X}...`, ...)
+    - pattern: $DB.all(`...${$X}...`, ...)
+    - pattern: $DB.each(`...${$X}...`, ...)
+    - pattern: $DB.exec(`...${$X}...`)
+  - pattern-either:
+    - pattern-inside: '$DB = new Database(...)
+
+        ...
+
+        '
+    - pattern-inside: '$DB = new sqlite3.Database(...)
+
+        ...
+
+        '
+    - pattern-inside: '$DB = new $MOD.Database(...)
+
+        ...
+
+        '
+    - pattern-inside: '$DB = await open(...)
+
+        ...
+
+        '
+    - patterns:
+      - pattern: $DB.$M(...)
+      - metavariable-regex:
+          metavariable: $DB
+          regex: (?i)^([a-z_$][\w$]*\.)*(db\w*|\w*db|sqlite\w*|\w*sqlite\w*|database\w*|\w*database|conn|connection|handle)$

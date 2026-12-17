@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.c.c-memory.double-free-conditional
+    languages: [c]
+    severity: ERROR
+    message: >-
+      The same pointer is passed to free() twice in the same scope without being
+      reassigned or set to NULL in between. Freeing an already-freed pointer corrupts the
+      allocator's metadata and is a well-known primitive for heap exploitation. Free each
+      block exactly once and set the pointer to NULL immediately after free so an
+      accidental second free becomes a harmless no-op.
+    metadata:
+      cwe:
+        - "CWE-415: Double Free"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/415.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM30-C.+Do+not+access+freed+memory"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          free($P);
+          ...
+          free($P);
+      - pattern-not: |
+          free($P);
+          ...
+          $P = $NEW;
+          ...
+          free($P);

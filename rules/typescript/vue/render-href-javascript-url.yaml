@@ -1,0 +1,142 @@
+rules:
+- id: vygl.typescript.vue.render-href-javascript-url
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: Untrusted data is bound to an `href` / `src` / `xlink:href` attribute in a Vue render function
+    (the equivalent of `:href`/`:src`). If the value can begin with `javascript:` (or `data:`/`vbscript:`),
+    clicking the link or loading the resource executes attacker-controlled script in the page origin (XSS).
+    Vue does not strip dangerous URL schemes from attribute bindings. Validate that the URL uses an allow-listed
+    scheme (`https:`, `http:`, `mailto:`, relative paths) before binding it.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/guide/best-practices/security.html#url-injection
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue/server-renderer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''@vue/runtime-core'')
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.$route.query[...]
+        - pattern: this.$route.params[...]
+        - pattern: this.$route.query
+        - pattern: this.$route.params
+        - pattern: props.$PROP
+        - pattern: (await $RESP).data
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: 'h($TAG, { ..., href: $URL, ... }, ...)'
+    - pattern: 'h($TAG, { ..., src: $URL, ... }, ...)'
+    - pattern: 'h($TAG, { ..., attrs: { ..., href: $URL, ... }, ... }, ...)'
+    - pattern: 'h($TAG, { ..., attrs: { ..., src: $URL, ... }, ... }, ...)'
+    - pattern: 'h($TAG, { ..., domProps: { ..., href: $URL, ... }, ... }, ...)'
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: sanitizeUrl(...)
+    - pattern: $S.sanitizeUrl(...)
+    - pattern: isSafeUrl(...)
+    - pattern: new URL(...)
+    - pattern: encodeURIComponent(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

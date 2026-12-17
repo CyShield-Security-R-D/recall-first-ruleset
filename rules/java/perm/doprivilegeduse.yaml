@@ -1,0 +1,38 @@
+rules:
+- id: vygl.java.perm.doprivilegeduse
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    Use of `AccessController.doPrivileged(...)` was detected. Privileged blocks
+    execute their `PrivilegedAction` / `PrivilegedExceptionAction` with the
+    permissions of the *declaring* code, ignoring the (potentially less trusted)
+    callers further up the stack. If the privileged block performs a sensitive
+    operation (loading native libraries, reading files, opening sockets, reflection)
+    using data influenced by an untrusted caller, this becomes a confused-deputy /
+    privilege-escalation vector (CWE-269).
+
+    Keep privileged blocks as small as possible, never pass caller-controlled input
+    into them, and validate/normalize any arguments before they reach the privileged
+    operation. Note that the SecurityManager and `AccessController` API are deprecated
+    for removal (JEP 411); prefer redesigning the trust boundary instead.
+  pattern-either:
+  - pattern: java.security.AccessController.doPrivileged(...)
+  - pattern: AccessController.doPrivileged(...)
+  metadata:
+    shortDescription: Improper privilege management via AccessController.doPrivileged
+    category: security
+    subcategory:
+    - perm
+    confidence: MEDIUM
+    cwe:
+    - 'CWE-269: Improper Privilege Management'
+    owasp:
+    - A04:2021 - Insecure Design
+    technology:
+    - java
+    references:
+    - https://docs.oracle.com/javase/8/docs/api/java/security/AccessController.html
+    - https://openjdk.org/jeps/411
+    - https://cwe.mitre.org/data/definitions/269.html
+    vygl_provenance: net-new

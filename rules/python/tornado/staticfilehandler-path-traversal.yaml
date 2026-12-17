@@ -1,0 +1,107 @@
+rules:
+- id: vygl.python.tornado.staticfilehandler-path-traversal
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into a file-open sink (open / io.open
+    / pathlib.Path(...).read_text/read_bytes / aiofiles.open). Tornado's built-in StaticFileHandler is
+    safe, but custom handlers (and StaticFileHandler subclasses that override get / get_absolute_path
+    / validate_absolute_path) frequently open files built from path_args or get_argument, allowing traversal
+    (e.g. ../../etc/passwd) to read arbitrary files. Restrict the name with os.path.basename(), validate
+    it against an allowlist, and resolve the final path within a fixed base directory.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.path_args[...]
+        - pattern: self.path_kwargs[...]
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.path
+        - pattern: self.request.uri
+  pattern-sinks:
+  - pattern-either:
+    - pattern: open(...)
+    - pattern: io.open(...)
+    - pattern: codecs.open(...)
+    - pattern: gzip.open(...)
+    - pattern: bz2.open(...)
+    - pattern: lzma.open(...)
+    - pattern: aiofiles.open(...)
+    - pattern: pathlib.Path(...).read_text(...)
+    - pattern: pathlib.Path(...).read_bytes(...)
+    - pattern: pathlib.Path(...).write_text(...)
+    - pattern: pathlib.Path(...).write_bytes(...)
+    - pattern: pathlib.Path(...).open(...)
+    - pattern: Path(...).read_text(...)
+    - pattern: Path(...).read_bytes(...)
+    - pattern: Path(...).write_text(...)
+    - pattern: Path(...).write_bytes(...)
+    - pattern: Path(...).open(...)
+    - pattern: os.open(...)
+    - pattern: os.remove(...)
+    - pattern: os.unlink(...)
+    - pattern: shutil.copy(...)
+    - pattern: shutil.move(...)
+  pattern-sanitizers:
+  - pattern: os.path.basename(...)
+  - pattern: secure_filename(...)
+  - pattern: self.validate_absolute_path(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

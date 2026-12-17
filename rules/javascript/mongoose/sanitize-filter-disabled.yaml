@@ -1,0 +1,51 @@
+rules:
+- id: vygl.javascript.mongoose.sanitize-filter-disabled
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'A Mongoose query or global option explicitly disables filter sanitization (sanitizeFilter: false), or strictQuery is turned off, removing the built-in protection that strips query-selector operators ($where, $function, $accumulator) from user-supplied filters. This re-opens the application to NoSQL operator injection. Leave sanitizeFilter enabled (mongoose.set(''sanitizeFilter'', true)) and keep strictQuery on so unknown operators in a filter object are rejected rather than executed.'
+  metadata:
+    cwe:
+    - 'CWE-1188: Initialization of a Resource with an Insecure Default'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.set()
+    - https://cwe.mitre.org/data/definitions/1188.html
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: mongoose.set("sanitizeFilter", false)
+    - pattern: '$M.setOptions({ ..., sanitizeFilter: false, ... })'
+    - pattern: '$M.find($F, $P, { ..., sanitizeFilter: false, ... })'
+    - pattern: mongoose.set("strictQuery", false)

@@ -1,0 +1,148 @@
+rules:
+- id: vygl.python.fastapi.sql-injection-fstring
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A FastAPI path/query/body parameter flows into a raw SQL string that is built with an f-string,
+    % formatting, .format(), or string concatenation and then passed to a database execute() call. An
+    attacker can inject arbitrary SQL and read or modify data outside the intended query. Use parameterized
+    queries (bound parameters / SQLAlchemy text() with :params) instead of interpolating request data
+    directly into the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - fastapi
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://fastapi.tiangolo.com/tutorial/sql-databases/
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/fastapi/sql-injection-fstring.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: await request.json()
+        - pattern: await request.body()
+        - pattern: await request.form()
+        - pattern: await request.stream()
+  pattern-sanitizers:
+  - pattern: select(...)
+  - pattern: insert(...)
+  - pattern: update(...)
+  - pattern: delete(...)
+  - pattern: $X.where(...)
+  - pattern: $X.filter(...)
+  - pattern: $X.filter_by(...)
+  - pattern: $X.order_by(...)
+  - pattern: $X.group_by(...)
+  - pattern: $X.having(...)
+  - pattern: $X.limit(...)
+  - pattern: $X.offset(...)
+  - pattern: $X.select_from(...)
+  - pattern: $X.options(...)
+  - pattern: $X.distinct(...)
+  - pattern: $X.returning(...)
+  - pattern: $X.subquery(...)
+  - pattern: $X.scalar_subquery(...)
+  - pattern: $X.with_only_columns(...)
+  - pattern: $X.ilike(...)
+  - pattern: $X.like(...)
+  - pattern: $X.in_(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CONN.execute($SQL)
+      - pattern: $CONN.execute($SQL, ...)
+      - pattern: $CONN.executemany($SQL)
+      - pattern: $CONN.executemany($SQL, ...)
+      - pattern: $CONN.executescript($SQL)
+      - pattern: $CONN.callproc($SQL, ...)
+      - pattern: $CONN.fetch($SQL)
+      - pattern: $CONN.fetch($SQL, ...)
+      - pattern: $CONN.fetchrow($SQL)
+      - pattern: $CONN.fetchrow($SQL, ...)
+      - pattern: $CONN.fetchval($SQL)
+      - pattern: $CONN.fetchval($SQL, ...)
+      - pattern: $CONN.fetch_all($SQL, ...)
+      - pattern: $CONN.fetch_one($SQL, ...)
+      - pattern: $CONN.execute(text($SQL))
+      - pattern: $CONN.execute(text($SQL), ...)
+      - pattern: $CONN.exec_driver_sql($SQL)
+      - pattern: $CONN.exec_driver_sql($SQL, ...)
+    - pattern-not: $CONN.execute("...")
+    - pattern-not: $CONN.execute("...", ...)
+    - pattern-not: $CONN.executemany("...")
+    - pattern-not: $CONN.executemany("...", ...)
+    - pattern-not: $CONN.executescript("...")
+    - pattern-not: $CONN.callproc("...", ...)
+    - pattern-not: $CONN.fetch("...")
+    - pattern-not: $CONN.fetch("...", ...)
+    - pattern-not: $CONN.fetchrow("...", ...)
+    - pattern-not: $CONN.fetchval("...", ...)
+    - pattern-not: $CONN.fetch_all("...", ...)
+    - pattern-not: $CONN.fetch_one("...", ...)
+    - pattern-not: $CONN.execute(text("..."))
+    - pattern-not: $CONN.execute(text("..."), ...)
+    - pattern-not: $CONN.exec_driver_sql("...")
+    - pattern-not: $CONN.exec_driver_sql("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

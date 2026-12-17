@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.fastapi.staticfiles-traversal-broad-base
+  languages:
+  - python
+  severity: WARNING
+  message: A Starlette/FastAPI StaticFiles mount is configured with an overbroad or dynamic root directory (filesystem root '/', current directory '.', a home/expanduser path, or a variable not pinned to a known assets folder). Serving static files from such a directory can expose arbitrary files on the server, and historic path-traversal flaws in StaticFiles (e.g. CVE-2023-29159) make this worse. Mount StaticFiles only on a fixed, narrow assets directory under your project, never on '/', '.', a home directory, or a request/environment-derived path.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - path-traversal
+    - misconfiguration
+    technology:
+    - python
+    - fastapi
+    - starlette
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://www.starlette.io/staticfiles/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import fastapi
+
+        ...
+
+        '
+    - pattern-inside: 'from fastapi import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: StaticFiles(directory="/")
+    - pattern: StaticFiles(directory=".")
+    - pattern: StaticFiles(directory="..")
+    - pattern: StaticFiles(directory=os.path.expanduser(...))
+    - pattern: StaticFiles(directory=Path.home(), ...)
+    - pattern: StaticFiles(directory=os.environ[...])
+    - pattern: StaticFiles(directory=os.environ.get(...))
+    - pattern: StaticFiles(directory=os.getenv(...))
+    - patterns:
+      - pattern: StaticFiles(directory=$D, ...)
+      - metavariable-pattern:
+          metavariable: $D
+          pattern-either:
+          - pattern: request.$ANY
+          - pattern: os.path.join(..., $X, ...)

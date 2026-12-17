@@ -1,0 +1,34 @@
+rules:
+- id: vygl.c.dangerous-api.insecure-use-memset
+  metadata:
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Compiler Removal of Code to Clear Buffers
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://cwe.mitre.org/data/definitions/14.html
+    - https://wiki.sei.cmu.edu/confluence/display/c/MSC06-C.+Beware+of+compiler+optimizations
+    cwe:
+    - 'CWE-14: Compiler Removal of Code to Clear Buffers'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    vygl_provenance: net-new
+  message: |
+    Calling memset() to scrub a buffer that holds sensitive data (passwords,
+    keys, tokens) before it goes out of scope is unreliable. Compilers may
+    treat the write as a dead store and optimize it away, leaving the secret
+    in memory. Use a guaranteed-erasure routine such as memset_s(),
+    explicit_bzero(), or SecureZeroMemory() instead.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern: memset(...)
+  - pattern-not: memset_s(...)

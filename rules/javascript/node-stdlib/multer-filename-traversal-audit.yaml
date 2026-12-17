@@ -1,0 +1,92 @@
+rules:
+- id: vygl.javascript.node-stdlib.multer-filename-traversal-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A multer uploaded file''s originalname or filename (from req.file
+    or req.files) flows unsanitized into a filesystem path. An attacker can supply a crafted filename
+    containing ''../'' sequences or an absolute path to write files outside the upload destination directory
+    (path traversal / arbitrary file write). Always strip directory components with path.basename() or
+    replace dangerous characters before constructing the destination path. Never trust the client-supplied
+    filename directly.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    - multer
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://github.com/expressjs/multer
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.multer-filename-traversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: fs.writeFile(...)
+    - pattern: fs.writeFileSync(...)
+    - pattern: fs.appendFile(...)
+    - pattern: fs.appendFileSync(...)
+    - pattern: fs.open(...)
+    - pattern: fs.openSync(...)
+    - pattern: fs.createWriteStream(...)
+    - pattern: fs.rename(...)
+    - pattern: fs.renameSync(...)
+    - pattern: fs.copyFile(...)
+    - pattern: fs.copyFileSync(...)
+    - pattern: fs.cp(...)
+    - pattern: fs.cpSync(...)
+    - pattern: fs.mkdir(...)
+    - pattern: fs.mkdirSync(...)
+    - pattern: fs.promises.writeFile(...)
+    - pattern: fs.promises.appendFile(...)
+    - pattern: fs.promises.open(...)
+    - pattern: fs.promises.rename(...)
+    - pattern: fs.promises.copyFile(...)
+    - pattern: fs.promises.cp(...)
+    - pattern: fs.promises.mkdir(...)
+    - pattern: fs.readFile(...)
+    - pattern: fs.readFileSync(...)
+    - pattern: fs.createReadStream(...)
+    - pattern: fs.promises.readFile(...)
+    - pattern: $RES.sendFile(...)
+    - pattern: $RES.download(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

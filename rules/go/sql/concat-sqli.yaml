@@ -1,0 +1,204 @@
+# License: Apache 2.0 (c) gosec
+# source (original): https://github.com/securego/gosec/blob/master/rules/sql.go
+# Modified for vygl-rules: rule id renamed, metadata edited, patterns changed.
+rules:
+- id: vygl.go.sql.concat-sqli
+  languages:
+  - go
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - pattern: fmt.Sprintf(...)
+    - pattern-not: 'fmt.Sprintf("...", "...")
+
+        '
+  - patterns:
+    - pattern: '"..." + $X
+
+        '
+    - pattern-not: '"..." + "..."
+
+        '
+  - pattern: '($SB : strings.Builder).String()
+
+      '
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB.$METHOD(...)
+    - metavariable-regex:
+        metavariable: $METHOD
+        regex: ^(Exec(Context)?|Query(Context)?|QueryRow(Context)?)$
+    - pattern-either:
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-regex:
+            metavariable: $DB
+            regex: ^([a-zA-Z]*[Dd][Bb]|conn|tx|pool|sess|session|handle)$
+      - patterns:
+        - pattern: $RECV.$FIELD.$METHOD(...)
+        - metavariable-regex:
+            metavariable: $FIELD
+            regex: ^([a-zA-Z]*[Dd][Bb]|conn|tx|pool|sess|session|handle)$
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sql.DB'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sql.Tx'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sql.Conn'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: sql.DB
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sqlx.DB'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sqlx.Tx'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sqlx.Conn'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*gorm.DB'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: gorm.DB
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: driver.Conn
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*pgx.Conn'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*pgxpool.Pool'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*pgxpool.Conn'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: pgx.Tx
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*bun.DB'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*sqlite.Conn'
+      - patterns:
+        - pattern: $DB.$METHOD(...)
+        - metavariable-type:
+            metavariable: $DB
+            type: '*clickhouse.Conn'
+      - pattern-inside: '$DB, $E := sql.Open(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $M.Open(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $M.Connect(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $M.New(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $H.Begin(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $H.BeginTx(...)
+
+          ...
+
+          '
+      - pattern-inside: '$DB, $E := $H.Conn(...)
+
+          ...
+
+          '
+  message: "SQL Injection is a critical vulnerability that can lead to data or system compromise. By\n\
+    dynamically generating SQL query strings, user input may be able to influence the logic of\nthe SQL\
+    \ statement. This could lead to an adversary accessing information they should\nnot have access to\
+    \ or in some circumstances, being able to execute OS functionality or code.\n\nReplace all dynamically\
+    \ generated SQL queries with parameterized queries. In situations where\ndynamic queries must be created,\
+    \ never use direct user input, but instead use a map or\ndictionary of valid values and resolve them\
+    \ using a user supplied key.\n\nFor example, some database drivers do not allow parameterized queries\
+    \ for `>` or `<` comparison\noperators. In these cases, do not use a user supplied `>` or `<` value,\
+    \ but rather have the\nuser\nsupply a `gt` or `lt` value. The alphabetical values are then used to\
+    \ look up the `>` and `<`\nvalues to be used in the construction of the dynamic query. The same goes\
+    \ for other queries\nwhere\ncolumn or table names are required but cannot be parameterized.\n\nExample\
+    \ using parameterized queries with `sql.Query`:\n```\nrows, err := db.Query(\"SELECT * FROM users\
+    \ WHERE userName = ?\", userName)\nif err != nil {\n    return nil, err\n}\ndefer rows.Close()\nfor\
+    \ rows.Next() {\n  // ... process rows\n}\n```\n\nFor more information on SQL Injection see OWASP:\n\
+    https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html\n"
+  metadata:
+    shortDescription: Improper neutralization of special elements used in an SQL command ('SQL Injection')
+    security-severity: High
+    category: security
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A1:2017-Injection
+    - A03:2021-Injection
+    confidence: HIGH
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: go_sql_rule-concat-sqli
+    vygl_license: Apache-2.0
+  severity: WARNING
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

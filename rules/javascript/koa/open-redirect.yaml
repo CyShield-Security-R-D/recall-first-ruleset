@@ -1,0 +1,79 @@
+rules:
+- id: vygl.javascript.koa.open-redirect
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Untrusted Koa request data flows into ctx.redirect(). An attacker can craft a URL (including
+    a protocol-relative '//evil.com' value) that redirects victims to an attacker-controlled site (open
+    redirect), enabling phishing and OAuth token theft. Note ctx.redirect('back') trusts the Referer header
+    (GHSA-g8mr-fgfg-5qpc) and untrusted input in ctx.redirect can also yield XSS (CVE-2025-32379). Validate
+    the target against an allowlist, or only allow same-origin relative paths and reject any value containing
+    a scheme or '//'.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://github.com/koajs/koa/security/advisories/GHSA-g8mr-fgfg-5qpc
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.querystring
+      - pattern: $CTX.request.query.$F
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.params.$F
+      - pattern: $CTX.headers.$F
+      - pattern: $CTX.header.$F
+      - pattern: $CTX.request.get($H)
+  pattern-sanitizers:
+  - pattern: $MAP[$CTX.query.$F]
+  - pattern: $MAP[$CTX.params.$F]
+  - pattern: $MAP[$CTX.request.body.$F]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.redirect(...)
+      - pattern: $CTX.response.redirect(...)
+    - pattern-not: $CTX.redirect("...")
+    - pattern-not: $CTX.redirect("...", "...")
+    - pattern-not: $CTX.response.redirect("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

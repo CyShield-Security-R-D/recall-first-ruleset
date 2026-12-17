@@ -1,0 +1,70 @@
+rules:
+- id: vygl.python.django.eval-exec-untrusted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamic code-execution sink (eval, exec, compile, __import__,
+    importlib.import_module, or a getattr-based dynamic dispatch). This is direct remote code execution.
+    Never pass user input to eval/exec/compile; use ast.literal_eval() for data literals and an explicit
+    allow-list / dispatch dict for dynamic behavior.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.body
+    - pattern: request.read(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.COOKIES.get(...)
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.POST.get(...)
+    - pattern: self.request.data.get(...)
+  pattern-sanitizers:
+  - pattern: ast.literal_eval(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: exec(...)
+    - pattern: compile(...)
+    - pattern: __import__(...)
+    - pattern: importlib.import_module(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

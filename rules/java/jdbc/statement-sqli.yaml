@@ -1,0 +1,118 @@
+rules:
+- id: vygl.java.jdbc.statement-sqli
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data (servlet parameter / header / cookie or a method argument) flows into
+    a raw java.sql.Statement execution (execute / executeQuery / executeUpdate / executeLargeUpdate /
+    addBatch). A Statement runs the SQL string verbatim, so concatenating attacker input enables SQL injection.
+    Use Connection.prepareStatement with bind parameters (`?`) and PreparedStatement.setXxx instead of
+    building the query by string concatenation.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jdbc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getParameterMap(...)
+      - pattern: $REQ.getParameterNames(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getHeaderNames(...)
+      - pattern: $REQ.getQueryString(...)
+      - pattern: $REQ.getPathInfo(...)
+      - pattern: $REQ.getRequestURI(...)
+      - pattern: $REQ.getRequestURL(...)
+      - pattern: $REQ.getReader(...)
+      - pattern: $REQ.getInputStream(...)
+      - pattern: $REQ.getCookies(...)
+      - pattern: $REQ.getPart(...)
+      - pattern: $REQ.getParts(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RT $FN(..., @$ANNO $TY $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  - pattern: $PS.setString(...)
+  - pattern: $PS.setInt(...)
+  - pattern: $PS.setLong(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (java.sql.Statement $S).executeQuery($Q)
+      - pattern: (java.sql.Statement $S).executeUpdate($Q, ...)
+      - pattern: (java.sql.Statement $S).executeUpdate($Q)
+      - pattern: (java.sql.Statement $S).execute($Q, ...)
+      - pattern: (java.sql.Statement $S).execute($Q)
+      - pattern: (java.sql.Statement $S).executeLargeUpdate($Q, ...)
+      - pattern: (java.sql.Statement $S).executeLargeUpdate($Q)
+      - pattern: (java.sql.Statement $S).addBatch($Q)
+      - pattern: (java.sql.Connection $C).nativeSQL($Q)
+    - focus-metavariable: $Q
+    - pattern-not: $S.$M("...")
+    - pattern-not: $S.$M("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

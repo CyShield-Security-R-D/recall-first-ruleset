@@ -1,0 +1,49 @@
+rules:
+- id: vygl.ruby.rails.render-inline-template-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a dynamically evaluated template (render inline:/render
+    text: with ERB, or ERB.new(...).result). Rails compiles inline templates as ERB, so attacker-controlled
+    markup is executed as Ruby (server-side template injection -> RCE). Render a static template file
+    and pass user data through locals/instance variables instead.'
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - erb
+    references:
+    - https://cwe.mitre.org/data/definitions/1336.html
+    - https://portswigger.net/research/server-side-template-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: 'render(inline: ...)'
+    - pattern: 'render(inline: ..., ...)'
+    - pattern: 'render(text: ...)'
+    - pattern: ERB.new(...).result(...)
+    - pattern: ERB.new(...).result
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

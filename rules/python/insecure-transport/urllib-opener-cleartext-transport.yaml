@@ -1,0 +1,75 @@
+rules:
+- id: vygl.python.insecure-transport.urllib-opener-cleartext-transport
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application opens a URL through a `urllib` opener object
+    (`OpenerDirector`, `URLopener`, or `FancyURLopener`) using a cleartext
+    transport scheme such as `ftp://`, `http://`, or `telnet://`. These
+    protocols transmit credentials and data without encryption, exposing
+    sensitive information to network eavesdroppers and man-in-the-middle
+    attackers.
+
+    Use an encrypted transport instead. For file transfers prefer SFTP/SCP
+    over SSH (for example via the `paramiko` library), and for web requests
+    use `https://` URLs (for example with the `requests` module):
+
+    ```
+    import requests
+    response = requests.get('https://example.com', timeout=10)
+    ```
+  patterns:
+  - pattern-either:
+    # opener bound to a variable, then opened/retrieved
+    - patterns:
+      - pattern-inside: |
+          $OPENER = $MOD.OpenerDirector(...)
+          ...
+      - pattern-either:
+        - pattern: $OPENER.open($URL, ...)
+        - pattern: $OPENER.retrieve($URL, ...)
+    - patterns:
+      - pattern-inside: |
+          $OPENER = $MOD.URLopener(...)
+          ...
+      - pattern-either:
+        - pattern: $OPENER.open($URL, ...)
+        - pattern: $OPENER.retrieve($URL, ...)
+    - patterns:
+      - pattern-inside: |
+          $OPENER = $MOD.FancyURLopener(...)
+          ...
+      - pattern-either:
+        - pattern: $OPENER.open($URL, ...)
+        - pattern: $OPENER.retrieve($URL, ...)
+    # chained construction-and-open
+    - pattern: $MOD.OpenerDirector(...).open($URL, ...)
+    - pattern: $MOD.OpenerDirector(...).retrieve($URL, ...)
+    - pattern: $MOD.URLopener(...).open($URL, ...)
+    - pattern: $MOD.URLopener(...).retrieve($URL, ...)
+    - pattern: $MOD.FancyURLopener(...).open($URL, ...)
+    - pattern: $MOD.FancyURLopener(...).retrieve($URL, ...)
+  # only flag when the URL argument resolves to a cleartext scheme literal
+  - metavariable-pattern:
+      metavariable: $URL
+      patterns:
+      - pattern-either:
+        - pattern-regex: (?i)^["'](ftp|http|telnet)://
+  metadata:
+    shortDescription: Cleartext transmission via urllib opener object
+    category: security
+    subcategory:
+    - crypto
+    confidence: MEDIUM
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    technology:
+    - python
+    - urllib
+    references:
+    - https://docs.python.org/3/library/urllib.request.html#urllib.request.OpenerDirector
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new

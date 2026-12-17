@@ -1,0 +1,137 @@
+note: >-
+  Hand-written responses in the structured.v1 format for demonstrating the verifier
+  protocol offline. NOT model outputs.
+responses:
+  vygl.typescript.pg.query-injection@src/routes.ts:11:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Inline router.get handler reading req.query."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "Concatenated into the SQL string."}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-1], quote: "", rationale: "No processing."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-4, ev-5], quote: "", rationale: "pool is a pg Pool."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: A query-string value is concatenated into SQL executed by a pg pool.
+  vygl.typescript.pg.query-injection@src/routes.ts:16:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-4], quote: "", rationale: "pg Pool"}
+    mitigations:
+      - {ref: sql-injection#parameterized-query, effective: "yes", evidence: [ev-3], quote: 'const r = await pool.query({ text: "SELECT id, name FROM users WHERE id = $1", values: [req.query.id] });', rationale: "Constant text with $1; the value is only in values."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The rule reports the config object because it is the first argument.
+  vygl.typescript.pathtraversal.express-path-traversal@src/routes.ts:21:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: path-traversal#path-escape-possible, status: established, evidence: [ev-3], quote: "", rationale: "String concatenation onto REPORTS with no containment."}
+      - {ref: path-traversal#reaches-filesystem-operation, status: established, evidence: [ev-3], quote: "", rationale: "fs.readFileSync"}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: '"../" in name reads files outside the reports directory.'
+  vygl.typescript.pathtraversal.express-path-traversal@src/routes.ts:25:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+    mitigations:
+      - {ref: path-traversal#framework-safe-join, effective: "yes", evidence: [ev-3], quote: 'res.sendFile(String(req.query.name), { root: REPORTS });', rationale: "With root, Express refuses '..' (403) and re-roots absolute paths."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The request value is the path argument and the root option is set.
+  vygl.javascript.express.ssrf-request@src/preview.js:7:
+    conditions:
+      - {ref: ssrf#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Inline router.get handler."}
+      - {ref: ssrf#destination-control, status: established, evidence: [ev-3], quote: "", rationale: "Whole URL from the query string."}
+      - {ref: ssrf#reaches-network-request, status: established, evidence: [ev-3], quote: "", rationale: "fetch"}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: fetch of a client-supplied URL.
+  vygl.javascript.express.ssrf-request@src/preview.js:19:
+    conditions:
+      - {ref: ssrf#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: ssrf#reaches-network-request, status: established, evidence: [ev-3], quote: "", rationale: "fetch"}
+    mitigations:
+      - {ref: ssrf#host-allowlist, effective: "yes", evidence: [ev-1], quote: 'if (u.protocol !== "https:" || !ALLOWED.has(u.hostname)) return res.sendStatus(400);', rationale: "Parsed with URL, exact hostname allow-list, the parsed URL is requested, redirects are manual."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: Only https requests to an allow-listed host are made, without following redirects.
+  # Other reviewed rules that report the same sites (pack rules overlap; each finding is
+  # assessed against its own rule's evidence bundle, so the evidence ids differ).
+  vygl.javascript.express.sql-injection-string-concat@src/routes.ts:11:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Inline router.get handler reading req.query."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "Concatenated into the SQL string."}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-1], quote: "", rationale: "No processing between req.query.team and the query."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-2], quote: "", rationale: "pool is a pg Pool (import and construction in the window)."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: A query-string value is concatenated into SQL executed by a pg pool.
+  vygl.javascript.express.sql-injection-string-concat@src/routes.ts:16:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-2], quote: "", rationale: "pg Pool"}
+    mitigations:
+      - {ref: sql-injection#parameterized-query, effective: "yes", evidence: [ev-3], quote: 'const r = await pool.query({ text: "SELECT id, name FROM users WHERE id = $1", values: [req.query.id] });', rationale: "Constant text with $1; the value is only in values."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The request value is bound as a parameter; nothing is concatenated into the text.
+  vygl.typescript.mysql.query-injection@src/routes.ts:11:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Inline router.get handler reading req.query."}
+      - {ref: sql-injection#enters-sql-text, status: established, evidence: [ev-3], quote: "", rationale: "Concatenated into the SQL string."}
+      - {ref: sql-injection#no-effective-neutralization, status: established, evidence: [ev-1], quote: "", rationale: "No processing."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-4, ev-5], quote: "", rationale: "The receiver is a pg Pool, not a mysql connection; it still executes SQL."}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: medium
+    rationale: The rule's premise (a mysql client) is wrong, but the class conditions hold for the pg pool.
+  vygl.typescript.mysql.query-injection@src/routes.ts:16:
+    conditions:
+      - {ref: sql-injection#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: sql-injection#executed-as-sql, status: established, evidence: [ev-4, ev-5], quote: "", rationale: "pg Pool"}
+    mitigations:
+      - {ref: sql-injection#parameterized-query, effective: "yes", evidence: [ev-3], quote: 'const r = await pool.query({ text: "SELECT id, name FROM users WHERE id = $1", values: [req.query.id] });', rationale: "Constant text with $1; the value is only in values."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The request value is bound as a parameter.
+  vygl.javascript.express.path-traversal-sendfile@src/routes.ts:21:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: path-traversal#path-escape-possible, status: established, evidence: [ev-3], quote: "", rationale: "String concatenation onto REPORTS with no containment."}
+      - {ref: path-traversal#reaches-filesystem-operation, status: established, evidence: [ev-3], quote: "", rationale: "fs.readFileSync"}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: '"../" in name reads files outside the reports directory.'
+  vygl.javascript.node-stdlib.fs-path-traversal@src/routes.ts:21:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+      - {ref: path-traversal#path-escape-possible, status: established, evidence: [ev-3], quote: "", rationale: "String concatenation onto REPORTS with no containment."}
+      - {ref: path-traversal#reaches-filesystem-operation, status: established, evidence: [ev-3], quote: "", rationale: "fs.readFileSync"}
+    mitigations: []
+    verdict: vulnerable
+    missing_context: []
+    confidence: high
+    rationale: '"../" in name reads files outside the reports directory.'
+  vygl.javascript.express.path-traversal-sendfile@src/routes.ts:25:
+    conditions:
+      - {ref: path-traversal#attacker-control, status: established, evidence: [ev-1], quote: "", rationale: "Route handler."}
+    mitigations:
+      - {ref: path-traversal#framework-safe-join, effective: "yes", evidence: [ev-3], quote: 'res.sendFile(String(req.query.name), { root: REPORTS });', rationale: "With root, Express refuses '..' (403) and re-roots absolute paths."}
+    verdict: not_vulnerable
+    missing_context: []
+    confidence: high
+    rationale: The request value is the path argument and the root option is set.

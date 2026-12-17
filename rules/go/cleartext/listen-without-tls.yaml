@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.go.cleartext.listen-without-tls
+    languages: [go]
+    severity: WARNING
+    message: >-
+      This HTTP server is started without TLS, so all traffic (including
+      credentials, session cookies, and other sensitive data) is transmitted in
+      cleartext over the network. net/http.ListenAndServe and http.Serve do not
+      encrypt the connection. A network attacker can passively read or actively
+      tamper with the data. Serve over HTTPS instead by calling
+      http.ListenAndServeTLS / http.ServeTLS with a valid certificate and key,
+      or terminate TLS at a trusted reverse proxy.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [go, net/http]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+        - "https://pkg.go.dev/net/http#ListenAndServeTLS"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: http.ListenAndServe($ADDR, ...)
+          - pattern: http.Serve($L, ...)
+      # exclude the TLS-enabled variants
+      - pattern-not: http.ListenAndServeTLS(...)
+      - pattern-not: http.ServeTLS(...)

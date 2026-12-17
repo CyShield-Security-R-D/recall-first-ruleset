@@ -1,0 +1,99 @@
+rules:
+- id: vygl.python.fastapi.template-injection-jinja
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted FastAPI request data flows into a template that is compiled at runtime (Jinja2 Template(...)/Environment.from_string(...)/.compile(...),
+    Mako Template(...), or string.Template(...).substitute()). Rendering an attacker-controlled template
+    string allows Server-Side Template Injection, which in Jinja2/Mako leads to arbitrary code execution
+    via Python object traversal. Never build template source from request data: use a fixed template file
+    and pass user input only as escaped context variables.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - fastapi
+    - jinja2
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server-side_Template_Injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: await request.json()
+        - pattern: await request.form()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Template($SRC).render(...)
+    - pattern: Template($SRC)
+    - pattern: jinja2.Template($SRC)
+    - pattern: $ENV.from_string($SRC).render(...)
+    - pattern: $ENV.from_string($SRC)
+    - pattern: $ENV.compile($SRC)
+    - pattern: mako.template.Template($SRC)
+    - pattern: mako.template.Template(text=$SRC)
+    - pattern: string.Template($SRC).substitute(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $T.render(..., $K=$V, ...)
+    - focus-metavariable: $V
+  - patterns:
+    - pattern: $T.substitute(..., $K=$V, ...)
+    - focus-metavariable: $V
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

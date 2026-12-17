@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.postgres-client-format-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted string flows into a tokio-postgres / postgres Client query or
+      execute call. These drivers support $1 placeholders with a typed params
+      slice; building the SQL with format! is SQL injection (CWE-89). Pass the
+      SQL as a static string and supply values via the &[&dyn ToSql] params
+      argument.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, tokio-postgres, postgres]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.rs/tokio-postgres/latest/tokio_postgres/struct.Client.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $CLIENT.query(...)
+          - pattern: $CLIENT.query_one(...)
+          - pattern: $CLIENT.query_opt(...)
+          - pattern: $CLIENT.query_raw(...)
+          - pattern: $CLIENT.query_typed(...)
+          - pattern: $CLIENT.execute(...)
+          - pattern: $CLIENT.execute_raw(...)
+          - pattern: $CLIENT.prepare(...)
+          - pattern: $CLIENT.prepare_typed(...)
+          - pattern: $CLIENT.batch_execute(...)
+          - pattern: $CLIENT.simple_query(...)
+          - pattern: $CLIENT.copy_in(...)
+          - pattern: $CLIENT.copy_out(...)

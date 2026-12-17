@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.java.jackson-xml.enable-default-typing
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Jackson's ObjectMapper (or XmlMapper) has polymorphic default typing enabled via
+      enableDefaultTyping() / activateDefaultTyping(LaissezFaireSubTypeValidator). When the
+      mapper deserializes attacker-controlled XML/JSON, the embedded type hints let an adversary
+      instantiate arbitrary gadget classes on the classpath, leading to remote code execution
+      (the "CVE-2017-7525" family of gadget chains). Remove default typing entirely, or restrict
+      it with a strict PolymorphicTypeValidator (BasicPolymorphicTypeValidator) that allows only
+      an explicit allowlist of base types, and never use LaissezFaireSubTypeValidator.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [java, jackson]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://github.com/FasterXML/jackson-databind/issues/1599"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $M.enableDefaultTyping(...)
+          - pattern: $M.enableDefaultTypingAsProperty(...)
+          - pattern: $M.activateDefaultTyping(...)
+          - pattern: $M.activateDefaultTypingAsProperty(...)
+      # Suppress ONLY the explicitly-safe allowlist validator (recall-preserving): a
+      # BasicPolymorphicTypeValidator restricts polymorphic typing to a vetted allowlist,
+      # whether passed inline or via a local variable built from its builder.
+      - pattern-not: $M.activateDefaultTyping(<... com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator.builder() ...>, ...)
+      - pattern-not-inside: |
+          com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator $PTV = <... com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator.builder() ...>;
+          ...

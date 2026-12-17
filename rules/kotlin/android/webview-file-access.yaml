@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.kotlin.android.webview-file-access
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A WebView is configured with a dangerous file-access setting:
+      setAllowFileAccessFromFileURLs(true), setAllowUniversalAccessFromFileURLs(true),
+      setAllowFileAccess(true), or setAllowContentAccess(true). When combined with
+      JavaScript these let a loaded file:// page read other local files (including
+      the app's private storage) and, in the universal case, make cross-origin
+      requests, exfiltrating data. Disable these settings (they default to false on
+      modern API levels) and never load untrusted content with them enabled.
+    metadata:
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+        - "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mobile, access-control]
+      technology: [kotlin, android, webview]
+      references:
+        - "https://developer.android.com/reference/android/webkit/WebSettings#setAllowUniversalAccessFromFileURLs(boolean)"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/200.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $S.setAllowUniversalAccessFromFileURLs(true)
+      - pattern: $S.setAllowFileAccessFromFileURLs(true)
+      - pattern: $S.setAllowFileAccess(true)
+      - pattern: $S.setAllowContentAccess(true)
+      - pattern: $S.allowUniversalAccessFromFileURLs = true
+      - pattern: $S.allowFileAccessFromFileURLs = true
+      - pattern: $S.allowFileAccess = true

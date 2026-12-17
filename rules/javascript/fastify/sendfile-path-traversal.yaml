@@ -1,0 +1,164 @@
+rules:
+- id: vygl.javascript.fastify.sendfile-path-traversal
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fastify request data flows into reply.sendFile() / reply.download() (@fastify/static)
+    or into a filesystem read/write/delete API. An attacker can use '../' sequences or an absolute path
+    to read or write arbitrary files outside the intended directory (path traversal). Resolve and confine
+    the path with path.basename / path.resolve and verify it stays within the allowed root, or use the
+    { root } option of @fastify/static.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://nodejs.org/api/fs.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params["*"]
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers.$H
+          - pattern: $REQ.headers[$H]
+          - pattern: $REQ.cookies.$C
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REPLY.sendFile(...)
+    - pattern: $REPLY.download(...)
+    - pattern: fs.readFile(...)
+    - pattern: fs.readFileSync(...)
+    - pattern: fs.writeFile(...)
+    - pattern: fs.writeFileSync(...)
+    - pattern: fs.appendFile(...)
+    - pattern: fs.appendFileSync(...)
+    - pattern: fs.open(...)
+    - pattern: fs.openSync(...)
+    - pattern: fs.createReadStream(...)
+    - pattern: fs.createWriteStream(...)
+    - pattern: fs.readdir(...)
+    - pattern: fs.readdirSync(...)
+    - pattern: fs.unlink(...)
+    - pattern: fs.unlinkSync(...)
+    - pattern: fs.rm(...)
+    - pattern: fs.rmSync(...)
+    - pattern: fs.rmdir(...)
+    - pattern: fs.rmdirSync(...)
+    - pattern: fs.copyFile(...)
+    - pattern: fs.copyFileSync(...)
+    - pattern: fs.cp(...)
+    - pattern: fs.cpSync(...)
+    - pattern: fs.rename(...)
+    - pattern: fs.renameSync(...)
+    - pattern: fs.stat(...)
+    - pattern: fs.statSync(...)
+    - pattern: fs.lstat(...)
+    - pattern: fs.lstatSync(...)
+    - pattern: fs.access(...)
+    - pattern: fs.accessSync(...)
+    - pattern: fs.realpath(...)
+    - pattern: fs.realpathSync(...)
+    - pattern: fs.readlink(...)
+    - pattern: fs.readlinkSync(...)
+    - pattern: fs.truncate(...)
+    - pattern: fs.truncateSync(...)
+    - pattern: fs.chmod(...)
+    - pattern: fs.chmodSync(...)
+    - pattern: fs.chown(...)
+    - pattern: fs.chownSync(...)
+    - pattern: fs.mkdir(...)
+    - pattern: fs.mkdirSync(...)
+    - pattern: fs.promises.readFile(...)
+    - pattern: fs.promises.writeFile(...)
+    - pattern: fs.promises.appendFile(...)
+    - pattern: fs.promises.open(...)
+    - pattern: fs.promises.readdir(...)
+    - pattern: fs.promises.unlink(...)
+    - pattern: fs.promises.rm(...)
+    - pattern: fs.promises.rmdir(...)
+    - pattern: fs.promises.copyFile(...)
+    - pattern: fs.promises.cp(...)
+    - pattern: fs.promises.rename(...)
+    - pattern: fs.promises.stat(...)
+    - pattern: fs.promises.lstat(...)
+    - pattern: fs.promises.access(...)
+    - pattern: fs.promises.realpath(...)
+    - pattern: fs.promises.readlink(...)
+    - pattern: fs.promises.truncate(...)
+    - pattern: fs.promises.chmod(...)
+    - pattern: fs.promises.chown(...)
+    - pattern: fs.promises.mkdir(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,47 @@
+rules:
+- id: vygl.php.php-stdlib.ssh2-exec-command-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into ssh2_exec(), which executes a command on a remote host over
+    SSH. An attacker who controls the command string can execute arbitrary commands on the remote server
+    (RCE). Never interpolate user-supplied data directly into the command argument; construct commands
+    from hardcoded tokens and escape each user-supplied argument with escapeshellarg() before interpolation.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://www.php.net/manual/en/function.ssh2-exec.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: escapeshellarg(...)
+  pattern-sinks:
+  - pattern: ssh2_exec(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

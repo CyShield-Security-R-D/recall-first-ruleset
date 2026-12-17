@@ -1,0 +1,127 @@
+schema: vygl.spec/1
+id: vygl.typescript.nestjs.path-traversal-fs
+rule: rules/typescript/nestjs/path-traversal-fs.yaml
+class: path-traversal
+revision: 1
+applicability:
+  summary: NestJS controllers whose @Param/@Query/@Body/@Headers values reach fs operations or res.sendFile/download.
+  languages:
+  - typescript
+  frameworks:
+  - name: nestjs
+    detect:
+      imports:
+      - from\s+[\"']@nestjs/common[\"']
+      - require\(\s*[\"']@nestjs/common[\"']\s*\)
+      manifests:
+        npm:
+        - '@nestjs/common'
+    versions:
+      tested: []
+      notes:
+      - Not executed; parameter-decorator semantics taken from the NestJS documentation. With the Express
+        adapter, @Res() res is an Express response (sendFile root semantics as checked on Express 5.2.1).
+  libraries:
+  - fs
+  - fs/promises
+  - express
+observation:
+  statement: In a file importing @nestjs/*, a controller-method parameter decorated with @Query/@Param/@Body/@Headers
+    -- in a method with one or two parameters -- flows into the path argument of an fs/fs.promises operation
+    or res.sendFile/res.download, without passing path.basename().
+  location: The path argument.
+  bindings:
+    $P: The path argument.
+    $FS: The fs receiver.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: path-traversal#attacker-control
+  on_match: established
+  resolved_by: []
+  note: The source is a decorated controller parameter bound from the request.
+- ref: path-traversal#path-escape-possible
+  on_match: not-established
+  resolved_by:
+  - path-construction
+  - validation
+  note: Only basename is recognised.
+- ref: path-traversal#reaches-filesystem-operation
+  on_match: established
+  resolved_by: []
+  note: Every sink touches the filesystem.
+context:
+- id: path-construction
+  question: How is the final path built, and is the value only a file name or a relative path?
+  why: path.join keeps '..' segments; path.resolve discards the base for absolute input.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the resolved path checked to stay inside a fixed base (resolve/realpath + startsWith(base
+    + sep)), or served with a root option that enforces containment?
+  why: Those mitigations are effective but invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+mitigations:
+- ref: path-traversal#framework-safe-join
+  rule_handling: not-recognized
+  idioms:
+  - 'res.sendFile(name, { root: BASE })'
+  note: The root option is not recognised.
+- ref: path-traversal#resolve-and-contain
+  rule_handling: not-recognized
+  note: Containment checks do not stop taint.
+- ref: path-traversal#basename-only
+  rule_handling: recognized
+  note: path.basename() is a sanitizer; '..' must still be rejected by the caller.
+- ref: path-traversal#dotdot-stripping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: path-traversal#join-without-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-negative
+  statement: Controller methods with three or more parameters are not sources.
+  test: knowledge/tests/vygl.typescript.nestjs.path-traversal-fs/shapes.ts (inDir)
+- kind: false-positive
+  statement: res.sendFile(name, {root}) is reported.
+  test: knowledge/tests/vygl.typescript.nestjs.path-traversal-fs/shapes.ts (rooted)
+repair:
+  strategies:
+  - path-traversal#contain-in-base
+  - path-traversal#use-safe-serving-api
+  - path-traversal#map-identifier-to-path
+  examples: []
+tests:
+  fixture: rules/typescript/nestjs/path-traversal-fs.ts
+  semantic:
+  - knowledge/tests/vygl.typescript.nestjs.path-traversal-fs/shapes.ts
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/path-traversal.yaml
+  - https://docs.nestjs.com/controllers#route-parameters
+  research:
+  - docs/research/typescript.yaml (CWE-22)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 (NestJS itself
+    not executed).
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

@@ -1,0 +1,52 @@
+rules:
+- id: vygl.python.jinja2.sandbox-not-used-for-untrusted-template
+  languages:
+  - python
+  severity: INFO
+  message: 'A Jinja2 template is compiled and rendered through the plain Template / Environment().from_string() path rather than a SandboxedEnvironment. Rendering any not-fully-trusted template outside a sandbox exposes Python internals to template expressions and is the documented Server-Side Template Injection risk class. If the template source is ever influenced by users, render it with SandboxedEnvironment or ImmutableSandboxedEnvironment (which restrict attribute access), and prefer fixed template files with render() context variables. Note: even the sandbox has had bypasses (e.g. CVE-2026-29514), so the plain Environment is strictly worse for untrusted input.'
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://jinja.palletsprojects.com/en/stable/sandbox/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import jinja2
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.sandbox import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: jinja2.Template(...).render(...)
+    - pattern: Template(...).render(...)
+    - pattern: jinja2.Environment(...).from_string(...).render(...)
+    - pattern: Environment(...).from_string(...).render(...)
+  - pattern-not: SandboxedEnvironment(...).from_string(...).render(...)
+  - pattern-not: ImmutableSandboxedEnvironment(...).from_string(...).render(...)

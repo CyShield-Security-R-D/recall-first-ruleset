@@ -1,0 +1,426 @@
+# Real-CVE ground truth, Java (third tranche). See SCHEMA.md for the method.
+# Disjoint from java.yaml and java2.yaml: no CVE id and no project is repeated.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# parents[0] of `fix_commit` (read off the commit object with `git log -1 --format=%P`,
+# never the atom feed, which orders merge parents by date). `files[].lines` are line
+# numbers AS THEY EXIST AT vuln_commit and were re-read out of the raw file at that
+# commit, not inferred from the diff header alone.
+corpus: cve-java-3
+generated: 2026-09-19
+entries:
+  - id: CVE-2022-31197
+    repo: https://github.com/pgjdbc/pgjdbc
+    vuln_commit: 736f9598c5b32a19c645ad33f118d2c9c266e90e
+    fix_commit: 739e599d52ad80f8dcd6efedc6157859b1a9d637
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: pgjdbc/src/main/java/org/postgresql/jdbc/PgResultSet.java
+        lines: [1421, 1431]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed both the data-column and primary-key identifiers through Utils.escapeIdentifier() before they are concatenated into the SELECT that refreshRow() builds, so a table whose column name contains a statement terminator can no longer append commands"
+    source: "https://github.com/pgjdbc/pgjdbc/commit/739e599d52ad80f8dcd6efedc6157859b1a9d637"
+
+  - id: CVE-2023-35088
+    repo: https://github.com/apache/inlong
+    vuln_commit: 77b66925708e00bee8f8442e8c7e22c0a8209aa4
+    fix_commit: cab63a8eea6c0f4bf3d30ce245b7e1beee42504d
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: inlong-manager/manager-service/src/main/java/org/apache/inlong/manager/service/core/impl/AuditServiceImpl.java
+        lines: [243, 327, 328, 329]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced toAuditCkSql()'s concatenated WHERE clauses with a PreparedStatement built by getAuditCkStatement(), binding groupId/streamId/auditId/dates as parameters"
+    source: "https://github.com/apache/inlong/commit/cab63a8eea6c0f4bf3d30ce245b7e1beee42504d"
+
+  - id: CVE-2022-4963
+    repo: https://github.com/folio-org/spring-module-core
+    vuln_commit: e93b5ddd3022b81abf8ae81da8d3a740186f456e
+    fix_commit: d374a5f77e6b58e36f0e0e4419be18b95edcd7ff
+    cwe: 89
+    class: sql-injection
+    severity: moderate
+    files:
+      - path: tenant/src/main/java/org/folio/spring/tenant/hibernate/HibernateSchemaService.java
+        lines: [181, 182]
+      - path: tenant/src/main/java/org/folio/spring/tenant/service/SchemaService.java
+        lines: [14]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bound the schema name through a PreparedStatement placeholder instead of String.format, and made SchemaService reject any generated schema name that is not [a-zA-Z0-9_]+"
+    source: "https://github.com/folio-org/spring-module-core/commit/d374a5f77e6b58e36f0e0e4419be18b95edcd7ff"
+
+  - id: CVE-2023-34602
+    repo: https://github.com/jeecgboot/jeecg-boot
+    vuln_commit: 6e85584c433c3803c0fd9e1c03a7c6ae4d93877f
+    fix_commit: dd7bf104e7ed59142909567ecd004335c3442ec5
+    cwe: 89
+    class: sql-injection
+    severity: moderate
+    files:
+      - path: jeecg-boot-base-core/src/main/java/org/jeecg/common/util/security/AbstractQueryBlackListHandler.java
+        lines: [56]
+    sink_note: "isPass() accepted every table/field name in the parsed query"
+    sast_detectable: false
+    reason_if_not: "the fix adds a checkTableAndFieldsName() pass to an existing SQL-blacklist validator; the annotated line is the validator's default-allow initialisation, not an injection sink, and blacklist-completeness is not something a pattern or intrafile-taint rule can judge"
+    fix_summary: "added checkTableAndFieldsName() so table and field identifiers containing '--' are rejected by the query blacklist handler before the dynamic query is built"
+    source: "https://github.com/jeecgboot/jeecg-boot/commit/dd7bf104e7ed59142909567ecd004335c3442ec5"
+
+  - id: CVE-2023-42809
+    repo: https://github.com/redisson/redisson
+    vuln_commit: c70943b27ea46fe691cc387e35177364b93d54a0
+    fix_commit: fe6a2571801656ff1599ef87bdee20f519a5d1fe
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: redisson/src/main/java/org/redisson/codec/SerializationCodec.java
+        lines: [54]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added an allowedClasses set to SerializationCodec and threaded it into CustomObjectInputStream, whose resolveClass() now throws InvalidClassException for any class outside the allowlist"
+    source: "https://github.com/redisson/redisson/commit/fe6a2571801656ff1599ef87bdee20f519a5d1fe"
+
+  - id: CVE-2023-39010
+    repo: https://github.com/lessthanoptimal/BoofCV
+    vuln_commit: e36cc36d753cc53da37cfcce532cbf7751a944e0
+    fix_commit: 0da6139ff69fd5a49359854ab01935d06c7f5aac
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: main/boofcv-io/src/main/java/boofcv/io/calibration/CalibrationIO.java
+        lines: [128]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "constructed the SnakeYAML Yaml instance with an explicit Constructor(new LoaderOptions()) so calibration files can no longer instantiate arbitrary classes through YAML tags"
+    source: "https://github.com/lessthanoptimal/BoofCV/commit/0da6139ff69fd5a49359854ab01935d06c7f5aac"
+
+  - id: CVE-2024-28213
+    repo: https://github.com/naver/ngrinder
+    vuln_commit: 1c6ba7ca5d9d2976cca7829f69c7d2b3e8ab3d51
+    fix_commit: 85efa4a075354e077a700262ef78e2e9119881bf
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: ngrinder-core/src/main/java/net/grinder/communication/Connector.java
+        lines: [199]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "installed an ObjectInputFilter on the connection handshake stream that only accepts Address, ConnectionType, enums and net.grinder.{engine,common} classes"
+    source: "https://github.com/naver/ngrinder/commit/85efa4a075354e077a700262ef78e2e9119881bf"
+
+  - id: CVE-2026-44795
+    repo: https://github.com/spinnaker/spinnaker
+    vuln_commit: 5900380bd94e50e6c62a3aa6b017dd5382631663
+    fix_commit: 4cbe1d5fea9df573aadfd8b093fb4b594b354ee5
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: kork/kork-secrets/src/main/java/com/netflix/spinnaker/kork/secrets/engines/AbstractStorageSecretEngine.java
+        lines: [115]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the secret-store YAML parse (and the other unsafe call sites) from YamlHelper.newYaml() to newYamlSafeConstructor(), and deprecated newYaml() with a warning"
+    source: "https://github.com/spinnaker/spinnaker/commit/4cbe1d5fea9df573aadfd8b093fb4b594b354ee5"
+
+  - id: CVE-2021-23792
+    repo: https://github.com/haraldk/TwelveMonkeys
+    vuln_commit: 6653f4a85d4d44eae25154373706c4e1350b45cc
+    fix_commit: da4efe98bf09e1cce91b7633cb251958a200fc80
+    cwe: 611
+    class: xxe
+    severity: critical
+    files:
+      - path: imageio/imageio-metadata/src/main/java/com/twelvemonkeys/imageio/metadata/xmp/XMPReader.java
+        lines: [70, 71]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "turned on FEATURE_SECURE_PROCESSING and disabled external DTD/entity loading on the DocumentBuilderFactory that parses the XMP packet of an untrusted image"
+    source: "https://github.com/haraldk/TwelveMonkeys/commit/da4efe98bf09e1cce91b7633cb251958a200fc80"
+
+  - id: CVE-2022-0219
+    repo: https://github.com/skylot/jadx
+    vuln_commit: 6db61e7a5908db0138a3a15d42c0a46ae787c72c
+    fix_commit: d22db30166e7cb369d72be41382bb63ac8b81c52
+    cwe: 611
+    class: xxe
+    severity: moderate
+    files:
+      - path: jadx-core/src/main/java/jadx/core/export/ExportGradleProject.java
+        lines: [142]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed AndroidManifest.xml with the project's hardened XmlSecurity.getSecureDbf() factory instead of a default DocumentBuilderFactory"
+    source: "https://github.com/skylot/jadx/commit/d22db30166e7cb369d72be41382bb63ac8b81c52"
+
+  - id: CVE-2023-41034
+    repo: https://github.com/eclipse-leshan/leshan
+    vuln_commit: 547eb0e6c5d6435e0172293c2d1deccbc4f10f4e
+    fix_commit: 29577d2879ba8e7674c3b216a7f01193fc7ae013
+    cwe: 611
+    class: xxe
+    severity: moderate
+    files:
+      - path: leshan-core/src/main/java/org/eclipse/leshan/core/model/DDFFileParser.java
+        lines: [78, 79]
+      - path: leshan-core/src/main/java/org/eclipse/leshan/core/model/DefaultDDFFileValidator.java
+        lines: [98]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added createDocumentBuilderFactory()/createSchemaFactory() helpers that set FEATURE_SECURE_PROCESSING, disallow-doctype-decl, ACCESS_EXTERNAL_DTD/SCHEMA and disable XInclude and entity expansion before a DDF file is parsed or validated"
+    source: "https://github.com/eclipse-leshan/leshan/commit/29577d2879ba8e7674c3b216a7f01193fc7ae013"
+
+  - id: CVE-2024-52807
+    repo: https://github.com/HL7/fhir-ig-publisher
+    vuln_commit: ba0b48d4ddb4dbffb45e0d45c43069e99a038385
+    fix_commit: 3560de2f486d688a3ddcf4aa54d8bdacea380c3d
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: org.hl7.fhir.publisher.core/src/main/java/org/hl7/fhir/igtools/publisher/Publisher.java
+        lines: [14315]
+      - path: org.hl7.fhir.publisher.core/src/main/java/org/hl7/fhir/igtools/publisher/utils/PackageReleaser.java
+        lines: [843]
+      - path: org.hl7.fhir.publisher.core/src/main/java/org/hl7/fhir/igtools/publisher/utils/TemplateReleaser.java
+        lines: [604]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every DocumentBuilderFactory.newInstance() in the publisher with XMLUtil.newXXEProtectedDocumentBuilderFactory() and added checkstyle RegexpMultiline rules banning the raw factory calls"
+    source: "https://github.com/HL7/fhir-ig-publisher/commit/3560de2f486d688a3ddcf4aa54d8bdacea380c3d"
+
+  - id: CVE-2025-27136
+    repo: https://github.com/Robothy/local-s3
+    vuln_commit: 009901882be8b543e85b67c5ec2e9f30d83d62ef
+    fix_commit: d6ed756ceb30c1eb9d4263321ac683d734f8836f
+    cwe: 611
+    class: xxe
+    severity: moderate
+    files:
+      - path: local-s3-rest/src/main/java/com/robothy/s3/rest/LocalS3.java
+        lines: [123]
+      - path: local-s3-rest/src/main/java/com/robothy/s3/rest/utils/XmlUtils.java
+        lines: [18]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "set SUPPORT_DTD=false and IS_SUPPORTING_EXTERNAL_ENTITIES=false on both Woodstox XMLInputFactory instances that back the XmlMapper used to read S3 request bodies"
+    source: "https://github.com/Robothy/local-s3/commit/d6ed756ceb30c1eb9d4263321ac683d734f8836f"
+
+  - id: CVE-2021-33813
+    repo: https://github.com/hunterhacker/jdom
+    vuln_commit: 1f81562b5cc813bfbacb7e2842b5be17eb34896b
+    fix_commit: dd4f3c2fc7893edd914954c73eb577f925a7d361
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: core/src/java/org/jdom2/input/SAXBuilder.java
+        lines: [799]
+    sast_detectable: false
+    reason_if_not: "the defect is that setFeature(\"http://xml.org/sax/features/external-general-entities\", false) was recorded in the feature map but never reflected into expandEntities, so the SAX engine still expanded entities; the changed line is a map put, not a parser-construction or parse sink, and no pattern or intrafile-taint rule can see the missing coupling"
+    fix_summary: "made setFeature() also call setExpandEntities(value) when the caller sets the SAX external-general-entities feature, so the two settings stay in sync"
+    source: "https://github.com/hunterhacker/jdom/commit/dd4f3c2fc7893edd914954c73eb577f925a7d361"
+
+  - id: CVE-2026-40180
+    repo: https://github.com/quarkiverse/quarkus-openapi-generator
+    vuln_commit: e062c8c9fff0ff9d4f025bb77101155acf786232
+    fix_commit: 08b406414ff30ed192e86c7fa924e57565534ff0
+    cwe: 22
+    class: zip-slip
+    severity: moderate
+    files:
+      - path: server/deployment/src/main/java/io/quarkiverse/openapi/server/generator/deployment/codegen/apicurio/ApicurioCodegenWrapper.java
+        lines: [101]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolved each ZIP entry against the normalised absolute output directory and threw IOException when the resolved path does not start with it"
+    source: "https://github.com/quarkiverse/quarkus-openapi-generator/commit/08b406414ff30ed192e86c7fa924e57565534ff0"
+
+  - id: CVE-2024-42499
+    repo: https://github.com/unclebob/fitnesse
+    vuln_commit: 9d80cf6a7c6b7f099cf61892023ea04d0bfc8f49
+    fix_commit: 850c599e5177d6f877af063374086f3e36b4b956
+    cwe: 22
+    class: path-traversal
+    severity: moderate
+    files:
+      - path: src/fitnesse/responders/testHistory/HistoryComparerResponder.java
+        lines: [85, 86]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the path with Path.of() and required the canonical result to start with the canonical test-history base directory, returning \"\" otherwise"
+    source: "https://github.com/unclebob/fitnesse/commit/850c599e5177d6f877af063374086f3e36b4b956"
+
+  - id: CVE-2024-25125
+    repo: https://github.com/treasure-data/digdag
+    vuln_commit: 323fa192e06be980d353e9f2102fb4ad027046a5
+    fix_commit: eae89b0daf6c62f12309d8c7194454dfb18cc5c3
+    cwe: 22
+    class: path-traversal
+    severity: moderate
+    files:
+      - path: digdag-core/src/main/java/io/digdag/core/log/LocalFileLogServerFactory.java
+        lines: [125]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "normalised the resolved log path and rejected any fileName whose result escapes the attempt's prefix directory"
+    source: "https://github.com/treasure-data/digdag/commit/eae89b0daf6c62f12309d8c7194454dfb18cc5c3"
+
+  - id: CVE-2025-70952
+    repo: https://github.com/pf4j/pf4j
+    vuln_commit: 2ed63d16c4610779eb36f54c2e2df572a94ea2b7
+    fix_commit: 20c2f80089d1ea779e22c2de5f109a0bce4e1b14
+    cwe: 22
+    class: zip-slip
+    severity: high
+    files:
+      - path: pf4j/src/main/java/org/pf4j/util/Unzip.java
+        lines: [78, 85]
+    sast_detectable: false
+    reason_if_not: "the pre-fix code already performed a canonical-path containment check; the defect is that String.startsWith() also accepts a sibling directory sharing the prefix (/tmp/outdir-evil vs /tmp/outdir). A pattern or intrafile-taint rule sees a guarded extraction either way and cannot judge the guard's correctness"
+    fix_summary: "replaced the String.startsWith() canonical-path comparison with Path.startsWith() over toRealPath()/normalize()d paths in a new validateExtractPath() helper"
+    source: "https://github.com/pf4j/pf4j/commit/20c2f80089d1ea779e22c2de5f109a0bce4e1b14"
+
+  - id: CVE-2022-41401
+    repo: https://github.com/OpenRefine/OpenRefine
+    vuln_commit: 3342bc2f831939f5d84eaefae055349f35663179
+    fix_commit: 8cb2fec45dd90fda8ed9608c691f6bb8ed721cd2
+    cwe: 918
+    class: ssrf
+    severity: moderate
+    files:
+      - path: main/src/com/google/refine/importing/ImportingUtilities.java
+        lines: [262, 263]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added an allowedProtocols list (http, https, ftp, sftp) and rejected any download URL whose protocol is outside it, so file:// and jar:// can no longer be fetched at project creation"
+    source: "https://github.com/OpenRefine/OpenRefine/commit/8cb2fec45dd90fda8ed9608c691f6bb8ed721cd2"
+
+  - id: CVE-2026-43910
+    repo: https://github.com/appium/java-client
+    vuln_commit: 6b7597f62bb02b15310f637dd76fd49500d98133
+    fix_commit: 2b9cd442b9dbf56ccc6f1e83aeeb411c0ec230c9
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: src/main/java/io/appium/java_client/remote/AppiumCommandExecutor.java
+        lines: [161]
+    sast_detectable: false
+    reason_if_not: "the fix is a destination-address allowlist (reject loopback, link-local, unspecified and multicast) added in a new DirectConnectUrlSafety class; the annotated line is an ordinary HTTP-client construction whose URL comes from a server-sent directConnect capability several frames away, and the completeness of the address blocklist is not pattern-decidable"
+    fix_summary: "added DirectConnectUrlSafety.requireSafeOverrideTarget(), called from overrideServerUrl(), which resolves the host and refuses loopback, link-local, unspecified and multicast targets"
+    source: "https://github.com/appium/java-client/commit/2b9cd442b9dbf56ccc6f1e83aeeb411c0ec230c9"
+
+  - id: CVE-2025-59419
+    repo: https://github.com/netty/netty
+    vuln_commit: e4632f547bef22ba9f2237d53f84628f8e3b4630
+    fix_commit: 1782e8c2060a244c4d4e6f9d9112d5517ca05120
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: codec-smtp/src/main/java/io/netty/handler/codec/smtp/DefaultSmtpRequest.java
+        lines: [46, 58]
+    sink_note: "CRLF in a parameter is written straight into the SMTP command line"
+    sast_detectable: false
+    reason_if_not: "the injection happens when SmtpRequestEncoder writes the stored parameters onto the wire, in a different file; the annotated lines only store the parameter list, and the missing CRLF check is an absent-guard defect with no sink expression on the line"
+    fix_summary: "added SmtpUtils.validateSMTPParameters(), called from both DefaultSmtpRequest constructors, which rejects any parameter containing CR or LF"
+    source: "https://github.com/netty/netty/commit/1782e8c2060a244c4d4e6f9d9112d5517ca05120"
+
+  - id: CVE-2024-31867
+    repo: https://github.com/apache/zeppelin
+    vuln_commit: 362a2e4b97dc8e5b78ed43eada066ea28cbd26f5
+    fix_commit: 65d0bcc1ee8ec3ec372d0a71ab513cd20e6522a0
+    cwe: 90
+    class: ldap-injection
+    severity: moderate
+    files:
+      - path: zeppelin-server/src/main/java/org/apache/zeppelin/realm/LdapRealm.java
+        lines: [776, 784]
+    sast_detectable: false
+    reason_if_not: "the fix escapes the configured search filter in the setter, not at the LDAP sink; the annotated lines are field assignments with no ctx.search()/DirContext call on them, so a pattern rule has nothing to key on and the intrafile taint path runs through a field across several methods"
+    fix_summary: "added an RFC 4514 escapeAttributeValue() (ported from Tomcat's JNDIRealm) and applied it in setUserSearchFilter()/setGroupSearchFilter() so filter metacharacters cannot alter the LDAP query"
+    source: "https://github.com/apache/zeppelin/commit/65d0bcc1ee8ec3ec372d0a71ab513cd20e6522a0"
+
+  - id: CVE-2023-31581
+    repo: https://github.com/dromara/sureness
+    vuln_commit: 4e54fb20a927accca23f70aa5b547c00bc7843bf
+    fix_commit: 12987a72cbf1eabbca1e308ed1fe9445958aeca7
+    cwe: 798
+    class: hardcoded-secrets
+    severity: critical
+    files:
+      - path: core/src/main/java/com/usthe/sureness/util/JsonWebTokenUtil.java
+        lines: [21, 22, 41]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "made issueJwtAll() throw unless setDefaultSecretKey() has replaced the built-in key, so the shipped constant can no longer be used to mint valid tokens"
+    source: "https://github.com/dromara/sureness/commit/12987a72cbf1eabbca1e308ed1fe9445958aeca7"
+
+  - id: CVE-2024-29868
+    repo: https://github.com/apache/streampipes
+    vuln_commit: 380e8202f58f831456370c6eac212ade70c2ce1b
+    fix_commit: 1d94191c49617dffbcb6f6d8fd73bcd5dd597d52
+    cwe: 338
+    class: weak-crypto
+    severity: critical
+    files:
+      - path: streampipes-model/src/main/java/org/apache/streampipes/model/util/ElementIdGenerator.java
+        lines: [46]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted makeRecoveryToken() and generated account activation and password-recovery tokens with a SecureRandom-backed TokenUtil.generateToken() instead of Commons Lang's java.util.Random-backed RandomStringUtils"
+    source: "https://github.com/apache/streampipes/commit/1d94191c49617dffbcb6f6d8fd73bcd5dd597d52"
+
+  - id: CVE-2025-56769
+    repo: https://github.com/chinabugotech/hutool
+    vuln_commit: 325f5a5324fa4512b1921be48d6ec52528aefd7c
+    fix_commit: 3d0d8dea4bc2fac2e9b45dc67244195f30e42e4b
+    cwe: 917
+    class: expression-injection
+    severity: high
+    files:
+      - path: hutool-extra/src/main/java/cn/hutool/extra/expression/engine/qlexpress/QLExpressEngine.java
+        lines: [26, 34]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "turned on QLExpressRunStrategy.setForbidInvokeSecurityRiskMethods(true), blacklisted InitialContext.doLookup, and made the allowClassSet parameter actually register secure methods, so an expression can no longer reach arbitrary Java methods"
+    source: "https://github.com/chinabugotech/hutool/commit/3d0d8dea4bc2fac2e9b45dc67244195f30e42e4b"
+
+  - id: CVE-2024-12798
+    repo: https://github.com/qos-ch/logback
+    vuln_commit: 5f05041cba4c4ac0a62748c5c527a2da48999f2d
+    fix_commit: 2cb6d520df7592ef1c3a198f1b5df3c10c93e183
+    cwe: 917
+    class: expression-injection
+    severity: moderate
+    files:
+      - path: logback-core/src/main/java/ch/qos/logback/core/boolex/JaninoEventEvaluatorBase.java
+        lines: [57, 58, 70]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed JaninoEventEvaluator and JaninoEventEvaluatorBase entirely, so a logback configuration file can no longer compile and run an attacker-supplied Java expression through Janino"
+    source: "https://github.com/qos-ch/logback/commit/2cb6d520df7592ef1c3a198f1b5df3c10c93e183"
+
+  - id: CVE-2026-25526
+    repo: https://github.com/HubSpot/jinjava
+    vuln_commit: 098c895671ac90e824a01128b46d2114a4d985c5
+    fix_commit: 3d02e504d8bbb13bf3fe019e9ca7b51dfce7a998
+    cwe: 470
+    class: unsafe-reflection
+    severity: critical
+    files:
+      - path: src/main/java/com/hubspot/jinjava/lib/tag/ForTag.java
+        lines: [250]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "read the loop variable's property through interpreter.resolveProperty(), which applies Jinjava's restricted resolver, instead of calling PropertyDescriptor.getReadMethod().invoke() directly and bypassing the sandbox"
+    source: "https://github.com/HubSpot/jinjava/commit/3d02e504d8bbb13bf3fe019e9ca7b51dfce7a998"

@@ -1,0 +1,40 @@
+rules:
+- id: vygl.go.go-stdlib.tls-min-version-insecure
+  languages:
+  - go
+  severity: WARNING
+  message: '`tls.Config` pins `MinVersion` to TLS 1.0 or TLS 1.1 (or to the literal `tls.VersionSSL30`). These protocol versions are deprecated (RFC 8996) and exposed to attacks such as BEAST and POODLE. Set `MinVersion: tls.VersionTLS12` at a minimum, and prefer `tls.VersionTLS13`.'
+  metadata:
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - crypto/tls
+    references:
+    - https://pkg.go.dev/crypto/tls#Config
+    - https://datatracker.ietf.org/doc/html/rfc8996
+    - https://cwe.mitre.org/data/definitions/326.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "crypto/tls"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'tls.Config{..., MinVersion: $VER, ...}'
+    - pattern: $CFG.MinVersion = $VER
+  - metavariable-pattern:
+      metavariable: $VER
+      patterns:
+      - pattern-either:
+        - pattern: tls.VersionSSL30
+        - pattern: tls.VersionTLS10
+        - pattern: tls.VersionTLS11

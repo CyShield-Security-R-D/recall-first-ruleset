@@ -1,0 +1,107 @@
+rules:
+- id: vygl.go.fiber.path-traversal
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fiber request data flows into a filesystem path served by c.SendFile, c.Download,
+    or read/written via os.Open, os.OpenFile, os.Create, os.ReadFile, os.WriteFile, os.Stat, os.Lstat,
+    os.Remove, os.RemoveAll, os.Rename, os.Mkdir, os.MkdirAll, os.Chmod, os.Chown, os.Symlink, os.Link,
+    ioutil.ReadFile, ioutil.WriteFile, template.ParseFiles, template.ParseGlob, or fs.ReadFile. An attacker
+    can supply "../" sequences to read files outside the intended directory (path traversal). filepath.Join
+    does NOT neutralize traversal. Validate the input against an allow-list, reject path separators, and
+    confirm the cleaned path stays within the base directory (filepath.Clean + a prefix check). Note Fiber's
+    SendFile enables traversal protection only when called with the second argument set to true.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - go
+    - fiber
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://docs.gofiber.io/api/ctx#sendfile
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *fiber.Ctx) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookies(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.QueryParser(...)
+      - pattern: $C.ParamsParser(...)
+      - pattern: $C.BodyParser(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: filepath.Base(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.SendFile($P)
+        - focus-metavariable: $P
+      - patterns:
+        - pattern: $C.Download($P, ...)
+        - focus-metavariable: $P
+      - patterns:
+        - pattern: $C.Download($P)
+        - focus-metavariable: $P
+      - pattern: os.Open(...)
+      - pattern: os.OpenFile(...)
+      - pattern: os.ReadFile(...)
+      - pattern: os.WriteFile(...)
+      - pattern: os.Create(...)
+      - pattern: os.Stat(...)
+      - pattern: os.Lstat(...)
+      - pattern: os.Remove(...)
+      - pattern: os.RemoveAll(...)
+      - pattern: os.Rename(...)
+      - pattern: os.Mkdir(...)
+      - pattern: os.MkdirAll(...)
+      - pattern: os.Chmod(...)
+      - pattern: os.Chown(...)
+      - pattern: os.Symlink(...)
+      - pattern: os.Link(...)
+      - pattern: ioutil.ReadFile(...)
+      - pattern: ioutil.WriteFile(...)
+      - pattern: template.ParseFiles(...)
+      - pattern: template.ParseGlob(...)
+      - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

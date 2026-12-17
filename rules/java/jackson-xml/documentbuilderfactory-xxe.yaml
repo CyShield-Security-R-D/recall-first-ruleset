@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.java.jackson-xml.documentbuilderfactory-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A DocumentBuilderFactory builds a DOM parser without disabling DOCTYPE declarations. The
+      resulting DocumentBuilder resolves external entities by default, exposing the application to
+      XML External Entity (XXE) attacks (file disclosure, SSRF, DoS). Before calling
+      newDocumentBuilder(), call setFeature("http://apache.org/xml/features/disallow-doctype-decl",
+      true), and additionally disable external entities and set XInclude/expand-entity-references
+      to false.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $FACTORY = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+          ...
+      - pattern: $FACTORY.newDocumentBuilder()
+      - pattern-not-inside: |
+          $FACTORY.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
+          ...

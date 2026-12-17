@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.kotlin.android.exported-receiver-no-permission
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A BroadcastReceiver is registered at runtime without a guarding permission
+      and without RECEIVER_NOT_EXPORTED. On Android 13+ a receiver registered for
+      a non-system broadcast is exported by default, so any app on the device can
+      send crafted broadcasts to it. Without a signature/permission gate this
+      lets a malicious app inject attacker-controlled Intents into the receiver
+      and trigger sensitive handling. Pass ContextCompat.RECEIVER_NOT_EXPORTED
+      for internal receivers, or require a permission via the
+      registerReceiver(receiver, filter, permission, scheduler) overload. The
+      same exposure applies to <receiver>/<activity>/<service android:exported>
+      declarations in AndroidManifest.xml, which this Kotlin rule cannot inspect.
+    metadata:
+      cwe:
+        - "CWE-926: Improper Export of Android Application Components"
+        - "CWE-927: Use of Implicit Intent for Sensitive Communication"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M8: Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [mobile, access-control]
+      technology: [kotlin, android]
+      references:
+        - "https://developer.android.com/reference/android/content/Context#registerReceiver(android.content.BroadcastReceiver,%20android.content.IntentFilter,%20int)"
+        - "https://developer.android.com/guide/components/broadcasts#context-registered-receivers"
+        - "https://cwe.mitre.org/data/definitions/926.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $C.registerReceiver($R, $F)
+          - pattern: $C.registerReceiver($R, $F, $FLAG)
+      - pattern-not: $C.registerReceiver($R, $F, $P, $H)
+      - pattern-not: $C.registerReceiver($R, $F, $P, $H, $FL)
+      - pattern-not: $C.registerReceiver($R, $F, Context.RECEIVER_NOT_EXPORTED)
+      - pattern-not: $C.registerReceiver($R, $F, ContextCompat.RECEIVER_NOT_EXPORTED)

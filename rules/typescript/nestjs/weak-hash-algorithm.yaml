@@ -1,0 +1,50 @@
+rules:
+- id: vygl.typescript.nestjs.weak-hash-algorithm
+  languages:
+  - typescript
+  severity: WARNING
+  message: A broken or weak hash algorithm (`md5` / `sha1`) is used via Node's `crypto.createHash(...)`. These algorithms are collision-prone and unsuitable for integrity, signatures, or password storage. Use SHA-256 or stronger for integrity, and a dedicated password hash such as `argon2`, `bcrypt`, or `scrypt` for credentials.
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/327.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''@nestjs/common''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/core''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/axios''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@nestjs/jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $C.createHash("md5")
+    - pattern: $C.createHash("sha1")
+    - pattern: createHash("md5")
+    - pattern: createHash("sha1")

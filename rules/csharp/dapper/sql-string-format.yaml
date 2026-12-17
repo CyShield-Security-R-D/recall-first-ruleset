@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.csharp.dapper.sql-string-format
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper command method receives SQL produced by string.Format /
+      String.Format. The {0} placeholders are substituted into the command text
+      before Dapper sees it, so the formatted arguments are NOT parameterized and
+      any user-controlled argument is a SQL injection. Replace the format call
+      with a static SQL string using @-named parameters bound via Dapper's
+      parameter object.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query(string.Format(...), ...)
+          - pattern: $CONN.Query<$T>(string.Format(...), ...)
+          - pattern: $CONN.Query(String.Format(...), ...)
+          - pattern: $CONN.Query<$T>(String.Format(...), ...)
+          - pattern: $CONN.QueryAsync(string.Format(...), ...)
+          - pattern: $CONN.QueryAsync<$T>(string.Format(...), ...)
+          - pattern: $CONN.QueryFirst<$T>(string.Format(...), ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>(string.Format(...), ...)
+          - pattern: $CONN.QuerySingle<$T>(string.Format(...), ...)
+          - pattern: $CONN.QuerySingleOrDefault<$T>(string.Format(...), ...)
+          - pattern: $CONN.Execute(string.Format(...), ...)
+          - pattern: $CONN.Execute(String.Format(...), ...)
+          - pattern: $CONN.ExecuteAsync(string.Format(...), ...)
+          - pattern: $CONN.ExecuteScalar(string.Format(...), ...)
+          - pattern: $CONN.ExecuteScalar<$T>(string.Format(...), ...)
+          - pattern: $CONN.QueryMultiple(string.Format(...), ...)
+          - pattern: new CommandDefinition(string.Format(...), ...)
+          - pattern: new CommandDefinition(String.Format(...), ...)

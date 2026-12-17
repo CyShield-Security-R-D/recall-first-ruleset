@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.java.java-crypto.weak-keygenerator-size
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A symmetric KeyGenerator is initialized with a key size smaller than 128
+      bits. Keys this short are brute-forceable with modern hardware and do not
+      meet current cryptographic guidance. Call init with at least 128 bits
+      (256 recommended for AES), e.g. keyGen.init(256).
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/326.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: (javax.crypto.KeyGenerator $KG).init($SIZE, ...)
+      - metavariable-comparison:
+          metavariable: $SIZE
+          comparison: $SIZE < 128

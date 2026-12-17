@@ -1,0 +1,77 @@
+rules:
+- id: vygl.go.text-template.template-name-injection
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: Untrusted input selects which named template to execute (ExecuteTemplate(w, userInput, ...)
+    or template.New(userInput)). Letting the caller choose the template name lets an attacker render templates
+    that were never meant to be exposed for that request, disclosing data from other views or contexts.
+    Map user input to a fixed allowlist of template names instead of passing it straight to ExecuteTemplate/New.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - go
+    - text-template
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    - https://payatu.com/blog/ssti-in-golang/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "html/template"
+
+          ...
+
+          '
+      - pattern-inside: 'import "text/template"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern: '($R : *http.Request).FormValue(...)'
+      - pattern: '($R : *http.Request).PostFormValue(...)'
+      - pattern: '($R : *http.Request).URL.Query().Get(...)'
+      - pattern: '($R : *http.Request).Header.Get(...)'
+      - pattern: '($R : *http.Request).PathValue(...)'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $T.ExecuteTemplate($W, $NAME, ...)
+      - pattern: template.New($NAME)
+      - pattern: $T.New($NAME)
+    - focus-metavariable: $NAME
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: '$NAME, $OK := $ALLOWED[$KEY]
+
+        ...
+
+        '
+    - pattern: $NAME
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

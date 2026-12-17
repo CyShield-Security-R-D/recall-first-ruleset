@@ -1,0 +1,48 @@
+rules:
+- id: vygl.python.tornado.debug-enabled
+  languages:
+  - python
+  severity: WARNING
+  message: A Tornado Application is configured with debug / autoreload / serve_traceback enabled (or template caching disabled). debug=True bundles autoreload plus serve_traceback, which returns full stack traces — including source code — to clients on unhandled errors, and disables template caching. In production this leaks sensitive internals and aids exploitation. Drive these settings from an environment flag and keep them False / off in production.
+  metadata:
+    cwe:
+    - 'CWE-489: Active Debug Code'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - python
+    - tornado
+    references:
+    - https://www.tornadoweb.org/en/stable/web.html#tornado.web.Application.settings
+    - https://cwe.mitre.org/data/definitions/489.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import tornado
+
+        ...
+
+        '
+    - pattern-inside: 'import tornado.$ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from tornado import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: tornado.web.Application(..., debug=True, ...)
+    - pattern: Application(..., debug=True, ...)
+    - pattern: tornado.web.Application(..., autoreload=True, ...)
+    - pattern: Application(..., autoreload=True, ...)
+    - pattern: tornado.web.Application(..., serve_traceback=True, ...)
+    - pattern: Application(..., serve_traceback=True, ...)
+    - pattern: tornado.web.Application(..., compiled_template_cache=False, ...)
+    - pattern: Application(..., compiled_template_cache=False, ...)

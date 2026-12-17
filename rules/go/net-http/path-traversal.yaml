@@ -1,0 +1,113 @@
+rules:
+- id: vygl.go.net-http.path-traversal
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a filesystem path passed to http.ServeFile, os.Open,
+    os.OpenFile, os.Create, os.ReadFile, os.WriteFile, os.Stat/Lstat/Remove/RemoveAll/Rename/Mkdir/MkdirAll/Truncate/Chmod/Chown/
+    Symlink/Link, ioutil.ReadFile/WriteFile, template.ParseFiles/ParseGlob, or fs.ReadFile. An attacker
+    can supply "../" sequences to read or write files outside the intended directory (path traversal).
+    filepath.Join does NOT sanitize traversal. Validate with filepath.Clean + prefix check, use filepath.IsLocal
+    (Go 1.20+), or serve files with http.FileServer(http.Dir).
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  options:
+    taint_assume_safe_indexes: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.URL.Query()[...]
+          - pattern: $R.URL.Path
+          - pattern: $R.URL.RawPath
+          - pattern: $R.URL.RawQuery
+          - pattern: $R.PathValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.Header[...]
+          - pattern: $R.Cookie(...).Value
+          - pattern: $R.Referer()
+          - pattern: $R.UserAgent()
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: filepath.Base(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: http.ServeFile($W, $REQ, $P)
+        - focus-metavariable: $P
+      - pattern: os.Open(...)
+      - pattern: os.OpenFile(...)
+      - pattern: os.ReadFile(...)
+      - pattern: os.WriteFile(...)
+      - pattern: os.Create(...)
+      - pattern: os.Stat(...)
+      - pattern: os.Lstat(...)
+      - pattern: os.Remove(...)
+      - pattern: os.RemoveAll(...)
+      - pattern: os.Rename(...)
+      - pattern: os.Mkdir(...)
+      - pattern: os.MkdirAll(...)
+      - pattern: os.Truncate(...)
+      - pattern: os.Chmod(...)
+      - pattern: os.Chown(...)
+      - pattern: os.Symlink(...)
+      - pattern: os.Link(...)
+      - pattern: ioutil.ReadFile(...)
+      - pattern: ioutil.WriteFile(...)
+      - pattern: template.ParseFiles(...)
+      - pattern: template.ParseGlob(...)
+      - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

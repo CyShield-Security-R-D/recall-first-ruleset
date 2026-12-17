@@ -1,0 +1,86 @@
+rules:
+- id: vygl.java.jax-rs.open-redirect
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) is used to build the target of an HTTP redirect (Response.seeOther / temporaryRedirect /
+    a Location header built from URI.create / new URI / UriBuilder.fromUri). An attacker can redirect
+    victims to an arbitrary external site (open redirect / phishing). Redirect only to validated, allow-listed
+    relative paths or look the destination up from a server-side table keyed by a safe identifier.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam String $P)
+      - pattern: (@javax.ws.rs.PathParam String $P)
+      - pattern: (@javax.ws.rs.FormParam String $P)
+      - pattern: (@javax.ws.rs.HeaderParam String $P)
+      - pattern: (@javax.ws.rs.MatrixParam String $P)
+      - pattern: (@jakarta.ws.rs.QueryParam String $P)
+      - pattern: (@jakarta.ws.rs.PathParam String $P)
+      - pattern: (@jakarta.ws.rs.FormParam String $P)
+      - pattern: (@jakarta.ws.rs.HeaderParam String $P)
+      - pattern: (@jakarta.ws.rs.MatrixParam String $P)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: java.net.URI.create($U)
+      - pattern: URI.create($U)
+      - pattern: new java.net.URI($U)
+      - pattern: new URI($U)
+      - pattern: javax.ws.rs.core.UriBuilder.fromUri($U)
+      - pattern: jakarta.ws.rs.core.UriBuilder.fromUri($U)
+      - pattern: UriBuilder.fromUri($U)
+    - focus-metavariable: $U
+    - pattern-not: URI.create("...")
+    - pattern-not: new URI("...")
+    - pattern-not: UriBuilder.fromUri("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

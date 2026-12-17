@@ -1,0 +1,81 @@
+rules:
+- id: vygl.javascript.trustbound.fastify-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated Fastify request data (request.body / request.query / request.params / request.headers
+    / request.cookies) is written directly into the Fastify session store (@fastify/secure-session or
+    fastify-session via request.session.set / request.session.<prop>). Storing unvalidated request fields
+    in the session allows an attacker to inject privileged values (role, isAdmin, userId) that are later
+    trusted for authorization decisions (CWE-501 Trust Boundary Violation). Validate and allowlist specific
+    fields before writing them to the session.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    technology:
+    - javascript
+    - fastify
+    - fastify-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/fastify/fastify-secure-session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$FIELD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REQ.session.set(...)
+    - pattern: $REQ.session.$PROP = $TAINT
+    - pattern: $REQ.session[$KEY] = $TAINT
+    - pattern: Object.assign($REQ.session, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

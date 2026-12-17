@@ -1,0 +1,75 @@
+rules:
+- id: vygl.java.thymeleaf.ssti-view-name-return
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: A Spring MVC controller returns a view name built from untrusted request data. Because the
+    Thymeleaf ThymeleafView resolver parses the view name as a fragment expression (~{...}) before resolving
+    the template, a view name that an attacker controls becomes a SpringEL expression and leads to Server-Side
+    Template Injection and Remote Code Execution (e.g. __${T(java.lang.Runtime).getRuntime().exec(...)}__::.x).
+    Never echo request input into the returned view name; map user input to a fixed, server-side allow-list
+    of template names instead.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern: return $VIEW;
+    - focus-metavariable: $VIEW
+    - pattern-not: return "...";
+  pattern-sanitizers:
+  - pattern: $MAP.get(...)
+  - pattern: $MAP.getOrDefault(...)
+  - pattern: $ALLOW.contains(...)
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - spring
+    - thymeleaf
+    references:
+    - https://www.veracode.com/blog/secure-development/spring-view-manipulation-vulnerability/
+    - https://github.com/veracode-research/spring-view-manipulation
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

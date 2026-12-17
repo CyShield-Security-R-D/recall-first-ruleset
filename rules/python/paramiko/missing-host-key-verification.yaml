@@ -1,0 +1,59 @@
+rules:
+- id: vygl.python.paramiko.missing-host-key-verification
+  languages:
+  - python
+  severity: ERROR
+  message: An SSH client is configured to automatically accept unknown host keys via paramiko's AutoAddPolicy or WarningPolicy. This disables host key verification and exposes the connection to man-in-the-middle attacks. Load known hosts with load_system_host_keys()/load_host_keys() and rely on the default RejectPolicy, or pin the expected host key, instead of AutoAddPolicy/WarningPolicy.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - improper-authentication
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://docs.paramiko.org/en/stable/api/client.html#paramiko.client.SSHClient.set_missing_host_key_policy
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import paramiko
+
+        ...
+
+        '
+    - pattern-inside: 'import paramiko.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $X.set_missing_host_key_policy(paramiko.AutoAddPolicy)
+    - pattern: $X.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    - pattern: $X.set_missing_host_key_policy(paramiko.client.AutoAddPolicy)
+    - pattern: $X.set_missing_host_key_policy(paramiko.client.AutoAddPolicy())
+    - pattern: $X.set_missing_host_key_policy(client.AutoAddPolicy)
+    - pattern: $X.set_missing_host_key_policy(client.AutoAddPolicy())
+    - pattern: $X.set_missing_host_key_policy(AutoAddPolicy)
+    - pattern: $X.set_missing_host_key_policy(AutoAddPolicy())
+    - pattern: $X.set_missing_host_key_policy(paramiko.WarningPolicy)
+    - pattern: $X.set_missing_host_key_policy(paramiko.WarningPolicy())
+    - pattern: $X.set_missing_host_key_policy(paramiko.client.WarningPolicy)
+    - pattern: $X.set_missing_host_key_policy(paramiko.client.WarningPolicy())
+    - pattern: $X.set_missing_host_key_policy(client.WarningPolicy)
+    - pattern: $X.set_missing_host_key_policy(client.WarningPolicy())
+    - pattern: $X.set_missing_host_key_policy(WarningPolicy)
+    - pattern: $X.set_missing_host_key_policy(WarningPolicy())
+    - pattern: $X.connect(..., missing_host_key_policy=paramiko.AutoAddPolicy, ...)
+    - pattern: $X.connect(..., missing_host_key_policy=paramiko.AutoAddPolicy(), ...)
+    - pattern: $X.connect(..., missing_host_key_policy=AutoAddPolicy, ...)
+    - pattern: $X.connect(..., missing_host_key_policy=AutoAddPolicy(), ...)
+    - pattern: $X.connect(..., missing_host_key_policy=paramiko.WarningPolicy, ...)
+    - pattern: $X.connect(..., missing_host_key_policy=WarningPolicy, ...)

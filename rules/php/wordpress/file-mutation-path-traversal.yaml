@@ -1,0 +1,77 @@
+rules:
+- id: vygl.php.wordpress.file-mutation-path-traversal
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a file write, move, delete, or mutate function (file_put_contents
+    / unlink / rename / copy / move_uploaded_file / mkdir / rmdir / chmod / touch / symlink / WP_Filesystem
+    put_contents / delete / move / copy). Because the path is attacker-controlled, ../ sequences allow
+    overwriting or deleting arbitrary files (path traversal / arbitrary file write). This includes overwriting
+    wp-config.php or placing PHP webshells. Resolve the path with realpath() and confirm it stays within
+    an allowed base directory, or map the request value to an allowlist.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://developer.wordpress.org/reference/functions/sanitize_file_name/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  - pattern: sanitize_file_name(...)
+  - pattern: realpath(...)
+  - pattern: intval(...)
+  - pattern: absint(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: file_put_contents(...)
+    - pattern: unlink(...)
+    - pattern: rename(...)
+    - pattern: copy(...)
+    - pattern: move_uploaded_file(...)
+    - pattern: mkdir(...)
+    - pattern: rmdir(...)
+    - pattern: chmod(...)
+    - pattern: chown(...)
+    - pattern: chgrp(...)
+    - pattern: touch(...)
+    - pattern: symlink(...)
+    - pattern: link(...)
+    - pattern: $WP_FS->put_contents(...)
+    - pattern: $WP_FS->delete(...)
+    - pattern: $WP_FS->move(...)
+    - pattern: $WP_FS->copy(...)
+    - pattern: $WP_FS->mkdir(...)
+    - pattern: $WP_FS->rmdir(...)
+    - pattern: $WP_FS->chmod(...)
+    - pattern: $WP_FS->touch(...)
+    - pattern: $WP_FS->symlink(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

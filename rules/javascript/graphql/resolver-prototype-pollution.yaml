@@ -1,0 +1,58 @@
+rules:
+- id: vygl.javascript.graphql.resolver-prototype-pollution
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: A GraphQL resolver merges its arguments (args / input) into an object via a recursive merge
+    (lodash merge/mergeWith/defaultsDeep, Object.assign onto a shared target, or a hand-rolled deep merge).
+    If the GraphQL input type allows arbitrary keys (e.g. a JSON scalar), an attacker can supply "__proto__"
+    / "constructor.prototype" keys to pollute Object.prototype. Use a strict input schema, reject __proto__/constructor/prototype
+    keys, and merge into a null-prototype object.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - prototype-pollution
+    technology:
+    - javascript
+    - graphql
+    - node
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/1321.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: args
+    - pattern: args.$F
+    - pattern: input
+    - pattern: input.$F
+  pattern-sinks:
+  - pattern-either:
+    - pattern: _.merge(...)
+    - pattern: _.mergeWith(...)
+    - pattern: _.defaultsDeep(...)
+    - pattern: merge(...)
+    - pattern: Object.assign($TARGET, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

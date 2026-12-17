@@ -1,0 +1,133 @@
+rules:
+- id: vygl.python.django.unrestricted-fileupload-storage
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: An untrusted path or uploaded-file name flows into a filesystem write/read sink (open(), Django
+    storage save() such as default_storage.save() or FileSystemStorage().save(), FileResponse, or Path().write_*()).
+    Attacker filenames containing traversal sequences (../../etc/passwd) let an attacker read, overwrite,
+    or serve files outside the intended directory. Strip the directory with os.path.basename(), normalize
+    with django.utils.text.get_valid_filename(), or store under a server-generated (UUID) name and verify
+    the resolved path stays within an allowed base.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    - 'CWE-434: Unrestricted Upload of File with Dangerous Type'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.COOKIES[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.body
+        - pattern: request.FILES.get(...)
+        - pattern: request.FILES[...]
+        - pattern: request.FILES.get(...).name
+        - pattern: request.FILES[...].name
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.FILES[...]
+        - pattern: self.request.FILES.get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: os.path.basename(...)
+    - pattern: werkzeug.utils.secure_filename(...)
+    - pattern: secure_filename(...)
+    - pattern: get_valid_filename(...)
+    - pattern: django.utils.text.get_valid_filename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: open(...)
+    - pattern: io.open(...)
+    - pattern: codecs.open(...)
+    - pattern: gzip.open(...)
+    - pattern: FileResponse(...)
+    - pattern: django.http.FileResponse(...)
+    - pattern: serve(..., path=$P, ...)
+    - pattern: django.views.static.serve(...)
+    - patterns:
+      - pattern: default_storage.save($NAME, ...)
+      - focus-metavariable: $NAME
+    - patterns:
+      - pattern: default_storage.open($NAME, ...)
+      - focus-metavariable: $NAME
+    - patterns:
+      - pattern: $STORAGE.save($NAME, ...)
+      - focus-metavariable: $NAME
+    - patterns:
+      - pattern: $STORAGE.open($NAME, ...)
+      - focus-metavariable: $NAME
+    - patterns:
+      - pattern: FileSystemStorage(...).save($NAME, ...)
+      - focus-metavariable: $NAME
+    - pattern: shutil.copyfileobj(..., open(...), ...)
+    - pattern: shutil.copy(...)
+    - pattern: shutil.move(...)
+    - pattern: os.remove(...)
+    - pattern: os.unlink(...)
+    - pattern: pathlib.Path(...).open(...)
+    - pattern: pathlib.Path(...).read_text(...)
+    - pattern: pathlib.Path(...).read_bytes(...)
+    - pattern: pathlib.Path(...).write_bytes(...)
+    - pattern: pathlib.Path(...).write_text(...)
+    - pattern: Path(...).open(...)
+    - pattern: Path(...).read_text(...)
+    - pattern: Path(...).read_bytes(...)
+    - pattern: Path(...).write_bytes(...)
+    - pattern: Path(...).write_text(...)
+    - pattern: $P.write_bytes(...)
+    - pattern: $P.write_text(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

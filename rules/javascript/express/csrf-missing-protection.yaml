@@ -1,0 +1,97 @@
+rules:
+- id: vygl.javascript.express.csrf-missing-protection
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'require
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.post($PATH, ..., function(...) {...})
+    - pattern: $APP.post($PATH, ..., (...) => {...})
+    - pattern: $APP.put($PATH, ..., function(...) {...})
+    - pattern: $APP.put($PATH, ..., (...) => {...})
+    - pattern: $APP.delete($PATH, ..., function(...) {...})
+    - pattern: $APP.delete($PATH, ..., (...) => {...})
+    - pattern: $APP.patch($PATH, ..., function(...) {...})
+    - pattern: $APP.patch($PATH, ..., (...) => {...})
+  - pattern-either:
+    - pattern-inside: '$APP = express(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = require(''express'')(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = $EXPRESS.Router(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = new $EXPRESS.Router(...)
+
+        ...
+
+        '
+    - pattern-inside: '$APP = Router(...)
+
+        ...
+
+        '
+  - pattern-not: $APP.post($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.put($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.delete($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.patch($PATH, ..., csrfProtection, ...)
+  - pattern-not: $APP.post($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.put($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.delete($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.patch($PATH, ..., csrf(...), ...)
+  - pattern-not: $APP.post($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.put($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.delete($PATH, ..., csurf(...), ...)
+  - pattern-not: $APP.patch($PATH, ..., csurf(...), ...)
+  message: 'A state-changing Express route (POST/PUT/DELETE/PATCH) is registered without CSRF protection middleware (csurf / csrf) in its handler chain. Without a per-request anti-CSRF token, an attacker can forge authenticated requests from a victim''s browser using their session cookies. Add the csurf middleware (e.g. csrfProtection) to every route that mutates state, or apply it globally with app.use(csurf({ cookie: true })).'
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/352.html
+    - https://github.com/expressjs/csurf
+    vygl_provenance: net-new

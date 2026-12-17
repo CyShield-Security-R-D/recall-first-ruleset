@@ -1,0 +1,161 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.system-command-injection
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a shell-interpreting command sink (std::system,
+      popen/_popen, _wsystem, the PATH-searching exec* variants, Windows
+      ShellExecute/WinExec/CreateProcess, Qt QProcess, Boost.Process, or GLib
+      g_spawn_command_line_*). These execute the string through a shell (or
+      resolve the program via PATH), so shell metacharacters in the value lead to
+      arbitrary command execution. Do not pass attacker-controlled data to a
+      shell; use posix_spawn/execve/execv with an absolute program path and an
+      explicit argument vector, or strictly allow-list the value first.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ENV33-C.+Do+not+call+system()"
+        - "https://man7.org/linux/man-pages/man3/exec.3.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: ::getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          - pattern: QCoreApplication::arguments()
+          # argv reaching a sink under any parameter name, anchored to the
+          # second parameter of main() so it is the real CLI vector.
+          - patterns:
+              - pattern: $ARGV[$I]
+              - pattern-either:
+                  - pattern-inside: "int main(int $ARGC, char **$ARGV) { ... }"
+                  - pattern-inside: "int main(int $ARGC, char *$ARGV[]) { ... }"
+          # cpp-httplib / Crow / drogon request object, anchored to a
+          # conventionally named request variable (not any receiver).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.body
+                  - pattern: $REQ.body()
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.target()
+                  - pattern: $REQ->body
+                  - pattern: $REQ.matches[$I]
+                  - pattern: $REQ.path_params[$K]
+                  - pattern: $REQ.params.at(...)
+                  - pattern: $REQ.url_params.get(...)
+                  - pattern: $REQ.get_file_value(...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+          # Qt QCoreApplication::arguments() via a named application object.
+          - patterns:
+              - pattern: $APP.arguments()
+              - metavariable-regex:
+                  metavariable: $APP
+                  regex: ^(app|a|application|qApp|coreApp|coreApplication)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: scanf($FMT, $BUF, ...)
+              - pattern: std::scanf($FMT, $BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: recv($FD, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: std::stoi(...)
+              - pattern: std::stol(...)
+              - pattern: std::stoll(...)
+              - pattern: std::stoul(...)
+              - pattern: std::stod(...)
+              - pattern: atoi(...)
+              - pattern: strtol(...)
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $SS << $X
+        from: $X
+        to: $SS
+      - pattern: std::string $A = $B;
+        from: $B
+        to: $A
+      - pattern: $DST.append($SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = $SRC.c_str()
+        from: $SRC
+        to: $DST
+      - pattern: snprintf($DST, $N, $FMT, ...)
+        from: $FMT
+        to: $DST
+      - pattern: sprintf($DST, $FMT, ...)
+        from: $FMT
+        to: $DST
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: std::system($CMD)
+              - pattern: system($CMD)
+              - pattern: ::system($CMD)
+              - pattern: _wsystem($CMD)
+              - pattern: popen($CMD, ...)
+              - pattern: _popen($CMD, ...)
+              - pattern: _wpopen($CMD, ...)
+              - pattern: ::popen($CMD, ...)
+              - pattern: execlp($CMD, ...)
+              - pattern: execlpe($CMD, ...)
+              - pattern: execvp($CMD, ...)
+              - pattern: execvpe($CMD, ...)
+              - pattern: WinExec($CMD, ...)
+              - pattern: ShellExecute($H, $V, $CMD, ...)
+              - pattern: ShellExecuteA($H, $V, $CMD, ...)
+              - pattern: ShellExecuteW($H, $V, $CMD, ...)
+              - pattern: g_spawn_command_line_sync($CMD, ...)
+              - pattern: g_spawn_command_line_async($CMD, ...)
+              - pattern: boost::process::system($CMD, ...)
+              - pattern: bp::system($CMD, ...)
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: CreateProcess($APP, $CMD, ...)
+              - pattern: CreateProcessA($APP, $CMD, ...)
+              - pattern: CreateProcessW($APP, $CMD, ...)
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: $P.start($CMD)
+              - pattern: $P.startCommand($CMD)
+              - pattern: $P.startCommand($CMD, ...)
+              - pattern: $P.execute($CMD)
+              - pattern: QProcess::execute($CMD)
+              - pattern: QProcess::startDetached($CMD)
+          - focus-metavariable: $CMD

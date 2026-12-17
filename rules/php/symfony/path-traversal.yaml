@@ -1,0 +1,99 @@
+rules:
+- id: vygl.php.symfony.path-traversal
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a filesystem path (file_get_contents, fopen, readfile, file,
+    fpassthru, highlight_file, parse_ini_file, simplexml_load_file, getimagesize, new BinaryFileResponse,
+    $this->file(), new File(), or Filesystem read/write methods). An attacker can supply `../../etc/passwd`
+    to read files outside the intended directory (path traversal / arbitrary file read-write). Resolve
+    the path with realpath() and verify it is inside an allowed base directory, or map the request value
+    to a fixed allowlist of filenames rather than using it directly.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://symfony.com/doc/current/components/http_foundation.html#serving-files
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->attributes->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->headers->get(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: file_get_contents(...)
+    - pattern: fopen(...)
+    - pattern: readfile(...)
+    - pattern: file(...)
+    - pattern: fpassthru(...)
+    - pattern: highlight_file(...)
+    - pattern: show_source(...)
+    - pattern: parse_ini_file(...)
+    - pattern: simplexml_load_file(...)
+    - pattern: getimagesize(...)
+    - pattern: file_put_contents(...)
+    - pattern: unlink(...)
+    - pattern: rename(...)
+    - pattern: copy(...)
+    - pattern: mkdir(...)
+    - pattern: rmdir(...)
+    - pattern: chmod(...)
+    - pattern: touch(...)
+    - pattern: symlink(...)
+    - pattern: opendir(...)
+    - pattern: scandir(...)
+    - pattern: glob(...)
+    - pattern: file_exists(...)
+    - pattern: is_file(...)
+    - pattern: is_dir(...)
+    - pattern: stat(...)
+    - pattern: md5_file(...)
+    - pattern: new SplFileObject(...)
+    - pattern: new SplFileInfo(...)
+    - pattern: $ZIP->open(...)
+    - pattern: new BinaryFileResponse(...)
+    - pattern: new \Symfony\Component\HttpFoundation\BinaryFileResponse(...)
+    - pattern: $this->file(...)
+    - pattern: new \Symfony\Component\HttpFoundation\File\File(...)
+    - pattern: $FS->readFile(...)
+    - pattern: $FS->dumpFile(...)
+    - pattern: $FS->appendToFile(...)
+    - pattern: $FS->remove(...)
+    - pattern: $FS->copy(...)
+    - pattern: $FS->rename(...)
+    - pattern: $FS->mkdir(...)
+    - pattern: $FS->symlink(...)
+    - pattern: $FS->chmod(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

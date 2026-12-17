@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.java.rmi.remote-interface-object-param-deserialization
+    languages: [java]
+    severity: WARNING
+    message: >-
+      This java.rmi.Remote interface exposes a remote method that accepts a non-primitive
+      (Object / String / collection / custom class) parameter. Every argument to an exported RMI
+      method is delivered over the wire as a native Java serialized object and is deserialized by
+      the RMI server BEFORE any application code runs, so an attacker who can reach the RMI port
+      can send a malicious gadget-chain payload (ysoserial) in place of that parameter and achieve
+      remote code execution -- the JEP 290 / "attacking RMI after JEP 290" class of bug. Methods
+      that take only primitive parameters (int, long, boolean, ...) are not deserialized and are
+      safe. Avoid accepting arbitrary serializable types over RMI: pass primitives or a tightly
+      controlled DTO, install a JEP 290 ObjectInputFilter (setObjectInputFilter) allowlist on the
+      registry and on each exported object, and keep RMI off untrusted networks.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [java, rmi]
+      references:
+        - "https://mogwailabs.de/blog/2019/03/attacking-java-rmi-services-after-jep-290/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html#java"
+        - "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/ObjectInputFilter.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    patterns:
+      # Only consider method declarations sitting inside a Remote interface.
+      - pattern-either:
+          - pattern-inside: |
+              interface $IFACE extends java.rmi.Remote { ... }
+          - pattern-inside: |
+              interface $IFACE extends Remote { ... }
+      # A remote method that takes at least one parameter. (Being inside a Remote interface
+      # already guarantees these are RMI-exported, deserialized-server-side methods.)
+      - pattern: $RET $METHOD(..., $TYPE $ARG, ...) throws $EXC;
+      - focus-metavariable: $TYPE
+      # Suppress when every parameter is a non-deserialized primitive. Primitives are not
+      # delivered as serialized objects, so a primitive-only signature is not a 502 sink.
+      - metavariable-regex:
+          metavariable: $TYPE
+          regex: '^(?!(boolean|byte|char|short|int|long|float|double)$).*'

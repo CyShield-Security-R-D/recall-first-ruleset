@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.php.symfony.form-csrf-disabled
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A Symfony Form type explicitly disables CSRF protection by setting
+      'csrf_protection' => false in configureOptions(). Without a CSRF token a
+      forged cross-site request can submit this form on a victim's behalf,
+      performing state-changing actions (Cross-Site Request Forgery). Leave CSRF
+      protection enabled (the default). If this is a stateless API form, prefer a
+      dedicated API authentication mechanism rather than turning CSRF off on a
+      browser-facing form.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [php, symfony]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://symfony.com/doc/current/security/csrf.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $RESOLVER->setDefaults([..., 'csrf_protection' => false, ...])
+          - pattern: $RESOLVER->setDefault('csrf_protection', false)
+      - pattern-inside: |
+          public function configureOptions(...) { ... }

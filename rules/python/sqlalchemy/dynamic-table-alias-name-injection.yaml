@@ -1,0 +1,92 @@
+rules:
+- id: vygl.python.sqlalchemy.dynamic-table-alias-name-injection
+  languages:
+  - python
+  severity: WARNING
+  message: A SQLAlchemy table, alias, or CTE identifier is built from a dynamically formatted string (f-string, %-format, .format(), or concatenation). `table()`, `Table()`, `.alias()`, `aliased()`, and `.cte()` emit their name argument as a raw SQL identifier with no quoting or allow-listing, so a user-influenced value injects an arbitrary identifier into the statement. Resolve requested table/alias names against an explicit allow-list of known `Table` objects rather than formatting external input into the name.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/selectable.html#sqlalchemy.sql.expression.table
+    - https://docs.sqlalchemy.org/en/20/core/selectable.html#sqlalchemy.sql.expression.Select.cte
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: sqlalchemy.table($A + $B)
+    - pattern: sqlalchemy.table($S.format(...))
+    - pattern: sqlalchemy.table($S % $ARGS)
+    - pattern: sqlalchemy.table(f"...{$X}...")
+    - pattern: table($A + $B)
+    - pattern: table($S.format(...))
+    - pattern: table($S % $ARGS)
+    - pattern: table(f"...{$X}...")
+    - pattern: sqlalchemy.Table($A + $B, ...)
+    - pattern: sqlalchemy.Table($S.format(...), ...)
+    - pattern: sqlalchemy.Table(f"...{$X}...", ...)
+    - pattern: Table($A + $B, ...)
+    - pattern: Table($S.format(...), ...)
+    - pattern: Table(f"...{$X}...", ...)
+    - pattern: $SEL.alias($A + $B)
+    - pattern: $SEL.alias($S.format(...))
+    - pattern: $SEL.alias(f"...{$X}...")
+    - pattern: $SEL.alias(name=$A + $B)
+    - pattern: $SEL.alias(name=$S.format(...))
+    - pattern: $SEL.alias(name=f"...{$X}...")
+    - pattern: aliased(..., name=$A + $B)
+    - pattern: aliased(..., name=$S.format(...))
+    - pattern: aliased(..., name=f"...{$X}...")
+    - pattern: $SEL.cte($A + $B)
+    - pattern: $SEL.cte($S.format(...))
+    - pattern: $SEL.cte(f"...{$X}...")
+    - pattern: $SEL.cte(name=$A + $B)
+    - pattern: $SEL.cte(name=$S.format(...))
+    - pattern: $SEL.cte(name=f"...{$X}...")
+  - pattern-not: table("..." + "...")
+  - pattern-not: sqlalchemy.table("..." + "...")

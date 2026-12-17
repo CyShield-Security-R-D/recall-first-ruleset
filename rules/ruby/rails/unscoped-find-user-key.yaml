@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.ruby.rails.unscoped-find-user-key
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      An ActiveRecord record is looked up directly from a model class using a
+      user-controlled identifier (e.g. User.find(params[:id]) or
+      Model.find_by_id(params[:id])). Because the lookup is not scoped to the
+      current user or an owned association, any authenticated user can substitute
+      another record's id and read or mutate data they do not own (insecure direct
+      object reference / authorization bypass through a user-controlled key).
+      Scope the query to the authenticated principal instead, e.g.
+      current_user.invoices.find(params[:id]), or enforce an explicit
+      authorization check (Pundit/CanCanCan) before acting on the record.
+    patterns:
+      - pattern-either:
+          - pattern: $MODEL.find($PARAMS[...])
+          - pattern: $MODEL.find($PARAMS.fetch(...))
+          - pattern: $MODEL.find_by_id($PARAMS[...])
+          - pattern: $MODEL.find_by_id!($PARAMS[...])
+          - pattern: $MODEL.find_by_id($PARAMS.fetch(...))
+          - pattern: $MODEL.find_by_id!($PARAMS.fetch(...))
+      # Receiver must be a model CLASS constant (UpperCamelCase), so scoped
+      # association lookups like current_user.accounts.find(...) are not matched.
+      - metavariable-regex:
+          metavariable: $MODEL
+          regex: ^[A-Z][A-Za-z0-9_:]*$
+      # Only request-derived keys are dangerous; session-derived keys identify
+      # the current principal and are safe.
+      - metavariable-regex:
+          metavariable: $PARAMS
+          regex: ^(params|request)$
+    metadata:
+      cwe:
+        - "CWE-639: Authorization Bypass Through User-Controlled Key"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [ruby, rails, activerecord]
+      references:
+        - "https://cwe.mitre.org/data/definitions/639.html"
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://guides.rubyonrails.org/security.html#insecure-direct-object-references-or-forceful-browsing"
+      vygl_provenance: net-new

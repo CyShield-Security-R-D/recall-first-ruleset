@@ -1,0 +1,87 @@
+rules:
+- id: vygl.go.grpc.grpc-request-path-traversal
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A field read from a gRPC request message flows into a filesystem path used by os.Open, os.OpenFile,
+    os.Create, os.ReadFile, os.WriteFile, os.Stat, os.Lstat, os.Remove, os.RemoveAll, os.Rename, os.Mkdir,
+    os.MkdirAll, os.Chmod, os.Chown, os.Symlink, os.Link, ioutil.ReadFile, ioutil.WriteFile, template.ParseFiles,
+    template.ParseGlob, or fs.ReadFile. Because the value is attacker-controlled RPC input, a path such
+    as "../../etc/passwd" lets the caller read or write files outside the intended directory (path traversal).
+    Clean and validate the path with filepath.Clean, reject "..", and confine the result to a fixed base
+    directory.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - grpc
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func ($S *$SRV) $MTH($CT context.Context, $REQ *$T) (*$RT, error) { ... }
+
+          '
+      - pattern-inside: 'func ($S *$SRV) $MTH($REQ *$T, $STREAM $ST) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $REQ.$GETTER()
+      - pattern: $REQ.$FIELD
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(?i)(req|request|in|msg|message|pbreq|rpcreq|grpcreq)$
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: filepath.Base(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.Open(...)
+    - pattern: os.OpenFile(...)
+    - pattern: os.ReadFile(...)
+    - pattern: os.WriteFile(...)
+    - pattern: os.Create(...)
+    - pattern: os.Stat(...)
+    - pattern: os.Lstat(...)
+    - pattern: os.Remove(...)
+    - pattern: os.RemoveAll(...)
+    - pattern: os.Rename(...)
+    - pattern: os.Mkdir(...)
+    - pattern: os.MkdirAll(...)
+    - pattern: os.Chmod(...)
+    - pattern: os.Chown(...)
+    - pattern: os.Symlink(...)
+    - pattern: os.Link(...)
+    - pattern: ioutil.ReadFile(...)
+    - pattern: ioutil.WriteFile(...)
+    - pattern: template.ParseFiles(...)
+    - pattern: template.ParseGlob(...)
+    - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

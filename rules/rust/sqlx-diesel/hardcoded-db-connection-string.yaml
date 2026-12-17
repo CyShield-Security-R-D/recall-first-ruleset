@@ -1,0 +1,23 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.hardcoded-db-connection-string
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      A database connection URL with an embedded username and password is
+      hardcoded in source. Committed credentials (CWE-798) leak through VCS
+      history and binaries. Read the connection string from an environment
+      variable or secrets manager (e.g. std::env::var("DATABASE_URL")).
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [secrets]
+      technology: [rust, sqlx, diesel, postgres]
+      references:
+        - "https://cwe.mitre.org/data/definitions/798.html"
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+      vygl_provenance: net-new
+    pattern-regex: '"(postgres|postgresql|mysql)://[^:"/]+:[^@"/]+@'

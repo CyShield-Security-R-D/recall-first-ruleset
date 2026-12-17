@@ -1,0 +1,138 @@
+rules:
+- id: vygl.python.sqlalchemy.filter-text-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is embedded into a `text()` clause used inside an ORM `.filter()` /
+    `.where()` / `.having()` call. SQLAlchemy treats the `text()` argument as raw SQL appended to the
+    query, so interpolated input results in SQL injection. Use ORM column expressions (`Model.column ==
+    value`) or bind parameters on the `text()` construct (`text("col = :v").bindparams(v=value)`).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/orm/queryguide/select.html#using-textual-sql
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import sqlalchemy
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from sqlmodel import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import sqlmodel
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.values[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.cookies[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.headers[...]
+        - pattern: flask.request.view_args[...]
+        - pattern: flask.request.json
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.data
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.values[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.cookies[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.view_args[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.COOKIES[...]
+        - pattern: request.META[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $Q.filter(sqlalchemy.text($SQL), ...)
+      - pattern: $Q.filter(text($SQL), ...)
+      - pattern: $Q.where(sqlalchemy.text($SQL), ...)
+      - pattern: $Q.where(text($SQL), ...)
+      - pattern: $Q.having(sqlalchemy.text($SQL), ...)
+      - pattern: $Q.having(text($SQL), ...)
+    - pattern-not: $Q.filter(sqlalchemy.text("..."), ...)
+    - pattern-not: $Q.filter(text("..."), ...)
+    - pattern-not: $Q.where(sqlalchemy.text("..."), ...)
+    - pattern-not: $Q.where(text("..."), ...)
+    - pattern-not: $Q.having(sqlalchemy.text("..."), ...)
+    - pattern-not: $Q.having(text("..."), ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

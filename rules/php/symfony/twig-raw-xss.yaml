@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.php.symfony.twig-raw-xss
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Twig's `|raw` filter or `autoescape false` block disables automatic HTML
+      escaping. When the rendered value originates from user-controlled input
+      (request parameters, cookies, stored data), this produces cross-site
+      scripting (XSS). Remove the `|raw` filter and let Twig's default autoescape
+      handle output, or ensure the value has been sanitized by HTMLPurifier /
+      htmlspecialchars before it reaches the template.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [php, symfony, twig]
+      references:
+        - "https://owasp.org/www-community/attacks/xss/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://twig.symfony.com/doc/3.x/filters/raw.html"
+        - "https://twig.symfony.com/doc/3.x/tags/autoescape.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '(\{\{.*\|\s*raw.*\}\}|\{%\s*autoescape\s+false\s*%\})'

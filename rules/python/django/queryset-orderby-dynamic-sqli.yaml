@@ -1,0 +1,71 @@
+rules:
+- id: vygl.python.django.queryset-orderby-dynamic-sqli
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is used as a column/field name in a Django ORM method (order_by, values,
+    values_list, distinct). Column names are NOT parameterizable, so an attacker-controlled field (?sort=password)
+    enables field enumeration and information disclosure, and on some backends a lower-impact SQL injection.
+    Validate the field name against an explicit allow-list of permitted columns before passing it to the
+    ORM.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/ref/models/querysets/#order-by
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.data.get(...)
+    - pattern: request.query_params.get(...)
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.query_params.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $Q.order_by($X)
+    - pattern: $Q.order_by($X, ...)
+    - pattern: $Q.values($X)
+    - pattern: $Q.values($X, ...)
+    - pattern: $Q.values_list($X)
+    - pattern: $Q.values_list($X, ...)
+    - pattern: $Q.distinct($X)
+    - pattern: $Q.distinct($X, ...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-inside: "if $X in $ALLOWED:\n    ...\n"
+    - pattern: $X
+  - pattern: $X if $X in $ALLOWED else $DEFAULT
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

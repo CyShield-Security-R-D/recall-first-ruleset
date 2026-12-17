@@ -1,0 +1,49 @@
+rules:
+  - id: vygl.php.auth.ldap-bind-anonymous
+    languages: [php]
+    severity: ERROR
+    message: >-
+      ldap_bind() / ldap_bind_ext() is called without a (non-empty) password.
+      A bind with a missing, NULL, or empty-string password performs an
+      "unauthenticated" / anonymous LDAP bind: most directory servers accept it
+      and return success even when a valid DN (RDN) is supplied, so any
+      subsequent authentication or authorization decision based on the bind
+      result is trivially bypassable. This is a classic authentication bypass
+      (e.g. logging a user in by supplying their username and a blank password).
+      Always require and pass a non-empty credential, reject empty passwords
+      before binding, and prefer ldap_bind_ext() with explicit result checking.
+    metadata:
+      cwe:
+        - "CWE-287: Improper Authentication"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [auth]
+      technology: [php, ldap]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/287.html"
+        - "https://www.php.net/manual/en/function.ldap-bind.php"
+        - "https://datatracker.ietf.org/doc/html/rfc4513#section-5.1.2"
+      vygl_provenance: net-new
+    pattern-either:
+      # No password argument at all (anonymous bind).
+      - pattern: ldap_bind($CONN)
+      - pattern: ldap_bind($CONN, $DN)
+      - pattern: ldap_bind_ext($CONN)
+      - pattern: ldap_bind_ext($CONN, $DN)
+      # Explicit NULL password.
+      - pattern: ldap_bind($CONN, $DN, NULL)
+      - pattern: ldap_bind_ext($CONN, $DN, NULL)
+      # Empty-string password (literal or via constant propagation).
+      - patterns:
+          - pattern: ldap_bind($CONN, $DN, $PW)
+          - metavariable-pattern:
+              metavariable: $PW
+              pattern: '""'
+      - patterns:
+          - pattern: ldap_bind_ext($CONN, $DN, $PW)
+          - metavariable-pattern:
+              metavariable: $PW
+              pattern: '""'

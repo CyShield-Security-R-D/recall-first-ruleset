@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.cert-validation-disabled
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: ServicePointManager.ServerCertificateValidationCallback = (...) => true;
+          - pattern: ServicePointManager.ServerCertificateValidationCallback += (...) => true;
+          - pattern: ($HANDLER).ServerCertificateCustomValidationCallback = (...) => true;
+          - pattern: ($HANDLER).ServerCertificateValidationCallback = (...) => true;
+          - pattern: ($HANDLER).ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+          - pattern: ($HANDLER).RemoteCertificateValidationCallback = (...) => true;
+    message: >-
+      The TLS server-certificate validation callback is overridden to
+      unconditionally return true (or set to
+      DangerousAcceptAnyServerCertificateValidator). This disables certificate
+      and hostname verification for every HTTPS connection, so any
+      man-in-the-middle with a self-signed or mismatched certificate can
+      intercept and tamper with traffic. Remove the callback and rely on the
+      platform's default validation; if you must pin a certificate, compare the
+      thumbprint/public key and return false on any other failure.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.net.servicepointmanager.servercertificatevalidationcallback"
+      vygl_provenance: net-new

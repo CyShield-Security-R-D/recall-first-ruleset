@@ -1,0 +1,39 @@
+rules:
+- id: vygl.typescript.react.target-blank-noopener
+  languages:
+  - typescript
+  severity: WARNING
+  message: An anchor with `target="_blank"` is rendered without `rel="noopener noreferrer"`. The opened page can then read and navigate the opener via `window.opener` (reverse tabnabbing) and the `Referer` header leaks the originating URL. Add `rel="noopener noreferrer"` to every `target="_blank"` link (modern browsers imply `noopener`, but setting it explicitly protects older browsers and documents intent).
+  metadata:
+    cwe:
+    - 'CWE-1022: Use of Web Link to Untrusted Target with window.opener Access'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: HIGH
+    category: security
+    subcategory:
+    - tabnabbing
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/Reverse_Tabnabbing
+    - https://cwe.mitre.org/data/definitions/1022.html
+    - https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#security_and_privacy
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern: <a target="_blank" ... >...</a>
+  - pattern-not: <a target="_blank" ... rel="noopener noreferrer" ... >...</a>
+  - pattern-not: <a target="_blank" ... rel="noreferrer" ... >...</a>
+  - pattern-not: <a target="_blank" ... rel="noopener" ... >...</a>

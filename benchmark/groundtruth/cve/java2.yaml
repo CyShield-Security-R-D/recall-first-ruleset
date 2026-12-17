@@ -1,0 +1,146 @@
+# Real-CVE ground truth, Java (second tranche). See SCHEMA.md for the method.
+# Disjoint from java.yaml: no CVE id and no project is repeated.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# parents[0] of `fix_commit` (taken from the commit object, not the atom feed);
+# `files[].lines` are line numbers AS THEY EXIST AT vuln_commit and were re-read
+# out of the file at that commit, not inferred from the diff header alone.
+corpus: cve-java-2
+generated: 2026-09-17
+entries:
+  - id: CVE-2025-62728
+    repo: https://github.com/apache/hive
+    vuln_commit: 770e70c98360ac0b029db46675e0dc5cd0e9040c
+    fix_commit: c18d0df2702130cf5d0f050e516eb8999aa56301
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: standalone-metastore/metastore-server/src/main/java/org/apache/hadoop/hive/metastore/MetaStoreDirectSql.java
+        lines: [3246, 3248, 3251, 3273, 3276]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the concatenated DELETE statements in deleteTableColumnStatistics/deletePartitionColumnStatistics with makeParams() placeholders bound through executeWithArray(), and added an allowlist to lockDbTable()"
+    source: "https://github.com/apache/hive/commit/c18d0df2702130cf5d0f050e516eb8999aa56301"
+
+  - id: CVE-2026-40998
+    repo: https://github.com/spring-projects/spring-ws
+    vuln_commit: 5051fae1a836c4d7fa12dedebdca23494764e421
+    fix_commit: eb8d66c0995d1e1dd5bfcfb657c8c9de21266d97
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: spring-xml/src/main/java/org/springframework/xml/xpath/Jaxp13XPathTemplate.java
+        lines: [192, 224]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped handing the InputSource to XPath.evaluate() (which lets the JDK parse it with a default DocumentBuilderFactory); the source is now parsed by DocumentBuilderFactoryUtils.newInstance() and the XPath runs over the resulting DOM, and SAXSource is routed through TransformerHelper so the caller's XMLReader is honoured"
+    source: "https://github.com/spring-projects/spring-ws/commit/eb8d66c0995d1e1dd5bfcfb657c8c9de21266d97"
+
+  - id: CVE-2025-65482
+    repo: https://github.com/opensagres/xdocreport
+    vuln_commit: 2ee44f5f66c7ab31cc64635d8723d34fb861eec9
+    fix_commit: d9b90ae6c9489dc43f6427ec7b315cab34125332
+    cwe: 611
+    class: xxe
+    severity: critical
+    files:
+      - path: document/fr.opensagres.xdocreport.document/src/main/java/fr/opensagres/xdocreport/document/preprocessor/sax/SAXXDocPreprocessor.java
+        lines: [58]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "disabled load-external-dtd, external-general-entities and external-parameter-entities on the XMLReader before it preprocesses the document entry"
+    source: "https://github.com/opensagres/xdocreport/commit/d9b90ae6c9489dc43f6427ec7b315cab34125332"
+
+  - id: CVE-2026-33701
+    repo: https://github.com/open-telemetry/opentelemetry-java-instrumentation
+    vuln_commit: 778754b1f528693498a2f73aeae6018d3d456a77
+    fix_commit: 9cf4fbaaa9e79226142b2ed42a6f6b4ac0be2197
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: instrumentation/rmi/javaagent/src/main/java/io/opentelemetry/javaagent/instrumentation/rmi/context/ContextPayload.java
+        lines: [47, 61]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the raw readObject()/writeObject() pair on the RMI context-propagation payload with an explicit length-prefixed readUTF()/writeUTF() map encoding capped at MAX_CONTEXT_ENTRIES, so an RMI peer can no longer drive Java deserialization of an arbitrary graph"
+    source: "https://github.com/open-telemetry/opentelemetry-java-instrumentation/commit/9cf4fbaaa9e79226142b2ed42a6f6b4ac0be2197"
+
+  - id: CVE-2026-46718
+    repo: https://github.com/apache/calcite
+    vuln_commit: 068c03dfcc37798acfe60a369149888a97f1ba8c
+    fix_commit: 5855cfa14d8038e2a123ff6ce9722edce0e0cc25
+    cwe: 470
+    class: unsafe-reflection
+    severity: high
+    files:
+      - path: core/src/main/java/org/apache/calcite/model/ModelHandler.java
+        lines: [149, 279]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added a ClassNameFilter checked before every class named in a JSON model is resolved, covering addFunctions(), JsonCustomSchema.factory and JsonJdbcSchema.jdbcDriver"
+    source: "https://github.com/apache/calcite/commit/5855cfa14d8038e2a123ff6ce9722edce0e0cc25"
+
+  - id: GHSA-68r5-9hpg-7qw9
+    repo: https://github.com/OpenIdentityPlatform/OpenDJ
+    vuln_commit: 5fa8ed760437453c7694ce9e8bd76d21e2f5d683
+    fix_commit: 131e8576dcf3613f944c3e02527959bbf52370c3
+    cwe: 918
+    class: ssrf
+    severity: critical
+    files:
+      - path: opendj-dsml-servlet/src/main/java/org/opends/dsml/protocol/ByteStringUtility.java
+        lines: [58]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "server-side dereferencing of xsd:anyURI DSML values is now off by default and, when enabled, restricted by a scheme allowlist, an address filter, connect/read timeouts and a 10 MiB size cap"
+    source: "https://github.com/OpenIdentityPlatform/OpenDJ/commit/131e8576dcf3613f944c3e02527959bbf52370c3"
+
+  - id: CVE-2022-2232
+    repo: https://github.com/keycloak/keycloak
+    vuln_commit: abdf5a875f3d003bf5d35b8778cd63ef89f28dcf
+    fix_commit: 4252e394cf725b16f7e4e19aa32b03fd3fe13fde
+    cwe: 90
+    class: ldap-injection
+    severity: medium
+    files:
+      - path: federation/ldap/src/main/java/org/keycloak/storage/ldap/idm/store/ldap/LDAPOperationManager.java
+        lines: [389]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "applied EscapeStrategy.DEFAULT.escape(id) to the user-supplied id before it is concatenated into the LDAP search filter used by getFilterById()"
+    source: "https://github.com/keycloak/keycloak/commit/4252e394cf725b16f7e4e19aa32b03fd3fe13fde"
+
+  - id: CVE-2026-63490
+    repo: https://github.com/jknack/handlebars.java
+    vuln_commit: c95855064f48f1a66af2a5da5a9c1522d7f57264
+    fix_commit: 61f43423a337b87db5fec1fe59f0725aaaa38df5
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: handlebars-springmvc/src/main/java/com/github/jknack/handlebars/springmvc/SpringTemplateLoader.java
+        lines: [58, 62]
+      - path: handlebars-springmvc/src/main/java/com/github/jknack/handlebars/springmvc/HandlebarsViewResolver.java
+        lines: [166, 169]
+    sast_detectable: false
+    reason_if_not: "no filesystem API appears on the tainted path. The view name reaches Spring's ResourceLoader.getResource(), which resolves classpath:/file: locations internally, so a pattern or intrafile-taint rule keyed on File/Paths/FileInputStream/Files sinks has nothing to match; recognising it requires modelling ResourceLoader as a file-read sink and knowing that a '#' fragment defeats the suffix check."
+    fix_summary: "rejected view names containing ':', '#' or '..' in HandlebarsViewResolver.configure(), enforced that the normalised location stays under the configured prefix in SpringTemplateLoader.getResource(), and rejected resolved URLs carrying a fragment or query"
+    source: "https://github.com/jknack/handlebars.java/commit/61f43423a337b87db5fec1fe59f0725aaaa38df5"
+
+  - id: CVE-2026-35582
+    repo: https://github.com/NationalSecurityAgency/emissary
+    vuln_commit: 082b263a19532454b24dfbed1605311854ea778f
+    fix_commit: 1faf33f2494c0128f250d7d2e8f2da99bbd32ae8
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: src/main/java/emissary/util/shell/Executrix.java
+        lines: [121, 1177, 1195]
+    sink_note: "IN_FILE_ENDING / OUT_FILE_ENDING stored raw, later substituted into the EXEC_COMMAND shell line"
+    sast_detectable: false
+    reason_if_not: "the changed lines are plain field assignments in a setter and a config read; the shell invocation that consumes them lives in a different method and is built by template substitution over EXEC_COMMAND. There is no dangerous expression at the annotated lines, so a pattern rule sees an ordinary assignment and an intrafile-taint rule has no sink to reach."
+    fix_summary: "added INVALID_FILE_ENDING_CHARS/cleanFileEnding() and applied it to the constructor's config reads and to setInFileEnding()/setOutFileEnding(), replacing shell metacharacters with '_'"
+    source: "https://github.com/NationalSecurityAgency/emissary/commit/1faf33f2494c0128f250d7d2e8f2da99bbd32ae8"

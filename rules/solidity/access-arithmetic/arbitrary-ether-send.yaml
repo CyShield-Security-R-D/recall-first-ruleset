@@ -1,0 +1,65 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.arbitrary-ether-send
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A caller-supplied address is used as the destination of an Ether transfer
+      (transfer / send / call{value}). Combined with a missing access check this
+      lets an attacker direct contract funds to an address they control
+      (arbitrary send). Restrict who can call the function and/or send only to a
+      fixed, trusted recipient.
+    metadata:
+      cwe:
+        - "CWE-284: Improper Access Control"
+        - "CWE-639: Authorization Bypass Through User-Controlled Key"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-105"
+        - "https://cwe.mitre.org/data/definitions/284.html"
+      vygl_provenance: net-new
+    patterns:
+      # value leaves via an address that is directly a function parameter
+      - pattern-either:
+          - pattern: "$DEST.transfer(...)"
+          - pattern: "$DEST.send(...)"
+          - pattern: "$DEST.call{value: $V}(...)"
+      - pattern-either:
+          - pattern-inside: function $F(..., address $DEST, ...) { ... }
+          - pattern-inside: function $F(..., address payable $DEST, ...) { ... }
+      # internal/private library helpers are not attacker-reachable entry points
+      - pattern-not-inside: function $F(...) internal { ... }
+      - pattern-not-inside: function $F(...) private { ... }
+      - pattern-not-inside: function $F(...) internal $MOD { ... }
+      - pattern-not-inside: function $F(...) private $MOD { ... }
+      # auth-gated (trusted-caller) transfers: an admin/owner/governance role
+      # directing funds is an intended operation, not an arbitrary send.
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $MOD { ... }"
+            - metavariable-regex: &authmod
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) $M1 $M2 $M3 $MOD { ... }"
+            - metavariable-regex: *authmod
+      # inline admin/owner authorization check
+      - pattern-not-inside: |
+          function $F(...) {
+            ...
+            require(msg.sender == $ADMIN, ...);
+            ...
+          }

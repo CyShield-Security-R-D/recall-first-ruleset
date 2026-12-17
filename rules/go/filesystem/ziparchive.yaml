@@ -1,0 +1,90 @@
+# License: Apache 2.0 (c) gosec
+# source (original): https://github.com/securego/gosec/blob/master/rules/archive.go
+# Modified for vygl-rules: rule id renamed, metadata edited, patterns changed, message changed.
+rules:
+- id: vygl.go.filesystem.ziparchive
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: 'The application may be vulnerable to a path traversal if it extracts untrusted archive files
+    (Zip Slip / Tar Slip). Archive file names read from zip.File.Name, zip.FileHeader.Name, tar.Header.Name,
+    or tar.Header.Linkname flow into filepath.Join, os.Create, os.OpenFile, or os.MkdirAll without a containment
+    check. An attacker can include "../.." sequences in the archive entry name to overwrite or place files
+    in system or application directories. Also watch for symlink entries (tar.Header with Typeflag ==
+    tar.TypeSymlink) that can escape the destination directory. Always validate: filepath.Clean(filepath.Join(dest,
+    name)) retains the dest prefix; reject names where filepath.IsLocal (Go 1.20+) returns false.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - zip-slip
+    technology:
+    - go
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://snyk.io/research/zip-slip-vulnerability
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: go_filesystem_rule-ziparchive
+    vygl_license: Apache-2.0
+  pattern-sources:
+  - pattern: zip.OpenReader(...)
+  - pattern: zip.NewReader(...)
+  - pattern: tar.NewReader(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if !strings.HasPrefix($CLEAN, "...") {...}
+
+          '
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if strings.HasPrefix($CLEAN, "...") {...}
+
+          '
+      - pattern: '$CLEAN := $PKG.Clean(...)
+
+          ...
+
+          if strings.HasPrefix($CLEAN, "...") == false {...}
+
+          '
+    - metavariable-regex:
+        metavariable: $PKG
+        regex: ^((file)?path)$
+  pattern-sinks:
+  - pattern: filepath.Join(...)
+  - pattern: path.Join(...)
+  - pattern: os.Create(...)
+  - pattern: os.OpenFile(...)
+  - pattern: os.WriteFile(...)
+  - pattern: os.Mkdir(...)
+  - pattern: os.MkdirAll(...)
+  - pattern: os.Symlink(...)
+  - pattern: os.Link(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

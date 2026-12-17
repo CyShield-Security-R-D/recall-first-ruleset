@@ -1,0 +1,75 @@
+rules:
+  - id: vygl.c.command-exec.shell-dash-c-tainted
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input is passed as the command string to an explicit shell
+      invocation ("sh -c" / "bash -c" via execl/execlp/execv). Spawning a shell with a
+      tainted "-c" argument is equivalent to OS command injection. Drop the shell and
+      execute the target program directly with execve() and an argument vector, or
+      strictly validate the value first.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: secure_getenv(...)
+              - pattern: g_getenv(...)
+              - pattern: argv[$I]
+              - pattern: optarg
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: getline(&$BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: sprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: snprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: asprintf(&$DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: execl($SH, "sh", "-c", $CMD, ...)
+              - pattern: execl($SH, "bash", "-c", $CMD, ...)
+              - pattern: execl($SH, "/bin/sh", "-c", $CMD, ...)
+              - pattern: execl($SH, $SH0, "-c", $CMD, ...)
+              - pattern: execlp("sh", "sh", "-c", $CMD, ...)
+              - pattern: execlp("bash", "bash", "-c", $CMD, ...)
+              - pattern: execle($SH, $SH0, "-c", $CMD, ...)
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: 'execv($SH, (char *[]){$SH0, "-c", $CMD, ...})'
+              - pattern: 'execvp($SH, (char *[]){$SH0, "-c", $CMD, ...})'
+          - focus-metavariable: $CMD

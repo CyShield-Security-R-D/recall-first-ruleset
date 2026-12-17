@@ -1,0 +1,63 @@
+rules:
+- id: vygl.php.symfony.process-command-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted Symfony request data flows into a shell command line via Process::fromShellCommandline(),
+    the string-form Process constructor, or directly into proc_open / exec / shell_exec / system / passthru
+    / popen / pcntl_exec. Because the string is interpreted by a shell, attacker input can inject additional
+    commands (RCE). Use the array form new Process(['bin', $arg1, $arg2]), which passes arguments without
+    a shell, and never build a shell command string from request input.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - symfony
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://symfony.com/doc/current/components/process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->query->get(...)
+    - pattern: $REQ->request->get(...)
+    - pattern: $REQ->headers->get(...)
+    - pattern: $REQ->cookies->get(...)
+    - pattern: $REQ->get(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: escapeshellarg(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Process::fromShellCommandline(...)
+    - pattern: \Symfony\Component\Process\Process::fromShellCommandline(...)
+    - pattern: proc_open(...)
+    - pattern: exec(...)
+    - pattern: shell_exec(...)
+    - pattern: system(...)
+    - pattern: passthru(...)
+    - pattern: popen(...)
+    - pattern: pcntl_exec(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

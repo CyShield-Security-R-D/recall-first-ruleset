@@ -1,0 +1,105 @@
+rules:
+- id: vygl.java.servlet-jsp.request-dispatcher-path-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: An untrusted HTTP request value is used as the path passed to ServletRequest.getRequestDispatcher
+    / ServletContext.getRequestDispatcher and then forwarded/included. An attacker can traverse to internal
+    resources (e.g. "/WEB-INF/web.xml" or another servlet) leading to file disclosure or authorization
+    bypass. Map the request to a fixed allow-list of view names rather than dispatching to an attacker-controlled
+    path.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+  - pattern: (javax.servlet.http.Cookie $CK).getValue(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.ServletRequest $R).getRequestDispatcher(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $R).getRequestDispatcher(...)
+      - pattern: (javax.servlet.ServletContext $C).getRequestDispatcher(...)
+      - pattern: (jakarta.servlet.ServletRequest $R).getRequestDispatcher(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $R).getRequestDispatcher(...)
+      - pattern: (jakarta.servlet.ServletContext $C).getRequestDispatcher(...)
+      - pattern: getServletContext().getRequestDispatcher(...)
+      - pattern: (javax.servlet.ServletContext $C).getResourceAsStream(...)
+      - pattern: (javax.servlet.ServletContext $C).getResource(...)
+      - pattern: (javax.servlet.ServletContext $C).getRealPath(...)
+      - pattern: (jakarta.servlet.ServletContext $C).getResourceAsStream(...)
+      - pattern: (jakarta.servlet.ServletContext $C).getResource(...)
+      - pattern: (jakarta.servlet.ServletContext $C).getRealPath(...)
+      - patterns:
+        - pattern: $SRC.$METHOD(...)
+        - metavariable-pattern:
+            metavariable: $SRC
+            pattern-either:
+            - pattern: getClass()
+            - pattern: getClass().getClassLoader()
+            - pattern: (ClassLoader $CL)
+            - pattern: (Class $CLZ)
+            - pattern: $X.getClassLoader()
+        - metavariable-pattern:
+            metavariable: $METHOD
+            pattern-either:
+            - pattern: getResourceAsStream
+            - pattern: getResource
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $MAP.get(...)
+      - pattern: $MAP.getOrDefault(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

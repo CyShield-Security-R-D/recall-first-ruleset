@@ -1,0 +1,121 @@
+rules:
+- id: vygl.go.gin-echo.template-html-bypass
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin/Echo request data is wrapped in template.HTML, template.JS, template.URL, or
+    template.CSS before being rendered. These types tell html/template that the value is already safe
+    and explicitly DISABLE contextual auto-escaping, so attacker-controlled markup or script is emitted
+    verbatim into the page (stored or reflected XSS). Never cast request data to template.HTML/JS/URL/CSS;
+    pass it as a plain string so the template engine escapes it, or sanitize with a vetted HTML sanitizer
+    (e.g. bluemonday) first.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template#HTML
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.GetQuery(...)
+          - pattern: $C.QueryArray(...)
+          - pattern: $C.QueryMap(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.DefaultPostForm(...)
+          - pattern: $C.GetPostForm(...)
+          - pattern: $C.PostFormArray(...)
+          - pattern: $C.PostFormMap(...)
+          - pattern: $C.GetHeader(...)
+          - pattern: $C.Cookie(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.QueryParams(...)
+          - pattern: $C.FormValue(...)
+          - pattern: $C.FormParams(...)
+          - pattern: $C.Request().Header.Get(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: html.EscapeString(...)
+  - pattern: template.HTMLEscapeString(...)
+  - pattern: $P.Sanitize(...)
+  - pattern: $P.SanitizeBytes(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: template.HTML($X)
+      - pattern: template.JS($X)
+      - pattern: template.JSStr($X)
+      - pattern: template.URL($X)
+      - pattern: template.CSS($X)
+      - pattern: template.HTMLAttr($X)
+      - pattern: template.Srcset($X)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

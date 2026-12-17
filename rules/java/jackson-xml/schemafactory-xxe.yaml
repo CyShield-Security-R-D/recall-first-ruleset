@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.jackson-xml.schemafactory-xxe
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A javax.xml.validation.SchemaFactory compiles a schema without restricting access to external
+      DTDs and schemas. By default the factory resolves xsd:import / external entities, so validating
+      against an attacker-influenced schema enables XXE and SSRF. Harden the factory before
+      newSchema(): setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "") and
+      setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "").
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $FACTORY = javax.xml.validation.SchemaFactory.newInstance(...);
+          ...
+      - pattern: $FACTORY.newSchema(...)
+      - pattern-not-inside: |
+          $FACTORY.setProperty(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, ...);
+          ...

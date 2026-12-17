@@ -1,0 +1,72 @@
+rules:
+- id: vygl.ruby.rails.activerecord-where-sqli
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is interpolated into an ActiveRecord query condition (where / having).
+    String interpolation inside a SQL fragment lets an attacker inject arbitrary SQL. Use parameter placeholders
+    (where("col = ?", value)) or a hash condition (where(col: value)) instead.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - activerecord
+    references:
+    - https://rails-sqli.org/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://guides.rubyonrails.org/security.html#sql-injection
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.where("...#{...}...")
+    - pattern: $M.where("...#{...}...", ...)
+    - pattern: $M.where("..." + ...)
+    - pattern: $M.where(... + "...")
+    - pattern: $M.where(... % ...)
+    - pattern: $M.where(...).where("...#{...}...")
+    - pattern: $M.rewhere("...#{...}...")
+    - pattern: $M.having("...#{...}...")
+    - pattern: $M.having("..." + ...)
+    - pattern: $M.find_by("...#{...}...")
+    - pattern: $M.find_by!("...#{...}...")
+    - pattern: where("...#{...}...")
+    - pattern: where("..." + ...)
+    - pattern: having("...#{...}...")
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

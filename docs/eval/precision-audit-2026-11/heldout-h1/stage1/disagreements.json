@@ -1,0 +1,603 @@
+[
+  {
+    "cve": "CVE-2024-28335",
+    "ecosystem": "PyPI",
+    "rank": 13,
+    "labeller1": {
+      "cve": "CVE-2024-28335",
+      "ecosystem": "PyPI",
+      "rank": 13,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "sink_unchanged_by_fix: true. utils.py:152 is the changed line: an 'untrusted' path converter that performs no traversal sanitisation. db.py:1294 (Database.to_fs_path) is the unchanged filesystem-path construction sink that consumes it; db.py is not touched by the fix. The second half of the fix is purely added validation at the top of make_editor_session in lektor/editor.py (path first used at editor.py:41), not annotated. Detectability is uncertain: the request source is in the admin API module, the flow crosses three files (admin api -> editor.py -> db.py -> utils.py), and no single file contains both a source and a sink. Marked detectable because a concrete path-join sink on a value explicitly named untrusted exists, per the instruction to choose false only when no concrete sink can be pointed to; a reviewer preferring the cross-file criterion would flip this to false.",
+      "entry": {
+        "id": "CVE-2024-28335",
+        "repo": "https://github.com/lektor/lektor",
+        "vuln_commit": "4b5731226f5e2a3f70ecf258d6718e99a962921c",
+        "fix_commit": "7393d87bd354e43120937789956175064e4610a0",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "lektor/utils.py",
+            "lines": [
+              152
+            ]
+          },
+          {
+            "path": "lektor/db.py",
+            "lines": [
+              1294
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "untrusted_to_os_path now normalises through cleanup_path (dropping parent-directory segments) and make_editor_session rejects paths that do not round-trip through parse_path.",
+        "source": "https://github.com/lektor/lektor/commit/7393d87bd354e43120937789956175064e4610a0"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2024-28335",
+      "ecosystem": "PyPI",
+      "rank": 13,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Path traversal whose pieces sit in three files: the untrusted path enters via the admin API module, the inadequate normalizer is lektor/utils.py:untrusted_to_os_path, and the filesystem sinks are reached through pad.db.to_fs_path()/load_raw_data() in lektor/db.py. Neither changed file contains both an untrusted source and a file-system sink expression on the path value, so locating it needs cross-file reasoning.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "utils.py:152 is the inadequate sanitizer line (changed by fix). editor.py:41 is the first use of the unvalidated `path` argument in make_editor_session (pad.db.load_raw_data(path, ...)); the fix adds validation above it and leaves it unchanged. Detectability is a judgement call: the class (path traversal) is normally SAST-visible and editor.py does contain file operations (os.unlink/shutil.rmtree/atomic_open around lines 289-320) on values derived from self.path via self.pad.db.to_fs_path(), so a taint tracker that propagates through object attributes and unknown method calls and treats function parameters as sources could arguably reach them. I chose false because the annotated lines themselves are a string normalizer and a DB-load call, not sinks.",
+      "entry": {
+        "id": "CVE-2024-28335",
+        "repo": "https://github.com/lektor/lektor",
+        "vuln_commit": "4b5731226f5e2a3f70ecf258d6718e99a962921c",
+        "fix_commit": "7393d87bd354e43120937789956175064e4610a0",
+        "cwe": 22,
+        "class": "path-traversal",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "lektor/utils.py",
+            "lines": [
+              152
+            ]
+          },
+          {
+            "path": "lektor/editor.py",
+            "lines": [
+              41
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Path traversal whose pieces sit in three files: the untrusted path enters via the admin API module, the inadequate normalizer is lektor/utils.py:untrusted_to_os_path, and the filesystem sinks are reached through pad.db.to_fs_path()/load_raw_data() in lektor/db.py. Neither changed file contains both an untrusted source and a file-system sink expression on the path value, so locating it needs cross-file reasoning.",
+        "fix_summary": "untrusted_to_os_path() now runs the path through cleanup_path() to drop parent-directory segments, and make_editor_session() rejects non-canonical paths with BadEdit.",
+        "source": "https://github.com/lektor/lektor/commit/7393d87bd354e43120937789956175064e4610a0"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2017-1000488",
+    "ecosystem": "Packagist",
+    "rank": 14,
+    "labeller1": {
+      "cve": "CVE-2017-1000488",
+      "ecosystem": "Packagist",
+      "rank": 14,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The file contains neither a taint source nor an output sink: populateField() receives $value as a parameter (query-string value supplied by a caller in another file) and splices it into an HTML string held in a by-reference variable that is rendered elsewhere. The defect is that the custom sanitizer (strip_tags + urldecode) is inadequate for an HTML attribute context, which requires cross-file data flow plus context-sensitivity reasoning to establish.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Line 214 is the attribute-context HTML construction for text/email/hidden fields; line 272 is the insufficient sanitizer body (the line the fix actually changes; line 214 itself is unchanged by the fix but is safe afterwards because the sanitizer is fixed). The checkbox/radio/select branches (parent lines 233, 239, 246, 248, 259-260: urldecode only) are also changed, but there the value must already match an existing option/input value in the form HTML via regex/str_replace, so they are hardening rather than the primary sink and are not annotated. Detectability is a judgement call: a concrete HTML-concatenation expression does exist in the file, and a reviewer who counts intra-procedural 'parameter -> HTML string' as detectable could flip this to true; I chose false because source and render sink are both outside the file.",
+      "entry": {
+        "id": "CVE-2017-1000488",
+        "repo": "https://github.com/mautic/mautic",
+        "vuln_commit": "62106740a4dd80dd68e8dca0fa419055575bf6f5",
+        "fix_commit": "bda60c0eefbd19c759589e975e63ab1d201c1b8e",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "app/bundles/FormBundle/Helper/FormFieldHelper.php",
+            "lines": [
+              214,
+              272
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "The file contains neither a taint source nor an output sink: populateField() receives $value as a parameter (query-string value supplied by a caller in another file) and splices it into an HTML string held in a by-reference variable that is rendered elsewhere. The defect is that the custom sanitizer (strip_tags + urldecode) is inadequate for an HTML attribute context, which requires cross-file data flow plus context-sensitivity reasoning to establish.",
+        "fix_summary": "sanitizeValue() now also encodes \", < and > as HTML entities, and the checkbox/radio/select branches use sanitizeValue() instead of bare urldecode().",
+        "source": "https://github.com/mautic/mautic/commit/bda60c0eefbd19c759589e975e63ab1d201c1b8e"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2017-1000488",
+      "ecosystem": "Packagist",
+      "rank": 14,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Form auto-fill builds HTML by string concatenation with a URL-supplied value. sanitizeValue() (line 272) only does strip_tags(urldecode()), which does not stop a double quote from breaking out of value=\"...\" (line 214: inline JS event-handler injection); the checkbox/radio branches (239, 248) used bare urldecode(). Fix makes sanitizeValue() also encode quotes/angle brackets and uses it in all branches. The value arrives as a method parameter (request source is in the caller, another file) and the HTML is returned rather than echoed here, so a strict single-file taint tracker lacks a source; detectability rests on the HTML-concatenation-with-weak-sanitizer construct. Line 214 itself is textually unchanged by the fix (the sanitizer it calls changed); 239/248/272 are changed lines.",
+      "entry": {
+        "id": "CVE-2017-1000488",
+        "repo": "https://github.com/mautic/mautic",
+        "vuln_commit": "62106740a4dd80dd68e8dca0fa419055575bf6f5",
+        "fix_commit": "bda60c0eefbd19c759589e975e63ab1d201c1b8e",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "app/bundles/FormBundle/Helper/FormFieldHelper.php",
+            "lines": [
+              214,
+              239,
+              248,
+              272
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "sanitizeValue() now also replaces \", < and > with HTML entities and is applied in the checkbox, radio and select branches instead of bare urldecode().",
+        "source": "https://github.com/mautic/mautic/commit/bda60c0eefbd19c759589e975e63ab1d201c1b8e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2020-6578",
+    "ecosystem": "Packagist",
+    "rank": 18,
+    "labeller1": {
+      "cve": "CVE-2020-6578",
+      "ecosystem": "Packagist",
+      "rank": 18,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "The fix is purely added code (direct-access guards) in six files; the commit message names no specific sink. I identified the reflected sink by reading the parent files: tpl_main_page.php assigns $_GET['main_page'] to $body_id and echoes it unescaped in the <body id> attribute, which is reachable before any undefined-object fatal when the file is requested directly. These sink lines are unchanged by the fix (sink_unchanged_by_fix: true), so a tool may still report them post-fix. html_header.php and main_template_vars.php also received guards but call $zco_notifier->notify() / $template methods on undefined objects first, so I did not find a comparable reachable echo there and did not annotate them. The choice of sink is my inference, not stated by the maintainers, hence medium confidence.",
+      "entry": {
+        "id": "CVE-2020-6578",
+        "repo": "https://github.com/zencart/zencart",
+        "vuln_commit": "e06dbb1ee1fd558a9bd988d712eb61bdbf3e7143",
+        "fix_commit": "aa11e1e06c11b8a2940299a4bec0ac3dd95a7895",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "includes/templates/template_default/common/tpl_main_page.php",
+            "lines": [
+              62,
+              64
+            ]
+          },
+          {
+            "path": "includes/templates/responsive_classic/common/tpl_main_page.php",
+            "lines": [
+              86,
+              88
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added an 'if (!defined(\"IS_ADMIN_FLAG\")) die(\"Illegal Access\")' direct-access guard at the top of the common template files of both bundled templates.",
+        "source": "https://github.com/zencart/zencart/commit/aa11e1e06c11b8a2940299a4bec0ac3dd95a7895"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2020-6578",
+      "ecosystem": "Packagist",
+      "rank": 18,
+      "status": "reject",
+      "reject_reason": "fix is purely ADDED code: an \"if (!defined('IS_ADMIN_FLAG')) die('Illegal Access');\" direct-access guard prepended to six template files (24 added lines, 0 removed); no vulnerable line or identifiable sink at the parent can be pointed to with confidence.",
+      "sast_detectable": false,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "The reflected XSS is reachable only by requesting the template files directly. The files do read $_GET['main_page'] (e.g. template_default/common/tpl_main_page.php:62, main_template_vars.php:33) but in normal operation that value is sanitised by the bootstrap, and from the diff alone I cannot tell which output is the reflected one under direct access, so I did not guess a sink line.",
+      "entry": null
+    }
+  },
+  {
+    "cve": "CVE-2023-28475",
+    "ecosystem": "Packagist",
+    "rank": 19,
+    "labeller1": {
+      "cve": "CVE-2023-28475",
+      "ecosystem": "Packagist",
+      "rank": 19,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "The vulnerable line only hands a controller-action route argument to the view layer ($this->set(...)); there is no explicit request-source API and no HTML output in the file. The reflection happens in a separate view file (concrete/single_pages/account/messages.php uses $msgID), so locating the XSS needs framework knowledge that action parameters are attacker-controlled plus cross-file controller-to-view flow.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "The raw value passes UserPrivateMessage::getByID($msgID, ...) first, so the payload presumably relies on loose numeric casting in the lookup (e.g. '1<script>'); that cannot be confirmed from this commit alone. The unchanged neighbouring line 121 (View::url(..., $boxID, $msgID)) also carries the raw value and is not touched by the fix; not annotated. Detectability is a judgement call: a tool that models controller action parameters as sources and view->set as a sink could flag line 122; chose false because neither a recognisable source nor an output sink is in the file.",
+      "entry": {
+        "id": "CVE-2023-28475",
+        "repo": "https://github.com/concretecms/concretecms",
+        "vuln_commit": "8bb879091aa71e93d1e4ef7fa333551ddb38377b",
+        "fix_commit": "861ba66d248165c9ee9d6d11a0457908b97d68f0",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "concrete/controllers/single_page/account/messages.php",
+            "lines": [
+              122
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "The vulnerable line only hands a controller-action route argument to the view layer ($this->set(...)); there is no explicit request-source API and no HTML output in the file. The reflection happens in a separate view file (concrete/single_pages/account/messages.php uses $msgID), so locating the XSS needs framework knowledge that action parameters are attacker-controlled plus cross-file controller-to-view flow.",
+        "fix_summary": "The view variable is now set from $msg->getMessageID() (the id of the loaded message) rather than the raw msgID route argument.",
+        "source": "https://github.com/concretecms/concretecms/commit/861ba66d248165c9ee9d6d11a0457908b97d68f0"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2023-28475",
+      "ecosystem": "Packagist",
+      "rank": 19,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "One-line fix in Messages::reply($boxID, $msgID): the URL-path-supplied $msgID (also fed from $this->post('msgID') at line 139 via send()) was passed straight to the view, where it is printed unescaped; the fix passes the integer id of the loaded message instead. The tainted expression is on the annotated line, but the source is a controller-action route parameter and the HTML output is in the view file (another file, unchanged), so detection needs framework knowledge that action parameters are request data and that set() exposes them to a template. I marked it detectable because the injectable expression can be pointed to; a strict single-file reading could say false. Line 121 (backURL built with the same $msgID through View::url) is left unchanged by the fix and not annotated.",
+      "entry": {
+        "id": "CVE-2023-28475",
+        "repo": "https://github.com/concretecms/concretecms",
+        "vuln_commit": "8bb879091aa71e93d1e4ef7fa333551ddb38377b",
+        "fix_commit": "861ba66d248165c9ee9d6d11a0457908b97d68f0",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "medium",
+        "files": [
+          {
+            "path": "concrete/controllers/single_page/account/messages.php",
+            "lines": [
+              122
+            ]
+          }
+        ],
+        "sink_note": "raw request-supplied msgID handed to the view and reflected",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "The view now receives $msg->getMessageID() (the loaded message's own id) instead of the request-supplied msgID.",
+        "source": "https://github.com/concretecms/concretecms/commit/861ba66d248165c9ee9d6d11a0457908b97d68f0"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2025-62366",
+    "ecosystem": "npm",
+    "rank": 20,
+    "labeller1": {
+      "cve": "CVE-2025-62366",
+      "ecosystem": "npm",
+      "rank": 20,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Defect is an ordering bug in a hand-rolled sanitizer: HTML tags are stripped with a regex (line 126) and only afterwards entities are decoded with he.decode (line 129), so entity-encoded markup (&lt;script&gt;) is re-materialised after stripping. Marked detectable because there is a concrete construct to point at (regex tag stripping followed by entity decode, i.e. incomplete/misordered sanitization), but this is borderline: there is no classic sink in this file (function returns a string) and a reviewer could reasonably call it logic-only. The fix only swaps the two statements, so both statements still exist after the fix in the opposite order.",
+      "entry": {
+        "id": "CVE-2025-62366",
+        "repo": "https://github.com/eladnava/mailgen",
+        "vuln_commit": "a28008ec07805e595f699d5a9c5674cf640fe625",
+        "fix_commit": "7279a983481d05c51aa451e86146f98aaa42fee9",
+        "cwe": 116,
+        "class": "xss",
+        "severity": "low",
+        "files": [
+          {
+            "path": "index.js",
+            "lines": [
+              126,
+              129
+            ]
+          }
+        ],
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Moved the regex HTML tag stripping to after the he.decode entity decoding.",
+        "source": "https://github.com/eladnava/mailgen/commit/7279a983481d05c51aa451e86146f98aaa42fee9"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2025-62366",
+      "ecosystem": "npm",
+      "rank": 20,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Sanitiser-ordering logic flaw (strip tags then decode entities); no dangerous API or output sink in the file, the unsafe value is only returned.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "Defect is the ORDER of two sanitisation steps (strip tags, then entity-decode). There is no HTML/DOM sink in the file: the function just returns a string that the caller mails. Borderline: an analyser with a specific 'decode after sanitise' pattern could see it at these two lines, but there is no injectable sink expression to point at, so the stricter reading (false) was chosen. Both lines exist unchanged in the fix, only swapped.",
+      "entry": {
+        "id": "CVE-2025-62366",
+        "repo": "https://github.com/eladnava/mailgen",
+        "vuln_commit": "a28008ec07805e595f699d5a9c5674cf640fe625",
+        "fix_commit": "7279a983481d05c51aa451e86146f98aaa42fee9",
+        "cwe": 79,
+        "class": "xss",
+        "severity": "low",
+        "files": [
+          {
+            "path": "index.js",
+            "lines": [
+              126,
+              129
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Sanitiser-ordering logic flaw (strip tags then decode entities); no dangerous API or output sink in the file, the unsafe value is only returned.",
+        "fix_summary": "Moved the regex tag-stripping step to after the HTML entity decode in generatePlaintext.",
+        "source": "https://github.com/eladnava/mailgen/commit/7279a983481d05c51aa451e86146f98aaa42fee9"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-24737",
+    "ecosystem": "npm",
+    "rank": 21,
+    "labeller1": {
+      "cve": "CVE-2026-24737",
+      "ecosystem": "npm",
+      "rank": 21,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "low",
+      "notes": "PDF object injection: caller-supplied values are concatenated unescaped into PDF name objects. Fix commit is titled 'Merge commit from fork' but has a single parent (squash), and its diff is exactly the security change. Concrete injectable concatenations exist at the annotated lines, hence detectable=true, but the output context is a PDF content stream rather than a conventional sink API, so recognising it needs domain knowledge of PDF syntax; a reviewer may prefer false. Line 750 is the pass-through of '/'-prefixed strings in arrayToPdfArray; 1397/1464/2145 are the DV, V and AS setters. Line 2298 (another `_AS = \"/\" + value`) is the same pattern but was NOT changed by the fix, so it is not annotated.",
+      "entry": {
+        "id": "CVE-2026-24737",
+        "repo": "https://github.com/parallax/jsPDF",
+        "vuln_commit": "685e41e19905fefeb3a0bee415d59a650a6a5693",
+        "fix_commit": "da291a5f01b96282545c9391996702cdb8879f79",
+        "cwe": 116,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/modules/acroform.js",
+            "lines": [
+              750,
+              1397,
+              1464,
+              2145
+            ]
+          }
+        ],
+        "sink_note": "user-controlled value written into a PDF name object without escaping delimiters, allowing injection of arbitrary PDF objects/actions",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Added pdfEscapeName (hex-escapes PDF delimiters/whitespace/#) and applied it to name values in arrayToPdfArray and the DV, V and AS setters.",
+        "source": "https://github.com/parallax/jsPDF/commit/da291a5f01b96282545c9391996702cdb8879f79"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-24737",
+      "ecosystem": "npm",
+      "rank": 21,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Missing output encoding for a domain-specific format (PDF name objects) expressed as ordinary string concatenation; no generic dangerous sink API in the file.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Merge-from-fork commit with a single parent; its diff is the security change. Four distinct unescaped writes annotated (line 750 in arrayToPdfArray, 1397 _DV, 1464 _V, 2145 _AS in AcroFormButton). A second identical '_AS = \"/\" + value' at line 2298 was NOT changed by the fix and is not annotated. Judged not detectable because the 'sink' is plain string concatenation into a library-internal PDF serialisation buffer with no recognisable dangerous API; recognising it needs knowledge of PDF syntax and of where the buffer ends up. Reasonable people could argue 'injection, therefore detectable'.",
+      "entry": {
+        "id": "CVE-2026-24737",
+        "repo": "https://github.com/parallax/jsPDF",
+        "vuln_commit": "685e41e19905fefeb3a0bee415d59a650a6a5693",
+        "fix_commit": "da291a5f01b96282545c9391996702cdb8879f79",
+        "cwe": 116,
+        "class": "other",
+        "severity": "high",
+        "files": [
+          {
+            "path": "src/modules/acroform.js",
+            "lines": [
+              750,
+              1397,
+              1464,
+              2145
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Missing output encoding for a domain-specific format (PDF name objects) expressed as ordinary string concatenation; no generic dangerous sink API in the file.",
+        "fix_summary": "Added pdfEscapeName() and applied it where name objects are written: arrayToPdfArray and the DV, V and appearanceState (AS) setters.",
+        "source": "https://github.com/parallax/jsPDF/commit/da291a5f01b96282545c9391996702cdb8879f79"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-23947",
+    "ecosystem": "npm",
+    "rank": 24,
+    "labeller1": {
+      "cve": "CVE-2026-23947",
+      "ecosystem": "npm",
+      "rank": 24,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": true,
+      "confidence": "low",
+      "notes": "sink_unchanged_by_fix: true. The fix only changes getEnumNames/getEnumDescriptions (lines 10-26 at parent) to map values through jsStringEscape; the code-emitting template literals are untouched and are what is annotated: line 93 (description emitted into a /** */ comment, the advisory's x-enum-descriptions vector, breakable with */) and lines 99 and 156 (x-enum name emitted as a quoted key in the const / native enum). This is code injection into GENERATED source text (written to a file later, not eval'd here), so although a concrete injectable expression exists, recognising it as a code sink needs the knowledge that this string is emitted as TypeScript; the taint source (OpenAPI spec) and file write are outside this file. A reviewer may prefer sast_detectable=false. A tool may legitimately still flag these lines after the fix.",
+      "entry": {
+        "id": "CVE-2026-23947",
+        "repo": "https://github.com/orval-labs/orval",
+        "vuln_commit": "d47e831637a1dd717ae8441ca1a88d40477057ea",
+        "fix_commit": "9e5d93533904936678ba93b5d20f6bca176a4e1e",
+        "cwe": 94,
+        "class": "code-injection",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "packages/core/src/getters/enum.ts",
+            "lines": [
+              93,
+              99,
+              156
+            ]
+          }
+        ],
+        "sink_note": "unescaped OpenAPI x-enum-descriptions value emitted into generated TypeScript source",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "getEnumNames and getEnumDescriptions now pass each x-enum name/description through jsStringEscape before they reach the code templates.",
+        "source": "https://github.com/orval-labs/orval/commit/9e5d93533904936678ba93b5d20f6bca176a4e1e"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-23947",
+      "ecosystem": "npm",
+      "rank": 24,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Code-generator output injection: untrusted spec text concatenated into generated source text; no dangerous API in the file and the write-out is in other modules.",
+      "sink_unchanged_by_fix": true,
+      "confidence": "medium",
+      "notes": "Fix is at the source getters (lines 11-25); the lines that emit the values into generated code (93 description comment, 99 and 156 enum member names) are unchanged, hence sink_unchanged_by_fix. Judged not detectable: the injection target is a string of generated source code that is later written to disk by other modules; nothing in this file is an executing or otherwise recognisable sink, it is template-string building only.",
+      "entry": {
+        "id": "CVE-2026-23947",
+        "repo": "https://github.com/orval-labs/orval",
+        "vuln_commit": "d47e831637a1dd717ae8441ca1a88d40477057ea",
+        "fix_commit": "9e5d93533904936678ba93b5d20f6bca176a4e1e",
+        "cwe": 94,
+        "class": "code-injection",
+        "severity": "critical",
+        "files": [
+          {
+            "path": "packages/core/src/getters/enum.ts",
+            "lines": [
+              93,
+              99,
+              156
+            ]
+          }
+        ],
+        "sast_detectable": false,
+        "reason_if_not": "Code-generator output injection: untrusted spec text concatenated into generated source text; no dangerous API in the file and the write-out is in other modules.",
+        "fix_summary": "getEnumNames and getEnumDescriptions now map every x-enum name/description through jsStringEscape before returning them.",
+        "source": "https://github.com/orval-labs/orval/commit/9e5d93533904936678ba93b5d20f6bca176a4e1e"
+      }
+    }
+  },
+  {
+    "cve": "CVE-2026-67445",
+    "ecosystem": "Go",
+    "rank": 25,
+    "labeller1": {
+      "cve": "CVE-2026-67445",
+      "ecosystem": "Go",
+      "rank": 25,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": true,
+      "reason_if_not": "",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Pre-auth memory exhaustion: command lines are read from the client socket with bufio.Reader.ReadString('\\n') on a default-sized reader, which buffers an unbounded line. Marked detectable because there is a specific dangerous construct at the annotated lines (unbounded delimiter read from a network connection in the same function/file), which is the guide's exception to 'resource exhaustion without a specific dangerous construct'; a stricter reviewer could still class it as DoS/not detectable. Annotated the two ReadString sinks (pop3/server.go:132, smtpd/smtpd.go:817); the bufio.NewReader construction lines (pop3 110, smtpd 268 and 703) were also changed to NewReaderSize but are not themselves the defect.",
+      "entry": {
+        "id": "CVE-2026-67445",
+        "repo": "https://github.com/axllent/mailpit",
+        "vuln_commit": "4b96ebf6eaac9c36375194c1714cec2c7b79a558",
+        "fix_commit": "993bed95b3c74d95231af93bd0e0d4c3d5b4db4d",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "internal/pop3/server.go",
+            "lines": [
+              132
+            ]
+          },
+          {
+            "path": "internal/smtpd/smtpd.go",
+            "lines": [
+              817
+            ]
+          }
+        ],
+        "sink_note": "unbounded line buffered from unauthenticated client socket",
+        "sast_detectable": true,
+        "reason_if_not": "",
+        "fix_summary": "Uses fixed-size readers with ReadLine and rejects/drains command lines longer than the buffer in the SMTP and POP3 handlers.",
+        "source": "https://github.com/axllent/mailpit/commit/993bed95b3c74d95231af93bd0e0d4c3d5b4db4d"
+      }
+    },
+    "labeller2": {
+      "cve": "CVE-2026-67445",
+      "ecosystem": "Go",
+      "rank": 25,
+      "status": "accept",
+      "reject_reason": "",
+      "sast_detectable": false,
+      "reason_if_not": "Unbounded memory allocation from an unlimited-length protocol line: resource exhaustion that depends on the absence of a length cap on a network reader, not on an injectable expression or inherently dangerous API; bufio ReadString('\\n') is ubiquitous and benign in most contexts.",
+      "sink_unchanged_by_fix": false,
+      "confidence": "medium",
+      "notes": "Borderline: a concrete construct can be pointed to (bufio.Reader.ReadString('\\n') on a reader wrapping a net.Conn, pre-auth), so a reviewer could argue detectable=true for a rule targeting unbounded line reads from sockets. Chosen false because the class is resource exhaustion and the call is not dangerous per se. Lines: the two unbounded ReadString calls (pop3 132, smtpd 817).",
+      "entry": {
+        "id": "CVE-2026-67445",
+        "repo": "https://github.com/axllent/mailpit",
+        "vuln_commit": "4b96ebf6eaac9c36375194c1714cec2c7b79a558",
+        "fix_commit": "993bed95b3c74d95231af93bd0e0d4c3d5b4db4d",
+        "cwe": 770,
+        "class": "dos",
+        "severity": "high",
+        "files": [
+          {
+            "path": "internal/smtpd/smtpd.go",
+            "lines": [
+              817
+            ]
+          },
+          {
+            "path": "internal/pop3/server.go",
+            "lines": [
+              132
+            ]
+          }
+        ],
+        "sink_note": "reads an arbitrarily long SMTP/POP3 command line from the socket into memory before any length check",
+        "sast_detectable": false,
+        "reason_if_not": "Unbounded memory allocation from an unlimited-length protocol line: resource exhaustion that depends on the absence of a length cap on a network reader, not on an injectable expression or inherently dangerous API; bufio ReadString('\\n') is ubiquitous and benign in most contexts.",
+        "fix_summary": "Switched to fixed-size bufio readers with ReadLine, draining and rejecting over-long command lines in the SMTP and POP3 handlers.",
+        "source": "https://github.com/axllent/mailpit/commit/993bed95b3c74d95231af93bd0e0d4c3d5b4db4d"
+      }
+    }
+  }
+]

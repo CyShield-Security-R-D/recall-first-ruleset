@@ -1,0 +1,58 @@
+rules:
+- id: vygl.php.php-stdlib.ssrf-soap-xml
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a SOAP/XML loader that fetches a remote URL (SoapClient constructor
+    with tainted WSDL URL, simplexml_load_file, DOMDocument::load, or XMLReader::open). An attacker can
+    supply an internal URL to reach cloud metadata endpoints, internal services, or use file:// to read
+    local files — causing SSRF or local file disclosure. Only allow WSDL/URL values from a compile-time
+    constant or a strict server-side allowlist; never pass raw request data to these loaders.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://www.php.net/manual/en/class.soapclient.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+  pattern-sinks:
+  - pattern-either:
+    - pattern: new SoapClient($WSDL, ...)
+    - pattern: new SoapClient($WSDL)
+    - pattern: simplexml_load_file($URL, ...)
+    - pattern: simplexml_load_file($URL)
+    - pattern: $DOM->load($URL, ...)
+    - pattern: $DOM->load($URL)
+    - pattern: DOMDocument::load($URL, ...)
+    - pattern: XMLReader::open($URL, ...)
+    - pattern: XMLReader::open($URL)
+    - pattern: $READER->open($URL, ...)
+    - pattern: $READER->open($URL)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

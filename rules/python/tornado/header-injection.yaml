@@ -1,0 +1,85 @@
+rules:
+- id: vygl.python.tornado.header-injection
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler flows into a response header or cookie
+    value (self.set_header / self.add_header / self.set_cookie). User-controlled header values can enable
+    HTTP response splitting / CRLF injection (older Tornado versions) or attacker-controlled cookie values.
+    Validate and constrain the value to an expected set, strip CR/LF characters, and never echo raw request
+    data into a response header.
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cwe.mitre.org/data/definitions/113.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.headers.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: self.set_header($NAME, $VALUE)
+    - pattern: self.add_header($NAME, $VALUE)
+    - pattern: self.set_cookie($NAME, $VALUE, ...)
+    - pattern: self.set_cookie($NAME, $VALUE)
+  pattern-sanitizers:
+  - pattern: tornado.escape.url_escape(...)
+  - pattern: escape.url_escape(...)
+  - pattern: url_escape(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

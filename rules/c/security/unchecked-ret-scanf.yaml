@@ -1,0 +1,67 @@
+rules:
+- id: vygl.c.security.unchecked-ret-scanf
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - audit
+    vulnerability_class: Other Security
+    likelihood: MEDIUM
+    impact: LOW
+    technology:
+    - c
+    - cpp
+    references:
+    - https://codeql.github.com/codeql-query-help/cpp/cpp-missing-check-scanf/
+    cwe:
+    - CWE-252
+    owasp:
+    - A10:2025 - Mishandling of Exceptional Conditions
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-unchecked-ret-scanf
+    vygl_license: MIT
+  message: The software does not check the return value from a method or function,
+    which can prevent it from detecting unexpected states and conditions.
+  severity: WARNING
+  languages:
+  - c
+  - cpp
+  patterns:
+  - pattern: $FUN(...)
+  - metavariable-pattern:
+      metavariable: $FUN
+      pattern-either:
+      - pattern: scanf
+      - pattern: __isoc99_scanf
+      - pattern: vscanf
+      - pattern: __isoc99_vscanf
+      - pattern: fscanf
+      - pattern: __isoc99_fscanf
+      - pattern: vfscanf
+      - pattern: __isoc99_vfscanf
+      - pattern: sscanf
+      - pattern: __isoc99_sscanf
+      - pattern: vsscanf
+      - pattern: __isoc99_vsscanf
+      - pattern: wscanf
+      - pattern: vwscanf
+      - pattern: fwscanf
+      - pattern: vfwscanf
+      - pattern: swscanf
+      - pattern: vswscanf
+  - pattern-not-inside: $_ = $FUN(...)
+  - pattern-not-inside: <... $FUN(...) == $_ ...>
+  - pattern-not-inside: <... $_ == $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) != $_ ...>
+  - pattern-not-inside: <... $_ != $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) < $_ ...>
+  - pattern-not-inside: <... $_ > $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) <= $_ ...>
+  - pattern-not-inside: <... $_ >= $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) > $_ ...>
+  - pattern-not-inside: <... $_ < $FUN(...) ...>
+  - pattern-not-inside: <... $FUN(...) >= $_ ...>
+  - pattern-not-inside: <... $_ <= $FUN(...) ...>
+  - pattern-not-inside: return $FUN(...);

@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.ruby.crypto.jwt-encode-opaque-payload
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      JWT.encode is called with an opaque payload variable whose contents are not
+      visible at the call site. A JWT body is only Base64URL-encoded, NOT encrypted:
+      every claim is readable by anyone who obtains the token (the client, proxy and
+      access logs, browser storage, or an attacker who steals it). When the payload is
+      an arbitrary hash/object (e.g. a whole user record, a params hash, or a method
+      result) it is easy to leak passwords, tokens, PII, or other sensitive fields
+      into the token without realising it. Build the payload inline from an explicit
+      allow-list of non-sensitive claims (sub, exp, roles) instead of encoding an
+      opaque object.
+    patterns:
+      - pattern-either:
+          - pattern: JWT.encode($PAYLOAD, $SECRET, ...)
+          - pattern: JWT.encode $PAYLOAD, $SECRET, $ALG
+          - pattern: JWT.encode($PAYLOAD, $SECRET)
+      # only flag opaque variable payloads, not inline curated claim hashes
+      - metavariable-pattern:
+          metavariable: $PAYLOAD
+          patterns:
+            - pattern-not: "{ ... }"
+            - pattern-not: "{}"
+            - pattern-not: nil
+      # don't flag a variable that is bound to an inline hash literal just above
+      - pattern-not-inside: |
+          $PAYLOAD = { ... }
+          ...
+          JWT.encode($PAYLOAD, ...)
+    metadata:
+      cwe:
+        - "CWE-522: Insufficiently Protected Credentials"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [ruby, jwt]
+      references:
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://cwe.mitre.org/data/definitions/522.html"
+        - "https://github.com/jwt/ruby-jwt"
+      vygl_provenance: net-new

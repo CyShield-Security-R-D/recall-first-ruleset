@@ -1,0 +1,58 @@
+rules:
+  - id: vygl.javascript.xxe.expat-parser-untrusted
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A node-expat (libexpat) XML parser is driven with a non-literal value via
+      parser.parse()/parser.write(). node-expat is a SAX-style parser that
+      resolves XML entities and has no built-in way to disable DTD or external
+      entity processing, so feeding it any dynamic/attacker-influenced data
+      exposes the application to XML External Entity (XXE) injection and
+      entity-expansion (billion-laughs) denial of service. This fires whenever
+      the parsed value is not a hardcoded string literal, regardless of the data
+      source. Avoid parsing dynamic input with node-expat: prefer a JSON format
+      for untrusted data, or use an XML parser that lets you disable DTDs and
+      external entities and validate against a schema.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [javascript, node-expat]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing"
+        - "https://www.npmjs.com/package/node-expat"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $PARSER.parse($XML, ...)
+          - pattern: $PARSER.write($XML, ...)
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $EXPAT = require('node-expat')
+                  ...
+              - pattern-inside: |
+                  $PARSER = new $EXPAT.Parser(...)
+                  ...
+          - patterns:
+              - pattern-inside: |
+                  {..., Parser: $P, ...} = require('node-expat')
+                  ...
+              - pattern-inside: |
+                  $PARSER = new $P(...)
+                  ...
+          - patterns:
+              - pattern-inside: |
+                  {..., Parser, ...} = require('node-expat')
+                  ...
+              - pattern-inside: |
+                  $PARSER = new Parser(...)
+                  ...
+      - pattern-not: $PARSER.parse("...", ...)
+      - pattern-not: $PARSER.write("...", ...)

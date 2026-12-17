@@ -1,0 +1,53 @@
+rules:
+- id: vygl.javascript.mongoose.connection-tls-disabled
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'mongoose.connect($URI, { ..., tlsAllowInvalidCertificates: true, ... })'
+    - pattern: 'mongoose.connect($URI, { ..., tlsInsecure: true, ... })'
+    - pattern: 'mongoose.connect($URI, { ..., sslValidate: false, ... })'
+    - pattern: 'mongoose.createConnection($URI, { ..., tlsAllowInvalidCertificates: true, ... })'
+    - pattern: 'mongoose.createConnection($URI, { ..., tlsInsecure: true, ... })'
+    - pattern: 'mongoose.createConnection($URI, { ..., sslValidate: false, ... })'
+  message: 'The Mongoose connection disables TLS certificate validation (tlsAllowInvalidCertificates / tlsInsecure / sslValidate: false). This lets a network attacker present any certificate and perform a man-in-the-middle attack, reading and modifying all database traffic including credentials. Remove these options so the driver verifies the server certificate against a trusted CA; if you use a private CA, supply it via the tlsCAFile option instead of disabling validation.'
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://www.mongodb.com/docs/drivers/node/current/fundamentals/connection/tls/
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new

@@ -1,0 +1,144 @@
+schema: vygl.spec/1
+id: vygl.python.fastapi.path-traversal-fileresponse
+rule: rules/python/fastapi/path-traversal-fileresponse.yaml
+class: path-traversal
+revision: 1
+applicability:
+  summary: FastAPI route functions that pass request data to FileResponse, open(), pathlib reads/writes,
+    aiofiles or shutil/os file operations.
+  languages:
+  - python
+  frameworks:
+  - name: fastapi
+    detect:
+      imports:
+      - ^\s*(from\s+fastapi(\.\w+)*\s+import\b|import\s+fastapi\b)
+      manifests:
+        pip:
+        - fastapi
+    versions:
+      tested:
+      - 0.141.1
+      notes:
+      - 'Checked with FastAPI 0.141.1 / Starlette 1.6.0: FileResponse performs no path containment.'
+  libraries:
+  - starlette
+  - aiofiles
+  - pathlib
+observation:
+  statement: In a file importing FastAPI, a parameter of a route function (any parameter) or request.query_params/path_params/headers/cookies
+    or the awaited json/form/body flows into FileResponse(), open()/io/codecs/gzip/bz2/lzma.open, Path(...).open/read_text/read_bytes/write_text/write_bytes,
+    aiofiles.open, shutil.copy/copyfile/move, os.remove/unlink/open/makedirs, without passing os.path.basename()
+    or secure_filename().
+  location: The file operation call.
+  bindings: {}
+  engine_scope: Intra-file taint; opengrep follows same-file helpers.
+conditions:
+- ref: path-traversal#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Every route parameter is a source, including Depends() values and numeric parameters.
+- ref: path-traversal#path-escape-possible
+  on_match: not-established
+  resolved_by:
+  - path-construction
+  - validation
+  note: Only basename/secure_filename are recognised.
+- ref: path-traversal#reaches-filesystem-operation
+  on_match: established
+  resolved_by: []
+  note: Every sink touches the filesystem.
+context:
+- id: handler-routing
+  question: Is the value a client parameter (not a Depends() value) of a reachable route?
+  why: Dependencies come from server code.
+  retrieve:
+  - kind: decorators
+  - kind: enclosing-function
+  checks:
+  - id: fastapi-route-decorator
+    kind: regex-present
+    item_kinds:
+    - decorators
+    pattern: ^\s*@\s*[\w.]+\.(get|post|put|patch|delete|api_route)\s*\(
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: A route decorator makes non-dependency parameters client-controlled.
+- id: path-construction
+  question: How is the final path built from the untrusted value?
+  why: os.path.join discards the base for absolute input and keeps '..' segments.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the resolved path verified to stay inside a fixed base before use, and is the checked path
+    the one used?
+  why: Containment checks are effective but invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+mitigations:
+- ref: path-traversal#resolve-and-contain
+  rule_handling: not-recognized
+  note: Containment checks do not stop taint; contained paths are still reported.
+- ref: path-traversal#basename-only
+  rule_handling: recognized
+  note: os.path.basename() is a sanitizer; the '..' name must still be rejected by the caller.
+- ref: path-traversal#secure-filename
+  rule_handling: recognized
+  note: werkzeug secure_filename() is a sanitizer.
+- ref: path-traversal#dotdot-stripping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: path-traversal#join-without-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-positive
+  statement: Paths contained with resolve()/is_relative_to() are reported.
+  test: knowledge/tests/vygl.python.fastapi.path-traversal-fileresponse/shapes.py (contained)
+- kind: false-positive
+  statement: Depends() values are treated as client input.
+  test: knowledge/tests/vygl.python.fastapi.path-traversal-fileresponse/shapes.py (export)
+- kind: false-negative
+  statement: Paths built with the pathlib / operator and read later are not sinks.
+  test: knowledge/tests/vygl.python.fastapi.path-traversal-fileresponse/shapes.py (slash)
+repair:
+  strategies:
+  - path-traversal#contain-in-base
+  - path-traversal#use-safe-serving-api
+  - path-traversal#map-identifier-to-path
+  examples: []
+tests:
+  fixture: rules/python/fastapi/path-traversal-fileresponse.py
+  semantic:
+  - knowledge/tests/vygl.python.fastapi.path-traversal-fileresponse/shapes.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/path-traversal.yaml
+  - https://www.starlette.io/responses/#fileresponse
+  research:
+  - docs/research/python.yaml (CWE-22)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; FileResponse
+    behaviour read on Starlette 1.6.0.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

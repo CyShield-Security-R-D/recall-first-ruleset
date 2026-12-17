@@ -1,0 +1,47 @@
+rules:
+- id: vygl.go.gin-echo.static-root-exposure
+  languages:
+  - go
+  severity: WARNING
+  message: A Gin/Echo static file route is mapped to the filesystem root ("/"), the current directory ("."), or a parent path, exposing the entire filesystem (or the whole working tree, including source, .git, .env, and config secrets) over HTTP. Serve static assets from a dedicated, dataless directory (e.g. "./public") and never from "/", ".", or a directory that contains application code or secrets.
+  metadata:
+    cwe:
+    - 'CWE-548: Exposure of Information Through Directory Listing'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/548.html
+    - https://gin-gonic.com/docs/examples/serving-static-files/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/labstack/echo"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $R.Static($URL, "/")
+    - pattern: $R.Static($URL, ".")
+    - pattern: $R.StaticFS($URL, http.Dir("/"))
+    - pattern: $R.StaticFS($URL, http.Dir("."))
+    - pattern: $R.Static($URL, $REL, "/")

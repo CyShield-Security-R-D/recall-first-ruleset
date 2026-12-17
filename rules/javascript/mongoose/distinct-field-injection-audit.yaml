@@ -1,0 +1,70 @@
+rules:
+- id: vygl.javascript.mongoose.distinct-field-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is used as the filter argument of a Mongoose
+    distinct() or count() / countDocuments() call. As with find(), the filter is a BSON object, so a user-supplied
+    object such as {"$ne": null} becomes a query operator and lets an attacker enumerate values across
+    all documents regardless of the intended scope (NoSQL operator injection / information disclosure).
+    Cast the filter values to scalar types or build the filter from validated fields rather than passing
+    raw request data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/api/model.html#Model.distinct()
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mongoose.distinct-field-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: sanitize(...)
+  - pattern: mongoSanitize.sanitize(...)
+  - pattern: mongoSanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.distinct($FIELD, $FILTER, ...)
+    - pattern: $M.count($FILTER, ...)
+    focus-metavariable: $FILTER
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

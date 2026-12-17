@@ -1,0 +1,152 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.unprotected-critical-function
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A public/external state-changing function with a privileged name
+      (withdraw, mint, burn, setOwner, transferOwnership, pause, upgrade, ...)
+      has no access-control modifier and no inline require/auth check on
+      msg.sender. Anyone can call it. Restrict it with an onlyOwner / role
+      modifier or an explicit msg.sender authorization check.
+    metadata:
+      cwe:
+        - "CWE-284: Improper Access Control"
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-105"
+        - "https://swcregistry.io/docs/SWC-106"
+        - "https://cwe.mitre.org/data/definitions/284.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # privileged-by-name functions. A function pattern written without an
+          # explicit visibility keyword matches the declaration regardless of
+          # its visibility, so this covers public AND external in one shape.
+          - pattern: "function withdraw(...) { ... }"
+          - pattern: "function withdrawAll(...) { ... }"
+          - pattern: "function withdrawTo(...) { ... }"
+          - pattern: "function withdrawEther(...) { ... }"
+          - pattern: "function emergencyWithdraw(...) { ... }"
+          - pattern: "function mint(...) { ... }"
+          - pattern: "function mintTo(...) { ... }"
+          - pattern: "function burn(...) { ... }"
+          - pattern: "function burnFrom(...) { ... }"
+          - pattern: "function setOwner(...) { ... }"
+          - pattern: "function changeOwner(...) { ... }"
+          - pattern: "function transferOwnership(...) { ... }"
+          - pattern: "function renounceOwnership(...) { ... }"
+          - pattern: "function pause(...) { ... }"
+          - pattern: "function unpause(...) { ... }"
+          - pattern: "function upgrade(...) { ... }"
+          - pattern: "function upgradeTo(...) { ... }"
+          - pattern: "function upgradeToAndCall(...) { ... }"
+          - pattern: "function setImplementation(...) { ... }"
+          - pattern: "function setFee(...) { ... }"
+          - pattern: "function setFeeTo(...) { ... }"
+          - pattern: "function setPrice(...) { ... }"
+          - pattern: "function setController(...) { ... }"
+          - pattern: "function setMinter(...) { ... }"
+          - pattern: "function setAdmin(...) { ... }"
+          - pattern: "function addAdmin(...) { ... }"
+          - pattern: "function removeAdmin(...) { ... }"
+          - pattern: "function grantRole(...) { ... }"
+          - pattern: "function revokeRole(...) { ... }"
+          - pattern: "function setOperator(...) { ... }"
+          - pattern: "function drain(...) { ... }"
+          - pattern: "function sweep(...) { ... }"
+          - pattern: "function rescue(...) { ... }"
+          - pattern: "function rescueTokens(...) { ... }"
+          - pattern: "function setBaseURI(...) { ... }"
+      # only externally-reachable functions are exploitable: drop internal/private
+      - pattern-not: "function $F(...) internal { ... }"
+      - pattern-not: "function $F(...) private { ... }"
+      - pattern-not: "function $F(...) internal $MOD { ... }"
+      - pattern-not: "function $F(...) private $MOD { ... }"
+      # --- exclude functions that already carry an AUTH-shaped modifier ---
+      # A blanket `$MOD` suppression also swallows payable/whenNotPaused/virtual,
+      # so restrict the modifier to auth-ish names (onlyOwner/onlyRole/auth*/...)
+      # via metavariable-regex, and allow it to appear among other modifiers
+      # (e.g. `public virtual onlyOwner`, `public virtual override onlyRole(x)`).
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $MOD { ... }"
+            - metavariable-regex: &authmod
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*pauser.*|.*guard.*|nonReentrant)$"
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $M1 $M2 $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $M1 $M2 $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) public $MOD $M1 { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not:
+          patterns:
+            - pattern: "function $F(...) external $MOD $M1 { ... }"
+            - metavariable-regex: *authmod
+      # inline msg.sender authorization anywhere in the body
+      - pattern-not: "function $F(...) { ... require(msg.sender == ...); ... }"
+      - pattern-not: "function $F(...) { ... require(msg.sender == ..., ...); ... }"
+      - pattern-not: "function $F(...) { ... require(... == msg.sender); ... }"
+      - pattern-not: "function $F(...) { ... require(... == msg.sender, ...); ... }"
+      - pattern-not: "function $F(...) { ... require($CHK(msg.sender), ...); ... }"
+      - pattern-not: "function $F(...) { ... if (msg.sender != ...) { ... } ... }"
+      - pattern-not: "function $F(...) { ... if (msg.sender != ...) revert $E(); ... }"
+      - pattern-not: "function $F(...) { ... _checkOwner(); ... }"
+      - pattern-not: "function $F(...) { ... _checkRole(...); ... }"
+      # inline role check (OZ AccessControl idiom): `if (!hasRole(...)) revert`
+      - pattern-not: "function $F(...) { ... if (!hasRole(...)) { ... } ... }"
+      - pattern-not: "function $F(...) { ... require(hasRole(...), ...); ... }"
+      - pattern-not: "function $F(...) { ... require(hasRole(...)); ... }"
+      # delegates auth to the parent implementation (OZ override idiom)
+      - pattern-not: "function $F(...) { ... super.$G(...); ... }"
+      # a body that does nothing but revert is an unreachable/disabled stub and
+      # cannot be exploited (e.g. an override that forbids an operation)
+      - pattern-not: "function $F(...) { revert $E(...); }"
+      - pattern-not: "function $F(...) { revert $E(); }"
+      - pattern-not: "function $F(...) { revert(...); }"
+      # self-service functions scoped to the caller via OZ's _msgSender() helper
+      # (the caller can only ever affect their OWN balance/token), e.g.
+      # `_burn(_msgSender(), value)` / `_deposit(_msgSender(), ...)`. A genuinely
+      # unprotected function acting on the contract's funds uses a raw address or
+      # `msg.sender` as a *recipient*, not `_msgSender()` as the acted-on actor.
+      - pattern-not: "function $F(...) { ... $CALL(..., _msgSender(), ...); ... }"

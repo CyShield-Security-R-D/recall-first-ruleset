@@ -1,0 +1,130 @@
+rules:
+- id: vygl.java.jax-rs.reflected-xss
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) is reflected into an HTTP response body (Response.ok(...) / Response.entity(...) / a returned
+    String from a resource method producing text/html). If the response is rendered as HTML, this allows
+    reflected Cross-Site Scripting (XSS). HTML-encode the value for its output context (e.g. OWASP Java
+    Encoder Encode.forHtml) or return a non-HTML media type such as application/json / text/plain.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam $T $P)
+      - pattern: (@javax.ws.rs.PathParam $T $P)
+      - pattern: (@javax.ws.rs.FormParam $T $P)
+      - pattern: (@javax.ws.rs.HeaderParam $T $P)
+      - pattern: (@javax.ws.rs.MatrixParam $T $P)
+      - pattern: (@javax.ws.rs.CookieParam $T $P)
+      - pattern: (@jakarta.ws.rs.QueryParam $T $P)
+      - pattern: (@jakarta.ws.rs.PathParam $T $P)
+      - pattern: (@jakarta.ws.rs.FormParam $T $P)
+      - pattern: (@jakarta.ws.rs.HeaderParam $T $P)
+      - pattern: (@jakarta.ws.rs.MatrixParam $T $P)
+      - pattern: (@jakarta.ws.rs.CookieParam $T $P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlContent(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlAttribute(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Response.ok(...)
+      - pattern: $RB.entity(...)
+    - pattern-not: Response.ok("...")
+    - pattern-not: Response.ok("...", ...)
+    - pattern-not: $RB.entity("...")
+  - patterns:
+    - pattern-inside: '@javax.ws.rs.Produces("text/html")
+
+        public String $M(...) { ... }
+
+        '
+    - pattern: return $X;
+    - pattern-not: return "...";
+  - patterns:
+    - pattern-inside: '@Produces("text/html")
+
+        public String $M(...) { ... }
+
+        '
+    - pattern: return $X;
+    - pattern-not: return "...";
+  - patterns:
+    - pattern-inside: '@Produces(MediaType.TEXT_HTML)
+
+        public String $M(...) { ... }
+
+        '
+    - pattern: return $X;
+    - pattern-not: return "...";
+  - patterns:
+    - pattern-inside: '@javax.ws.rs.Produces(javax.ws.rs.core.MediaType.TEXT_HTML)
+
+        public String $M(...) { ... }
+
+        '
+    - pattern: return $X;
+    - pattern-not: return "...";

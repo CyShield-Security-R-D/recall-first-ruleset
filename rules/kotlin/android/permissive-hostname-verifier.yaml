@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.kotlin.android.permissive-hostname-verifier
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A HostnameVerifier that returns true unconditionally (or the
+      ALLOW_ALL_HOSTNAME_VERIFIER) is installed, so the TLS hostname check is
+      skipped and a certificate for any host is accepted for the connection.
+      Combined with a normal trust store this still enables man-in-the-middle
+      attacks because the server identity is never confirmed. Remove the custom
+      verifier and rely on the default, or implement a verifier that actually
+      compares the requested host to the certificate.
+    metadata:
+      cwe:
+        - "CWE-297: Improper Validation of Certificate with Host Mismatch"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+        - "M5: Insecure Communication"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto, mobile]
+      technology: [kotlin, android, tls]
+      references:
+        - "https://developer.android.com/privacy-and-security/security-ssl"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/297.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: |
+          override fun verify(...): Boolean {
+            ...
+            return true
+          }
+      - patterns:
+          - pattern: |
+              fun $F(...): Boolean {
+                ...
+                return true
+              }
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i)verify
+      - pattern-regex: 'HostnameVerifier\s*\{[^}]*->\s*true\s*\}'
+      - pattern: org.apache.http.conn.ssl.SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER
+      - pattern: SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER

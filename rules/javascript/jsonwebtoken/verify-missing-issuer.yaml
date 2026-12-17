@@ -1,0 +1,50 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.verify-missing-issuer
+  languages:
+  - javascript
+  severity: INFO
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jsonwebtoken'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jsonwebtoken''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jsonwebtoken''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'jwt.verify($TOKEN, $KEY, {..., algorithms: [...], ...})'
+    - pattern: '$JWT.verify($TOKEN, $KEY, {..., algorithms: [...], ...})'
+  - pattern-not: 'jwt.verify($TOKEN, $KEY, {..., issuer: $I, ...})'
+  - pattern-not: '$JWT.verify($TOKEN, $KEY, {..., issuer: $I, ...})'
+  message: 'jwt.verify() does not validate the "iss" (issuer) claim. Without an issuer check, a token signed by any party trusted to mint tokens for a different issuer (or a misconfigured multi-tenant key) may be accepted. Pass the expected issuer, e.g. { algorithms: ["RS256"], issuer: "https://auth.example.com" }, so tokens from unexpected issuers are rejected.'
+  metadata:
+    cwe:
+    - 'CWE-287: Improper Authentication'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - jwt
+    - authz
+    technology:
+    - javascript
+    - jsonwebtoken
+    references:
+    - https://cwe.mitre.org/data/definitions/287.html
+    - https://github.com/auth0/node-jsonwebtoken#jwtverifytoken-secretorpublickey-options-callback
+    vygl_provenance: net-new

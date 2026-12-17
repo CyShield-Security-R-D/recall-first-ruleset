@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.integer-overflow-no-safemath
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      The compiler pragma admits Solidity <0.8.0, where arithmetic does NOT
+      revert on overflow/underflow — a balance or supply update that adds,
+      subtracts, or multiplies raw integers can silently wrap around, letting an
+      attacker mint huge balances or drain via underflow. Audit arithmetic
+      (use OpenZeppelin SafeMath .add/.sub/.mul) or upgrade the compiler to
+      >=0.8.0, which has built-in checked arithmetic.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-191: Integer Underflow (Wrap or Wraparound)"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [arithmetic]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-101"
+        - "https://cwe.mitre.org/data/definitions/190.html"
+      vygl_provenance: net-new
+    # Version-gate: SWC-101 unchecked arithmetic only applies to compilers below
+    # 0.8.0. From 0.8.0 on, arithmetic reverts on overflow/underflow by default,
+    # so flagging every +=/-=/*= on a modern pragma is pure noise. A pragma line
+    # can only be reached with a pattern-regex (pattern-inside cannot span a
+    # pragma->statement gap). This fires on ^0.7.x / >=0.4.x ranges and is silent
+    # on ^0.8.x.
+    pattern-regex: 'pragma\s+solidity\s+[^;]*(\^|>=|>|=)?\s*0\.[0-7]\.'

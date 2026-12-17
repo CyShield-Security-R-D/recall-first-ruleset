@@ -1,0 +1,109 @@
+rules:
+- id: vygl.java.jax-rs.ldap-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam / @CookieParam
+    / @MatrixParam method argument) flows into an LDAP search filter, base DN, or lookup/bind operation
+    (DirContext / InitialLdapContext / LdapContext / Spring LdapTemplate). Concatenating request input
+    into an LDAP filter or DN allows LDAP injection — authentication bypass and data disclosure. Both
+    the filter AND the base DN are injectable. Escape the value with an LDAP encoder (org.owasp.esapi
+    Encoder.encodeForLDAP / encodeForDN, or org.springframework.ldap.support.LdapEncoder.filterEncode
+    / nameEncode) or use the parameterized search(name, filterExpr, Object[] filterArgs, ...) overload
+    with {0}-style placeholders.
+  metadata:
+    cwe:
+    - 'CWE-90: Improper Neutralization of Special Elements used in an LDAP Query (''LDAP Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    - ldap
+    - jndi
+    - spring-ldap
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/90.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam String $P)
+      - pattern: (@javax.ws.rs.PathParam String $P)
+      - pattern: (@javax.ws.rs.FormParam String $P)
+      - pattern: (@javax.ws.rs.HeaderParam String $P)
+      - pattern: (@javax.ws.rs.CookieParam String $P)
+      - pattern: (@javax.ws.rs.MatrixParam String $P)
+      - pattern: (@jakarta.ws.rs.QueryParam String $P)
+      - pattern: (@jakarta.ws.rs.PathParam String $P)
+      - pattern: (@jakarta.ws.rs.FormParam String $P)
+      - pattern: (@jakarta.ws.rs.HeaderParam String $P)
+      - pattern: (@jakarta.ws.rs.CookieParam String $P)
+      - pattern: (@jakarta.ws.rs.MatrixParam String $P)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.naming.directory.DirContext $D).search(...)
+      - pattern: (javax.naming.directory.InitialDirContext $D).search(...)
+      - pattern: (javax.naming.ldap.LdapContext $D).search(...)
+      - pattern: (javax.naming.ldap.InitialLdapContext $D).search(...)
+      - pattern: (javax.naming.directory.DirContext $D).lookup(...)
+      - pattern: (javax.naming.Context $D).lookup(...)
+      - pattern: (javax.naming.directory.DirContext $D).bind(...)
+      - pattern: (javax.naming.directory.DirContext $D).rebind(...)
+      - pattern: (javax.naming.directory.DirContext $D).modifyAttributes(...)
+      - pattern: $CTX.search($BASE, $FILTER, ...)
+      - pattern: $CTX.search($BASE, $FILTER)
+      - pattern: $LT.search(...)
+      - pattern: $LT.lookup(...)
+      - pattern: $LT.find(...)
+      - pattern: $LT.findOne(...)
+      - pattern: $LT.list(...)
+    - pattern-not: $CTX.search("...", "...", ...)
+    - pattern-not: $CTX.search("...", "...")
+  pattern-sanitizers:
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForLDAP(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForDN(...)
+  - pattern: $ENC.encodeForLDAP(...)
+  - pattern: $ENC.encodeForDN(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.filterEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.nameEncode(...)
+  - pattern: org.springframework.ldap.support.LdapEncoder.encode(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

@@ -1,0 +1,153 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.filesystem-path-traversal
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a std::filesystem / fstream path
+      without canonicalization. A value containing "../" (or an absolute path)
+      escapes the intended directory and lets the attacker read, write, copy,
+      move, or delete arbitrary files (path traversal, CWE-22). Resolve the path
+      with std::filesystem::weakly_canonical and verify it stays within an
+      allow-listed base directory before opening it.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/FIO02-C.+Canonicalize+path+names+originating+from+tainted+sources"
+        - "https://en.cppreference.com/w/cpp/filesystem"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: ::getenv(...)
+          - pattern: secure_getenv(...)
+          - pattern: argv[$I]
+          # argv reaching a sink under any parameter name, anchored to the
+          # second parameter of main() so it is the real CLI vector.
+          - patterns:
+              - pattern: $ARGV[$I]
+              - pattern-either:
+                  - pattern-inside: "int main(int $ARGC, char **$ARGV) { ... }"
+                  - pattern-inside: "int main(int $ARGC, char *$ARGV[]) { ... }"
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.get_file_value(...)
+                  - pattern: $REQ.path_params[...]
+                  - pattern: $REQ.matches[$I]
+                  - pattern: $REQ.body
+                  - pattern: $REQ.target
+                  - pattern: $REQ.path
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+              - pattern: $IN >> $BUF
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $BASE / $SUB
+        from: $SUB
+        to: $BASE
+      - pattern: $P.append($SUB)
+        from: $SUB
+        to: $P
+      - pattern: $P.concat($SUB)
+        from: $SUB
+        to: $P
+      - pattern: $P.replace_filename($SUB)
+        from: $SUB
+        to: $P
+      - pattern: $P /= $SUB
+        from: $SUB
+        to: $P
+      - pattern: std::filesystem::path($SUB)
+        from: $SUB
+        to: $A
+    pattern-sanitizers:
+      - pattern: std::filesystem::weakly_canonical(...)
+      - pattern: std::filesystem::canonical(...)
+      - pattern: fs::weakly_canonical(...)
+      - pattern: fs::canonical(...)
+      - pattern: realpath(...)
+      - pattern: canonicalize_file_name(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: std::filesystem::remove($PATH)
+              - pattern: std::filesystem::remove(...)
+              - pattern: std::filesystem::remove_all($PATH)
+              - pattern: std::filesystem::remove_all(...)
+              - pattern: std::filesystem::copy($PATH, ...)
+              - pattern: std::filesystem::copy_file($PATH, ...)
+              - pattern: std::filesystem::copy_symlink($PATH, ...)
+              - pattern: std::filesystem::rename($PATH, ...)
+              - pattern: std::filesystem::rename(..., $PATH)
+              - pattern: std::filesystem::create_directory($PATH, ...)
+              - pattern: std::filesystem::create_directory($PATH)
+              - pattern: std::filesystem::create_directories($PATH)
+              - pattern: std::filesystem::create_symlink(..., $PATH)
+              - pattern: std::filesystem::create_hard_link(..., $PATH)
+              - pattern: std::filesystem::resize_file($PATH, ...)
+              - pattern: std::filesystem::permissions($PATH, ...)
+              - pattern: std::filesystem::last_write_time($PATH, ...)
+              - pattern: std::filesystem::read_symlink($PATH)
+              - pattern: std::filesystem::exists($PATH)
+              - pattern: std::filesystem::is_directory($PATH)
+              - pattern: std::filesystem::is_regular_file($PATH)
+              - pattern: std::filesystem::file_size($PATH)
+              - pattern: std::filesystem::status($PATH)
+              - pattern: std::filesystem::directory_iterator($PATH, ...)
+              - pattern: std::filesystem::directory_iterator($PATH)
+              - pattern: std::filesystem::recursive_directory_iterator($PATH, ...)
+              - pattern: std::filesystem::recursive_directory_iterator($PATH)
+              - pattern: fs::remove(...)
+              - pattern: fs::remove_all(...)
+              - pattern: fs::copy($PATH, ...)
+              - pattern: fs::copy_file($PATH, ...)
+              - pattern: fs::rename($PATH, ...)
+              - pattern: fs::create_directory(...)
+              - pattern: fs::create_directories(...)
+              - pattern: fs::directory_iterator($PATH, ...)
+              - pattern: std::ifstream($PATH, ...)
+              - pattern: std::ofstream($PATH, ...)
+              - pattern: std::fstream($PATH, ...)
+              - pattern: $STREAM.open($PATH, ...)
+          - focus-metavariable: $PATH
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $STREAMTYPE $V($PATH);
+                  - metavariable-regex:
+                      metavariable: $STREAMTYPE
+                      regex: '.*(ifstream|ofstream|fstream|filebuf).*'
+              - patterns:
+                  - pattern: $STREAMTYPE $V($PATH, $MODE);
+                  - metavariable-regex:
+                      metavariable: $STREAMTYPE
+                      regex: '.*(ifstream|ofstream|fstream|filebuf).*'
+          - focus-metavariable: $PATH

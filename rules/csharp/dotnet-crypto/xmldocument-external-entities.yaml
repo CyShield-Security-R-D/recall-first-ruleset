@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.xmldocument-external-entities
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: ($DOC).XmlResolver = new XmlUrlResolver();
+          - pattern: ($DOC).XmlResolver = new XmlUrlResolver(...);
+          - pattern: |
+              $DOC.XmlResolver = new XmlUrlResolver();
+              ...
+              $DOC.LoadXml(...);
+          - pattern: |
+              $DOC.XmlResolver = new XmlUrlResolver();
+              ...
+              $DOC.Load(...);
+    message: >-
+      An XmlDocument is given a live XmlUrlResolver, which makes it fetch and
+      expand external DTDs and entities while parsing. On attacker-supplied XML
+      this enables XML External Entity (XXE) attacks: local file disclosure,
+      server-side request forgery and denial of service. Set
+      XmlDocument.XmlResolver = null before calling LoadXml/Load when handling
+      untrusted XML; in modern .NET the resolver is null by default, so do not
+      reintroduce a resolver.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new

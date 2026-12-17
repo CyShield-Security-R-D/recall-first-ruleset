@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.solidity.defi.keeper-network-spot-oracle
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A price is read from a Keep3r-network spot quote (IKeep3rV2.current())
+      or from a Chainlink-style feed's latestAnswer() and used directly in a
+      price/value calculation. Keep3r current() returns an instantaneous
+      Uniswap-style quote that reflects pool state at a single block and can
+      be moved arbitrarily within one transaction via a flash loan, and the
+      legacy latestAnswer() interface exposes no round/staleness information,
+      so a stale or attacker-influenced answer is consumed without validation.
+      Both feed the Incorrect Calculation of an asset price, which underpins
+      lending, minting, and liquidation logic and has been drained in
+      production (e.g. the Inverse Finance / Keep3r incident). Use a
+      manipulation-resistant TWAP or a Chainlink aggregator latestRoundData()
+      result with explicit round-id, answer>0, and updatedAt staleness checks
+      instead of current() or latestAnswer().
+    metadata:
+      cwe:
+        - "CWE-682: Incorrect Calculation"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [defi]
+      technology: [solidity, ethereum, keep3r, chainlink, defi]
+      references:
+        - "https://rekt.news/inverse-finance-rekt/"
+        - "https://docs.chain.link/data-feeds/api-reference"
+        - "https://samczsun.com/so-you-want-to-use-a-price-oracle/"
+        - "https://cwe.mitre.org/data/definitions/682.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # --- Keep3r current() spot quote consumed directly in a price expression ---
+      - pattern: "return <... $K.current(...) ...>;"
+      - pattern: "$P = <... $K.current(...) ...>;"
+      - pattern: "($P, $REST) = $K.current(...);"
+      # --- legacy latestAnswer() feed (no round/staleness data) used in a calc ---
+      - pattern: "$P = <... $F.latestAnswer() ...>;"
+      - pattern: "return <... $F.latestAnswer() ...>;"

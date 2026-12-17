@@ -1,0 +1,91 @@
+rules:
+- id: vygl.typescript.vue.eval-dynamic-code
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'Use of `eval()`, `window.eval()`, or `new Function(...)` executes arbitrary JavaScript. Inside a Vue component (methods, computed, watchers, or render functions) any string reaching these sinks - route params, query strings, props, form input, or fetched data - becomes a Cross-Site Scripting / arbitrary-code-execution vector and defeats Content Security Policy. Replace dynamic code evaluation: parse data with `JSON.parse`, dispatch through a lookup table of known handlers, and never compile strings into executable code.'
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_eval!
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import $X from ''vue''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''vue''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''vue''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''vue'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''vue/server-renderer''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''vue/server-renderer'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@vue/runtime-core'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: window.eval(...)
+    - pattern: new Function(...)
+  - pattern-not: eval("...")
+  - pattern-not: new Function("...")

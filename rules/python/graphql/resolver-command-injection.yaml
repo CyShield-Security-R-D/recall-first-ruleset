@@ -1,0 +1,125 @@
+rules:
+- id: vygl.python.graphql.resolver-command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver / mutation argument flows into an OS command sink (os.system, os.popen,
+    os.exec*, subprocess.* with shell=True, or commands.getoutput). GraphQL arguments are direct attacker
+    input and carry no implicit sanitisation, so this is OS command injection. Pass arguments as an argument
+    list (no shell), avoid shell=True, and strictly validate the value before use.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - pattern: info.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+    - pattern: $INFO.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ..., **$KWARGS):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ..., **$KWARGS):\n    ...\n"
+    - pattern-either:
+      - pattern: $KWARGS[...]
+      - pattern: $KWARGS.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.run(...)
+    - pattern: subprocess.call(...)
+    - pattern: subprocess.check_call(...)
+    - pattern: subprocess.check_output(...)
+    - pattern: subprocess.Popen(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: pty.spawn(...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  - pattern: int(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

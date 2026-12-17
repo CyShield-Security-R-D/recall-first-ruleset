@@ -1,0 +1,65 @@
+rules:
+- id: vygl.typescript.vue.setattribute-url-untrusted-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data is written to a URL-bearing or script-bearing
+    attribute (`href`, `src`, `srcdoc`, `formaction`, `xlink:href`, or an `on*` event handler) via `setAttribute`
+    on a Vue DOM reference. A `javascript:` URL or raw handler string set this way executes attacker-controlled
+    script in the page origin (XSS), and `srcdoc` injects a full HTML document. Bind URLs through the
+    template with scheme validation, and never assign event-handler attributes from user input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/API/Element/setAttribute
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.vue.setattribute-url-untrusted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern: $EL.setAttribute($ATTR, $X)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: sanitizeUrl(...)
+    - pattern: isSafeUrl(...)
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: encodeURIComponent(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

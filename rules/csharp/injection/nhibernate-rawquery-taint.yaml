@@ -1,0 +1,73 @@
+rules:
+- id: vygl.csharp.injection.nhibernate-rawquery-taint
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into an NHibernate raw-SQL or HQL query (ISession.CreateSQLQuery
+    / CreateQuery) built by string concatenation or interpolation. NHibernate executes the command text
+    verbatim, so injected values can alter the query logic. Use NHibernate named parameters (":param")
+    and IQuery.SetParameter / SetString / SetInt32 to bind user input; never concatenate or interpolate
+    request data directly into the query string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - nhibernate
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://nhibernate.info/doc/nhibernate-reference/querysql.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: Request.QueryString[...]
+      - pattern: Request.Form[...]
+      - pattern: Request[...]
+      - pattern: Request.Cookies[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.CreateSQLQuery($Q)
+      - pattern: $SESSION.CreateQuery($Q)
+    - pattern-not: $SESSION.$M("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

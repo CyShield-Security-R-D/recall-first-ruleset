@@ -1,0 +1,51 @@
+rules:
+- id: vygl.go.gorm.where-non-literal-no-args
+  languages:
+  - go
+  severity: WARNING
+  message: A GORM clause method (Where / Or / Not / Having) is called with a single non-literal string and no placeholder arguments. GORM runs the clause as raw SQL; with no bind arguments any dynamic content in that string is injected verbatim, which is the classic GORM SQL-injection shape. Pass a constant clause with ? placeholders and supply the values as additional arguments, e.g. db.Where("name = ?", name), or use a struct / map condition.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    references:
+    - https://gorm.io/docs/security.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "gorm.io/gorm"
+
+        ...
+
+        '
+    - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.Where($Q)
+    - pattern: $DB.Or($Q)
+    - pattern: $DB.Not($Q)
+    - pattern: $DB.Having($Q)
+  - pattern-not: $DB.Where("...")
+  - pattern-not: $DB.Or("...")
+  - pattern-not: $DB.Not("...")
+  - pattern-not: $DB.Having("...")
+  - pattern-not: $DB.Where($T{...})
+  - pattern-not: $DB.Or($T{...})
+  - pattern-not: $DB.Not($T{...})
+  - pattern-not: $DB.Having($T{...})
+  - pattern-not: $DB.Where(&$T{...})
+  - pattern-not: $DB.Where(map[$K]$V{...})
+  - focus-metavariable: $Q

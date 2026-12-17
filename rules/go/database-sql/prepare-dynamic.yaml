@@ -1,0 +1,58 @@
+rules:
+- id: vygl.go.database-sql.prepare-dynamic
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: 'The SQL text passed to Prepare / PrepareContext is built with fmt.Sprintf. Interpolating values
+    into a prepared statement''s text defeats the purpose of preparing it: the dynamic data becomes part
+    of the SQL structure and can be injected. Prepare a statement with placeholders once (db.Prepare("SELECT
+    ... WHERE id = $1")) and supply the values when the statement is executed (stmt.Query(id)).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - database-sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://go.dev/doc/database/prepared-statements
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "database/sql"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: fmt.Sprintf($FMT, ...)
+        - pattern-not: fmt.Sprintf($FMT)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Prepare($Q)
+      - pattern: $DB.PrepareContext($CTX, $Q)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

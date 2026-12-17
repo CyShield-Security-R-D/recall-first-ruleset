@@ -1,0 +1,36 @@
+rules:
+- id: vygl.go.grpc.grpc-unbounded-concurrent-streams
+  languages:
+  - go
+  severity: WARNING
+  message: gRPC server sets grpc.MaxConcurrentStreams to math.MaxUint32 (or an equivalently huge value), allowing a single client connection to open an effectively unbounded number of concurrent streams. This lets a malicious client exhaust server goroutines and memory (denial of service). Set MaxConcurrentStreams to a bounded value sized for your expected concurrency.
+  metadata:
+    cwe:
+    - 'CWE-770: Allocation of Resources Without Limits or Throttling'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - go
+    - grpc
+    references:
+    - https://pkg.go.dev/google.golang.org/grpc#MaxConcurrentStreams
+    - https://cwe.mitre.org/data/definitions/770.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern: grpc.MaxConcurrentStreams($N)
+  - metavariable-pattern:
+      metavariable: $N
+      patterns:
+      - pattern-either:
+        - pattern: math.MaxUint32
+        - pattern: math.MaxUint16

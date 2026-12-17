@@ -1,0 +1,89 @@
+rules:
+- id: vygl.typescript.pathtraversal.zip-slip
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Archive entry paths (from tar, zip, or other archive libraries) are used directly in filesystem
+    operations without containment checks. A malicious archive can contain entries with `../` sequences
+    that escape the extraction directory (Zip Slip / CWE-22). Always resolve each entry path against the
+    target directory and reject entries whose resolved path does not start with the target directory prefix
+    (`resolvedPath.startsWith(targetDir + path.sep)`).
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - zip-slip
+    - path-traversal
+    technology:
+    - typescript
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://snyk.io/research/zip-slip-vulnerability
+    - https://github.com/snyk/zip-slip-vulnerability
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $ENTRY.path
+      - pattern: $ENTRY.header.path
+      - pattern: $ENTRY.name
+      - pattern: $ENTRY.entryName
+      - pattern: $ENTRY.getData(...)
+      - pattern: $ENTRY.props.path
+    - metavariable-regex:
+        metavariable: $ENTRY
+        regex: (?i)^\w*entry$
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.file.originalname
+      - pattern: $REQ.files[...].originalname
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: (?i)^(req|request|_req)$
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.open($P, ...)
+      - pattern: $FS.openSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+      - pattern: $FS.promises.mkdir($P, ...)
+      - pattern: $FS.promises.unlink($P, ...)
+      - pattern: path.join($BASE, $P)
+      - pattern: path.resolve($BASE, $P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

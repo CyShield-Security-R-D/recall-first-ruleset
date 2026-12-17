@@ -1,0 +1,111 @@
+rules:
+- id: vygl.typescript.nextjs.open-redirect
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: An untrusted request value (`searchParams`, `req.query`, route `params`, `request.json()`)
+    flows into a Next.js redirect target — `redirect(...)` from `next/navigation`, `NextResponse.redirect(...)`,
+    or `res.redirect(...)`. An attacker can supply an external/`javascript:` URL and use the trusted origin
+    to redirect victims (open redirect / phishing, and possible XSS via `javascript:` URLs). Allowlist
+    redirect destinations or only accept relative paths that begin with a single `/`.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    - https://nextjs.org/docs/app/api-reference/functions/redirect
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+          - pattern: await $REQ.json()
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - pattern-inside: export default async function $H($REQ, $RES) { ... }
+          - pattern-inside: export default function $H($REQ, $RES) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body.$F
+      - pattern: new URL($REQ.url).searchParams.get(...)
+      - patterns:
+        - pattern-either:
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params.$F
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: ^(ctx|context)$
+      - patterns:
+        - pattern-either:
+          - pattern-inside: export default async function $PAGE($SP) { ... }
+          - pattern-inside: export default function $PAGE($SP) { ... }
+        - pattern: $SP.searchParams.$F
+      - pattern: searchParams.$F
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: redirect($URL)
+      - pattern: redirect($URL, ...)
+      - pattern: NextResponse.redirect($URL)
+      - pattern: NextResponse.redirect($URL, ...)
+      - pattern: $RES.redirect($URL)
+      - pattern: $RES.redirect($CODE, $URL)
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

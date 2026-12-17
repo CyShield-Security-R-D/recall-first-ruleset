@@ -1,0 +1,78 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-nosql-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data from a Next.js route handler / API route
+    (`req.body`, `request.json()`, `searchParams`, `req.query`) flows directly into a MongoDB query operation
+    (`find` / `findOne` / `findOneAndUpdate` / `updateOne` / `deleteOne` / `aggregate`). Passing a raw
+    object lets an attacker inject query operators such as `{"$ne": null}` or `{"$gt": ""}` (NoSQL injection)
+    to bypass authentication or exfiltrate data. Coerce values to their expected primitive types and never
+    spread untrusted JSON directly into a query filter.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nextjs.route-handler-nosql-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: '`...`'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $COL.find($Q, ...)
+      - pattern: $COL.findOne($Q, ...)
+      - pattern: $COL.findOneAndUpdate($Q, ...)
+      - pattern: $COL.findOneAndDelete($Q, ...)
+      - pattern: $COL.updateOne($Q, ...)
+      - pattern: $COL.updateMany($Q, ...)
+      - pattern: $COL.deleteOne($Q, ...)
+      - pattern: $COL.deleteMany($Q, ...)
+      - pattern: $COL.aggregate($Q, ...)
+      - pattern: $COL.countDocuments($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

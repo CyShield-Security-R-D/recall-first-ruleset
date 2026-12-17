@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.java.spring.jpa-query-concat
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A Spring Data JPA `@Query` annotation is built with Java string
+      concatenation. Because the query string is assembled before binding,
+      attacker-controlled values can alter the JPQL/SQL and lead to injection.
+      Use named or positional bind parameters (`:name` / `?1`) referenced from
+      method arguments instead of concatenating values into the query string.
+    patterns:
+      - pattern-either:
+          - pattern: '@org.springframework.data.jpa.repository.Query($X + $Y)'
+          - pattern: '@org.springframework.data.jpa.repository.Query(value = $X + $Y, ...)'
+          - pattern: '@Query($X + $Y)'
+          - pattern: '@Query(value = $X + $Y, ...)'
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [java, spring, jpa]
+      references:
+        - "https://docs.spring.io/spring-data/jpa/reference/jpa/query-methods.html"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new

@@ -1,0 +1,65 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-native
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data is stored directly into the PHP session ($_SESSION assignment), crossing
+    a trust boundary. Data placed in the session is typically treated as server-trusted by downstream
+    code. An attacker who controls a session key such as `is_admin`, `role`, or `user_id` can escalate
+    privileges or inject second-order payloads (stored XSS, SQLi) that execute when the session value
+    is read back. Validate and canonicalize all request-derived values (cast to the expected type, apply
+    filter_var() or an allowlist) before storage, or—better—store only server-derived values (e.g. the
+    authenticated user's ID from the database, not a client-supplied claim).
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.php.net/manual/en/reserved.variables.session.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_FILES[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+    - pattern: json_decode(file_get_contents("php://input"), ...)
+    - pattern: json_decode(file_get_contents('php://input'), ...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: (bool)$X
+  - pattern: filter_var(...)
+  - pattern: ctype_alpha(...)
+  - pattern: ctype_digit(...)
+  - pattern: ctype_alnum(...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $_SESSION[...] = $TAINTED
+    - pattern: $_SESSION = $TAINTED
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

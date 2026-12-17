@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.python.code-injection.non-literal-import-module
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A non-literal (dynamically computed) value is passed to
+      importlib.import_module() / importlib.__import__(). If the module name
+      derives from untrusted input, an attacker can force loading of an
+      unintended module, leading to code execution at import time or
+      reference confusion. Restrict the module name to a hard-coded
+      allow-list of known-safe literals instead of building it dynamically.
+    metadata:
+      cwe:
+        - "CWE-706: Use of Incorrectly-Resolved Name or Reference"
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [code-injection]
+      technology: [python]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/706.html"
+        - "https://docs.python.org/3/library/importlib.html#importlib.import_module"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: importlib.import_module($NAME, ...)
+          - pattern: importlib.__import__($NAME, ...)
+          - pattern: import_module($NAME, ...)
+      # Safe when the module name is a string literal allow-list entry.
+      - pattern-not: importlib.import_module("...", ...)
+      - pattern-not: importlib.import_module(f"...", ...)
+      - pattern-not: importlib.__import__("...", ...)
+      - pattern-not: importlib.__import__(f"...", ...)
+      - pattern-not: import_module("...", ...)
+      - pattern-not: import_module(f"...", ...)

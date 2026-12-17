@@ -1,0 +1,38 @@
+rules:
+- id: vygl.go.crypto.weak-hash-md5
+  languages:
+  - go
+  severity: WARNING
+  message: |
+    Detected use of the MD5 hash function from `crypto/md5`. MD5 is
+    cryptographically broken and unsuitable for any security-sensitive purpose:
+    it is vulnerable to collision and length-extension attacks and must not be
+    used for password hashing, message authentication, digital signatures, or
+    integrity verification of untrusted data.
+
+    Replace MD5 with a member of the SHA-2 family (e.g. `crypto/sha256` via
+    `sha256.New()` / `sha256.Sum256(...)`) or SHA-3. For password storage use a
+    dedicated, salted KDF such as bcrypt, scrypt, or Argon2id.
+  patterns:
+  - pattern-either:
+    - pattern: md5.New()
+    - pattern: md5.Sum(...)
+    - pattern: md5.New
+  metadata:
+    shortDescription: Use of weak hash function MD5
+    security-severity: Medium
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    confidence: HIGH
+    cwe:
+    - 'CWE-328: Use of Weak Hash'
+    owasp:
+    - 'A02:2021 - Cryptographic Failures'
+    references:
+    - https://pkg.go.dev/crypto/md5
+    - https://cwe.mitre.org/data/definitions/328.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new

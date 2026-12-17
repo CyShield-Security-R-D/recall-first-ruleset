@@ -1,0 +1,63 @@
+rules:
+- id: vygl.javascript.lodash.template-from-external-source-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A template string read from an external, non-HTTP-parameter source
+    — request cookies/headers, a file, a database row, or an environment variable — is compiled with lodash
+    _.template(). Because _.template turns the template body into executable JavaScript, any attacker
+    who can influence that stored/forwarded content achieves server-side code execution (CWE-94). Treat
+    template bodies as code: only compile fixed literals shipped with the application.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://lodash.com/docs/4.17.15#template
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.lodash.template-from-external-source
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.template($TPL, ...)
+    - pattern: $L.template($TPL)
+    - pattern: template($TPL, ...)
+    - pattern: template($TPL)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

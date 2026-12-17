@@ -1,0 +1,76 @@
+rules:
+- id: vygl.javascript.express.command-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Express request data flows into a shell command sink,
+    enabling OS command injection. exec/execSync invoke /bin/sh -c on their argument. spawn/execFile with
+    {shell:true} re-introduce the shell. fork() with a tainted module path allows loading arbitrary modules.
+    Use execFile/spawn with shell:false (the default), pass args as an array, keep the command name constant,
+    and strictly validate all user-supplied values.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.express.command-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.execSync($CMD, ...)
+      - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.spawnSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFile($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$CP.execFileSync($CMD, ..., {..., shell: true, ...})'
+      - pattern: $CP.fork($CMD, ...)
+    - metavariable-regex:
+        metavariable: $CP
+        regex: ^(child_process|node:child_process)$
+    - pattern-not: $CP.exec("...", ...)
+    - pattern-not: $CP.execSync("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

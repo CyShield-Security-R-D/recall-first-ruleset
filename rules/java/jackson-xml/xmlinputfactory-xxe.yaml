@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.java.jackson-xml.xmlinputfactory-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A StAX XMLInputFactory creates a stream reader without disabling DTD support or external
+      entity resolution. Jackson's XmlMapper uses an XMLInputFactory under the hood, and an
+      unhardened factory resolves external entities, exposing the parser to XXE attacks (file
+      disclosure, SSRF, billion-laughs DoS). Set IS_SUPPORTING_EXTERNAL_ENTITIES to false and
+      SUPPORT_DTD (javax.xml.stream.supportDTD) to false before creating any reader.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, jackson, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $FACTORY = javax.xml.stream.XMLInputFactory.newInstance();
+          ...
+      - pattern-either:
+          - pattern: $FACTORY.createXMLStreamReader(...)
+          - pattern: $FACTORY.createXMLEventReader(...)
+      - pattern-not-inside: |
+          $FACTORY.setProperty(javax.xml.stream.XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setProperty(javax.xml.stream.XMLInputFactory.SUPPORT_DTD, false);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setProperty("javax.xml.stream.supportDTD", false);
+          ...

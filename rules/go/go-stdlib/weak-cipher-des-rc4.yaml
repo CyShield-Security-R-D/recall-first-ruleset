@@ -1,0 +1,40 @@
+rules:
+- id: vygl.go.go-stdlib.weak-cipher-des-rc4
+  languages:
+  - go
+  severity: ERROR
+  message: A broken symmetric cipher is being constructed via `crypto/des`, `crypto/rc4`. DES and 3DES use a 56/112-bit effective key and are subject to brute-force and Sweet32 birthday attacks; RC4 has well-known keystream biases and is prohibited by RFC 7465. Replace these with AES-GCM (`crypto/aes` + `crypto/cipher.NewGCM`) or ChaCha20-Poly1305 (`golang.org/x/crypto/chacha20poly1305`) for authenticated encryption.
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - crypto/des
+    - crypto/rc4
+    references:
+    - https://pkg.go.dev/crypto/des
+    - https://datatracker.ietf.org/doc/html/rfc7465
+    - https://cwe.mitre.org/data/definitions/327.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "crypto/des"
+
+        ...
+
+        '
+    - pattern-inside: 'import "crypto/rc4"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: des.NewCipher(...)
+    - pattern: des.NewTripleDESCipher(...)
+    - pattern: rc4.NewCipher(...)

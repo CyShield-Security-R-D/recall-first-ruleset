@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.node-stdlib.node-serialize-rce
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request input is passed to node-serialize's unserialize(). The node-serialize format
+    supports embedded function bodies tagged with "$$ND_FUNC$$", which unserialize() will eval and (via
+    an Immediately-Invoked Function Expression payload) execute on parse. This is a well-known remote
+    code execution vector. Never deserialize attacker data with node-serialize; use JSON.parse for data
+    interchange and a schema/allow-list to reconstruct objects.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://opsecx.com/index.php/2017/02/08/exploiting-node-js-deserialization-bug-for-remote-code-execution/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''node-serialize'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''node-serialize''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''node-serialize''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''node-serialize''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $S.unserialize($DATA)
+    - pattern: unserialize($DATA)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

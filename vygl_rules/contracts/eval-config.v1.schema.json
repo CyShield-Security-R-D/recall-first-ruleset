@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl-rules/contracts/eval-config.v1.schema.json",
+  "title": "vygl.eval-config/1 -- a frozen investigation-evaluation configuration",
+  "description": "Everything that must be fixed before a run: cases, arms, provider and model, repeats and budgets. The run record digests this file; see docs/eval/PROTOCOL.md sections 1 and 4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "cases",
+    "engine",
+    "arms",
+    "provider",
+    "repeats",
+    "budget"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.eval-config/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "cases": {
+      "type": "string",
+      "description": "repo-relative path of a vygl.eval-cases/1 file"
+    },
+    "engine": {
+      "enum": [
+        "opengrep",
+        "semgrep"
+      ]
+    },
+    "arms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E"
+        ]
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "anthropic",
+            "openai-compatible",
+            "replay",
+            "authored"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responses": {
+          "type": [
+            "string",
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "replay recording or authored response file(s), repo-relative"
+        }
+      }
+    },
+    "repeats": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_files",
+        "max_bytes",
+        "max_item_lines",
+        "max_output_tokens",
+        "max_calls",
+        "timeout_s"
+      ],
+      "properties": {
+        "max_files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_item_lines": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_output_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeout_s": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

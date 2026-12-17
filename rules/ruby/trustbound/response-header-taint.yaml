@@ -1,0 +1,85 @@
+rules:
+- id: vygl.ruby.trustbound.response-header-taint
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is written directly into a server response header (headers[...] =, response.headers[...]
+    =, response.header[...] =, response.set_header, or a raw Set-Cookie header). Response headers are
+    emitted as server-authoritative state, so copying raw user input there crosses a trust boundary (CWE-501)
+    and can enable header / Set-Cookie injection, response splitting, and cache poisoning. Validate, canonicalise,
+    and strip CR/LF from any value before placing it in a response header, and never echo raw params or
+    request headers back into the response.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (HTTP Response Splitting)'
+    owasp:
+    - A03:2021 - Injection
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - header-injection
+    technology:
+    - ruby
+    - rails
+    - rack
+    - sinatra
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://cwe.mitre.org/data/definitions/113.html
+    - https://owasp.org/www-community/attacks/HTTP_Response_Splitting
+    - https://cheatsheetseries.owasp.org/cheatsheets/Ruby_on_Rails_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: params.require(...).permit(...)
+    - pattern: params.to_unsafe_h
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.referer
+    - pattern: request.referrer
+    - pattern: request.user_agent
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: headers[...] = ...
+    - pattern: response.headers[...] = ...
+    - pattern: response.header[...] = ...
+    - pattern: response.set_header(...)
+    - pattern: response["Set-Cookie"] = ...
+    - pattern: response['Set-Cookie'] = ...
+    - pattern: response[...] = ...
+    - pattern: headers.merge!(...)
+    - pattern: response.headers.merge!(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

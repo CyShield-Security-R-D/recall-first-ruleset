@@ -1,0 +1,71 @@
+rules:
+- id: vygl.go.fiber.template-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fiber request data flows into a Go template that is parsed or rendered at request
+    time (text/template or html/template Parse / New().Parse / template.Must). text/template performs
+    NO contextual auto-escaping, and treating attacker input as a template lets it inject template directives
+    or unescaped HTML/JavaScript (server- side template injection / XSS). Use a fixed, pre-compiled template
+    and pass request data only as the data argument to Execute — never build the template text from request
+    input.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - fiber
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    - https://pkg.go.dev/html/template
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *fiber.Ctx) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookies(...)
+      - pattern: $C.Get(...)
+      - pattern: $C.Body()
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $TMPL.Parse($T)
+    - focus-metavariable: $T
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

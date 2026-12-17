@@ -1,0 +1,69 @@
+rules:
+- id: vygl.javascript.sequelize.raw-query-string-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into sequelize.query() as a concatenated
+    or template-literal SQL string. Sequelize executes the raw string verbatim, so an attacker controls
+    the SQL and can read or modify arbitrary data (SQL injection). Never build the query string from input.
+    Use bind parameters or replacements instead: sequelize.query(''... WHERE id = :id'', { replacements:
+    { id }, type: QueryTypes.SELECT }), or pass values via the { bind: [...] } option with $1 placeholders.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - sequelize
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://sequelize.org/docs/v6/core-concepts/raw-queries/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.sequelize.raw-query-string-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SEQ.query($SQL, ...)
+      - pattern: $SEQ.query($SQL)
+    - pattern-not: $SEQ.query("...", ...)
+    - pattern-not: $SEQ.query("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.csharp.aspnetcore.missing-hsts-middleware
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern: |
+          public void Configure(...)
+          {
+            ...
+          }
+      - pattern-inside: |
+          public void Configure(...)
+          {
+            ...
+            $APP.UseHttpsRedirection(...);
+            ...
+          }
+      - pattern-not-inside: |
+          public void Configure(...)
+          {
+            ...
+            $APP.UseHsts(...);
+            ...
+          }
+    message: >-
+      This ASP.NET Core request pipeline enables HTTPS (UseHttpsRedirection)
+      but never registers HTTP Strict Transport Security via app.UseHsts().
+      Without HSTS, a browser that first reaches the site over plaintext HTTP
+      can be downgraded or have its redirect intercepted (SSL stripping /
+      man-in-the-middle), defeating the origin/transport guarantees of TLS.
+      Add app.UseHsts() in the non-development branch of Configure (and
+      services.AddHsts(...) with a suitable MaxAge, IncludeSubDomains and
+      Preload) so clients pin HTTPS for the configured duration.
+    metadata:
+      cwe:
+        - "CWE-346: Origin Validation Error"
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/346.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl"
+      vygl_provenance: net-new

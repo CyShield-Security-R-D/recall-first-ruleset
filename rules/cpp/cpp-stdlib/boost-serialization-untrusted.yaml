@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.boost-serialization-untrusted
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      Data is decoded with a Boost.Serialization input archive (the `archive >>
+      object` extraction idiom). Boost.Serialization reconstructs arbitrary object
+      graphs and invokes load()/constructors during decode; if the archive bytes
+      come from a request, file upload, or the network, this is unsafe
+      deserialization (CWE-502) and enables memory-corruption and code-execution
+      gadgets. Only deserialize Boost archives from a fully trusted source;
+      authenticate the bytes and prefer a schema-validated format for untrusted
+      input.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [cpp, boost]
+      references:
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://www.boost.org/doc/libs/release/libs/serialization/doc/index.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $AR >> $OBJ
+      - metavariable-regex:
+          metavariable: $AR
+          regex: '.*(ar|archive|iar).*'
+      - pattern-not: std::cin >> $OBJ
+      - pattern-not: $X >> $Y >> $Z

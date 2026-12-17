@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.ruby.xxe.xmlmini-libxml-backend
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      ActiveSupport::XmlMini is configured to use the 'LibXML' backend. The
+      LibXML backend resolves XML external entities (XXE) by default, so parsing
+      attacker-controlled XML (e.g. request bodies parsed as params) can leak
+      local files, perform SSRF, or cause denial of service. Prefer the default
+      'REXML' backend or 'Nokogiri' (which disables entity expansion), or
+      explicitly disable entity substitution before parsing untrusted XML.
+    patterns:
+      - pattern-either:
+          - pattern: ActiveSupport::XmlMini.backend = "LibXML"
+          - pattern: XmlMini.backend = "LibXML"
+          - pattern: ActiveSupport::XmlMini.backend = "LibXMLSAX"
+          - pattern: XmlMini.backend = "LibXMLSAX"
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://www.stackhawk.com/blog/rails-xml-external-entities-xxe-guide-examples-and-prevention/"
+      vygl_provenance: net-new

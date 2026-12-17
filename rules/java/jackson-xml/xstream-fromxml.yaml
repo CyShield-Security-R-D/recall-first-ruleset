@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.java.jackson-xml.xstream-fromxml
+    languages: [java]
+    severity: ERROR
+    message: >-
+      An XStream instance deserializes XML/JSON with fromXML() / unmarshal() without first
+      locking the type-permission allowlist. By default XStream will instantiate ANY class named
+      in the document, so deserializing attacker-controlled input enables gadget-chain remote code
+      execution (the CVE-2013-7285 / CVE-2021-21341-class issues). Lock XStream down before parsing
+      untrusted data: call XStream.addPermission(NoTypePermission.NONE) and then explicitly allow
+      only the concrete types you expect (allowTypes / allowTypesByWildcard), and keep XStream up to
+      date. Never call fromXML on untrusted input with the default permissions.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [java, xstream]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html#xstream"
+        - "https://x-stream.github.io/security.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: (com.thoughtworks.xstream.XStream $XS).fromXML(...)
+          - pattern: (com.thoughtworks.xstream.XStream $XS).unmarshal(...)
+          - pattern: new com.thoughtworks.xstream.XStream(...).fromXML(...)
+          - pattern: new com.thoughtworks.xstream.XStream(...).unmarshal(...)
+      # Suppress instances that have been locked to an explicit allowlist before parsing.
+      - pattern-not-inside: |
+          $XS.addPermission(com.thoughtworks.xstream.security.NoTypePermission.NONE);
+          ...
+      - pattern-not-inside: |
+          $XS.allowTypes(...);
+          ...
+      - pattern-not-inside: |
+          $XS.allowTypesByWildcard(...);
+          ...

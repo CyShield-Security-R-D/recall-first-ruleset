@@ -1,0 +1,36 @@
+rules:
+- id: vygl.go.go-stdlib.insecure-cookie-flags
+  languages:
+  - go
+  severity: WARNING
+  message: 'An `http.Cookie` that carries session or authentication state is created without the `Secure` and `HttpOnly` flags both set to true. Without `HttpOnly` the cookie is readable from JavaScript, exposing it to theft via XSS; without `Secure` it is transmitted over plaintext HTTP and can be intercepted. Set `HttpOnly: true` and `Secure: true` (and prefer `SameSite: http.SameSiteLaxMode` or stricter) on cookies holding sensitive values.'
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - go
+    - net/http
+    references:
+    - https://pkg.go.dev/net/http#Cookie
+    - https://cwe.mitre.org/data/definitions/1004.html
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "net/http"
+
+        ...
+
+        '
+  - pattern: 'http.Cookie{..., Name: "$NAME", ...}'
+  - metavariable-regex:
+      metavariable: $NAME
+      regex: (?i).*(session|sess|auth|token|jwt|sid|login).*
+  - pattern-not: 'http.Cookie{..., HttpOnly: true, ..., Secure: true, ...}'
+  - pattern-not: 'http.Cookie{..., Secure: true, ..., HttpOnly: true, ...}'

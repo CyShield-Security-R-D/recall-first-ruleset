@@ -1,0 +1,42 @@
+rules:
+- id: vygl.python.django.modelform-mass-assignment
+  languages:
+  - python
+  severity: WARNING
+  message: 'A Django ModelForm or DRF ModelSerializer declares fields = ''__all__'' or uses an exclude list in its Meta. This binds every model field to user-submitted data, including sensitive attributes (is_staff, is_superuser, balance, owner_id) that the user should not be able to set, leading to mass-assignment / privilege escalation. Declare an explicit allow-list: fields = [''name'', ''email'', ...].'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - mass-assignment
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/topics/forms/modelforms/#selecting-the-fields-to-use
+    - https://cwe.mitre.org/data/definitions/915.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import django
+
+        ...
+
+        '
+    - pattern-inside: 'from django import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: "class $META:\n    ...\n    fields = \"__all__\"\n"
+    - pattern: "class $META:\n    ...\n    fields = '__all__'\n"
+    - pattern: "class $META:\n    ...\n    exclude = $EXCLUDE\n"
+  - pattern-inside: "class $FORM(...):\n    ...\n"
+  - metavariable-regex:
+      metavariable: $META
+      regex: ^Meta$

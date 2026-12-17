@@ -1,0 +1,66 @@
+rules:
+- id: vygl.typescript.vue.insert-adjacent-html-untrusted-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data flows into `insertAdjacentHTML` / `document.write`
+    / `document.writeln` from inside a Vue component. These APIs parse the string as raw HTML and run
+    any embedded scripts/event handlers, bypassing Vue''s template escaping and causing Cross-Site Scripting
+    (XSS). Build DOM nodes with `textContent` / `createElement`, render through the Vue template, or sanitize
+    the HTML with DOMPurify (`DOMPurify.sanitize(value)`) first.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://developer.mozilla.org/en-US/docs/Web/API/Element/insertAdjacentHTML#security_considerations
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.vue.insert-adjacent-html-untrusted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $EL.insertAdjacentHTML($POS, $X)
+    - pattern: document.write($X)
+    - pattern: document.writeln($X)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: DOMPurify.sanitize(...)
+    - pattern: sanitizeHtml(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

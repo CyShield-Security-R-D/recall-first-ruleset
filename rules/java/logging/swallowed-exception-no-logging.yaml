@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.java.logging.swallowed-exception-no-logging
+    languages: [java]
+    severity: INFO
+    message: >-
+      An exception is caught and silently discarded with no logging or
+      rethrow. Swallowing exceptions hides security-relevant failures (auth
+      errors, integrity-check failures, tampering) from logs and monitoring,
+      a Security Logging and Monitoring failure, and makes incidents
+      undetectable. Log the exception with context (and rethrow / handle it)
+      instead of leaving the catch block empty.
+    metadata:
+      cwe:
+        - "CWE-390: Detection of Error Condition Without Action"
+        - "CWE-778: Insufficient Logging"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+      confidence: LOW
+      category: security
+      subcategory: [audit]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/390.html"
+        - "https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          try {
+            ...
+          } catch ($EXC $E) {
+          }
+      - pattern-not: |
+          try {
+            ...
+          } catch ($EXC $E) {
+            return ...;
+          }

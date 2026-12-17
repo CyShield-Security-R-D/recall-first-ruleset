@@ -1,0 +1,52 @@
+rules:
+- id: vygl.javascript.fastify.jwt-verification-disabled
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require("fastify")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "fastify"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^@fastify[/]/")
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$F.register($JWT, {..., verify: {..., ignoreExpiration: true, ...}, ...})'
+    - pattern: '$F.register($JWT, {..., decode: {..., complete: true, ...}, ..., verify: {..., algorithms: ["none"], ...}, ...})'
+    - pattern: '$F.register($JWT, {..., verify: {..., algorithms: ["none"], ...}, ...})'
+    - pattern: $REQ.jwtDecode(...)
+    - pattern: $JWTLIB.decode($TOKEN)
+    - pattern: '$JWTLIB.verify($TOKEN, $SECRET, {..., algorithms: ["none"], ...})'
+    - pattern: '$JWTLIB.verify($TOKEN, $SECRET, {..., ignoreExpiration: true, ...})'
+  message: JWT verification is weakened or skipped. Using jwt.decode() (or request.jwtDecode) reads claims WITHOUT verifying the signature; allowing the "none" algorithm lets an attacker forge tokens with no signature; and ignoreExpiration accepts expired tokens. Always call jwtVerify / verify with a fixed strong algorithm (e.g. HS256/RS256), reject "none", and enforce expiration.
+  metadata:
+    cwe:
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - auth
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://cwe.mitre.org/data/definitions/347.html
+    vygl_provenance: net-new

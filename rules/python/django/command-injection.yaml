@@ -1,0 +1,129 @@
+rules:
+- id: vygl.python.django.command-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an OS command sink (os.system, os.popen, os.exec*/os.spawn*,
+    subprocess.run/Popen/check_output with a string command or shell=True, subprocess.getoutput, or pty.spawn)
+    inside a Django view. This allows arbitrary command execution on the server. Pass arguments as a list
+    (no shell), or strictly validate the input against an allow-list and quote it with shlex.quote().
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.body
+        - pattern: request.read(...)
+        - pattern: request.FILES.get(...)
+        - pattern: request.FILES[...]
+        - pattern: request.META.get(...)
+        - pattern: request.META[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.COOKIES[...]
+        - pattern: request.get_full_path(...)
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.data.get(...)
+        - pattern: self.request.query_params.get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: shlex.quote(...)
+    - pattern: shlex.split(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: os.system(...)
+    - pattern: os.popen(...)
+    - pattern: os.popen2(...)
+    - pattern: os.popen3(...)
+    - pattern: os.popen4(...)
+    - pattern: os.startfile(...)
+    - pattern: os.execl(...)
+    - pattern: os.execle(...)
+    - pattern: os.execlp(...)
+    - pattern: os.execlpe(...)
+    - pattern: os.execv(...)
+    - pattern: os.execve(...)
+    - pattern: os.execvp(...)
+    - pattern: os.execvpe(...)
+    - pattern: os.spawnl(...)
+    - pattern: os.spawnle(...)
+    - pattern: os.spawnlp(...)
+    - pattern: os.spawnlpe(...)
+    - pattern: os.spawnv(...)
+    - pattern: os.spawnve(...)
+    - pattern: os.spawnvp(...)
+    - pattern: os.spawnvpe(...)
+    - pattern: os.posix_spawn(...)
+    - pattern: os.posix_spawnp(...)
+    - pattern: subprocess.run(...)
+    - pattern: subprocess.call(...)
+    - pattern: subprocess.check_call(...)
+    - pattern: subprocess.check_output(...)
+    - pattern: subprocess.Popen(...)
+    - pattern: subprocess.getoutput(...)
+    - pattern: subprocess.getstatusoutput(...)
+    - pattern: asyncio.create_subprocess_shell(...)
+    - pattern: asyncio.create_subprocess_exec(...)
+    - pattern: commands.getoutput(...)
+    - pattern: commands.getstatusoutput(...)
+    - pattern: pty.spawn(...)
+    - pattern: call_command(...)
+    - pattern: django.core.management.call_command(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

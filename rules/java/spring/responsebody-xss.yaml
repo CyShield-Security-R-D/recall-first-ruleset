@@ -1,0 +1,112 @@
+rules:
+- id: vygl.java.spring.responsebody-xss
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: A Spring controller method annotated `@ResponseBody` (or in a `@RestController`) returns untrusted
+    request data inside the HTTP response body. When the response content type is `text/html`, reflecting
+    unescaped user input enables reflected Cross-Site Scripting (XSS). Return JSON/plain text with an
+    explicit non-HTML content type, or HTML-encode the value for its output context (e.g. `HtmlUtils.htmlEscape`
+    / OWASP `Encode.forHtml`) before returning it.
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+      - pattern-inside: $RET $METH(..., @$ANNO(...) $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|ModelAttribute|RequestPart|MatrixVariable)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: String.join($SEP, ..., $X, ...)
+    from: $X
+    to: $SEP
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: '@org.springframework.web.bind.annotation.ResponseBody $RET $METH(...) { ... }'
+      - pattern-inside: '@ResponseBody $RET $METH(...) { ... }'
+      - pattern-inside: '@org.springframework.web.bind.annotation.RestController
+
+          class $C { ... }
+
+          '
+      - pattern-inside: '@RestController
+
+          class $C { ... }
+
+          '
+    - pattern-either:
+      - pattern: return $X;
+      - pattern: return ResponseEntity.ok($X);
+      - pattern: return ResponseEntity.ok().body($X);
+      - pattern: return $RE.body($X);
+      - pattern: return new ResponseEntity($X, ...);
+    - pattern-not: return "...";
+    - pattern-not: return ResponseEntity.ok("...");
+    - pattern-not: return ResponseEntity.ok().body("...");
+  pattern-sanitizers:
+  - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlContent(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlAttribute(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.apache.commons.lang.StringEscapeUtils.escapeHtml(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+  - pattern: $POLICY.sanitize(...)
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - java
+    - spring
+    - mvc
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new

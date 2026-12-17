@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.scala.play.disabled-security-filters
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      A Play HttpFilters implementation is constructed without the CSRF, security
+      headers, or allowed-hosts filters. Dropping these filters disables CSRF
+      protection, clickjacking/XSS response headers, and host-header validation
+      application-wide. Include CSRFFilter, SecurityHeadersFilter, and
+      AllowedHostsFilter in the filter chain unless you have a documented reason.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [csrf, misconfiguration]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://www.playframework.com/documentation/latest/ScalaHttpFilters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: 'class $C(...) extends HttpFilters { ... }'
+      - pattern-not-regex: 'CSRFFilter'

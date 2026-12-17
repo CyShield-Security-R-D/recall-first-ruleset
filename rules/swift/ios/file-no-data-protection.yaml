@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.swift.ios.file-no-data-protection
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A file is written with Data Protection disabled or weakened
+      (FileProtectionType.none / NSFileProtectionNone, or a Data write using
+      .withoutOverwriting without .completeFileProtection). Files written without
+      complete protection remain readable while the device is locked and from
+      forensic extractions. Write sensitive data with
+      Data.WritingOptions.completeFileProtection (or set
+      FileProtectionType.complete) so the file is encrypted while locked.
+    metadata:
+      cwe:
+        - "CWE-311: Missing Encryption of Sensitive Data"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [storage, encryption]
+      technology: [swift, ios, dataprotection]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06d-Testing-Data-Storage/"
+        - "https://developer.apple.com/documentation/foundation/fileprotectiontype"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: FileProtectionType.none
+      - pattern: NSFileProtectionNone
+      - pattern: '$D.write(to: $U, options: .withoutOverwriting)'
+      - pattern: '$FM.setAttributes([FileAttributeKey.protectionKey: FileProtectionType.none], ...)'

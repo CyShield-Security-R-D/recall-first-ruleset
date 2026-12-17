@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.c.c-memory.alloca-variable-size
+    languages: [c]
+    severity: WARNING
+    message: >-
+      alloca is called with a non-constant (variable) size. alloca allocates on the stack
+      and returns no error on failure; a large or attacker-influenced size silently moves
+      the stack pointer past the guard page, enabling stack-clash style memory corruption,
+      and the memory is freed when the function returns (so it must never be returned).
+      Use a bounded fixed-size stack buffer, or heap allocation with malloc and an explicit
+      free, for variable-length data.
+    metadata:
+      cwe:
+        - "CWE-770: Allocation of Resources Without Limits or Throttling"
+        - "CWE-789: Memory Allocation with Excessive Size Value"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/770.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM05-C.+Avoid+large+stack+allocations"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: alloca($SZ)
+      - metavariable-pattern:
+          metavariable: $SZ
+          patterns:
+            - pattern-not-regex: '^[0-9]+$'
+            - pattern-not-regex: '^sizeof'

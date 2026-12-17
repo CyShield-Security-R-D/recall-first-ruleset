@@ -1,0 +1,70 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-websocket-client-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted user input flows into a WebSocket or socket.io-client
+    URL, allowing an attacker to make the server open a WebSocket connection to arbitrary internal hosts
+    (Server-Side Request Forgery). Validate the target URL against an allowlist of permitted hosts and
+    schemes before connecting.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    - websocket
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.ssrf-websocket-client
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new WebSocket($URL, ...)
+      - pattern: new WebSocket($URL)
+      - pattern: io($URL, ...)
+      - pattern: io($URL)
+      - pattern: io.connect($URL, ...)
+      - pattern: io.connect($URL)
+      - pattern: ioc($URL, ...)
+    - pattern-not: new WebSocket("...", ...)
+    - pattern-not: new WebSocket("...")
+    - pattern-not: io("...")
+    - pattern-not: io.connect("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

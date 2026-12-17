@@ -1,0 +1,53 @@
+rules:
+  - id: vygl.swift.swift-command-injection.process-shell-string
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      A Foundation Process / NSTask is configured to run a shell ("/bin/sh",
+      "/bin/bash", "/bin/zsh", "/usr/bin/env") with the "-c" flag and a command
+      string. Spawning a shell with "-c" reintroduces shell metacharacter
+      parsing (; | & $() `` > <), so any dynamic or interpolated content in the
+      command string is OS command injection (CWE-78). Run the target executable
+      directly with a hard-coded launchPath/executableURL and a separate,
+      validated arguments array instead of going through a shell.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [swift, foundation, process, nstask, shell, macos]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://developer.apple.com/documentation/foundation/process"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # arguments array: [<shell>, "-c", <cmd>]
+          - patterns:
+              - pattern: $P.arguments = [$SH, "-c", $CMD]
+              - metavariable-regex:
+                  metavariable: $SH
+                  regex: ^"(/[^"]*)?(sh|bash|zsh|csh|ksh|env)"$
+          # arguments array starting with just "-c" (shell set via launchPath)
+          - pattern: $P.arguments = ["-c", ...]
+          # launchPath / executableURL pointing at a shell binary
+          - patterns:
+              - pattern: $P.launchPath = $SH
+              - metavariable-regex:
+                  metavariable: $SH
+                  regex: ^"/[^"]*(sh|bash|zsh|csh|ksh)"$
+          # class-method launchers handed a shell + "-c"
+          - patterns:
+              - pattern: 'Process.launchedProcess(launchPath: $SH, arguments: ["-c", ...])'
+              - metavariable-regex:
+                  metavariable: $SH
+                  regex: ^"/[^"]*(sh|bash|zsh|csh|ksh)"$
+          - patterns:
+              - pattern: 'NSTask.launchedTask(launchPath: $SH, arguments: ["-c", ...])'
+              - metavariable-regex:
+                  metavariable: $SH
+                  regex: ^"/[^"]*(sh|bash|zsh|csh|ksh)"$

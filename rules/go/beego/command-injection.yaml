@@ -1,0 +1,77 @@
+rules:
+- id: vygl.go.beego.command-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Beego request data flows into an OS command executed via exec.Command, exec.CommandContext,
+    syscall.Exec, syscall.ForkExec, syscall.StartProcess, or os.StartProcess. When the request value is
+    used as the binary name, concatenated into a shell -c string, or placed in Cmd.Path/Cmd.Args, an attacker
+    can execute arbitrary commands (OS command injection). Never pass request data through a shell; invoke
+    a fixed binary with each untrusted value as a separate, validated exec.Command argument.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - beego
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://pkg.go.dev/os/exec
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: 'func ($C *$CTRL) $MTH() { ... }
+
+        '
+    - metavariable-regex:
+        metavariable: $CTRL
+        regex: ^.*Controller$
+    - pattern-either:
+      - pattern: $C.GetString(...)
+      - pattern: $C.GetStrings(...)
+      - pattern: $C.GetInt(...)
+      - pattern: $C.Input().Query(...)
+      - pattern: $C.Ctx.Input.Param(...)
+      - pattern: $C.Ctx.Input.Query(...)
+      - pattern: $C.ParseForm(...)
+      - pattern: $C.Ctx.Request.FormValue(...)
+      - pattern: $C.Ctx.Request.PostFormValue(...)
+      - pattern: $C.Ctx.Request.URL.Query().Get(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec.Command(...)
+      - pattern: exec.CommandContext(...)
+      - pattern: exec.Cmd{...}
+      - pattern: syscall.Exec(...)
+      - pattern: syscall.ForkExec(...)
+      - pattern: syscall.StartProcess(...)
+      - pattern: os.StartProcess(...)
+      - pattern: exec.LookPath(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

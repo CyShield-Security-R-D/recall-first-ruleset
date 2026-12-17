@@ -1,0 +1,90 @@
+rules:
+- id: vygl.python.flask.open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into flask.redirect() as the destination URL. An attacker can
+    supply an absolute external URL (e.g. //evil.com) to redirect victims to a phishing site while the
+    link still appears to originate from your trusted domain (open redirect). Validate that the target
+    is a relative path or belongs to an allowlist of hosts before redirecting, or use url_for() with a
+    known endpoint name.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - flask
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.get_json(...)
+        - pattern: flask.request.json[...]
+        - pattern: flask.request.cookies.get(...)
+        - pattern: flask.request.headers.get(...)
+        - pattern: flask.request.referrer
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.get_json(...)
+        - pattern: request.json[...]
+        - pattern: request.cookies.get(...)
+        - pattern: request.headers.get(...)
+        - pattern: request.referrer
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.redirect(...)
+    - pattern: redirect(...)
+    - pattern: werkzeug.utils.redirect(...)
+    - pattern: $RESP.headers["Location"] = $URL
+  pattern-sanitizers:
+  - pattern: flask.url_for(...)
+  - pattern: url_for(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

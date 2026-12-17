@@ -1,0 +1,60 @@
+rules:
+  - id: vygl.scala.scala-stdlib.reflection-eval-injection
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a runtime code-evaluation / reflection sink
+      (scala.reflect ToolBox `eval` / `compile` / `parse`, or
+      `Class.forName(...).newInstance`). Compiling or instantiating
+      attacker-controlled strings allows arbitrary code execution. Never feed
+      request data to a ToolBox or reflective constructor; resolve behavior
+      through a fixed allowlist of trusted types instead.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-470: Use of Externally-Controlled Input to Select Classes or Code ('Unsafe Reflection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [scala, jvm, reflection]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://docs.scala-lang.org/overviews/reflection/overview.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getHeader|getParameter)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $TB.eval(...)
+              - pattern: $TB.compile(...)
+              - pattern: $TB.parse($SRC)
+              - pattern: Class.forName($C).newInstance()
+              - pattern: Class.forName($C)

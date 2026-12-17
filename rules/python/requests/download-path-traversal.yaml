@@ -1,0 +1,167 @@
+rules:
+- id: vygl.python.requests.download-path-traversal
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is used as the destination path when saving an HTTP download to disk
+    (open(...) / urllib.request.urlretrieve). An attacker can supply a path containing ../ or an absolute
+    path to write the downloaded content outside the intended directory, overwriting application files
+    or planting executables. Derive the filename server-side (e.g. os.path.basename plus a fixed download
+    directory) and reject path separators before opening.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - requests
+    - urllib
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import requests
+
+          ...
+
+          '
+      - pattern-inside: 'from requests import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import httpx
+
+          ...
+
+          '
+      - pattern-inside: 'from httpx import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib.request
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib.request import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib2
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib3
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib3 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import treq
+
+          ...
+
+          '
+      - pattern-inside: 'from treq import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import httplib2
+
+          ...
+
+          '
+      - pattern-inside: 'from httplib2 import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.json[...]
+        - pattern: request.get_json(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.data.get(...)
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+  pattern-sanitizers:
+  - pattern: os.path.basename(...)
+  - pattern: werkzeug.utils.secure_filename(...)
+  - pattern: secure_filename(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: open($PATH, ...)
+      - focus-metavariable: $PATH
+    - pattern: io.open($PATH, ...)
+    - patterns:
+      - pattern: urllib.request.urlretrieve($URL, $PATH, ...)
+      - focus-metavariable: $PATH
+    - pattern: pathlib.Path($PATH).open(...)
+    - pattern: pathlib.Path($PATH).write_bytes(...)
+    - pattern: pathlib.Path($PATH).write_text(...)
+    - pattern: Path($PATH).open(...)
+    - pattern: Path($PATH).write_bytes(...)
+    - pattern: Path($PATH).write_text(...)
+    - pattern: shutil.copyfileobj(..., open($PATH, ...), ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

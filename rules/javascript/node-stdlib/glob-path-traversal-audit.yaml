@@ -1,0 +1,74 @@
+rules:
+- id: vygl.javascript.node-stdlib.glob-path-traversal-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). A user-controlled string flows into a glob / fast-glob pattern,
+    allowing an attacker to inject traversal sequences (e.g. "../../**/secret") and read file listings
+    or file contents outside the intended directory. Validate that the pattern resolves only within an
+    allowed base directory (resolve + startsWith), or allowlist the permitted glob patterns rather than
+    passing raw user input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://github.com/mrmlnc/fast-glob
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.glob-path-traversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: glob(...)
+    - pattern: glob.sync(...)
+    - pattern: glob.stream(...)
+    - pattern: fg(...)
+    - pattern: fg.sync(...)
+    - pattern: fg.stream(...)
+    - pattern: fastGlob(...)
+    - pattern: fastGlob.sync(...)
+    - pattern: globby(...)
+    - pattern: globby.sync(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

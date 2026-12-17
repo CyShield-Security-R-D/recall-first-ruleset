@@ -1,0 +1,84 @@
+rules:
+- id: vygl.python.escaping.mako-render-reflected-xss
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Mako template render (Template(...).render()/render_unicode()/render_context(),
+    or a TemplateLookup(...).get_template(...).render(...)). Mako does NOT autoescape by default, so every
+    ${var} interpolated from request data is emitted verbatim into the HTML response, producing reflected/stored
+    cross-site scripting (XSS). Configure the template with default_filters=['h'] (or use the |h filter
+    on every variable), or pass user data only after escaping it with markupsafe.escape()/html.escape().
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - mako
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://docs.makotemplates.org/en/latest/filtering.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.args.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form.get(...)
+    - pattern: request.form[...]
+    - pattern: request.values.get(...)
+    - pattern: request.values[...]
+    - pattern: request.get_json(...)
+    - pattern: request.json[...]
+    - pattern: request.cookies.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.view_args[...]
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.matchdict[...]
+    - pattern: request.query.get(...)
+    - pattern: request.query[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $TPL.render(...)
+    - pattern: $TPL.render_unicode(...)
+    - pattern: $TPL.render_context(...)
+    - pattern: Template(...).render(...)
+    - pattern: mako.template.Template(...).render(...)
+    - pattern: $LOOKUP.get_template(...).render(...)
+  pattern-sanitizers:
+  - pattern: markupsafe.escape(...)
+  - pattern: escape(...)
+  - pattern: html.escape(...)
+  - pattern: bleach.clean(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

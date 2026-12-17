@@ -1,0 +1,79 @@
+rules:
+- id: vygl.javascript.fastify.route-missing-schema-validation
+  languages:
+  - javascript
+  severity: INFO
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from "fastify"
+
+        ...
+
+        '
+    - pattern-inside: 'require
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $F.post($URL, async function (...) {...})
+    - pattern: $F.post($URL, async (...) => {...})
+    - pattern: $F.post($URL, function (...) {...})
+    - pattern: $F.put($URL, async function (...) {...})
+    - pattern: $F.put($URL, async (...) => {...})
+    - pattern: $F.patch($URL, async function (...) {...})
+    - pattern: $F.patch($URL, async (...) => {...})
+  - pattern-either:
+    - pattern-inside: '$F = require("fastify")(...)
+
+        ...
+
+        '
+    - patterns:
+      - pattern-inside: '$FASTIFY = require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: '$F = $FASTIFY(...)
+
+          ...
+
+          '
+    - patterns:
+      - pattern-inside: 'import $FASTIFY from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: '$F = $FASTIFY(...)
+
+          ...
+
+          '
+    - pattern-inside: $X.register(function ($F, ...) { ... })
+    - pattern-inside: $X.register(async function ($F, ...) { ... })
+    - pattern-inside: $X.register(($F, ...) => { ... })
+    - pattern-inside: $X.register(async ($F, ...) => { ... })
+  message: 'This Fastify body-accepting route (POST/PUT/PATCH) is registered with only a handler and no route-options object, so it has no JSON Schema body/params validation. Unvalidated request bodies lead to type confusion, mass assignment, and downstream injection. Provide a { schema: { body, params, querystring } } option so Fastify validates and coerces input before the handler runs.'
+  metadata:
+    cwe:
+    - 'CWE-20: Improper Input Validation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - validation
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://cwe.mitre.org/data/definitions/20.html
+    vygl_provenance: net-new

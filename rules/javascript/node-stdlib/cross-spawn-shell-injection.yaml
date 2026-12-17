@@ -1,0 +1,122 @@
+rules:
+- id: vygl.javascript.node-stdlib.cross-spawn-shell-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into cross-spawn with {shell:true}, which re-introduces the system shell
+    and enables OS command injection via metacharacters such as ;, &&, |, and $(). cross-spawn is safe
+    only when shell:false (the default) and the command name is a constant. Remove {shell:true}, pass
+    arguments as a separate array, and validate all user-supplied values.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://github.com/nicolo-ribaudo/cross-spawn
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''cross-spawn'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''cross-spawn''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''cross-spawn''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''cross-spawn''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+          - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+        - pattern-either:
+          - pattern: $CTX.query
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.body
+          - pattern: $CTX.request.body.$F
+      - pattern-either:
+        - pattern: process.argv
+        - pattern: process.argv[...]
+        - pattern: process.env.$VAR
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: '$SPAWN($CMD, ..., {..., shell: true, ...})'
+      - pattern: '$SPAWN.sync($CMD, ..., {..., shell: true, ...})'
+      - pattern: 'spawn($CMD, ..., {..., shell: true, ...})'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

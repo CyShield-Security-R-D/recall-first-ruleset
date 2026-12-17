@@ -1,0 +1,668 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/spec.v1.schema.json",
+  "title": "Rule specification (v1)",
+  "description": "Static knowledge bound to ONE executable rule: where it applies, exactly what a match observes, which class conditions a match establishes and which it leaves open, what context resolves them, how mitigations interact with the rule, repair guidance with runnable examples, engine requirements, test coverage and review. Facts owned by the rule YAML (id, severity, author confidence, CWE, message, references) are NOT restated here; tooling reads them from the rule.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "rule",
+    "class",
+    "revision",
+    "applicability",
+    "observation",
+    "conditions",
+    "context",
+    "mitigations",
+    "limitations",
+    "repair",
+    "engine",
+    "tests",
+    "provenance",
+    "review"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.spec/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^vygl\\.[a-z0-9_]+\\.[a-z0-9_-]+\\.[a-z0-9_-]+$",
+      "description": "Equals the rule id: one spec per rule."
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "^rules/.+\\.ya?ml$"
+    },
+    "class": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bumped on any semantic change; the content digest changes on every edit."
+    },
+    "applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "languages",
+        "frameworks",
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 10
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "detect",
+              "versions"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "detect": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "imports": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Regexes matched against import lines."
+                  },
+                  "manifests": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "Manifest kind (pip, npm) -> package names."
+                  }
+                }
+              },
+              "versions": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tested"
+                ],
+                "properties": {
+                  "tested": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Versions whose semantics were checked while writing this spec."
+                  },
+                  "notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Version-dependent behaviour; never an invented compatibility range."
+                  }
+                }
+              },
+              "role": {
+                "enum": [
+                  "primary",
+                  "library"
+                ],
+                "default": "primary",
+                "description": "A rule applies when any primary framework is detected (or none is listed); libraries only refine the explanation."
+              }
+            }
+          }
+        },
+        "libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statement",
+        "location",
+        "bindings",
+        "engine_scope"
+      ],
+      "properties": {
+        "statement": {
+          "type": "string",
+          "minLength": 20,
+          "description": "The exact fact a match supports, no more."
+        },
+        "location": {
+          "type": "string",
+          "description": "What the reported range points at."
+        },
+        "bindings": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Metavariable -> meaning, for bindings the consumer can rely on."
+        },
+        "engine_scope": {
+          "type": "string",
+          "description": "Analysis scope, e.g. intra-file taint; what the engine cannot see."
+        }
+      }
+    },
+    "conditions": {
+      "description": "For every condition of the class: what a match establishes by itself.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "on_match",
+          "note"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+#[a-z0-9-]+$"
+          },
+          "on_match": {
+            "enum": [
+              "established",
+              "partially-established",
+              "not-established"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 10
+          },
+          "resolved_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Context ids that can settle the condition."
+          }
+        }
+      }
+    },
+    "context": {
+      "description": "Context an investigator needs, why, and how the runner retrieves it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "question",
+          "why",
+          "retrieve"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 10
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          },
+          "retrieve": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "window",
+                    "enclosing-function",
+                    "decorators",
+                    "imports",
+                    "definition",
+                    "callers",
+                    "route-registration",
+                    "manifest",
+                    "flow-steps",
+                    "binding-definition"
+                  ]
+                },
+                "binding": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "max_results": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "pattern",
+                "effect"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "regex-present",
+                    "regex-absent"
+                  ]
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "Regex over code lines (comment-only lines are ignored). '{function}' is replaced by the escaped name of the function enclosing the finding; the check is skipped when that name is unknown."
+                },
+                "effect": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "condition",
+                    "status"
+                  ],
+                  "properties": {
+                    "condition": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "established",
+                        "contradicted"
+                      ]
+                    }
+                  }
+                },
+                "note": {
+                  "type": "string"
+                },
+                "item_kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Only evidence items of these kinds are searched (e.g. decorators)."
+                }
+              }
+            },
+            "description": "Deterministic text checks over retrieved context. A check may establish a condition; contradicting checks must be conservative (they suppress nothing on their own: they are evidence for an assessor)."
+          }
+        }
+      }
+    },
+    "mitigations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "rule_handling",
+          "note"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+#[a-z0-9-]+$"
+          },
+          "rule_handling": {
+            "enum": [
+              "recognized",
+              "partially-recognized",
+              "not-recognized"
+            ],
+            "description": "Whether the executable rule already stops matching when this mitigation is present."
+          },
+          "idioms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Framework-specific spellings of the mitigation."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "statement"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "false-negative",
+              "false-positive",
+              "scope",
+              "engine"
+            ]
+          },
+          "statement": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string",
+            "description": "Fixture line or probe documenting the limitation."
+          }
+        }
+      }
+    },
+    "repair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategies",
+        "examples"
+      ],
+      "properties": {
+        "strategies": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+#[a-z0-9-]+$"
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "dir",
+              "strategy",
+              "vulnerable",
+              "repaired",
+              "entrypoint",
+              "runtime",
+              "security_tests",
+              "behavior_tests"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "dir": {
+                "type": "string",
+                "pattern": "^examples/repairs/"
+              },
+              "strategy": {
+                "type": "string"
+              },
+              "vulnerable": {
+                "type": "string"
+              },
+              "repaired": {
+                "type": "string"
+              },
+              "entrypoint": {
+                "type": "string",
+                "description": "Module under test; the harness swaps in the candidate."
+              },
+              "runtime": {
+                "enum": [
+                  "python",
+                  "node"
+                ]
+              },
+              "note": {
+                "type": "string"
+              },
+              "security_tests": {
+                "type": "string",
+                "description": "Test file asserting the security property against the module at `entrypoint`; must fail on `vulnerable`."
+              },
+              "behavior_tests": {
+                "type": "string",
+                "description": "Test file asserting preserved behaviour; must pass on both `vulnerable` and `repaired`."
+              },
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Python packages the tests import (e.g. flask); a missing one makes validation report 'error', never 'valid'."
+              }
+            }
+          }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modes"
+      ],
+      "properties": {
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "engine",
+              "version",
+              "flags"
+            ],
+            "properties": {
+              "engine": {
+                "enum": [
+                  "opengrep",
+                  "semgrep"
+                ]
+              },
+              "version": {
+                "type": "string",
+                "description": "Version the spec's semantic tests were run on; results live in the pack's generated validation record, not here."
+              },
+              "flags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "interfile": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string"
+        },
+        "probes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Positive-control probes from probes/ that guard against over-narrowing."
+        },
+        "cve_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "role",
+              "outcome"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "positive",
+                  "negative",
+                  "limitation"
+                ]
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "redistribution": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "semantic": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Annotated test files (knowledge/tests/<rule-id>/) run on every declared engine mode by `vygl-rules pack test`."
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authored_by",
+        "sources"
+      ],
+      "properties": {
+        "authored_by": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "research": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "reviewer",
+          "reviewer_kind",
+          "scope",
+          "outcome"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "reviewer": {
+            "type": "string"
+          },
+          "reviewer_kind": {
+            "enum": [
+              "author-self",
+              "ai-model",
+              "human-independent",
+              "human-maintainer"
+            ]
+          },
+          "scope": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "accepted",
+              "accepted-with-limitations",
+              "changes-requested",
+              "rejected"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

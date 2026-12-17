@@ -1,0 +1,75 @@
+rules:
+- id: vygl.python.stdlib.yaml-unsafe-load
+  languages:
+  - python
+  severity: ERROR
+  message: PyYAML is parsed with an unsafe loader (yaml.load() without a Loader, yaml.load(..., Loader=yaml.Loader/FullLoader/UnsafeLoader), yaml.unsafe_load(), or yaml.load_all() unsafely). The full YAML loader can instantiate arbitrary Python objects via tags such as !!python/object/apply, enabling remote code execution on untrusted documents. Use yaml.safe_load() / yaml.safe_load_all(), or pass Loader=yaml.SafeLoader.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    references:
+    - https://pyyaml.org/wiki/PyYAMLDocumentation
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import yaml
+
+        ...
+
+        '
+    - pattern-inside: 'from yaml import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import ruamel
+
+        ...
+
+        '
+    - pattern-inside: 'from ruamel import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: yaml.unsafe_load(...)
+    - pattern: yaml.unsafe_load_all(...)
+    - pattern: yaml.load($D)
+    - pattern: yaml.load_all($D)
+    - pattern: yaml.full_load(...)
+    - pattern: yaml.full_load_all(...)
+    - pattern: yaml.load(..., Loader=yaml.Loader, ...)
+    - pattern: yaml.load(..., Loader=yaml.FullLoader, ...)
+    - pattern: yaml.load(..., Loader=yaml.UnsafeLoader, ...)
+    - pattern: yaml.load(..., Loader=Loader, ...)
+    - pattern: yaml.load(..., Loader=FullLoader, ...)
+    - pattern: yaml.load(..., Loader=UnsafeLoader, ...)
+    - pattern: yaml.load_all(..., Loader=yaml.Loader, ...)
+    - pattern: yaml.load_all(..., Loader=yaml.FullLoader, ...)
+    - pattern: yaml.load_all(..., Loader=yaml.UnsafeLoader, ...)
+    - pattern: ruamel.yaml.YAML(typ="unsafe").load(...)
+    - pattern: ruamel.yaml.YAML(typ="unsafe").load_all(...)
+    - pattern: ruamel.yaml.YAML().load(...)
+    - patterns:
+      - pattern: $Y.load(...)
+      - pattern-inside: '$Y = ruamel.yaml.YAML(...)
+
+          ...
+
+          '
+  - pattern-not: yaml.safe_load(...)
+  - pattern-not: yaml.safe_load_all(...)
+  - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+  - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+  - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+  - pattern-not: ruamel.yaml.YAML(typ="safe").load(...)

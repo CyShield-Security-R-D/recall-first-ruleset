@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.entityframework.sqlquery-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      An EF6 Database.SqlQuery / DbSet.SqlQuery call builds its SQL from
+      concatenation or interpolation. The raw string is sent to the database
+      verbatim, so user input embedded in it can alter the query and leak data
+      (SQL injection). Use the parameterized overload with {0} placeholders and
+      pass values as SqlParameter arguments, e.g.
+      Database.SqlQuery<T>("... WHERE Id = {0}", id).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.data.entity.database.sqlquery"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Database.SqlQuery<$T>($"...", ...)
+          - pattern: $DB.Database.SqlQuery<$T>($A + $B, ...)
+          - pattern: $SET.SqlQuery($"...", ...)
+          - pattern: $SET.SqlQuery($A + $B, ...)
+      - pattern-not: $DB.Database.SqlQuery<$T>("..." + "...", ...)
+      - pattern-not: $SET.SqlQuery("..." + "...", ...)

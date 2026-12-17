@@ -1,0 +1,280 @@
+rules:
+- id: vygl.javascript.node-stdlib.http-ssrf
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request input flows into the URL/host of an outbound Node.js http(s).get / http(s).request
+    call, global fetch, undici, got, or other HTTP client. An attacker can coerce the server into requesting
+    arbitrary internal endpoints (Server-Side Request Forgery), e.g. the cloud metadata endpoint 169.254.169.254
+    or internal admin services. Validate the destination against a strict allowlist of hosts/schemes and
+    resolve+check the IP before connecting.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://nodejs.org/api/http.html#httprequestoptions-callback
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''http'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''http''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''http''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''http''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''node:http'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''node:http''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''node:http''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''node:http''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''https'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''https''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''https''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''https''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''node:https'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''node:https''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''node:https''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''node:https''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''undici'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''undici''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''undici''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''undici''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''got'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''got''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''got''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''got''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''node-fetch'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''node-fetch''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''node-fetch''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''node-fetch''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''axios'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''axios''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: http.get($URL, ...)
+      - pattern: http.request($URL, ...)
+      - pattern: https.get($URL, ...)
+      - pattern: https.request($URL, ...)
+      - pattern: fetch($URL, ...)
+      - pattern: nodeFetch($URL, ...)
+      - pattern: undici.fetch($URL, ...)
+      - pattern: undici.request($URL, ...)
+      - pattern: undici.stream($URL, ...)
+      - pattern: undici.pipeline($URL, ...)
+      - pattern: got($URL, ...)
+      - pattern: got.get($URL, ...)
+      - pattern: got.post($URL, ...)
+      - pattern: got.put($URL, ...)
+      - pattern: got.delete($URL, ...)
+      - pattern: got.patch($URL, ...)
+      - pattern: got.head($URL, ...)
+      - pattern: got.stream($URL, ...)
+      - pattern: axios($URL, ...)
+      - pattern: axios.get($URL, ...)
+      - pattern: axios.post($URL, ...)
+      - pattern: axios.put($URL, ...)
+      - pattern: axios.delete($URL, ...)
+      - pattern: axios.patch($URL, ...)
+      - pattern: axios.request($CFG)
+      - pattern: request($URL, ...)
+      - pattern: superagent.get($URL, ...)
+      - pattern: superagent.post($URL, ...)
+      - pattern: needle($M, $URL, ...)
+      - pattern: phin($URL, ...)
+      - pattern: ky($URL, ...)
+      - pattern: wreck.get($URL, ...)
+      - pattern: wreck.request($M, $URL, ...)
+    - pattern-not: http.get("...", ...)
+    - pattern-not: https.get("...", ...)
+    - pattern-not: http.request("...", ...)
+    - pattern-not: https.request("...", ...)
+    - pattern-not: fetch("...", ...)
+    - pattern-not: fetch("...")
+    - pattern-not: got("...")
+    - pattern-not: got.get("...")
+    - pattern-not: got.post("...")
+    - pattern-not: axios.get("...", ...)
+    - pattern-not: axios.post("...", ...)
+    - pattern-not: undici.request("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

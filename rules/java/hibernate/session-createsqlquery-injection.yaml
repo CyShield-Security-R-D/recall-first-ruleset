@@ -1,0 +1,92 @@
+rules:
+- id: vygl.java.hibernate.session-createsqlquery-injection
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted data flows into the legacy Hibernate `Session.createSQLQuery(...)` API with a raw
+    SQL string built by concatenation. This API (and the SQL it runs) is exposed directly to the database,
+    so attacker-controlled input leads to SQL injection. Migrate to `createNativeQuery(...)` with bind
+    parameters (`:name`) and never concatenate user input into the SQL text.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - hibernate
+    references:
+    - https://docs.jboss.org/hibernate/orm/5.4/userguide/html_single/Hibernate_User_Guide.html#sql
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RT $FN(..., String $P, ...) { ... }
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., @$ANNO $TY $P, ...) { ... }
+      - pattern-inside: $RT $FN(..., @$ANNO(...) $TY $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|RequestPart|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.lang.Integer.parseInt(...)
+  - pattern: java.lang.Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.hibernate.Session $S).createSQLQuery($Q)
+      - pattern: (org.hibernate.classic.Session $S).createSQLQuery($Q)
+    - focus-metavariable: $Q
+    - pattern-not: (org.hibernate.Session $S).createSQLQuery("...")
+    - pattern-not: (org.hibernate.classic.Session $S).createSQLQuery("...")

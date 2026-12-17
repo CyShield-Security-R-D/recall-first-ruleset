@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.python.graphql.debug-mode-enabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The GraphQL server is configured with debug mode on (Ariadne
+      GraphQL(..., debug=True) / graphql_sync(..., debug=True) / graphql(...,
+      debug=True), or Graphene Schema.execute(..., debug=True)). Debug mode adds
+      full Python tracebacks and exception context to the "errors" array returned
+      to clients, leaking source file paths, library versions, SQL fragments, and
+      internal state to attackers. Disable debug in production and return generic
+      error messages via a custom error_formatter that hides internals.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, information-disclosure]
+      technology: [python, graphql, ariadne, graphene]
+      references:
+        - "https://ariadnegraphql.org/docs/error-messaging"
+        - "https://cwe.mitre.org/data/definitions/209.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: ariadne.asgi.GraphQL(..., debug=True, ...)
+          - pattern: ariadne.wsgi.GraphQL(..., debug=True, ...)
+          - pattern: GraphQL(..., debug=True, ...)
+          - pattern: ariadne.graphql_sync(..., debug=True, ...)
+          - pattern: ariadne.graphql(..., debug=True, ...)
+          - pattern: graphql_sync(..., debug=True, ...)
+          - pattern: graphql(..., debug=True, ...)
+          - pattern: $SCHEMA.execute(..., debug=True, ...)
+          - pattern: GraphQLView.as_view(..., debug=True, ...)
+      - pattern-not: GraphQL(..., debug=False, ...)

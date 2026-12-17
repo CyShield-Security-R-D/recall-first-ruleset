@@ -1,0 +1,45 @@
+rules:
+- id: vygl.python.stdlib.xmlrpc-untrusted
+  languages:
+  - python
+  severity: WARNING
+  message: An XML-RPC server or client from xmlrpc (SimpleXMLRPCServer, DocXMLRPCServer, or ServerProxy) parses XML received over the network with the standard-library parser, which does not defend against malicious entities. This exposes XML External Entity (XXE) file disclosure / SSRF and decompression-bomb denial of service. Call defusedxml.xmlrpc.monkey_patch() at startup to harden the stdlib xmlrpc XML parsing, or avoid xmlrpc for untrusted peers.
+  metadata:
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xxe
+    technology:
+    - python
+    references:
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://docs.python.org/3/library/xmlrpc.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import xmlrpc
+
+        ...
+
+        '
+    - pattern-inside: 'from xmlrpc import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: xmlrpc.server.SimpleXMLRPCServer(...)
+    - pattern: xmlrpc.server.DocXMLRPCServer(...)
+    - pattern: xmlrpc.client.ServerProxy(...)
+    - pattern: SimpleXMLRPCServer(...)
+    - pattern: DocXMLRPCServer(...)
+    - pattern: ServerProxy(...)
+  - pattern-not-inside: 'defusedxml.xmlrpc.monkey_patch()
+
+      ...
+
+      '

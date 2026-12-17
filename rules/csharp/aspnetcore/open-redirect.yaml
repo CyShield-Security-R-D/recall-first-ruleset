@@ -1,0 +1,69 @@
+rules:
+- id: vygl.csharp.aspnetcore.open-redirect
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: A redirect target is taken from the HTTP request and passed to Redirect / RedirectPermanent
+    / Response.Redirect / LocalRedirect's unchecked sibling without validation, enabling an open redirect
+    that phishing campaigns abuse to send users to attacker-controlled domains. Validate the target with
+    Url.IsLocalUrl(...) and use LocalRedirect, or restrict redirects to a server-side allow-list of known
+    URLs.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Headers[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+  pattern-sanitizers:
+  - pattern: Url.Action(...)
+  - pattern: Url.RouteUrl(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Redirect($U)
+      - pattern: RedirectPermanent($U)
+      - pattern: $RESP.Redirect($U)
+      - pattern: $RESP.Redirect($U, ...)
+    - pattern-not: Redirect("...")
+    - pattern-not-inside: if (Url.IsLocalUrl(...)) { ... }
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

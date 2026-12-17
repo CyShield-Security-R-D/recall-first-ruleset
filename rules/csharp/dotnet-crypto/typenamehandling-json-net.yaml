@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.typenamehandling-json-net
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: "new JsonSerializerSettings { ..., TypeNameHandling = TypeNameHandling.All, ... }"
+          - pattern: "new JsonSerializerSettings { ..., TypeNameHandling = TypeNameHandling.Auto, ... }"
+          - pattern: "new JsonSerializerSettings { ..., TypeNameHandling = TypeNameHandling.Objects, ... }"
+          - pattern: "new JsonSerializerSettings { ..., TypeNameHandling = TypeNameHandling.Arrays, ... }"
+          - pattern: ($SETTINGS).TypeNameHandling = TypeNameHandling.All;
+          - pattern: ($SETTINGS).TypeNameHandling = TypeNameHandling.Auto;
+          - pattern: ($SETTINGS).TypeNameHandling = TypeNameHandling.Objects;
+          - pattern: ($SETTINGS).TypeNameHandling = TypeNameHandling.Arrays;
+    message: >-
+      Json.NET is configured with TypeNameHandling other than None, so it reads
+      the "$type" field from incoming JSON and instantiates the named CLR type.
+      Deserializing attacker-controlled JSON then becomes a remote code
+      execution vector via gadget types (e.g. ObjectDataProvider). Use
+      TypeNameHandling.None, or if polymorphism is required supply a strict
+      SerializationBinder that allow-lists only the expected types.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [csharp, dotnet, jsonnet]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://www.newtonsoft.com/json/help/html/SerializeTypeNameHandling.htm"
+      vygl_provenance: net-new

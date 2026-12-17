@@ -1,0 +1,85 @@
+rules:
+- id: vygl.python.pyramid.response-reflected-xss
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted data from a Pyramid request flows into a raw HTML response body: a pyramid.response.Response(...)/Response(body=...)/response.text|.body
+    assignment with an HTML content type, or a view returning a raw HTML string with renderer=''string''.
+    Pyramid''s Response does NOT HTML-escape its body, so reflecting request data into an HTML response
+    is reflected cross-site scripting (XSS). Render through a Chameleon/Mako/Jinja2 renderer with autoescaping
+    enabled, or escape the value with html.escape() / markupsafe.escape() before placing it in the body.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - pyramid
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://docs.pylonsproject.org/projects/pyramid/en/latest/api/response.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.params.getall(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.matchdict.get(...)
+    - pattern: request.matchdict[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+    - pattern: request.json_body
+    - pattern: request.body
+    - pattern: request.text
+    - pattern: request.path
+    - pattern: request.path_qs
+    - pattern: request.query_string
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Response($BODY, ...)
+    - pattern: Response($BODY)
+    - pattern: Response(body=$BODY, ...)
+    - pattern: Response(text=$BODY, ...)
+    - pattern: pyramid.response.Response($BODY, ...)
+    - pattern: pyramid.response.Response(body=$BODY, ...)
+    - pattern: pyramid.response.Response(text=$BODY, ...)
+    - pattern: $RESP.write($BODY)
+    - pattern: $RESP.text = $BODY
+    - pattern: $RESP.body = $BODY
+  pattern-sanitizers:
+  - pattern: html.escape(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: escape(...)
+  - pattern: bleach.clean(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

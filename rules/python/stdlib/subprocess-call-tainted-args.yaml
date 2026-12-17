@@ -1,0 +1,108 @@
+rules:
+- id: vygl.python.stdlib.subprocess-call-tainted-args
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: Untrusted input (HTTP request data, sys.argv, environment, or stdin) flows into a subprocess
+    call (run / Popen / call / check_call / check_output) as the command or argument list even though
+    shell=True is not used. A tainted executable name (argv[0]) lets an attacker choose which binary runs,
+    and a tainted option string can inject extra flags that change behaviour (argument injection). Pin
+    the executable to a fixed, validated path, and allow-list or strictly validate any user-supplied arguments;
+    never let user input determine the program or flags.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import subprocess
+
+          ...
+
+          '
+      - pattern-inside: 'from subprocess import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: sys.argv[...]
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: os.getenv(...)
+        - pattern: sys.stdin.read(...)
+        - pattern: input(...)
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: flask.request.headers.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.data
+        - pattern: request.body
+        - pattern: request.headers.get(...)
+        - pattern: request.cookies.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.path_params[...]
+        - pattern: request.match_info[...]
+        - pattern: request.match_info.get(...)
+        - pattern: self.get_argument(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_body_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: subprocess.run([$X, ...], ...)
+    - pattern: subprocess.Popen([$X, ...], ...)
+    - pattern: subprocess.call([$X, ...], ...)
+    - pattern: subprocess.check_call([$X, ...], ...)
+    - pattern: subprocess.check_output([$X, ...], ...)
+    - pattern: subprocess.run($CMD, shell=False, ...)
+    - pattern: subprocess.Popen($CMD, shell=False, ...)
+    - pattern: subprocess.call($CMD, shell=False, ...)
+    - pattern: subprocess.check_call($CMD, shell=False, ...)
+    - pattern: subprocess.check_output($CMD, shell=False, ...)
+  pattern-sanitizers:
+  - pattern: shlex.quote(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

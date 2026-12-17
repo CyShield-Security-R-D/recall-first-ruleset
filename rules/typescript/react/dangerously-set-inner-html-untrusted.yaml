@@ -1,0 +1,47 @@
+rules:
+- id: vygl.typescript.react.dangerously-set-inner-html-untrusted
+  languages:
+  - typescript
+  severity: ERROR
+  message: A non-constant, non-sanitized value is passed to `dangerouslySetInnerHTML`. React normally escapes rendered content, but `dangerouslySetInnerHTML` injects raw HTML and enables stored/reflected Cross-Site Scripting (XSS) when the value derives from props, fetched data, or the URL. Render the value as a text child (`{value}`) so React escapes it, or sanitize the HTML with a vetted sanitizer such as DOMPurify (`DOMPurify.sanitize(value)`) before assigning it to `__html`.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - react
+    - typescript
+    references:
+    - https://react.dev/reference/react-dom/components/common#dangerously-setting-the-inner-html
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: '<$EL dangerouslySetInnerHTML={{ __html: $HTML }} />'
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: "..." }} />'
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(...) }} />'
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: $S.sanitize(...) }} />'
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: sanitizeHtml(...) }} />'
+      - pattern-not: '<$EL dangerouslySetInnerHTML={{ __html: $S.render(...) }} />'
+    - patterns:
+      - pattern: 'React.createElement($TAG, { ..., dangerouslySetInnerHTML: { __html: $HTML }, ... })'
+      - pattern-not: 'React.createElement($TAG, { ..., dangerouslySetInnerHTML: { __html: DOMPurify.sanitize(...) }, ... })'
+      - pattern-not: 'React.createElement($TAG, { ..., dangerouslySetInnerHTML: { __html: $S.sanitize(...) }, ... })'

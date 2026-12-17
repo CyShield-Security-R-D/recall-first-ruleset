@@ -1,0 +1,103 @@
+rules:
+- id: vygl.javascript.graphql.missing-field-auth
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $X.find(...)
+    - pattern: $X.findOne(...)
+    - pattern: $X.findById(...)
+    - pattern: $X.findOneAndUpdate(...)
+    - pattern: $X.updateOne(...)
+    - pattern: $X.updateMany(...)
+    - pattern: $X.deleteOne(...)
+    - pattern: $X.deleteMany(...)
+    - pattern: $X.aggregate(...)
+  - pattern-inside: $FIELD($PARENT, $ARGS, $CTX) { ... }
+  - pattern-not-inside: '{ if (...) { ... } ... }
+
+      '
+  - pattern-not-inside: '{ if (...) ...; ... }
+
+      '
+  message: This GraphQL resolver reads or writes data via a model/database call but its body contains no guard (no leading "if (...)" authorization check against the request context). GraphQL has no automatic per-field access control, so every resolver that exposes sensitive data must check authorization itself. Verify the caller's identity and permissions (e.g. ctx.user / hasRole) before returning data, or throw ForbiddenError (broken access control).
+  metadata:
+    cwe:
+    - 'CWE-862: Missing Authorization'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - authorization
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/862.html
+    vygl_provenance: net-new

@@ -1,0 +1,67 @@
+rules:
+- id: vygl.go.gorm.expr-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A SQL expression passed to gorm.Expr is built with fmt.Sprintf or string concatenation. gorm.Expr
+    inserts its first argument into the query as a raw SQL fragment (used in Where, Select, Update assignments,
+    etc.), so a formatted or concatenated value allows SQL injection. Keep the expression a constant and
+    pass values through the trailing placeholder arguments, e.g. gorm.Expr("price * ?", factor).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    references:
+    - https://gorm.io/docs/sql_builder.html#Clauses
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: fmt.Sprintf($FMT, ...)
+          - pattern: '"..." + $X'
+          - pattern: $X + "..."
+        - pattern-not: fmt.Sprintf($FMT)
+        - pattern-not: '"..." + "..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: gorm.Expr($E, ...)
+      - pattern: 'clause.Expr{SQL: $E}'
+    - focus-metavariable: $E
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

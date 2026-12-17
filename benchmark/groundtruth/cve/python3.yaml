@@ -1,0 +1,719 @@
+corpus: cve-python-3
+generated: 2026-09-19
+# Third Python (PyPI) slice. Same method as python.yaml / python2.yaml: ground truth is
+# taken from each project's own fixing commit, `vuln_commit` is the FIRST PARENT of
+# `fix_commit` (resolved with `git rev-parse <fix>^`, never from an atom feed, which
+# orders a merge commit's parents by date and would hand back the already-patched
+# branch), and every path/line below was re-read in the file as it exists at
+# `vuln_commit` and asserted to contain the claimed pre-fix expression. Candidates came
+# from the OSV PyPI advisory dump (GHSA records with an explicit /commit/ reference);
+# OSV's GIT `fixed` event was never trusted on its own because it is frequently a
+# release/version-bump commit rather than the fix. See SCHEMA.md for the method.
+entries:
+  # ---------------------------------------------------------------------- SQL injection
+  - id: CVE-2022-41892
+    repo: https://github.com/archesproject/arches
+    vuln_commit: 75ce8f7cb9c08caf608569797a40ca9be585b182
+    fix_commit: 7ed53e23a616edf3301d95814d9d64de5e3072a9
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: arches/app/models/concept.py
+        lines: [514, 550, 596]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the recursive concept-hierarchy query to psycopg2 named parameters (%(conceptid)s, %(limit)s, %(offset)s) instead of .format()-ing user input into the SQL text"
+    source: "https://github.com/archesproject/arches/commit/7ed53e23a616edf3301d95814d9d64de5e3072a9"
+
+  - id: CVE-2023-47128
+    repo: https://github.com/piccolo-orm/piccolo
+    vuln_commit: e4946d858e1aae1a9a4cf7714957d07983d94cde
+    fix_commit: 82679eb8cd1449cf31d87c9914a072e70168b6eb
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: piccolo/engine/postgres.py
+        lines: [133]
+    sast_detectable: false
+    reason_if_not: "the fix only adds a validate_savepoint_name() character allowlist in piccolo/engine/base.py; the f-string SAVEPOINT statements passed to connection.execute() are byte-for-byte identical at both commits, so any rule that fires on the sink fires after the fix too and earns no credit."
+    fix_summary: "validated savepoint names against [A-Za-z0-9_-]+ before interpolating them into ROLLBACK TO / RELEASE SAVEPOINT"
+    source: "https://github.com/piccolo-orm/piccolo/commit/82679eb8cd1449cf31d87c9914a072e70168b6eb"
+
+  - id: CVE-2024-36039
+    repo: https://github.com/PyMySQL/PyMySQL
+    vuln_commit: 7f032a699d55340f05101deb4d7d4f63db4adc11
+    fix_commit: 521e40050cb386a499f68f483fefd144c493053c
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: pymysql/converters.py
+        lines: [30, 31, 32]
+    sast_detectable: false
+    reason_if_not: "the changed function is a value converter that returns a dict of pre-escaped values; the actual SQL string is assembled in pymysql/cursors.py (query % self._escape_args(args, conn)), a different file, so an intrafile rule cannot connect the defective escaping to a query sink."
+    fix_summary: "made escape_dict() raise TypeError so a dict can no longer be passed as a query parameter at all"
+    source: "https://github.com/PyMySQL/PyMySQL/commit/521e40050cb386a499f68f483fefd144c493053c"
+
+  - id: CVE-2025-24793
+    repo: https://github.com/snowflakedb/snowflake-connector-python
+    vuln_commit: 3769b43822357c3874c40f5e74068458c2dc79af
+    fix_commit: f3f9b666518d29c31a49384bbaa9a65889e72056
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: src/snowflake/connector/pandas_tools.py
+        lines: [88, 150]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the interpolated stage/file-format identifiers in write_pandas() with identifier(?) bound through a forced qmark paramstyle"
+    source: "https://github.com/snowflakedb/snowflake-connector-python/commit/f3f9b666518d29c31a49384bbaa9a65889e72056"
+
+  - id: CVE-2025-69662
+    repo: https://github.com/geopandas/geopandas
+    vuln_commit: c301579e0ac4034c19bece63c08bf628613700b4
+    fix_commit: 6aa8ef14ffdee4ba1044349ab948e1a1fbfaf419
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: geopandas/io/sql.py
+        lines: [434]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bound schema/table/geometry names with SQLAlchemy .bindparams() instead of f-string interpolation in to_postgis()"
+    source: "https://github.com/geopandas/geopandas/commit/6aa8ef14ffdee4ba1044349ab948e1a1fbfaf419"
+
+  - id: CVE-2026-21892
+    repo: https://github.com/Parsl/parsl
+    vuln_commit: 2c37ae3e75137095302dac5f9cd3ca956cb51a47
+    fix_commit: 013a928461e70f38a33258bd525a351ed828e974
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: parsl/monitoring/visualization/views.py
+        lines: [146, 171, 172]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched the two monitoring-visualisation views to sqlalchemy.text() with a bound :run_id parameter"
+    source: "https://github.com/Parsl/parsl/commit/013a928461e70f38a33258bd525a351ed828e974"
+
+  - id: CVE-2026-33545
+    repo: https://github.com/MobSF/Mobile-Security-Framework-MobSF
+    vuln_commit: df069296d43a17efc31d879594efa151f8405ab9
+    fix_commit: 6f8a43c1b78d21cfbd7186aaafa7f622d990e0f1
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: mobsf/MobSF/utils.py
+        lines: [553, 557]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "quoted the SQLite table identifier by doubling embedded double-quotes before interpolating it into PRAGMA table_info / SELECT in the database viewer"
+    source: "https://github.com/MobSF/Mobile-Security-Framework-MobSF/commit/6f8a43c1b78d21cfbd7186aaafa7f622d990e0f1"
+
+  # ------------------------------------------------------------------ command injection
+  - id: CVE-2021-43857
+    repo: https://github.com/Gerapy/Gerapy
+    vuln_commit: f1cd46d80328497c016fbac12c9239b9dcaef047
+    fix_commit: 49bcb19be5e0320e7e1535f34fe00f16a3cf3b28
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: gerapy/server/core/views.py
+        lines: [259, 337, 339]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the git-clone and project-generate argv as a list and dropped shell=True so the user-supplied repository address is no longer parsed by the shell"
+    source: "https://github.com/Gerapy/Gerapy/commit/49bcb19be5e0320e7e1535f34fe00f16a3cf3b28"
+
+  - id: CVE-2022-24065
+    repo: https://github.com/cookiecutter/cookiecutter
+    vuln_commit: 94036d0324d09cd6a4eb5e2a5707062c1e409cd1
+    fix_commit: fdffddb31fd2b46344dfa317531ff155e7999f77
+    cwe: 77
+    class: command-injection
+    severity: critical
+    files:
+      - path: cookiecutter/vcs.py
+        lines: [102]
+    sast_detectable: false
+    reason_if_not: "the call is already argv-list form with no shell, so no command-injection pattern or taint rule fires on it; the defect is argument injection (a checkout ref starting with --config reaching Mercurial as an option) and the fix is inserting a '--' separator, which is a semantic, not a syntactic, change."
+    fix_summary: "inserted a '--' end-of-options separator before the checkout ref when the VCS is Mercurial"
+    source: "https://github.com/cookiecutter/cookiecutter/commit/fdffddb31fd2b46344dfa317531ff155e7999f77"
+
+  - id: CVE-2023-39523
+    repo: https://github.com/nexB/scancode.io
+    vuln_commit: 2f5a6cce23058684633326fc27b0f052a218b64e
+    fix_commit: 07ec0de1964b14bf085a1c9a27ece2b61ab6105c
+    cwe: 78
+    class: command-injection
+    severity: medium
+    files:
+      - path: scanpipe/pipes/__init__.py
+        lines: [279, 281]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "set shell=False on run_command() and added a docker:// reference allowlist before it is used to build the skopeo command"
+    source: "https://github.com/nexB/scancode.io/commit/07ec0de1964b14bf085a1c9a27ece2b61ab6105c"
+
+  - id: CVE-2024-34073
+    repo: https://github.com/aws/sagemaker-python-sdk
+    vuln_commit: d27836eab1575d90db676ab2667b4816eaf45af0
+    fix_commit: 2d873d53f708ea570fc2e2a6974f8c3097fe9df5
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: src/sagemaker/serve/save_retrive/version_1_0_0/save/utils.py
+        lines: [101, 104]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced os.system() on an f-string with subprocess.run() on an argv list in capture_dependencies()"
+    source: "https://github.com/aws/sagemaker-python-sdk/commit/2d873d53f708ea570fc2e2a6974f8c3097fe9df5"
+
+  - id: CVE-2024-52803
+    repo: https://github.com/hiyouga/LLaMA-Factory
+    vuln_commit: c8f199881aa954025f9b022f0f6b4fa7136466ad
+    fix_commit: b3aa80d54a67da45e9e237e349486fb9c162b2ac
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: src/llamafactory/webui/runner.py
+        lines: [323]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed the training command as an argv list without shell=True so WebUI-supplied arguments are no longer shell-interpreted"
+    source: "https://github.com/hiyouga/LLaMA-Factory/commit/b3aa80d54a67da45e9e237e349486fb9c162b2ac"
+
+  - id: CVE-2025-67511
+    repo: https://github.com/aliasrobotics/cai
+    vuln_commit: d37584f4571bb97b904aa51a0c925ac89114c05a
+    fix_commit: 09ccb6e0baccf56c40e6cb429c698750843a999c
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: src/cai/tools/command_and_control/sshpass.py
+        lines: [44, 46, 47]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the hand-rolled single-quote escaping with shlex.quote() on password, username, host and command, and coerced port to an int"
+    source: "https://github.com/aliasrobotics/cai/commit/09ccb6e0baccf56c40e6cb429c698750843a999c"
+
+  # -------------------------------------------------------------------- code injection
+  - id: CVE-2022-0845
+    repo: https://github.com/pytorchlightning/pytorch-lightning
+    vuln_commit: 91052dc6d54c0a9292704440bc6bc1892f8dd4b2
+    fix_commit: 8b7a12c52e52a06408e9231647839ddb4665e8ae
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: pytorch_lightning/utilities/argparse.py
+        lines: [124]
+    sink_note: "val comes from os.environ.get(env)"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced eval() with ast.literal_eval() when coercing PL_* environment variables to native types"
+    source: "https://github.com/pytorchlightning/pytorch-lightning/commit/8b7a12c52e52a06408e9231647839ddb4665e8ae"
+
+  - id: CVE-2022-21797
+    repo: https://github.com/joblib/joblib
+    vuln_commit: 1f00a1c30a107342bfb77ef39c0d65f5991eb1bc
+    fix_commit: 6638b9e9711ad1ebbf6dd95aa7cee0dca9897b42
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: joblib/parallel.py
+        lines: [1054, 1055, 1056, 1057]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the sandboxed eval() of the pre_dispatch expression with an ast-based arithmetic evaluator (joblib/_utils.py eval_expr)"
+    source: "https://github.com/joblib/joblib/commit/6638b9e9711ad1ebbf6dd95aa7cee0dca9897b42"
+
+  - id: CVE-2023-43364
+    repo: https://github.com/ArjunSharda/Searchor
+    vuln_commit: ddbe198467ef2bd37096c5bd7b3fe313eabed39d
+    fix_commit: 16016506f7bf92b0f21f51841d599126d6fcd15b
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: src/searchor/main.py
+        lines: [32, 33, 34]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the eval()-built engine lookup with a dictionary access Engine[engine].search(query, ...)"
+    source: "https://github.com/ArjunSharda/Searchor/commit/16016506f7bf92b0f21f51841d599126d6fcd15b"
+
+  - id: CVE-2024-45846
+    repo: https://github.com/mindsdb/mindsdb
+    vuln_commit: ff120b08f45a4b15a313f7723ea0f2d8aa4be87c
+    fix_commit: 11a4db792ad36cf704f7307c7602128b17752c80
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: mindsdb/integrations/handlers/sharepoint_handler/sharepoint_api.py
+        lines: [252, 255, 413, 577]
+      - path: mindsdb/integrations/handlers/chromadb_handler/chromadb_handler.py
+        lines: [332]
+      - path: mindsdb/integrations/handlers/weaviate_handler/weaviate_handler.py
+        lines: [338]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced every eval() used to parse user-supplied literal payloads with ast.literal_eval()"
+    source: "https://github.com/mindsdb/mindsdb/commit/11a4db792ad36cf704f7307c7602128b17752c80"
+
+  - id: CVE-2025-1497
+    repo: https://github.com/mljar/plotai
+    vuln_commit: 7a95b06812af120141c84f6bc28551ac5586f9b9
+    fix_commit: bdcfb13484f0b85703a4c1ddfd71cb21840e7fde
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: plotai/code/executor.py
+        lines: [15]
+    sink_note: "tmp_code is the raw LLM response"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "commented out the exec() of LLM-generated plotting code in Executor.run()"
+    source: "https://github.com/mljar/plotai/commit/bdcfb13484f0b85703a4c1ddfd71cb21840e7fde"
+
+  - id: CVE-2025-71408
+    repo: https://github.com/nltk/nltk
+    vuln_commit: 619f37c742db95122c578d6ce84e8b5549f9f054
+    fix_commit: 66f14096d952ec8f04934f515e027534bd4eb0ac
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: nltk/collocations.py
+        lines: [398, 402]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the eval()-based scorer lookup in the collocations CLI with getattr(BigramAssocMeasures, sys.argv[n], None)"
+    source: "https://github.com/nltk/nltk/commit/66f14096d952ec8f04934f515e027534bd4eb0ac"
+
+  - id: CVE-2026-8838
+    repo: https://github.com/aws/amazon-redshift-python-driver
+    vuln_commit: 2c1dd5b9aca1945a1b8e01b2359075d9e8b0e77c
+    fix_commit: 69a69dfdead75918e20384da52bcd760ded8dbca
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: redshift_connector/utils/type_utils.py
+        lines: [86]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed the wire-format vector payload with int() over split() instead of eval() on a reconstructed list literal"
+    source: "https://github.com/aws/amazon-redshift-python-driver/commit/69a69dfdead75918e20384da52bcd760ded8dbca"
+
+  # ------------------------------------------------------------- template injection (SSTI)
+  - id: CVE-2021-4315
+    repo: https://github.com/NYUCCL/psiTurk
+    vuln_commit: 231d566ea3a76534a507dd68840524952c10d5d9
+    fix_commit: 47787e15cecd66f2aa87687bf852ae0194a4335f
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: psiturk/experiment.py
+        lines: [383, 409, 743]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped concatenating the request-supplied mode into the template source and passed it as a render variable ('&mode={{ mode }}') instead"
+    source: "https://github.com/NYUCCL/psiTurk/commit/47787e15cecd66f2aa87687bf852ae0194a4335f"
+
+  - id: CVE-2024-41950
+    repo: https://github.com/deepset-ai/haystack
+    vuln_commit: 47f4db8698a65f2866bac8ff347e1b8b746e39aa
+    fix_commit: 3fed1366c448b02189851bf08166c1f6477a02b0
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: haystack/components/builders/chat_prompt_builder.py
+        lines: [197]
+      - path: haystack/components/builders/prompt_builder.py
+        lines: [161]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rendered prompt templates through a jinja2.sandbox.SandboxedEnvironment instead of a bare jinja2.Template"
+    source: "https://github.com/deepset-ai/haystack/commit/3fed1366c448b02189851bf08166c1f6477a02b0"
+
+  - id: CVE-2025-25362
+    repo: https://github.com/explosion/spacy-llm
+    vuln_commit: 117f68963870fd2a4af4c706c40cf223c6ae6fde
+    fix_commit: 8bde0490cc1e9de9dd2e84480b7b5cd18a94d739
+    cwe: 1336
+    class: template-injection
+    severity: high
+    files:
+      - path: spacy_llm/tasks/builtin_task.py
+        lines: [67, 68]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the prompt environment with jinja2.sandbox.SandboxedEnvironment()"
+    source: "https://github.com/explosion/spacy-llm/commit/8bde0490cc1e9de9dd2e84480b7b5cd18a94d739"
+
+  # ------------------------------------------------------------------------------- XXE
+  - id: CVE-2021-39371
+    repo: https://github.com/geopython/pywps
+    vuln_commit: 711219792be8b3d6a175a81152282dc5046d412b
+    fix_commit: 7d6b26a2e931df2feca0b7fb24f4d01610825aee
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: pywps/app/WPSRequest.py
+        lines: [88]
+      - path: pywps/validator/complexvalidator.py
+        lines: [70]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed every request/GML document through a shared lxml parser with resolve_entities disabled (pywps.xml_util) instead of the default etree parser"
+    source: "https://github.com/geopython/pywps/commit/7d6b26a2e931df2feca0b7fb24f4d01610825aee"
+
+  - id: CVE-2023-26043
+    repo: https://github.com/GeoNode/geonode
+    vuln_commit: bd61d70c0754483fdcd8133a38718d9b747bcecd
+    fix_commit: 2fdfe919f299b21f1609bf898f9dcfde58770ac0
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: geonode/geoserver/helpers.py
+        lines: [241, 381]
+      - path: geonode/geoserver/views.py
+        lines: [182]
+    sink_note: "sld is the uploaded style document"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parsed uploaded SLD/GetCapabilities XML with an etree.XMLParser(resolve_entities=False) instead of the default entity-resolving parser"
+    source: "https://github.com/GeoNode/geonode/commit/2fdfe919f299b21f1609bf898f9dcfde58770ac0"
+
+  - id: CVE-2024-6961
+    repo: https://github.com/guardrails-ai/guardrails
+    vuln_commit: 6a8c217c91d6fc1701f26f63e4442a7e2ab00512
+    fix_commit: f3d806afee31e2e3f97af682d16c3c1bc0d3c380
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: guardrails/schema/rail_schema.py
+        lines: [353, 354]
+      - path: guardrails/classes/templating/constants_container.py
+        lines: [20, 21]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added resolve_entities=False to both lxml XMLParser constructions used to parse RAIL documents"
+    source: "https://github.com/guardrails-ai/guardrails/commit/f3d806afee31e2e3f97af682d16c3c1bc0d3c380"
+
+  # -------------------------------------------------------------------- deserialization
+  - id: CVE-2021-22557
+    repo: https://github.com/google/slo-generator
+    vuln_commit: 50ce1bf81d7c6a97da52cf167b1d3ee8100ddd90
+    fix_commit: 36318beab1b85d14bb860e45bea186b184690d5d
+    cwe: 502
+    class: deserialization
+    severity: medium
+    files:
+      - path: slo_generator/migrations/migrator.py
+        lines: [229, 264]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "switched both migration loaders from yaml.Loader to yaml.SafeLoader"
+    source: "https://github.com/google/slo-generator/commit/36318beab1b85d14bb860e45bea186b184690d5d"
+
+  - id: CVE-2023-47204
+    repo: https://github.com/toumorokoshi/transmute-core
+    vuln_commit: ff118e01e42bc224cdf2d7523c3b287aae40d669
+    fix_commit: 29bf82eb8ed9926d31eec90aec482ecc0dcb23f0
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: transmute_core/contenttype_serializers/yaml_serializer.py
+        lines: [30]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "loaded application/yaml request bodies with yaml.SafeLoader"
+    source: "https://github.com/toumorokoshi/transmute-core/commit/29bf82eb8ed9926d31eec90aec482ecc0dcb23f0"
+
+  - id: CVE-2024-53305
+    repo: https://github.com/benbusby/whoogle-search
+    vuln_commit: 466cb63d0e5235364249cd6b83431ef8b5c82444
+    fix_commit: 223f00c3c0533423114f99b30c561278bc0b42ba
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: app/models/config.py
+        lines: [261]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "encoded and decoded the preferences blob as JSON instead of pickle"
+    source: "https://github.com/benbusby/whoogle-search/commit/223f00c3c0533423114f99b30c561278bc0b42ba"
+
+  - id: CVE-2025-61765
+    repo: https://github.com/miguelgrinberg/python-socketio
+    vuln_commit: a59c6f520059eb095ab4472e5192ce3e486875d9
+    fix_commit: 53f6be094257ed81476b0e212c8cddd6d06ca39a
+    cwe: 502
+    class: deserialization
+    severity: medium
+    files:
+      - path: src/socketio/async_pubsub_manager.py
+        lines: [207]
+      - path: src/socketio/pubsub_manager.py
+        lines: [201]
+    sink_note: "message comes off the Redis/Kafka/AMQP channel"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the pickle fallback from the pub/sub managers and made every inter-server message JSON-only"
+    source: "https://github.com/miguelgrinberg/python-socketio/commit/53f6be094257ed81476b0e212c8cddd6d06ca39a"
+
+  - id: CVE-2026-24009
+    repo: https://github.com/docling-project/docling-core
+    vuln_commit: ec0978652ff0f19356d8661f7e59a0f98a5b248d
+    fix_commit: 3e8d628eeeae50f0f8f239c8c7fea773d065d80c
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: docling_core/types/doc/document.py
+        lines: [4357]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "loaded DoclingDocument YAML files with yaml.safe_load() instead of FullLoader"
+    source: "https://github.com/docling-project/docling-core/commit/3e8d628eeeae50f0f8f239c8c7fea773d065d80c"
+
+  # ------------------------------------------------------------------------ path traversal
+  - id: CVE-2021-40978
+    repo: https://github.com/mkdocs/mkdocs
+    vuln_commit: e0ba6d7bd970123e73f70f06ef76ed48e8e56a27
+    fix_commit: 1b15412f4caae476c262210315fd068d0521a833
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: mkdocs/livereload/__init__.py
+        lines: [187, 189]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "computed the served file path from a separate rel_file_path and stopped mutating the request path before joining it onto the site root"
+    source: "https://github.com/mkdocs/mkdocs/commit/1b15412f4caae476c262210315fd068d0521a833"
+
+  - id: CVE-2021-43775
+    repo: https://github.com/aimhubio/aim
+    vuln_commit: 0b99c6ca08e0ba7e7011453a2f68033e9b1d1bce
+    fix_commit: b9e53df5e32d14bbd3a2c738e2db7187fb531e93
+    cwe: 22
+    class: path-traversal
+    severity: critical
+    files:
+      - path: aim/web/api/views.py
+        lines: [12, 16]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolved the joined path and rejected it with a 404 unless the static root is one of its parents"
+    source: "https://github.com/aimhubio/aim/commit/b9e53df5e32d14bbd3a2c738e2db7187fb531e93"
+
+  - id: CVE-2023-29159
+    repo: https://github.com/encode/starlette
+    vuln_commit: 24c1fac62a80bb153c6548145334fc643991e35a
+    fix_commit: 1797de464124b090f10cf570441e8292936d63e3
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: starlette/staticfiles.py
+        lines: [172]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the os.path.commonprefix() containment check in StaticFiles with os.path.commonpath()"
+    source: "https://github.com/encode/starlette/commit/1797de464124b090f10cf570441e8292936d63e3"
+
+  - id: CVE-2023-32309
+    repo: https://github.com/facelessuser/pymdown-extensions
+    vuln_commit: a8fb9666566dfb7e86094082860b5616885d35f4
+    fix_commit: b7bb4878d6017c03c8dc97c42d8d3bb6ee81db9d
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: pymdownx/snippets.py
+        lines: [162]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "absolutised base_path and, under the new restrict_base_path option, rejected snippet paths whose resolved directory escapes the configured base"
+    source: "https://github.com/facelessuser/pymdown-extensions/commit/b7bb4878d6017c03c8dc97c42d8d3bb6ee81db9d"
+
+  - id: CVE-2024-21542
+    repo: https://github.com/spotify/luigi
+    vuln_commit: c9a0d2074be5bc03008485aeeef90678f1567231
+    fix_commit: b5d1b965ead7d9f777a3216369b5baf23ec08999
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: luigi/contrib/lsf_runner.py
+        lines: [55, 56, 57]
+      - path: luigi/contrib/sge_runner.py
+        lines: [67, 68, 69]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed both runner archive extractions through a new SafeExtractor that rejects members resolving outside the destination directory"
+    source: "https://github.com/spotify/luigi/commit/b5d1b965ead7d9f777a3216369b5baf23ec08999"
+
+  # ------------------------------------------------------------------------------- SSRF
+  - id: CVE-2022-0766
+    repo: https://github.com/janeczku/calibre-web
+    vuln_commit: 8007e450b3178f517b83b0989744c6df38867932
+    fix_commit: 965352c8d96c9eae7a6867ff76b0db137d04b0b8
+    cwe: 918
+    class: ssrf
+    severity: critical
+    files:
+      - path: cps/helper.py
+        lines: [740]
+    sink_note: "url is the user-supplied cover URL"
+    sast_detectable: false
+    reason_if_not: "the fix only widens the loopback denylist (adds 0.0.0.0 and ::) and appends allow_redirects=False to the same requests.get(url) call; the call with a user-controlled url is present at both commits, so an SSRF rule that fires before the fix fires after it too."
+    fix_summary: "blocked 0.0.0.0 and :: in the cover-URL host check and disabled redirect following on the fetch"
+    source: "https://github.com/janeczku/calibre-web/commit/965352c8d96c9eae7a6867ff76b0db137d04b0b8"
+
+  - id: CVE-2026-32871
+    repo: https://github.com/PrefectHQ/fastmcp
+    vuln_commit: c861862aededc7294cea5634d77e6926444ca101
+    fix_commit: 40bdfb6b1de0ce30609ee9ba5bb95ecd04a9fb71
+    cwe: 918
+    class: ssrf
+    severity: critical
+    files:
+      - path: src/fastmcp/utilities/openapi/director.py
+        lines: [213]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "percent-encoded OpenAPI path parameter values (quote(..., safe=\"\") plus '.' -> %2E) before substituting them into the request URL"
+    source: "https://github.com/PrefectHQ/fastmcp/commit/40bdfb6b1de0ce30609ee9ba5bb95ecd04a9fb71"
+
+  - id: CVE-2026-42352
+    repo: https://github.com/geopython/pygeoapi
+    vuln_commit: bf25b8695edbdd5476eeffc102b633d1d3e45f52
+    fix_commit: 3a63f5b0cc6275e3ae0edb47726b13a43cdd90ef
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: pygeoapi/process/manager/base.py
+        lines: [487, 496, 503]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "gated every OGC API - Processes subscriber callback behind is_request_allowed(), which rejects internal/private targets unless allow_internal_requests is configured"
+    source: "https://github.com/geopython/pygeoapi/commit/3a63f5b0cc6275e3ae0edb47726b13a43cdd90ef"
+
+  # -------------------------------------------------------------------------------- XSS
+  - id: CVE-2026-34231
+    repo: https://github.com/mixxorz/slippers
+    vuln_commit: 935613c395cb2efb3731f8d7d6352a05f64988b3
+    fix_commit: 16cc4ef4fa8ad2f7aee30798f16c3e7b653423b2
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: slippers/templatetags/slippers.py
+        lines: [182]
+    sink_note: "joined and returned through mark_safe() by AttrsNode"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "built the attribute string with django.utils.html.format_html() so the value is escaped before it reaches mark_safe"
+    source: "https://github.com/mixxorz/slippers/commit/16cc4ef4fa8ad2f7aee30798f16c3e7b653423b2"
+
+  - id: CVE-2026-42150
+    repo: https://github.com/WeblateOrg/wlc
+    vuln_commit: 48df3b57f21c432212aa5ced0b24b88db119d647
+    fix_commit: 0f3e58f6d7457b05d48ef40f579a172c4c8b8469
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: wlc/main.py
+        lines: [250, 269]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added format_html_value() (html.escape with quote=True) and used it for every value written into the HTML table output"
+    source: "https://github.com/WeblateOrg/wlc/commit/0f3e58f6d7457b05d48ef40f579a172c4c8b8469"
+
+  - id: CVE-2026-43979
+    repo: https://github.com/LearningCircuit/local-deep-research
+    vuln_commit: 2a82829c884a6fbac9208441b0b38c4a0f97a1ab
+    fix_commit: 0148fa265a3da460c07def7441f9ac49ea61fbcb
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: src/local_deep_research/web/services/pdf_service.py
+        lines: [172, 176]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped the report title and every metadata key/value with html.escape() before interpolating them into the generated PDF HTML"
+    source: "https://github.com/LearningCircuit/local-deep-research/commit/0148fa265a3da460c07def7441f9ac49ea61fbcb"
+
+  # ------------------------------------------------------------------------ hardcoded secret
+  - id: CVE-2021-40494
+    repo: https://github.com/AdaptiveScale/lxdui
+    vuln_commit: 5ef2bb4100dfc4781e3b775cb86465c39d64d38b
+    fix_commit: e4bffeb9d69a5700a642cb6424453d1894e50d84
+    cwe: 798
+    class: hardcoded-secret
+    severity: critical
+    files:
+      - path: app/__metadata__.py
+        lines: [31]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed the shipped JWT signing key from the default config and generated one per start with secrets.token_urlsafe(32)"
+    source: "https://github.com/AdaptiveScale/lxdui/commit/e4bffeb9d69a5700a642cb6424453d1894e50d84"
+
+  - id: CVE-2024-3408
+    repo: https://github.com/man-group/dtale
+    vuln_commit: 81578f4a256eef0bc9bde8bf1ca703d1e8d325de
+    fix_commit: 32bd6fb4a63de779ff1e51823a456865ea3cbd13
+    cwe: 798
+    class: hardcoded-secret
+    severity: high
+    files:
+      - path: dtale/app.py
+        lines: [323]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the constant Flask SECRET_KEY with a randomly generated 10-character key (build_secret_key)"
+    source: "https://github.com/man-group/dtale/commit/32bd6fb4a63de779ff1e51823a456865ea3cbd13"
+
+  # --------------------------------------------------------------------- unsafe reflection
+  - id: CVE-2024-49048
+    repo: https://github.com/torchgeo/torchgeo
+    vuln_commit: da691c4568b0ab98ea74bb736081622fb98d23c9
+    fix_commit: 1a980788cb7089a1115f3b786c7daa9dd47d7d7a
+    cwe: 470
+    class: unsafe-reflection
+    severity: high
+    files:
+      - path: torchgeo/models/api.py
+        lines: [113]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "resolved the weights name by searching the registered _model_weights enums and raising ValueError instead of eval()-ing the caller-supplied string"
+    source: "https://github.com/torchgeo/torchgeo/commit/1a980788cb7089a1115f3b786c7daa9dd47d7d7a"

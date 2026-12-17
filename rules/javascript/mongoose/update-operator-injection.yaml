@@ -1,0 +1,59 @@
+rules:
+- id: vygl.javascript.mongoose.update-operator-injection
+  languages:
+  - javascript
+  severity: ERROR
+  message: 'Untrusted request data flows into the update document of a Mongoose write (updateOne / updateMany / findByIdAndUpdate / findOneAndUpdate). If the attacker controls the update object they can inject update operators such as $set, $rename, $unset, or $inc to overwrite fields the form never intended (mass assignment / privilege escalation, e.g. {"$set": {"isAdmin": true}}). Build the update from an explicit whitelist of allowed fields cast to their scalar types — never pass the raw body.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://mongoosejs.com/docs/api/model.html#Model.updateOne()
+    - https://owasp.org/www-community/attacks/Mass_Assignment
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $M.updateOne($FILTER, $REQ.body, ...)
+    - pattern: $M.updateOne($FILTER, $REQ.body.$F, ...)
+    - pattern: $M.updateOne($FILTER, $REQ.query, ...)
+    - pattern: $M.updateMany($FILTER, $REQ.body, ...)
+    - pattern: $M.updateMany($FILTER, $REQ.body.$F, ...)
+    - pattern: $M.findOneAndUpdate($FILTER, $REQ.body, ...)
+    - pattern: $M.findOneAndUpdate($FILTER, $REQ.body.$F, ...)
+    - pattern: $M.findByIdAndUpdate($ID, $REQ.body, ...)
+    - pattern: $M.findByIdAndUpdate($ID, $REQ.body.$F, ...)
+    - pattern: $M.findByIdAndUpdate($ID, $REQ.query, ...)
+    - pattern: $M.replaceOne($FILTER, $REQ.body, ...)
+    - pattern: $M.replaceOne($FILTER, $REQ.body.$F, ...)

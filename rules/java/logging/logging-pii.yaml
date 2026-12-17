@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.java.logging.logging-pii
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Personally identifiable / financial data (SSN, national ID, credit-card
+      or PAN, CVV, IBAN, date of birth, etc.) appears to be written to the
+      application log. Logging PII violates GDPR / CCPA / PCI-DSS and turns log
+      stores into a high-value breach target. Mask or omit the value (e.g. log
+      only the last 4 digits of a card), or remove it from the log statement
+      entirely.
+    metadata:
+      cwe:
+        - "CWE-532: Insertion of Sensitive Information into Log File"
+        - "CWE-359: Exposure of Private Personal Information to an Unauthorized Actor"
+      owasp:
+        - "A09:2021 - Security Logging and Monitoring Failures"
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, slf4j, log4j, logback]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/359.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.trace(...)
+          - pattern: $LOG.debug(...)
+          - pattern: $LOG.info(...)
+          - pattern: $LOG.warn(...)
+          - pattern: $LOG.error(...)
+          - pattern: $LOG.fatal(...)
+          - pattern: $LOG.log(...)
+      - pattern-either:
+          - pattern: $LOG.$M(..., $A + $PII, ...)
+          - pattern: $LOG.$M(..., $A + $PII + $B, ...)
+          - pattern: $LOG.$M(..., $PII, ...)
+      - metavariable-regex:
+          metavariable: $PII
+          regex: "(?i)^[^\"+]*(ssn|socialsecurity|national_?id|creditcard|credit_?card|cardnumber|card_?number|cardno|cvv|cvc|iban|passportnumber|passport_?no|dateofbirth|date_?of_?birth|dob|taxid|tax_?id)[^\"]*$"
+      - metavariable-pattern:
+          metavariable: $PII
+          patterns:
+            - pattern-not-regex: "(?i).*(masked|redacted|last4|hashed|cardtype|cardbrand|cardholdername|dobformat|doblabel).*"

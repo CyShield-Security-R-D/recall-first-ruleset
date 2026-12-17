@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.python.redos.vulnerable-regex
+    languages: [python]
+    severity: WARNING
+    message: >-
+      This regular expression contains nested or overlapping quantifiers — a
+      quantifier (+ or *) applied to a group that already ends in a quantifier
+      (e.g. (a+)+, (.*)*, ([0-9]+)+, (\d+)*). On a non-matching input this causes
+      catastrophic backtracking; an attacker who controls the tested string can
+      pin the CPU and deny service (Regular Expression Denial of Service, ReDoS).
+      Remove the redundant outer quantifier, make the inner sub-pattern
+      non-overlapping, or enforce a strict input-length limit before matching.
+    metadata:
+      cwe:
+        - "CWE-1333: Inefficient Regular Expression Complexity"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [dos]
+      technology: [python, regex]
+      references:
+        - "https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS"
+        - "https://cwe.mitre.org/data/definitions/1333.html"
+      vygl_provenance: net-new
+    pattern-regex: '\([^()\n]*[+*][^()\n]*\)[+*]'

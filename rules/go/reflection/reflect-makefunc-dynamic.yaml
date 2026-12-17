@@ -1,0 +1,44 @@
+rules:
+  - id: vygl.go.reflection.reflect-makefunc-dynamic
+    languages: [go]
+    severity: WARNING
+    message: >-
+      reflect.MakeFunc builds a brand-new callable Go function at runtime whose
+      type signature is supplied as the first argument and whose body is an
+      arbitrary closure. The resulting reflect.Value can be Call()'d like any
+      other function, so the implementation that runs is decided dynamically
+      rather than fixed at compile time. When the reflect.Type passed in is not a
+      fixed, developer-authored signature — e.g. it is threaded in from a
+      parameter, read off another reflect.Value/reflect.Type computed elsewhere,
+      or otherwise derived from data the caller does not fully control — the
+      function that gets synthesized (its arity, parameter kinds, and the closure
+      that handles them) becomes a dynamically-managed code resource (CWE-913).
+      This is a classic building block for script/VM bridges (e.g. exposing a
+      host function to an embedded interpreter): an attacker who can influence
+      the type or the values flowing through the closure can steer which Go code
+      executes, smuggle attacker-chosen arguments into reflect Call dispatch, or
+      trigger type-confusion panics. Prefer ordinary statically-typed functions.
+      If MakeFunc is unavoidable, derive the reflect.Type only from a constant,
+      hardcoded signature (e.g. reflect.TypeOf(func(...) {...})), validate the
+      type's NumIn/NumOut/Kinds against an allow-list before use, and never let
+      untrusted input choose the signature or the closure's behavior.
+    metadata:
+      cwe:
+        - "CWE-913: Improper Control of Dynamically-Managed Code Resources"
+        - "CWE-470: Use of Externally-Controlled Input to Select Classes or Code ('Unsafe Reflection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [reflection]
+      technology: [go, reflect]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/913.html"
+        - "https://pkg.go.dev/reflect#MakeFunc"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: reflect.MakeFunc($T, $FN)
+      # Safe: the signature is a fixed, hardcoded function-literal type, so the
+      # synthesized function's shape is fully developer-controlled.
+      - pattern-not: reflect.MakeFunc(reflect.TypeOf($FUNCLIT), $FN)

@@ -1,0 +1,62 @@
+rules:
+- id: vygl.javascript.fastify.unsafe-deserialization-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data flows into an unsafe deserializer
+    (node-serialize unserialize, js-yaml load without a safe schema, or a custom content-type parser).
+    These can instantiate arbitrary objects or execute embedded functions, leading to remote code execution.
+    Use JSON.parse for JSON, and js-yaml''s safe load (default in v4+ / JSON_SCHEMA) for YAML; never deserialize
+    attacker data with node-serialize.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.unsafe-deserialization
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SER.unserialize(...)
+    - pattern: serialize.unserialize(...)
+    - pattern: yaml.load(...)
+    - pattern: jsyaml.load(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,81 @@
+rules:
+- id: vygl.java.hibernate.entitymanager-createnativequery-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data flows into a JPA `EntityManager.createNativeQuery(...)`
+    raw SQL string built with concatenation. Native queries run directly against the database with no
+    JPQL parsing, so attacker-controlled input results in SQL injection. Use bind parameters (`:name`
+    / `?1`) with `setParameter(...)` instead of concatenating values into the SQL.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - hibernate
+    - jpa
+    references:
+    - https://jakarta.ee/specifications/persistence/3.0/jakarta-persistence-spec-3.0.html#a4710
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.hibernate.entitymanager-createnativequery-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.persistence.EntityManager $E).createNativeQuery($Q, ...)
+      - pattern: (javax.persistence.EntityManager $E).createNativeQuery($Q)
+      - pattern: (jakarta.persistence.EntityManager $E).createNativeQuery($Q, ...)
+      - pattern: (jakarta.persistence.EntityManager $E).createNativeQuery($Q)
+    - focus-metavariable: $Q
+    - pattern-not: (javax.persistence.EntityManager $E).createNativeQuery("...", ...)
+    - pattern-not: (javax.persistence.EntityManager $E).createNativeQuery("...")
+    - pattern-not: (jakarta.persistence.EntityManager $E).createNativeQuery("...", ...)
+    - pattern-not: (jakarta.persistence.EntityManager $E).createNativeQuery("...")

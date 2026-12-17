@@ -1,0 +1,95 @@
+rules:
+- id: vygl.go.fiber.ssrf
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fiber request data flows into the URL or address of an outbound network request (http.Get
+    / http.Post / http.PostForm / http.Head / http.NewRequest / http.NewRequestWithContext / client.Do
+    / net.Dial / tls.Dial / net.DialTimeout). An attacker can point the request at internal services,
+    cloud metadata endpoints (169.254.169.254), or localhost, causing server-side request forgery (SSRF).
+    Validate the target against an allow-list of permitted hosts, resolve and block private/link-local
+    IP ranges, and disallow redirects to internal addresses.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - go
+    - fiber
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func $H($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func($C *fiber.Ctx) error { ... }
+
+          '
+      - pattern-inside: 'func ($RECV $RT) $H($C *fiber.Ctx) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $C.Query(...)
+      - pattern: $C.Params(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookies(...)
+      - pattern: $C.Body()
+      - pattern: '($C : *fiber.Ctx).Get(...)'
+      - pattern: $C.BodyParser(...)
+      - pattern: $C.QueryParser(...)
+      - pattern: $C.ParamsParser(...)
+      - pattern: $C.ReqHeaderParser(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: http.Get(...)
+      - pattern: http.Post(...)
+      - pattern: http.Head(...)
+      - pattern: http.PostForm(...)
+      - pattern: http.NewRequest(...)
+      - pattern: http.NewRequestWithContext(...)
+      - pattern: http.DefaultClient.Get(...)
+      - pattern: http.DefaultClient.Head(...)
+      - pattern: http.DefaultClient.Post(...)
+      - pattern: http.DefaultClient.PostForm(...)
+      - pattern: http.DefaultClient.Do(...)
+      - pattern: '($CLIENT : *http.Client).Get(...)'
+      - pattern: '($CLIENT : *http.Client).Post(...)'
+      - pattern: '($CLIENT : *http.Client).Do(...)'
+      - pattern: '($CLIENT : *http.Client).Head(...)'
+      - pattern: '($CLIENT : *http.Client).PostForm(...)'
+      - pattern: net.Dial(...)
+      - pattern: net.DialTimeout(...)
+      - pattern: '($DIALER : *net.Dialer).DialContext(...)'
+      - pattern: tls.Dial(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

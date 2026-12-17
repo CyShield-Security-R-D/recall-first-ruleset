@@ -1,0 +1,73 @@
+rules:
+- id: vygl.javascript.mongoose.findbyid-tainted-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into findById / findByIdAndUpdate
+    / findByIdAndDelete. Mongoose casts the id with the schema''s _id type, but if the field is loosely
+    typed (Mixed) or the value is an object, an attacker can pass {"$ne": null} or {"$gt": ""} as the
+    id and have it interpreted as a query operator rather than a single document lookup (NoSQL injection
+    / broken object-level authorization). Cast the id to a String or wrap it in mongoose.Types.ObjectId()
+    and reject non-string values before the lookup.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/api/model.html#Model.findById()
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mongoose.findbyid-tainted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: mongoose.Types.ObjectId(...)
+  - pattern: new mongoose.Types.ObjectId(...)
+  - pattern: sanitize(...)
+  - pattern: mongoSanitize.sanitize(...)
+  - pattern: mongoSanitize(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.findById($ID, ...)
+    - pattern: $M.findByIdAndDelete($ID, ...)
+    - pattern: $M.findByIdAndRemove($ID, ...)
+    focus-metavariable: $ID
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

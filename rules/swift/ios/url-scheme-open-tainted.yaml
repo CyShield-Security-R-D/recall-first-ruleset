@@ -1,0 +1,53 @@
+rules:
+  - id: vygl.swift.ios.url-scheme-open-tainted
+    languages: [swift]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted input flows into a URL that is then opened by the system
+      (UIApplication.open / openURL). Building a URL from attacker-controlled data
+      and handing it to the system can trigger unintended deep links, open phishing
+      pages, or invoke privileged schemes (tel:, sms:, file:, custom app schemes).
+      Validate the scheme against an allow-list and reject anything but the
+      expected hosts/schemes before opening.
+    metadata:
+      cwe:
+        - "CWE-939: Improper Authorization in Handler for Custom URL Scheme"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control, injection]
+      technology: [swift, ios, urlscheme]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06h-Testing-Platform-Interaction/"
+        - "https://cwe.mitre.org/data/definitions/939.html"
+      vygl_provenance: net-new
+      # Sources are already request/UITextField-derived (no naming-convention
+      # pseudo-sources). They are canonical iOS input APIs rooted at free instances
+      # (a UITextField, a URL, URLComponents, a URLRequest) with no uniform lexical
+      # wrapper, and Swift has no Semgrep metavariable-type support to constrain the
+      # receiver. Precision comes from the specific UIApplication.open sinks and the
+      # scheme-allowlist / https-prefix sanitizers.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS input APIs (UITextField.text, URL.query, URLComponents.queryItems,
+        URLRequest.value(forHTTPHeaderField:)) have no lexical wrapper to anchor and Swift
+        lacks metavariable-type; precision comes from the UIApplication.open/openURL sinks and
+        the isAllowedScheme/hasPrefix("https://") sanitizers.
+    pattern-sources:
+      - pattern-either:
+          - pattern: $TF.text
+          - pattern: $URL.query
+          - pattern: $COMP.queryItems
+          - pattern: 'UserDefaults.standard.string(forKey: ...)'
+          - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+    pattern-sinks:
+      - pattern-either:
+          - pattern: UIApplication.shared.open(...)
+          - pattern: UIApplication.shared.openURL(...)
+          - pattern: '$APP.open($U, options: ..., completionHandler: ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: isAllowedScheme(...)
+          - pattern: $X.hasPrefix("https://")

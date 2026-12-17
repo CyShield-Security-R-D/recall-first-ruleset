@@ -1,0 +1,143 @@
+rules:
+- id: vygl.typescript.vue.open-redirect-untrusted
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: Untrusted input controls a navigation target (`window.location` / `location.href` / `location.assign`
+    / `location.replace`, or `this.$router.push` / `$router.replace` with a raw URL). An attacker can
+    supply an absolute off-site or `javascript:` URL and turn this into an open redirect (phishing) or,
+    for `javascript:` schemes, Cross-Site Scripting. Validate the destination against an allow-list of
+    internal paths, or only navigate to named routes - never pass a user-supplied absolute URL straight
+    to a navigation API.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - redirect
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://owasp.org/www-community/attacks/Unvalidated_Redirects_and_Forwards_Cheat_Sheet
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue/server-renderer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''@vue/runtime-core'')
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.$route.query[...]
+        - pattern: this.$route.params[...]
+        - pattern: this.$route.query
+        - pattern: route.query[...]
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+        - pattern: (await $RESP).data
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: window.location = $X
+    - pattern: window.location.href = $X
+    - pattern: location.href = $X
+    - pattern: location.assign($X)
+    - pattern: location.replace($X)
+    - pattern: this.$router.push($X)
+    - pattern: this.$router.replace($X)
+    - pattern: $ROUTER.push($X)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: isSafeUrl(...)
+    - pattern: isInternalPath(...)
+    - pattern: sanitizeUrl(...)
+    - pattern: encodeURIComponent(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,45 @@
+rules:
+- id: vygl.ruby.rails.open-redirect
+  languages:
+  - ruby
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted request data flows into redirect_to / redirect_back fallback. An attacker can supply
+    an absolute external URL and turn this into an open redirect used for phishing or OAuth token theft.
+    Pass `allow_other_host: false` (the Rails 7 default), redirect to a fixed path, or validate the destination
+    against an allow-list.'
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://guides.rubyonrails.org/security.html#redirection-and-files
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: redirect_to(...)
+    - pattern: 'redirect_back(..., fallback_location: ..., ...)'
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

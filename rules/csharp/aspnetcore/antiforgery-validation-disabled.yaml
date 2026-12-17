@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.csharp.aspnetcore.antiforgery-validation-disabled
+    languages: [csharp]
+    severity: WARNING
+    pattern-either:
+      - pattern-regex: "\\[IgnoreAntiforgeryToken\\]"
+      - pattern: $OPTS.SuppressXFrameOptionsHeader = true;
+      - pattern: $OPTS.Cookie.SecurePolicy = CookieSecurePolicy.None;
+    message: >-
+      Antiforgery (CSRF) protection is being weakened. Applying
+      [IgnoreAntiforgeryToken] to a state-changing action, or relaxing the
+      antiforgery cookie / header options, leaves POST / PUT / DELETE handlers
+      open to Cross-Site Request Forgery. Keep [ValidateAntiForgeryToken] (or a
+      global AutoValidateAntiforgeryTokenAttribute filter) on state-changing,
+      cookie-authenticated endpoints and serve the antiforgery cookie as Secure.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery"
+      vygl_provenance: net-new

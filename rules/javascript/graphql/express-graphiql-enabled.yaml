@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.graphql.express-graphiql-enabled
+  languages:
+  - javascript
+  severity: INFO
+  message: 'express-graphql / graphql-http is configured with the GraphiQL IDE enabled (graphiql: true). Serving the interactive IDE in production exposes a query console and schema browser to anonymous users, broadening the attack surface and leaking schema details. Enable GraphiQL only in development (graphiql: process.env.NODE_ENV !== ''production'') or require authentication.'
+  metadata:
+    cwe:
+    - 'CWE-200: Exposure of Sensitive Information to an Unauthorized Actor'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - misconfiguration
+    technology:
+    - javascript
+    - graphql
+    - express
+    references:
+    - https://github.com/graphql/express-graphql
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/200.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'graphqlHTTP({..., graphiql: true, ...})'
+    - pattern: 'createHandler({..., graphiql: true, ...})'
+    - pattern: ruruHTML(...)

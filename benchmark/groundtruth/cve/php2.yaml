@@ -1,0 +1,250 @@
+# Real-CVE ground truth, PHP -- second batch. See SCHEMA.md for the method.
+# Every entry was built by reading the maintainers' fixing diff. `vuln_commit` is
+# parents[0] of `fix_commit`, resolved with `git rev-parse <fix>^1` off the commit
+# object (never an atom feed, which orders parents by date and hands back the
+# already-patched branch for a merge). Every `files[].lines` below was re-read out
+# of the file AT vuln_commit and asserted to contain the claimed pre-fix expression.
+corpus: cve-php-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2022-0153
+    repo: https://github.com/forkcms/forkcms
+    vuln_commit: 1b38e33a98992793e998a937b717355212346993
+    fix_commit: 7a12046a67ae5d8cf04face3ee75e55f03a1a608
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: src/Backend/Modules/FormBuilder/Engine/Model.php
+        lines: [156, 157]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "cast every submitted form-data id with array_map('intval', $ids) before interpolating them into the IN() list"
+    source: "https://github.com/forkcms/forkcms/commit/7a12046a67ae5d8cf04face3ee75e55f03a1a608"
+
+  - id: CVE-2022-0224
+    repo: https://github.com/dolibarr/dolibarr
+    vuln_commit: 620a88b8d67fa3381b40748079a98b51796aeb34
+    fix_commit: b9b45fb50618aa8053961f50bc8604b188d0ea79
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: htdocs/compta/sociales/list.php
+        lines: [209]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "routed the search_users list through $db->sanitize() before it is concatenated into the IN() clause"
+    source: "https://github.com/dolibarr/dolibarr/commit/b9b45fb50618aa8053961f50bc8604b188d0ea79"
+
+  - id: CVE-2022-39297
+    repo: https://github.com/melisplatform/melis-cms
+    vuln_commit: b2aecbba710f179e6ced7df9f33c36dcb54f5c72
+    fix_commit: d124b2474699a679a24ec52620cadceb3d4cec11
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: src/Controller/FrontPluginsController.php
+        lines: [92]
+      - path: src/Controller/SitesConfigController.php
+        lines: [144, 151]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed ['allowed_classes' => false] to every unserialize() of plugin/site config data, so no object can be instantiated"
+    source: "https://github.com/melisplatform/melis-cms/commit/d124b2474699a679a24ec52620cadceb3d4cec11"
+
+  - id: CVE-2023-1545
+    repo: https://github.com/nilsteampassnet/teampass
+    vuln_commit: 446d0c532b95a54c5eae2cf5b0e6267842491576
+    fix_commit: 4780252fdb600ef2ec2758f17a37d738570cbe66
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: api/Model/AuthModel.php
+        lines: [45, 58]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "ran the API login/password/apikey through dataSanitizer() with a trim|escape ruleset before they reach the SELECT strings"
+    source: "https://github.com/nilsteampassnet/teampass/commit/4780252fdb600ef2ec2758f17a37d738570cbe66"
+
+  - id: CVE-2023-2338
+    repo: https://github.com/pimcore/pimcore
+    vuln_commit: 5c4991b933d9fe19e2fecfeb332e36033efdcc34
+    fix_commit: 21e35af721c375ef4676ed50835e30d828e76520
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: bundles/AdminBundle/Controller/Admin/Asset/AssetController.php
+        lines: [2186]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "quoted each selectedIds element with $db->quote() before building the IN() condition"
+    source: "https://github.com/pimcore/pimcore/commit/21e35af721c375ef4676ed50835e30d828e76520"
+
+  - id: CVE-2024-27299
+    repo: https://github.com/thorsten/phpMyFAQ
+    vuln_commit: 1f9d46e65b12a4b8008ce31957be4f38f42a34ee
+    fix_commit: 1b68a5f89fb65996c56285fa636b818de8608011
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: phpmyfaq/src/phpMyFAQ/News.php
+        lines: [289, 335]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "wrapped the news author e-mail in $this->configuration->getDb()->escape() in both addNews() and updateNews(), matching every other field"
+    source: "https://github.com/thorsten/phpMyFAQ/commit/1b68a5f89fb65996c56285fa636b818de8608011"
+
+  - id: CVE-2024-35241
+    repo: https://github.com/composer/composer
+    vuln_commit: fc57b93603d7d90b71ca8ec77b1c8a9171fdb467
+    fix_commit: b93fc6ca437da35ae73d667d0618749c763b67d4
+    cwe: 77
+    class: command-injection
+    severity: high
+    files:
+      - path: src/Composer/Downloader/GitDownloader.php
+        lines: [293, 294]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped the branch names with ProcessExecutor::escape() before they are formatted into the shell command string"
+    source: "https://github.com/composer/composer/commit/b93fc6ca437da35ae73d667d0618749c763b67d4"
+
+  - id: CVE-2024-25737
+    repo: https://github.com/vufind-org/vufind
+    vuln_commit: f9ab536df921d3f66644efc9f86bb72c51f5cdf9
+    fix_commit: 345d00f7d7f1c581f46742effdac70e803b3847b
+    cwe: 918
+    class: ssrf
+    severity: medium
+    files:
+      - path: module/VuFind/src/VuFind/Controller/CoverController.php
+        lines: [128, 129, 131]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added proxyAllowedForUrl(), a configurable coverproxyAllowedHosts regex allow-list that the ?proxy= URL must match before the cover proxy fetches it"
+    source: "https://github.com/vufind-org/vufind/commit/345d00f7d7f1c581f46742effdac70e803b3847b"
+
+  - id: CVE-2025-52994
+    repo: https://github.com/JamesHeinrich/phpThumb
+    vuln_commit: 2ecbc4146eb30d911d3add3a8be7092ef965abc4
+    fix_commit: cdcbc206ae601b15fd17e7aadf59df51149a0e82
+    cwe: 78
+    class: command-injection
+    severity: critical
+    files:
+      - path: phpthumb.gif.php
+        lines: [117]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "wrapped both filename operands of the cjpeg exec() in escapeshellarg()"
+    source: "https://github.com/JamesHeinrich/phpThumb/commit/cdcbc206ae601b15fd17e7aadf59df51149a0e82"
+
+  - id: CVE-2025-22145
+    repo: https://github.com/briannesbitt/Carbon
+    vuln_commit: f01cfa96468f4c38325f507ab81a4f1d2cd93cfe
+    fix_commit: 129700ed449b1f02d70272d2ac802357c8c30c58
+    cwe: 98
+    class: file-inclusion
+    severity: high
+    files:
+      - path: src/Carbon/AbstractTranslator.php
+        lines: [161]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "called assertValidLocale($locale) before the include, so a traversing/arbitrary locale name can no longer reach the dynamic include path"
+    source: "https://github.com/briannesbitt/Carbon/commit/129700ed449b1f02d70272d2ac802357c8c30c58"
+
+  - id: CVE-2025-48882
+    repo: https://github.com/PHPOffice/Math
+    vuln_commit: 6ea0c8140b9597b11127233c381f2d5d90f01265
+    fix_commit: fc31c8f57a7a81f962cbf389fd89f4d9d06fc99a
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: src/Math/Reader/MathML.php
+        lines: [38]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped LIBXML_DTDLOAD from loadXML() and pre-scanned the MathML document for <!DOCTYPE with a new XmlScanner"
+    source: "https://github.com/PHPOffice/Math/commit/fc31c8f57a7a81f962cbf389fd89f4d9d06fc99a"
+
+  - id: CVE-2025-54119
+    repo: https://github.com/ADOdb/ADOdb
+    vuln_commit: a568bfeb72d6b5942df747adc36b95165a083e60
+    fix_commit: 5b8bd52cdcffefb4ecded1b399c98cfa516afe03
+    cwe: 89
+    class: sql-injection
+    severity: high
+    files:
+      - path: drivers/adodb-sqlite3.inc.php
+        lines: [171, 225, 227]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bound the table name as a query parameter in metaColumns(), metaForeignKeys() and metaIndexes() instead of interpolating it into the SQL"
+    source: "https://github.com/ADOdb/ADOdb/commit/5b8bd52cdcffefb4ecded1b399c98cfa516afe03"
+
+  - id: CVE-2025-46337
+    repo: https://github.com/ADOdb/ADOdb
+    vuln_commit: 8659a3e34b5b144a54c24827e94e94f1ccf9492c
+    fix_commit: 11107d6d6e5160b62e05dff8a3a2678cf0e3a426
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: drivers/adodb-postgres64.inc.php
+        lines: [141]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "quoted the table and field names before building the sequence name used by pg_insert_id()"
+    source: "https://github.com/ADOdb/ADOdb/commit/11107d6d6e5160b62e05dff8a3a2678cf0e3a426"
+
+  - id: CVE-2025-64049
+    repo: https://github.com/redaxo/redaxo
+    vuln_commit: 10b4eaee8a6403b30b231791f7cc03fecfb70f89
+    fix_commit: 58929062312cf03e344ab04067a365e6b6ee66aa
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: redaxo/src/addons/mediapool/pages/media.list.php
+        lines: [125]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "escaped the reflected args[types] filter value (and the media-service warning strings) with rex_escape()"
+    source: "https://github.com/redaxo/redaxo/commit/58929062312cf03e344ab04067a365e6b6ee66aa"
+
+  - id: CVE-2022-26960
+    repo: https://github.com/Studio-42/elFinder
+    vuln_commit: 93da3059fb994344c9571a132f482e930d99c0f7
+    fix_commit: 3b758495538a448ac8830ee3559e7fb2c260c6db
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: php/elFinderVolumeDriver.class.php
+        lines: [6797, 6798]
+    sast_detectable: false
+    reason_if_not: "normalisation-completeness fix: _normpath() already tried to collapse '/../', it just missed '//' and leading './' forms, and the early return happened before any of it. The annotated lines are an early-return guard with no filesystem call in them; the actual read/write sink is _abspath() in elFinderVolumeLocalFileSystem.class.php, a different file."
+    fix_summary: "made _normpath() collapse '//' and './', discard surplus '../' and dropped the early return, and called _normpath() from the local-filesystem _abspath()"
+    source: "https://github.com/Studio-42/elFinder/commit/3b758495538a448ac8830ee3559e7fb2c260c6db"
+
+  - id: CVE-2024-45293
+    repo: https://github.com/PHPOffice/PhpSpreadsheet
+    vuln_commit: c2428f622bf842dbf509aae987e716a813911d7a
+    fix_commit: 3bcd51826b7f089d1641e756c83030c30c3bdb0c
+    cwe: 611
+    class: xxe
+    severity: medium
+    files:
+      - path: src/PhpSpreadsheet/Reader/Security/XmlScanner.php
+        lines: [54, 55]
+    sast_detectable: false
+    reason_if_not: "regex-completeness fix: the XXE guard itself was present and correct, but findCharSet()'s encoding regex did not tolerate whitespace around '=', so a crafted <?xml encoding = 'UTF-7'?> declaration made the scanner decode with the wrong charset and miss the entity payload. The annotated lines are a regex literal, not an injectable expression."
+    fix_summary: "allowed optional whitespace around '=' in both encoding-detection patterns so the charset is recognised before the ENTITY scan"
+    source: "https://github.com/PHPOffice/PhpSpreadsheet/commit/3bcd51826b7f089d1641e756c83030c30c3bdb0c"

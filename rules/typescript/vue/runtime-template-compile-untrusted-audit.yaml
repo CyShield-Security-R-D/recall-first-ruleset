@@ -1,0 +1,65 @@
+rules:
+- id: vygl.typescript.vue.runtime-template-compile-untrusted-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted data is compiled as a Vue template at runtime (`Vue.compile`,
+    `compile()` from `@vue/compiler-dom`, or a `template:` option built from user input). Vue templates
+    can contain arbitrary expressions and HTML, so compiling attacker-controlled strings is a client-side
+    template-injection vector that leads to Cross-Site Scripting and arbitrary expression evaluation in
+    the page origin. Never compile user input as a template; use a fixed template and pass data through
+    props/state, or sanitize and render as escaped text.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/guide/best-practices/security.html#injecting-html
+    - https://owasp.org/www-community/attacks/Server_Side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.vue.runtime-template-compile-untrusted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Vue.compile($X)
+    - pattern: compile($X)
+    - pattern: compileToFunctions($X)
+    - pattern: 'createApp({ ..., template: $X, ... })'
+    - pattern: 'createSSRApp({ ..., template: $X, ... })'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

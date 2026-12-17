@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.php.laravel.model-guarded-empty
+    languages: [php]
+    severity: WARNING
+    message: >-
+      An Eloquent model declares an empty `$guarded` array (`protected $guarded =
+      [];`) or unguards globally (`Model::unguard()`). This disables Laravel's
+      mass-assignment protection entirely, so every attribute — including
+      sensitive columns like `is_admin`, `role`, or `email_verified_at` — becomes
+      mass-assignable from request input. Replace the empty `$guarded` with an
+      explicit `$fillable` allowlist of the columns clients are permitted to set,
+      and remove any global `unguard()` calls.
+    metadata:
+      cwe:
+        - "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mass-assignment]
+      technology: [php, laravel, eloquent]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/915.html"
+        - "https://laravel.com/docs/eloquent#mass-assignment"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $guarded = [];
+          - pattern: $guarded = array();
+          - pattern: Model::unguard();
+          - pattern: Eloquent::unguard();

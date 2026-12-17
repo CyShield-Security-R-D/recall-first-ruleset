@@ -1,0 +1,73 @@
+rules:
+- id: vygl.go.grpc.grpc-request-sql-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A field read from a gRPC request message (req.GetX() getter or a direct field access) flows
+    into a database/sql query string. Because the value is attacker-controlled RPC input, concatenating
+    or formatting it into SQL allows SQL injection. Pass the request value as a placeholder parameter,
+    e.g. db.QueryContext(ctx, "SELECT ... WHERE id = $1", req.GetId()), instead of building the SQL text
+    from it.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - grpc
+    - database-sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://go.dev/doc/database/sql-injection
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'func ($S *$SRV) $MTH($CT context.Context, $REQ *$T) (*$RT, error) { ... }
+
+          '
+      - pattern-inside: 'func ($S *$SRV) $MTH($REQ *$T, $STREAM $ST) error { ... }
+
+          '
+    - pattern-either:
+      - pattern: $REQ.$GETTER()
+      - pattern: $REQ.$FIELD
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(?i)(req|request|in|msg|message|pbreq|rpcreq|grpcreq)$
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.QueryContext($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($Q, ...)
+      - pattern: $DB.QueryRowContext($CTX, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

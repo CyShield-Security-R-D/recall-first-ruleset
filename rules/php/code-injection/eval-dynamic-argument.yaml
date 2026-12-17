@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.php.code-injection.eval-dynamic-argument
+    languages: [php]
+    severity: ERROR
+    message: >-
+      eval() is invoked with a dynamically constructed argument (a variable or
+      string concatenation) rather than a constant string literal. eval()
+      executes its argument as PHP source code, so any portion that is not a
+      hardcoded constant can be influenced at runtime and may carry
+      attacker-controlled data, leading to arbitrary code/command execution
+      (RCE). The OS shell and process can be reached directly from injected PHP
+      (e.g. via system()/exec()/backticks), so untrusted code execution here is
+      also an OS command-injection vector. Avoid eval() entirely; dispatch to a
+      fixed allowlist of handlers instead. If a constant template is truly
+      required, keep the entire argument a literal with no interpolation.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [code-injection]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cwe.mitre.org/data/definitions/95.html"
+        - "https://www.php.net/manual/en/function.eval.php"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: eval($ARG);
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern-not: '"..."'
+            - pattern-not: "'...'"

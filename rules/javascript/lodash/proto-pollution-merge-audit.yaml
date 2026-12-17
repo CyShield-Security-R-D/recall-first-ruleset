@@ -1,0 +1,68 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-merge-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into lodash _.merge / _.mergeWith.
+    These recursive deep-merge helpers copy attacker-controlled keys such as __proto__, constructor, or
+    prototype into Object.prototype, polluting every object in the runtime (prototype pollution). This
+    can escalate to denial of service, property injection, or remote code execution. Validate keys against
+    an allow-list, reject __proto__/constructor/prototype, or use a Map / Object.create(null) instead
+    of merging raw request bodies.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://github.com/lodash/lodash/issues/4744
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.lodash.proto-pollution-merge
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.merge($DST, ...)
+    - pattern: $L.mergeWith($DST, ...)
+    - pattern: merge($DST, ...)
+    - pattern: mergeWith($DST, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

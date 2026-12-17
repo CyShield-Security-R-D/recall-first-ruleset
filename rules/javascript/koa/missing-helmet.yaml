@@ -1,0 +1,92 @@
+rules:
+- id: vygl.javascript.koa.missing-helmet
+  languages:
+  - javascript
+  severity: INFO
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''koa''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@koa/cors''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-router''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-send''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-bodyparser''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-static''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-session''
+
+        ...
+
+        '
+    - pattern-inside: 'import ''koa-views''
+
+        ...
+
+        '
+  - pattern: $APP = new Koa(...)
+  - pattern-not-inside: '$APP = new Koa(...)
+
+      ...
+
+      $APP.use(helmet(...))
+
+      '
+  - pattern-not-inside: '$APP = new Koa(...)
+
+      ...
+
+      $APP.use(koaHelmet(...))
+
+      '
+  message: A Koa application is created but koa-helmet does not appear to be applied to it. Without it, responses omit hardening headers such as Content-Security-Policy, X-Content-Type-Options, X-Frame-Options and Strict-Transport-Security, leaving the app more exposed to XSS, clickjacking and MIME-sniffing. Add app.use(helmet()) (koa-helmet) early in the middleware chain and configure a CSP appropriate to the app. This is a heuristic and may flag apps that set these headers by other means.
+  metadata:
+    cwe:
+    - 'CWE-693: Protection Mechanism Failure'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - headers
+    - misconfiguration
+    technology:
+    - javascript
+    - koa
+    - koa-helmet
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/693.html
+    - https://github.com/venables/koa-helmet
+    vygl_provenance: net-new

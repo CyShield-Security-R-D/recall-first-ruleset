@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.ruby.rails.force-ssl-disabled
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      HTTPS enforcement is disabled. Setting config.force_ssl = false (or
+      force_ssl false in a controller) lets the application serve traffic over
+      plaintext HTTP, exposing session cookies, credentials, and other sensitive
+      data to interception and man-in-the-middle attacks. Set force_ssl to true
+      in production so Rails redirects HTTP to HTTPS and marks cookies Secure.
+    patterns:
+      - pattern-either:
+          - pattern: config.force_ssl = false
+          - pattern: $APP.config.force_ssl = false
+          - pattern: force_ssl false
+          - pattern: force_ssl false, ...
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/319.html"
+        - "https://guides.rubyonrails.org/configuring.html#config-force-ssl"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new

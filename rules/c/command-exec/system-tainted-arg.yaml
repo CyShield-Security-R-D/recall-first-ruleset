@@ -1,0 +1,103 @@
+rules:
+  - id: vygl.c.command-exec.system-tainted-arg
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input (argv, environment, stdin, file or socket reads)
+      flows into system(), which passes the whole string to "/bin/sh -c". A single
+      shell metacharacter (; | & $() ` < >) lets an attacker run arbitrary commands.
+      Do not build shell command lines from untrusted data: invoke a fixed program
+      with execve()/posix_spawn() and an argument vector, or strictly allow-list the
+      value before use.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ENV33-C.+Do+not+call+system()"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: secure_getenv(...)
+              - pattern: g_getenv(...)
+              - pattern: argv[$I]
+              - pattern: optarg
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: gets($BUF)
+              - pattern: gets_s($BUF, ...)
+              - pattern: read($FD, $BUF, ...)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: fread($BUF, ...)
+              - pattern: scanf($FMT, $BUF)
+              - pattern: fscanf($STREAM, $FMT, $BUF)
+              - pattern: sscanf($SRC, $FMT, $BUF)
+              - pattern: getline(&$BUF, ...)
+              - pattern: getdelim(&$BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: strcat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strncat($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: strlcat($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: strcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: strncpy($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: strlcpy($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: stpcpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: memcpy($DST, $SRC, ...)
+        from: $SRC
+        to: $DST
+      - pattern: sprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: snprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: vsprintf($DST, $FMT, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: vsnprintf($DST, $N, $FMT, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: asprintf(&$DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: vasprintf(&$DST, $FMT, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = g_strdup_printf(..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: $DST = g_strconcat($SRC, ...)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern: system($CMD)
+          - focus-metavariable: $CMD

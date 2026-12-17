@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.csharp.entityframework.fromsqlraw-interpolation
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      An EF Core LINQ query is built with FromSqlRaw / FromSqlRawAsync using a
+      C# interpolated string ($"..."). FromSqlRaw treats its argument as an
+      opaque string and does NOT parameterize interpolated values, so any
+      attacker-controlled value spliced into the interpolation becomes part of
+      the SQL text and enables SQL injection. Use FromSqlInterpolated (or
+      FromSql in EF Core 7+), which converts interpolated holes into
+      DbParameters, or pass positional {0} placeholders with explicit
+      arguments to FromSqlRaw.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    pattern: $SET.FromSqlRaw($"...", ...)

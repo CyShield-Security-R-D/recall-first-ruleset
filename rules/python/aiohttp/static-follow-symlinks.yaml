@@ -1,0 +1,59 @@
+rules:
+- id: vygl.python.aiohttp.static-follow-symlinks
+  languages:
+  - python
+  severity: ERROR
+  message: An aiohttp static route is registered with follow_symlinks=True (or with directory listing enabled via show_index=True). follow_symlinks=True lets a request traverse symbolic links out of the served root and, on aiohttp before 3.9.2, enabled directory traversal even without symlinks present (CVE-2024-23334 / GHSA-5h86-8mv2-jq9f). Leave follow_symlinks at its default (False) so the static handler never escapes the configured root, and avoid show_index=True on routes that may expose sensitive files.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    - misconfiguration
+    technology:
+    - python
+    - aiohttp
+    references:
+    - https://github.com/aio-libs/aiohttp/security/advisories/GHSA-5h86-8mv2-jq9f
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://docs.aiohttp.org/en/stable/web_reference.html#aiohttp.web.UrlDispatcher.add_static
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_session
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp_session import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_jinja2
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.add_static(..., follow_symlinks=True, ...)
+    - pattern: $APP.router.add_static(..., follow_symlinks=True, ...)
+    - pattern: web.static(..., follow_symlinks=True, ...)
+    - pattern: aiohttp.web.static(..., follow_symlinks=True, ...)
+    - pattern: $APP.add_static(..., show_index=True, ...)
+    - pattern: $APP.router.add_static(..., show_index=True, ...)
+    - pattern: web.static(..., show_index=True, ...)

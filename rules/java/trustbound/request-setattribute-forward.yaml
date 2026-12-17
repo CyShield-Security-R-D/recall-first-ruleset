@@ -1,0 +1,119 @@
+rules:
+- id: vygl.java.trustbound.request-setattribute-forward
+  languages:
+  - java
+  severity: INFO
+  mode: taint
+  message: Unvalidated HTTP request data is written into a request-scope attribute (ServletRequest.setAttribute)
+    that is then carried across a forward/include dispatch boundary, where the downstream JSP/servlet
+    typically treats request attributes as trusted model data (CWE-501 Trust Boundary Violation). The
+    raw untrusted value can be reflected or acted upon without further validation. Validate against a
+    strict allowlist/format before setting the attribute, type-convert/canonicalize the value, or store
+    a server-derived value instead of the raw request string.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://find-sec-bugs.github.io/bugs.htm#TRUST_BOUNDARY_VIOLATION
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameterMap(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getCookies(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getReader(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+      - pattern: (javax.servlet.http.Cookie $C).getValue(...)
+      - pattern: (jakarta.servlet.http.Cookie $C).getValue(...)
+      - patterns:
+        - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+        - metavariable-regex:
+            metavariable: $ANNO
+            regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|ModelAttribute|QueryParam|PathParam|HeaderParam|FormParam|CookieParam|MatrixParam|org\.springframework\.web\.bind\.annotation\.\w+|javax\.ws\.rs\.\w+|jakarta\.ws\.rs\.\w+)
+        - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.servlet.ServletRequest $REQ).setAttribute(...)
+      - pattern: (javax.servlet.http.HttpServletRequest $REQ).setAttribute(...)
+      - pattern: (jakarta.servlet.ServletRequest $REQ).setAttribute(...)
+      - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).setAttribute(...)
+    - pattern-either:
+      - pattern-inside: '$RTY $METH(...) { ... $RD.forward(...); ... }
+
+          '
+      - pattern-inside: '$RTY $METH(...) { ... $RD.include(...); ... }
+
+          '
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Integer.valueOf(...)
+  - pattern: Long.parseLong(...)
+  - pattern: Long.valueOf(...)
+  - pattern: Double.parseDouble(...)
+  - pattern: Boolean.parseBoolean(...)
+  - pattern: $ENUM.valueOf(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().getValidInput(...)
+  - pattern: org.owasp.esapi.ESAPI.validator().isValidInput(...)
+  - pattern: $V.getValidInput(...)
+  - pattern: $V.isValidInput(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

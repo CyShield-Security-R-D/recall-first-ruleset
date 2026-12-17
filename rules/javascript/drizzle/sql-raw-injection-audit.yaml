@@ -1,0 +1,69 @@
+rules:
+- id: vygl.javascript.drizzle.sql-raw-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a Drizzle ORM raw-SQL escape
+    hatch (sql.raw(...), or db.execute()/db.run()/db.all()/db.get() fed a concatenated/template-literal
+    string). sql.raw() injects its argument into the query verbatim with no parameterization, so attacker
+    input becomes executable SQL (SQL injection). Use the sql`` tagged template with ${interpolation}
+    (which parameterizes values) or sql.placeholder() instead of sql.raw() on request data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - drizzle
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://orm.drizzle.team/docs/sql
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.drizzle.sql-raw-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SQL.raw($X, ...)
+      - pattern: sql.raw($X, ...)
+    - pattern-not: $SQL.raw("...", ...)
+    - pattern-not: sql.raw("...", ...)
+    - focus-metavariable: $X
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

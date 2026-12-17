@@ -1,0 +1,55 @@
+rules:
+- id: vygl.python.code-injection.subinterpreters-run-string
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application calls `run_string()` on a CPython sub-interpreter module
+    (`_xxsubinterpreters`, `_interpreters`, or the higher-level `interpreters`
+    API) with a non-literal code argument. `run_string(interp_id, code)`
+    executes the supplied string as Python source inside a fresh
+    sub-interpreter via the C-level `PyRun_StringFlags`, exactly like
+    `eval`/`exec`. If any part of that code string is derived from untrusted
+    input, an adversary can execute arbitrary Python code in the process
+    (CWE-95: Eval Injection).
+
+    Never pass a dynamically constructed or externally-influenced string to
+    `run_string`. Use a fixed, trusted string literal, or avoid running raw
+    source entirely and dispatch through an explicit allow-list of vetted
+    operations:
+
+        DISPATCH = {"reload": _reload, "warmup": _warmup}
+        action = DISPATCH.get(name)
+        if action is None:
+            raise ValueError("unknown action")
+        action()
+
+    Do not feed a value that originates from a request parameter, header,
+    file, environment variable or any other external source to `run_string`.
+  patterns:
+  - pattern-either:
+    - pattern: _xxsubinterpreters.run_string($INTERP, $CODE, ...)
+    - pattern: _interpreters.run_string($INTERP, $CODE, ...)
+    - pattern: interpreters.run_string($INTERP, $CODE, ...)
+    - pattern: $INTERP.run_string($CODE, ...)
+  - pattern-not: _xxsubinterpreters.run_string($SAFEINTERP, "...", ...)
+  - pattern-not: _interpreters.run_string($SAFEINTERP, "...", ...)
+  - pattern-not: interpreters.run_string($SAFEINTERP, "...", ...)
+  - pattern-not: $SAFEOBJ.run_string("...", ...)
+  metadata:
+    cwe:
+    - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/c-api/init.html#sub-interpreter-support
+    - https://github.com/python/cpython/blob/main/Modules/_interpretersmodule.c
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new

@@ -1,0 +1,78 @@
+rules:
+- id: vygl.typescript.prisma.raw-unsafe-nonliteral-sql
+  languages:
+  - typescript
+  severity: WARNING
+  message: The SQL string passed to `$queryRawUnsafe(...)` / `$executeRawUnsafe(...)` is a variable or expression rather than a constant string literal. These methods perform no parameterization of the query text, so whenever the SQL string is dynamic there is a real risk that user input was concatenated into it upstream (SQL injection). Prefer the tagged-template `$queryRaw\`...\`` form which parameterizes interpolations; if you must keep `*Unsafe`, build the query from a constant literal and pass every dynamic value via the positional parameter list (`$queryRawUnsafe(SQL, ...values)`).
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#queryrawunsafe
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''@prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''.prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''.prisma/client''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.$M($SQL)
+    - pattern: $DB.$M($SQL, ...)
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^\$(queryRawUnsafe|executeRawUnsafe)$
+  - metavariable-regex:
+      metavariable: $SQL
+      regex: ^[A-Za-z_$][A-Za-z0-9_$.]*$
+  - pattern-not: $DB.$M("...", ...)
+  - pattern-not: $DB.$M('...', ...)
+  - pattern-not: $DB.$M(`...`, ...)

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""A deterministic stand-in for opengrep/semgrep used by the M0 regression tests.
+
+It reproduces the engine behaviours the scorer must survive, keyed by an env var
+(FAKE_ENGINE_MODE, whole-invocation behaviour) and by markers in target file names
+(per-target behaviour). Findings: every line containing ``SINK(`` yields rule
+``fake.sqli`` (CWE-89); ``OTHER(`` yields ``fake.xss`` (CWE-79); ``PARENT(`` yields
+``fake.parent`` (CWE-74). Each invocation appends one line to $FAKE_ENGINE_LOG.
+"""
+import json
+import os
+import sys
+import time
+
+argv = sys.argv[1:]
+if argv[:1] == ["--version"]:
+    print("0.0.0-fake")
+    sys.exit(0)
+log = os.environ.get("FAKE_ENGINE_LOG")
+if log:
+    with open(log, "a") as f:
+        f.write(json.dumps(argv) + "\n")
+mode = os.environ.get("FAKE_ENGINE_MODE", "normal")
+if mode == "crash":
+    sys.stderr.write("Segmentation fault\n")
+    sys.exit(139)
+if mode == "garbage":
+    print("this is not json")
+    sys.exit(0)
+
+VALUE_FLAGS = {"--config", "--timeout", "--max-target-bytes", "--jobs", "--metrics"}
+targets, configs, i = [], [], 0
+while i < len(argv):
+    a = argv[i]
+    if a in VALUE_FLAGS:
+        if a == "--config":
+            configs.append(argv[i + 1])
+        i += 2
+        continue
+    if a.startswith("-") or a == "scan":
+        i += 1
+        continue
+    targets.append(a)
+    i += 1
+
+if mode == "invalid_config":
+    print(json.dumps({"results": [], "paths": {"scanned": []}, "errors": [
+        {"code": 7, "level": "error", "type": "SemgrepError",
+         "message": "invalid configuration file found (1 configs were invalid)"}]}))
+    sys.exit(7)
+
+RULES = {"SINK(": ("fake.sqli", "CWE-89: SQL Injection"),
+         "OTHER(": ("fake.xss", "CWE-79: XSS"),
+         "PARENT(": ("fake.parent", "CWE-74: Injection")}
+results, errors, scanned = [], [], []
+for t in targets:
+    name = os.path.basename(t)
+    if not os.path.exists(t):
+        errors.append({"code": 2, "level": "error", "type": "SemgrepError",
+                       "message": f"Invalid scanning root: {t}"})
+        continue
+    if "hang" in name:
+        time.sleep(30)
+    if "skip" in name:
+        continue  # silently not scanned: an ignore rule or size limit
+    scanned.append(t)
+    if "slow" in name:
+        errors.append({"code": 2, "level": "warn", "type": "Timeout", "rule_id": "fake.sqli",
+                       "message": f"Timeout when running fake.sqli on {t}", "path": t})
+        continue
+    if "partial" in name:
+        errors.append({"code": 3, "level": "warn",
+                       "type": ["PartialParsing", [{"path": t}]],
+                       "message": f"Syntax error at line {t}:3", "path": t})
+    with open(t, encoding="utf-8", errors="replace") as f:
+        for n, line in enumerate(f, 1):
+            for tok, (rid, cwe) in RULES.items():
+                if tok in line:
+                    results.append({"check_id": rid, "path": t,
+                                    "start": {"line": n, "col": 1}, "end": {"line": n, "col": 2},
+                                    "extra": {"message": "m", "lines": line.rstrip("\n"),
+                                              "metadata": {"cwe": [cwe],
+                                                           "category": "security"}}})
+if any(e["level"] == "error" for e in errors):
+    # semgrep: an invalid scanning root aborts the whole scan
+    print(json.dumps({"results": [], "errors": errors, "paths": {"scanned": []}}))
+    sys.exit(2)
+if mode == "rule_parse_error":
+    errors.append({"code": 2, "level": "error", "type": "Rule parse error",
+                   "rule_id": "fake.broken", "message": "Rule parse error in rule fake.broken"})
+print(json.dumps({"results": results, "errors": errors, "paths": {"scanned": scanned}}))

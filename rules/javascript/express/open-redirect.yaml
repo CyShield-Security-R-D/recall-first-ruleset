@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.express.open-redirect
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Untrusted Express request data flows into res.redirect() / res.location(). An attacker can
+    craft a URL that redirects victims to an attacker-controlled site (open redirect), enabling phishing
+    and OAuth token theft. Validate the target against an allowlist of permitted destinations, or only
+    allow same-origin relative paths (reject values containing a scheme or '//').
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/601.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''express'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''express''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES, ...) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES, ...) => { ... })
+          - pattern-inside: function $H($ERR, $REQ, $RES, $NEXT) { ... }
+          - pattern-inside: ($ERR, $REQ, $RES, $NEXT) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+  pattern-sanitizers:
+  - pattern: $MAP[$REQ.query.$F]
+  - pattern: $MAP[$REQ.body.$F]
+  - pattern: $MAP[$REQ.params.$F]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RES.redirect(...)
+      - pattern: $RES.location(...)
+    - pattern-not: $RES.redirect("...")
+    - pattern-not: $RES.redirect($CODE, "...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

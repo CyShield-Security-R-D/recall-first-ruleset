@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.c.command-exec.system-popen-nonliteral
+    languages: [c]
+    severity: WARNING
+    message: >-
+      system()/popen()/wordexp() is called with a non-literal command string (a
+      variable rather than a string constant). If any part of that string derives from
+      user input, the environment, a file, or the network, this is OS command
+      injection. Prefer execve()/posix_spawn() with a fixed program and an argument
+      vector; if a dynamic command is unavoidable, validate or allow-list every
+      component first.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-77: Improper Neutralization of Special Elements used in a Command ('Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ENV33-C.+Do+not+call+system()"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD)
+          - pattern: popen($CMD, ...)
+          - pattern: _popen($CMD, ...)
+          - pattern: wordexp($CMD, ...)
+          - pattern: _wsystem($CMD)
+          - pattern: _system($CMD)
+          - pattern: g_spawn_command_line_sync($CMD, ...)
+          - pattern: g_spawn_command_line_async($CMD, ...)
+      - metavariable-pattern:
+          metavariable: $CMD
+          patterns:
+            - pattern-not-regex: '^"'
+            - pattern-not-regex: '^L"'
+      - pattern-not: system("...")
+      - pattern-not: popen("...", ...)
+      - pattern-not: _popen("...", ...)
+      - pattern-not: wordexp("...", ...)
+      - pattern-not: _wsystem(L"...")
+      - pattern-not: g_spawn_command_line_sync("...", ...)
+      - pattern-not: g_spawn_command_line_async("...", ...)

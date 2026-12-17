@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.ruby.crypto.jwt-decode-without-verify
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      JWT.decode is called with signature verification disabled. Passing `false`
+      as the third positional argument (the `verify` flag) or `verify: false` in
+      the options hash makes the ruby-jwt library skip cryptographic verification
+      of the token's signature. An attacker can then forge or tamper with the
+      token payload (e.g. elevate roles or impersonate users) and it will be
+      accepted as authentic. Pass `true` as the verify flag, supply a verification
+      key/algorithm, and never decode untrusted tokens without checking the
+      signature.
+    patterns:
+      - pattern-either:
+          # JWT.decode(token, key, false, ...) -> 3rd positional arg disables verify
+          - pattern: JWT.decode($TOKEN, $KEY, false, ...)
+          # verify: false passed in the options hash
+          - pattern: "JWT.decode(..., verify: false, ...)"
+          - pattern: "JWT.decode(..., { ..., verify: false, ... })"
+    metadata:
+      cwe:
+        - "CWE-345: Insufficient Verification of Data Authenticity"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [ruby, jwt]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/345.html"
+        - "https://github.com/jwt/ruby-jwt#support-for-reserved-claim-names"
+      vygl_provenance: net-new

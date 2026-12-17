@@ -1,0 +1,71 @@
+rules:
+- id: vygl.java.servlet-jsp.open-redirect-sendredirect
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows into HttpServletResponse.sendRedirect / setHeader("Location",
+    ...). An attacker can supply an absolute external URL and redirect victims to a phishing or malware
+    site (open redirect). Validate the target against an allow-list of known-good paths, or only allow
+    site-relative paths that begin with "/" and contain no scheme or host.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - java
+    - servlet
+    - jsp
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  pattern-sinks:
+  - pattern: (javax.servlet.http.HttpServletResponse $RESP).sendRedirect(...)
+  - pattern: (jakarta.servlet.http.HttpServletResponse $RESP).sendRedirect(...)
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletResponse $RESP).setHeader("Location", $URL)
+    - focus-metavariable: $URL
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $MAP.get(...)
+      - pattern: $MAP.getOrDefault(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

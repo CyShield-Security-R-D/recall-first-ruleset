@@ -1,0 +1,70 @@
+rules:
+- id: vygl.php.codeigniter.command-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted CodeIgniter request data flows into an OS command execution sink (exec / shell_exec
+    / system / passthru / popen / proc_open / pcntl_exec). Attacker input is interpreted by the shell
+    and enables arbitrary command execution. Avoid shelling out with user data; if unavoidable, pass fixed
+    arguments and escape every value with escapeshellarg().
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://www.php.net/manual/en/function.escapeshellarg.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->input->server(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $this->request->getCookie(...)
+    - pattern: $this->request->getServer(...)
+    - pattern: $REQ->getGet(...)
+    - pattern: $REQ->getPost(...)
+    - pattern: $REQ->getVar(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: escapeshellarg(...)
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: exec(...)
+    - pattern: shell_exec(...)
+    - pattern: system(...)
+    - pattern: passthru(...)
+    - pattern: popen(...)
+    - pattern: proc_open(...)
+    - pattern: pcntl_exec(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

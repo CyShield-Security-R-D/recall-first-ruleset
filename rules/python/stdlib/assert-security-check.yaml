@@ -1,0 +1,72 @@
+rules:
+  - id: vygl.python.stdlib.assert-security-check
+    languages: [python]
+    severity: WARNING
+    message: >-
+      An assert statement is being used to enforce a security condition such as
+      authentication, authorization, or permission checks. Python removes all
+      assert statements when run with the -O (optimized) flag, so in a production
+      deployment the check silently disappears and the guarded code runs
+      unconditionally. Replace the assert with an explicit if statement that
+      raises an exception (e.g. PermissionError) or returns an error response.
+    metadata:
+      cwe:
+        - "CWE-617: Reachable Assertion"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [python]
+      references:
+        - "https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement"
+        - "https://cwe.mitre.org/data/definitions/617.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: assert $X.is_authenticated, ...
+          - pattern: assert $X.is_authenticated(...), ...
+          - pattern: assert $X.is_admin, ...
+          - pattern: assert $X.is_admin(...), ...
+          - pattern: assert $X.is_authenticated
+          - pattern: assert $X.is_admin
+          - pattern: assert $X.has_permission(...), ...
+          - pattern: assert $X.has_permission(...)
+          - pattern: assert $X.has_perm(...), ...
+          - pattern: assert $X.has_perm(...)
+          - pattern: assert $X.is_superuser, ...
+          - pattern: assert $X.is_superuser
+          - pattern: assert $X.is_staff, ...
+          - pattern: assert $X.is_staff
+          - pattern: assert $X.is_active, ...
+          - pattern: assert $X.is_active
+          - pattern: assert hmac.compare_digest(...), ...
+          - pattern: assert hmac.compare_digest(...)
+          - pattern: assert secrets.compare_digest(...), ...
+          - pattern: assert secrets.compare_digest(...)
+          - pattern: assert check_password(...), ...
+          - pattern: assert check_password(...)
+          - pattern: assert $X.check_password(...), ...
+          - pattern: assert $X.check_password(...)
+          - pattern: assert authenticate(...), ...
+          - pattern: assert authenticate(...)
+          - pattern: assert authorize(...), ...
+          - pattern: assert authorize(...)
+          - patterns:
+              - pattern-either:
+                  - pattern: assert $FN(...), ...
+                  - pattern: assert $FN(...)
+              - metavariable-regex:
+                  metavariable: $FN
+                  regex: (?i)^verify_\w+$
+          - patterns:
+              - pattern-either:
+                  - pattern: assert $TOKEN == $SECRET, ...
+                  - pattern: assert $TOKEN == $SECRET
+                  - pattern: assert $TOKEN != $SECRET, ...
+                  - pattern: assert $TOKEN != $SECRET
+              - metavariable-regex:
+                  metavariable: $TOKEN
+                  regex: (?i)^(.*_)?(token|secret|password|passwd|pwd|signature|sig|mac|hmac|digest|api_?key|auth|credential|expected_?\w*)$
+          - pattern: assert $X.role == $ROLE, ...
+          - pattern: assert $X.role == $ROLE

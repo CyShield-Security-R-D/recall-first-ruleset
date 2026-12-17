@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.java.java-crypto.weak-tls-protocol
+    languages: [java]
+    severity: ERROR
+    message: >-
+      SSLContext.getInstance is initialized with an obsolete protocol (SSL,
+      SSLv2, SSLv3, TLS, TLSv1, or TLSv1.1). SSL and early TLS versions are
+      vulnerable to POODLE, BEAST, and downgrade attacks, and the generic "SSL"/
+      "TLS" tokens may negotiate a weak version. Pin a modern protocol such as
+      "TLSv1.2" or "TLSv1.3".
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [java]
+      references:
+        - "https://cwe.mitre.org/data/definitions/326.html"
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: javax.net.ssl.SSLContext.getInstance("$PROTO", ...)
+      - metavariable-regex:
+          metavariable: $PROTO
+          regex: ^(SSL|SSLv2|SSLv3|SSLv2Hello|TLS|TLSv1|TLSv1\.1)$

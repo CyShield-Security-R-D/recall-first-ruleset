@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.java.mybatis.annotation-dollar-substitution-generic
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A MyBatis mapper annotation contains a `${...}` string-substitution token.
+      MyBatis replaces `${...}` with the raw value before the SQL is parsed (in
+      contrast to the bound `#{...}` form), so any caller-controlled value that
+      flows into it produces SQL injection. This is a broad catch-all for `${...}`
+      appearing in `@Select` / `@Insert` / `@Update` / `@Delete` / inline
+      `<script>` annotations. Replace value substitutions with `#{...}`; restrict
+      `${...}` to identifiers validated against a server-side allow-list.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/sqlmap-xml.html#String_Substitution"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '@(?:org\.apache\.ibatis\.annotations\.)?(?:Select|Insert|Update|Delete)\s*\(\s*\{?[^)]*\$\{[^)]*\}?\s*\)'

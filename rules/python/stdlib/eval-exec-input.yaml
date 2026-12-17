@@ -1,0 +1,111 @@
+rules:
+- id: vygl.python.stdlib.eval-exec-input
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted input (HTTP request data from Flask / Django / FastAPI / Starlette / aiohttp / Tornado
+    / Bottle / WebOb, sys.argv, environment variables, stdin, file or socket reads) flows into eval(),
+    exec(), __import__(), compile(), or the code / codeop interactive-evaluation helpers. These execute
+    arbitrary Python and lead to remote code execution. Never evaluate untrusted input; use ast.literal_eval()
+    for data literals, json.loads() for structured data, or an explicit allow-list dispatch table for
+    selecting behaviour.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/functions.html#eval
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: input(...)
+    - pattern: sys.argv[...]
+    - pattern: os.environ[...]
+    - pattern: os.environ.get(...)
+    - pattern: os.getenv(...)
+    - pattern: sys.stdin.read(...)
+    - pattern: sys.stdin.readline(...)
+    - pattern: open(...).read(...)
+    - patterns:
+      - pattern: $SOCK.recv(...)
+      - metavariable-regex:
+          metavariable: $SOCK
+          regex: ^(sock|socket|conn|connection|client|clientsock|clientsocket|s|c|sk|cli|peer|channel)$
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: flask.request.json
+    - pattern: flask.request.get_json(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.json
+    - pattern: request.get_json(...)
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.data
+    - pattern: request.body
+    - pattern: request.query_params[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.path_params[...]
+    - pattern: await request.json(...)
+    - pattern: await request.body(...)
+    - pattern: request.query.get(...)
+    - pattern: request.match_info[...]
+    - pattern: request.match_info.get(...)
+    - pattern: await request.text(...)
+    - pattern: self.get_argument(...)
+    - pattern: self.request.body
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.forms.get(...)
+    - pattern: request.query[...]
+    - pattern: request.headers[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: exec(...)
+    - pattern: __import__(...)
+    - pattern: compile(...)
+    - pattern: code.InteractiveInterpreter(...).runsource(...)
+    - pattern: $I.runsource(...)
+    - pattern: codeop.compile_command(...)
+  pattern-sanitizers:
+  - pattern: ast.literal_eval(...)
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

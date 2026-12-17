@@ -1,0 +1,83 @@
+rules:
+- id: vygl.php.codeigniter.db-query-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a CodeIgniter Query Builder raw-SQL sink ($this->db->query(),
+    $db->query(), $this->db->simple_query()) as part of a concatenated SQL string. Because query() executes
+    a literal SQL statement, attacker input is interpreted as SQL and enables SQL injection. Use query
+    bindings — pass `?` placeholders with a values array (e.g. `$this->db->query('... WHERE id = ?', [$id])`),
+    use the Query Builder methods (`where()`, `like()`), or escape values with `$this->db->escape()`.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://codeigniter.com/userguide3/database/queries.html
+    - https://codeigniter.com/user_guide/database/queries.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->post_get(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->input->request(...)
+    - pattern: $this->input->server(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $this->request->getGetPost(...)
+    - pattern: $this->request->getPostGet(...)
+    - pattern: $this->request->getCookie(...)
+    - pattern: $this->request->getServer(...)
+    - pattern: $this->request->getHeader(...)
+    - pattern: $REQ->getGet(...)
+    - pattern: $REQ->getPost(...)
+    - pattern: $REQ->getVar(...)
+    - pattern: $REQ->getCookie(...)
+    - pattern: $REQ->getServer(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: $this->db->escape(...)
+  - pattern: $DB->escape(...)
+  - pattern: $this->db->escape_str(...)
+  - pattern: $DB->escape_str(...)
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $this->db->query($SQL)
+      - pattern: $DB->query($SQL)
+      - pattern: $this->db->simple_query($SQL)
+      - pattern: $DB->simple_query($SQL)
+    - pattern-not: $DB->query("...")
+    - pattern-not: $DB->query("...", [...])
+    - pattern-not: $DB->query("...", $BIND)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

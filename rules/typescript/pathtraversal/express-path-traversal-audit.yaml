@@ -1,0 +1,134 @@
+rules:
+- id: vygl.typescript.pathtraversal.express-path-traversal-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data (Express/Koa/Fastify/Hapi) flows
+    into a filesystem path or file-serving call. An attacker can supply `../` sequences or absolute paths
+    to read, write, or delete files outside the intended directory (path traversal / arbitrary file access).
+    Always resolve the path and verify it remains within a fixed base directory before any filesystem
+    operation (`path.resolve` + `startsWith(base + path.sep)` check). Use `path.basename` to strip directory
+    components from user-supplied filenames.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - express
+    - koa
+    - fastify
+    - hapi
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://expressjs.com/en/api.html#res.sendFile
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.pathtraversal.express-path-traversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $FS.readFile($P, ...)
+      - pattern: $FS.readFileSync($P, ...)
+      - pattern: $FS.writeFile($P, ...)
+      - pattern: $FS.writeFileSync($P, ...)
+      - pattern: $FS.appendFile($P, ...)
+      - pattern: $FS.appendFileSync($P, ...)
+      - pattern: $FS.open($P, ...)
+      - pattern: $FS.openSync($P, ...)
+      - pattern: $FS.createReadStream($P, ...)
+      - pattern: $FS.createWriteStream($P, ...)
+      - pattern: $FS.readdir($P, ...)
+      - pattern: $FS.readdirSync($P, ...)
+      - pattern: $FS.opendir($P, ...)
+      - pattern: $FS.stat($P, ...)
+      - pattern: $FS.statSync($P, ...)
+      - pattern: $FS.lstat($P, ...)
+      - pattern: $FS.lstatSync($P, ...)
+      - pattern: $FS.access($P, ...)
+      - pattern: $FS.accessSync($P, ...)
+      - pattern: $FS.unlink($P, ...)
+      - pattern: $FS.unlinkSync($P, ...)
+      - pattern: $FS.rm($P, ...)
+      - pattern: $FS.rmSync($P, ...)
+      - pattern: $FS.rmdir($P, ...)
+      - pattern: $FS.rmdirSync($P, ...)
+      - pattern: $FS.rename($P, ...)
+      - pattern: $FS.renameSync($P, ...)
+      - pattern: $FS.copyFile($P, ...)
+      - pattern: $FS.mkdir($P, ...)
+      - pattern: $FS.mkdirSync($P, ...)
+      - pattern: $FS.realpath($P, ...)
+      - pattern: $FS.realpathSync($P, ...)
+      - pattern: $FS.readlink($P, ...)
+      - pattern: $FS.readlinkSync($P, ...)
+      - pattern: $FS.symlink($P, ...)
+      - pattern: $FS.symlinkSync($P, ...)
+      - pattern: $FS.link($P, ...)
+      - pattern: $FS.linkSync($P, ...)
+      - pattern: $FS.truncate($P, ...)
+      - pattern: $FS.truncateSync($P, ...)
+      - pattern: $FS.chmod($P, ...)
+      - pattern: $FS.chmodSync($P, ...)
+      - pattern: $FS.chown($P, ...)
+      - pattern: $FS.chownSync($P, ...)
+      - pattern: $FS.utimes($P, ...)
+      - pattern: $FS.utimesSync($P, ...)
+      - pattern: $FS.promises.readFile($P, ...)
+      - pattern: $FS.promises.writeFile($P, ...)
+      - pattern: $FS.promises.appendFile($P, ...)
+      - pattern: $FS.promises.open($P, ...)
+      - pattern: $FS.promises.readdir($P, ...)
+      - pattern: $FS.promises.stat($P, ...)
+      - pattern: $FS.promises.lstat($P, ...)
+      - pattern: $FS.promises.unlink($P, ...)
+      - pattern: $FS.promises.rm($P, ...)
+      - pattern: $FS.promises.rmdir($P, ...)
+      - pattern: $FS.promises.mkdir($P, ...)
+      - pattern: $FS.promises.rename($P, ...)
+      - pattern: $FS.promises.copyFile($P, ...)
+      - pattern: $FS.promises.realpath($P, ...)
+      - pattern: $RES.sendFile($P, ...)
+      - pattern: $RES.download($P, ...)
+      - pattern: path.join($BASE, $P)
+      - pattern: path.resolve($BASE, $P)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

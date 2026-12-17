@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.csharp.aspnetcore.developer-exception-page-stacktrace-disclosure
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern: $APP.UseDeveloperExceptionPage(...);
+      - pattern-not-inside: |
+          if ($ENV.IsDevelopment())
+          {
+            ...
+          }
+      - pattern-not-inside: |
+          if ($ENV.IsDevelopment())
+            ...
+      - pattern-not-inside: |
+          if ($ENV.EnvironmentName == "Development")
+          {
+            ...
+          }
+      - pattern-not-inside: |
+          if ($ENV.EnvironmentName == "Development")
+            ...
+    message: >-
+      The ASP.NET Core developer exception page (UseDeveloperExceptionPage) is
+      registered in a code path that is not exclusively guarded by an
+      environment check for Development (e.g. env.IsDevelopment() or
+      EnvironmentName == "Development"). The developer exception page renders
+      full unhandled-exception details — stack traces, source code snippets,
+      registered middleware, query/route/cookie values and environment
+      variables — directly to the HTTP response. If reachable in
+      staging/production it discloses sensitive implementation details that aid
+      attackers in further exploitation. Restrict UseDeveloperExceptionPage to
+      the Development environment and use app.UseExceptionHandler("/Error") (or
+      similar) for all other environments.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/209.html"
+        - "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling"
+      vygl_provenance: net-new

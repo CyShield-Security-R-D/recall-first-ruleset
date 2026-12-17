@@ -1,0 +1,44 @@
+rules:
+- id: vygl.typescript.nextjs.insecure-cookie-flags
+  languages:
+  - typescript
+  severity: WARNING
+  message: 'A cookie is set via the Next.js cookies API (`cookies().set(...)`, `response.cookies.set(...)`, `NextResponse` cookie set) with insecure attributes — `httpOnly: false`, `secure: false`, or `sameSite: "none"`. Session/auth cookies must be `httpOnly` (so client-side JavaScript and XSS cannot read them), `secure` (so they are never sent over plaintext HTTP), and `sameSite` `lax`/`strict` (to mitigate CSRF). Remove the weakening flags and set `httpOnly: true, secure: true, sameSite: "lax"`.'
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    - configuration
+    technology:
+    - typescript
+    - nextjs
+    references:
+    - https://cwe.mitre.org/data/definitions/1004.html
+    - https://cwe.mitre.org/data/definitions/614.html
+    - https://nextjs.org/docs/app/api-reference/functions/cookies
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '$C.set(..., { ..., httpOnly: false, ... })'
+    - pattern: '$C.set(..., { ..., secure: false, ... })'
+    - pattern: '$C.set(..., { ..., sameSite: "none", ... })'
+    - pattern: '$C.set({ ..., httpOnly: false, ... })'
+    - pattern: '$C.set({ ..., secure: false, ... })'
+    - pattern: '$C.set({ ..., sameSite: "none", ... })'

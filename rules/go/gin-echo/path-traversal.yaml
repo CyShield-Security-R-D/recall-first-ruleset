@@ -1,0 +1,147 @@
+rules:
+- id: vygl.go.gin-echo.path-traversal
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Gin/Echo request data flows into a filesystem path served by c.File, c.FileAttachment,
+    c.Attachment, c.Inline, or read/written by os.Open, os.OpenFile, os.Create, os.ReadFile, os.WriteFile,
+    os.Stat, os.Lstat, os.Remove, os.RemoveAll, os.Rename, os.Mkdir, os.MkdirAll, os.Chmod, os.Chown,
+    os.Symlink, os.Link, ioutil.ReadFile, ioutil.WriteFile, template.ParseFiles, template.ParseGlob, or
+    fs.ReadFile. An attacker can supply "../" sequences to read files outside the intended directory (path
+    traversal). filepath.Join does NOT neutralize traversal. Validate the input against an allow-list,
+    reject path separators, and confirm the cleaned path stays within the base directory (filepath.Clean
+    + a prefix check), or use a constrained file server such as http.FileServer over http.Dir.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - go
+    - gin
+    - echo
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/gin-gonic/gin"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo/v4"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/labstack/echo"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C *gin.Context) { ... }
+
+              '
+          - pattern-inside: 'func $H($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func($C echo.Context) error { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($C echo.Context) error { ... }
+
+              '
+        - pattern-either:
+          - pattern: $C.Query(...)
+          - pattern: $C.DefaultQuery(...)
+          - pattern: $C.GetQuery(...)
+          - pattern: $C.QueryArray(...)
+          - pattern: $C.QueryMap(...)
+          - pattern: $C.Param(...)
+          - pattern: $C.PostForm(...)
+          - pattern: $C.DefaultPostForm(...)
+          - pattern: $C.GetPostForm(...)
+          - pattern: $C.PostFormArray(...)
+          - pattern: $C.PostFormMap(...)
+          - pattern: $C.GetHeader(...)
+          - pattern: $C.Cookie(...)
+          - pattern: $C.QueryParam(...)
+          - pattern: $C.FormValue(...)
+          - pattern: $C.FormParams(...)
+          - pattern: $C.ParamValues(...)
+          - pattern: $C.Request().Header.Get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: filepath.Base(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.File($P)
+        - focus-metavariable: $P
+      - patterns:
+        - pattern: $C.FileAttachment($P, ...)
+        - focus-metavariable: $P
+      - patterns:
+        - pattern: $C.Attachment($P, ...)
+        - focus-metavariable: $P
+      - patterns:
+        - pattern: $C.Inline($P, ...)
+        - focus-metavariable: $P
+      - pattern: os.Open(...)
+      - pattern: os.OpenFile(...)
+      - pattern: os.ReadFile(...)
+      - pattern: os.WriteFile(...)
+      - pattern: os.Create(...)
+      - pattern: os.Stat(...)
+      - pattern: os.Lstat(...)
+      - pattern: os.Remove(...)
+      - pattern: os.RemoveAll(...)
+      - pattern: os.Rename(...)
+      - pattern: os.Mkdir(...)
+      - pattern: os.MkdirAll(...)
+      - pattern: os.Chmod(...)
+      - pattern: os.Chown(...)
+      - pattern: os.Symlink(...)
+      - pattern: os.Link(...)
+      - pattern: ioutil.ReadFile(...)
+      - pattern: ioutil.WriteFile(...)
+      - pattern: template.ParseFiles(...)
+      - pattern: template.ParseGlob(...)
+      - pattern: fs.ReadFile(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

@@ -1,0 +1,106 @@
+rules:
+  - id: vygl.swift.swift-path-traversal.filemanager-tainted-path
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a Foundation FileManager operation
+      (contents/contentsOfDirectory/removeItem/copyItem/moveItem/linkItem/
+      createFile/createDirectory/replaceItem/attributesOfItem/setAttributes/
+      subpathsOfDirectory/enumerator at a path or file URL). When an attacker
+      controls the path, sequences such as "../../etc/passwd" or an absolute
+      path let them read, overwrite, or delete files outside the intended
+      sandbox directory (CWE-22 path traversal). Resolve and canonicalize the
+      path, confine it under a fixed base directory, and reject inputs that
+      escape it (reject "..", leading "/", and verify standardizedFileURL is a
+      prefix of the base).
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [swift, foundation, filemanager, ios, macos]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html"
+        - "https://developer.apple.com/documentation/foundation/filemanager"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.filename/.fileName/.path/.stringValue/
+      # .userInput/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted values, so taint mode
+      # degenerated into "file sink present". The remaining sources are canonical
+      # iOS/Foundation input APIs rooted at free instances with no uniform lexical
+      # wrapper, and Swift has no Semgrep metavariable-type support.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:)/
+        httpBody/allHTTPHeaderFields, URL.query/.lastPathComponent, URLComponents.queryItems,
+        UITextField.text, UserDefaults.string(forKey:)) have no lexical wrapper to anchor and
+        Swift lacks metavariable-type; precision comes from the specific FileManager sinks and
+        the path-canonicalization sanitizers. Naming-convention pseudo-sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / web request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $URL.lastPathComponent
+              - pattern: $COMP.queryItems
+              - pattern: $REQ.httpBody
+              - pattern: $REQ.allHTTPHeaderFields
+              # UI / user-entered text
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # contents read off a URL / file / pasteboard
+              - pattern: 'String(contentsOf: ...)'
+              - pattern: 'String(contentsOfFile: ...)'
+              - pattern: UIPasteboard.general.string
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # ellipsis-arg form: matches every overload and any arg position
+              # (atPath:/at:, source or destination operand) -> recall-first
+              - pattern: '$FM.contents(...)'
+              - pattern: '$FM.contentsOfDirectory(...)'
+              - pattern: '$FM.removeItem(...)'
+              - pattern: '$FM.copyItem(...)'
+              - pattern: '$FM.moveItem(...)'
+              - pattern: '$FM.linkItem(...)'
+              - pattern: '$FM.createFile(...)'
+              - pattern: '$FM.createDirectory(...)'
+              - pattern: '$FM.createSymbolicLink(...)'
+              - pattern: '$FM.replaceItemAt(...)'
+              - pattern: '$FM.replaceItem(...)'
+              - pattern: '$FM.attributesOfItem(...)'
+              - pattern: '$FM.setAttributes(...)'
+              - pattern: '$FM.subpathsOfDirectory(...)'
+              - pattern: '$FM.subpaths(...)'
+              - pattern: '$FM.enumerator(...)'
+              - pattern: '$FM.fileExists(...)'
+              - pattern: '$FM.isReadableFile(...)'
+              - pattern: '$FM.isWritableFile(...)'
+              - pattern: '$FM.isDeletableFile(...)'
+              - pattern: '$FM.isExecutableFile(...)'
+              - pattern: '$FM.changeCurrentDirectoryPath(...)'
+              - pattern: '$FM.destinationOfSymbolicLink(...)'
+              - pattern: '$FM.url(forPublishingUbiquitousItemAt: ...)'
+              # constructing a file URL from a tainted path is itself a sink edge
+              - pattern: 'URL(fileURLWithPath: ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.standardizedFileURL
+          - pattern: '$X.contains("..")'
+          - pattern: isPathWithinBase(...)
+          - pattern: sanitizePath(...)
+          - pattern: '$BASE.appendingPathComponent($X, isDirectory: ...)'

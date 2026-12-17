@@ -1,0 +1,79 @@
+rules:
+- id: vygl.python.pymongo.map-reduce-js-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the map, reduce, or finalize argument of a MongoDB map_reduce
+    / inline_map_reduce call. These arguments are JavaScript functions executed on the database server,
+    so a tainted body is direct server-side JavaScript injection. The map/reduce/finalize functions must
+    be static constants — never assemble them from user input.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/command/mapReduce/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.values.get(...)
+    - pattern: flask.request.args[...]
+    - pattern: flask.request.form[...]
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.values.get(...)
+    - pattern: request.args[...]
+    - pattern: request.form[...]
+    - pattern: request.json
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COLL.map_reduce($MAP, ...)
+    - pattern: $COLL.inline_map_reduce($MAP, ...)
+    - pattern: $COLL.map_reduce(..., finalize=$F, ...)
+    - pattern: $COLL.inline_map_reduce(..., finalize=$F, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

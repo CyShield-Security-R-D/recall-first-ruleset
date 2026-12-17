@@ -1,0 +1,93 @@
+rules:
+  - id: vygl.swift.swift-path-traversal.filehandle-stream-tainted-path
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a FileHandle or stream opened on a
+      caller-supplied path or file URL (FileHandle(forReadingAtPath:)/
+      forWritingAtPath:/forUpdatingAtPath:/forReadingFrom:/forWritingTo:/
+      forUpdating:, InputStream(fileAtPath:)/InputStream(url:),
+      OutputStream(toFileAtPath:)/OutputStream(url:)). When the attacker controls
+      the path, "../" sequences or an absolute path open files outside the
+      intended sandbox directory (CWE-22 path traversal), enabling arbitrary
+      file read or overwrite. Confine the path under a fixed base directory and
+      canonicalize it before opening; reject ".." segments and absolute paths.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [swift, foundation, filehandle, stream, ios, macos]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://developer.apple.com/documentation/foundation/filehandle"
+        - "https://developer.apple.com/documentation/foundation/inputstream"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.filename/.fileName/.path/.stringValue/
+      # .userInput/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted values. The remaining
+      # sources are canonical iOS/Foundation input APIs rooted at free instances
+      # with no uniform lexical wrapper, and Swift has no Semgrep metavariable-type
+      # support.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:)/
+        httpBody/allHTTPHeaderFields, URL.query/.lastPathComponent, URLComponents.queryItems,
+        UITextField.text, UserDefaults.string(forKey:)) have no lexical wrapper to anchor and
+        Swift lacks metavariable-type; precision comes from the specific FileHandle/stream
+        sinks and the path-canonicalization sanitizers. Naming-convention pseudo-sources were
+        removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / web request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $URL.lastPathComponent
+              - pattern: $COMP.queryItems
+              - pattern: $REQ.httpBody
+              - pattern: $REQ.allHTTPHeaderFields
+              # UI / user-entered text
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # pasteboard
+              - pattern: UIPasteboard.general.string
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: 'FileHandle(forReadingAtPath: $P, ...)'
+              - pattern: 'FileHandle(forWritingAtPath: $P, ...)'
+              - pattern: 'FileHandle(forUpdatingAtPath: $P, ...)'
+              - pattern: 'FileHandle(forReadingFrom: $P, ...)'
+              - pattern: 'FileHandle(forWritingTo: $P, ...)'
+              - pattern: 'FileHandle(forUpdating: $P, ...)'
+              - pattern: 'NSFileHandle(forReadingAtPath: $P, ...)'
+              - pattern: 'NSFileHandle(forWritingAtPath: $P, ...)'
+              - pattern: 'NSFileHandle(forUpdatingAtPath: $P, ...)'
+              - pattern: 'InputStream(fileAtPath: $P, ...)'
+              - pattern: 'InputStream(url: $P, ...)'
+              - pattern: 'NSInputStream(fileAtPath: $P, ...)'
+              - pattern: 'NSInputStream(url: $P, ...)'
+              - pattern: 'OutputStream(toFileAtPath: $P, ...)'
+              - pattern: 'OutputStream(url: $P, ...)'
+              - pattern: 'NSOutputStream(toFileAtPath: $P, ...)'
+              - pattern: 'NSOutputStream(url: $P, ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.standardizedFileURL
+          - pattern: '$X.contains("..")'
+          - pattern: isPathWithinBase(...)
+          - pattern: sanitizePath(...)
+          - pattern: '$BASE.appendingPathComponent($X, isDirectory: ...)'

@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.java.jackson-xml.jdk-redis-serializer
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A Spring Data Redis template is configured with JdkSerializationRedisSerializer (or
+      GenericJackson2JsonRedisSerializer with default typing). JDK serialization stores native Java
+      serialized blobs in Redis; if an attacker can write to the cache (or Redis is shared/untrusted),
+      reading those values triggers native deserialization and gadget-chain remote code execution.
+      Use a type-safe serializer such as Jackson2JsonRedisSerializer bound to a concrete class, or
+      a String/byte serializer, instead of JDK serialization.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [java, spring, redis]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: new org.springframework.data.redis.serializer.JdkSerializationRedisSerializer(...)

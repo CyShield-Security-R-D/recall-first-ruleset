@@ -1,0 +1,60 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.memcpy-tainted-length
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An attacker-controlled value is used as the length argument of memcpy /
+      memmove / memset / std::copy_n. If the destination is a fixed-size buffer,
+      an oversized length overflows it (heap/stack corruption, RCE); a negative
+      value converted to size_t becomes huge. Bound the copy length to the
+      destination capacity (and validate it as unsigned) before copying.
+    metadata:
+      cwe:
+        - "CWE-787: Out-of-bounds Write"
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/787.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ARR38-C.+Guarantee+that+library+functions+do+not+form+invalid+pointers"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::stoi(...)
+          - pattern: std::stol(...)
+          - pattern: std::stoul(...)
+          - pattern: std::atoi(...)
+          - pattern: atoi(...)
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern: $REQ.get_param_value(...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::cin >> $LEN
+              # stream read anchored to a conventionally named stream/socket.
+              - patterns:
+                  - pattern: $STREAM.read($BUF, ...)
+                  - metavariable-regex:
+                      metavariable: $STREAM
+                      regex: ^(is|in|ins|ifs|fin|stream|strm|s|f|file|sock|socket|conn)$
+          - focus-metavariable: $LEN
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: memcpy($DST, $SRC, $LEN)
+              - pattern: std::memcpy($DST, $SRC, $LEN)
+              - pattern: memmove($DST, $SRC, $LEN)
+              - pattern: std::memmove($DST, $SRC, $LEN)
+              - pattern: memset($DST, $C, $LEN)
+              - pattern: std::copy_n($SRC, $LEN, $DST)
+          - focus-metavariable: $LEN

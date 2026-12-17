@@ -1,0 +1,139 @@
+rules:
+- id: vygl.typescript.vue.dynamic-component-is-untrusted
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: Untrusted input selects which component is rendered by Vue's dynamic component mechanism (`<component
+    :is>` / `h(name)` / `resolveComponent`/ `resolveDynamicComponent`). When the component name or definition
+    is attacker-controlled, a user can mount arbitrary registered components, and if the string is interpreted
+    as an HTML tag it can render dangerous elements, leading to Cross-Site Scripting or unintended component
+    exposure. Map the input to a fixed allow-list of known components instead of passing it straight to
+    the resolver.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/guide/essentials/component-basics.html#dynamic-components
+    - https://vuejs.org/api/render-function.html#resolvedynamiccomponent
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''vue/server-renderer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''vue/server-renderer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''@vue/runtime-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''@vue/runtime-core'')
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: this.$route.query[...]
+        - pattern: this.$route.params[...]
+        - pattern: this.$route.query
+        - pattern: this.$route.params
+        - pattern: props.$PROP
+        - pattern: (await $RESP).data
+        - pattern: location.hash
+        - pattern: window.location.hash
+        - pattern: document.location.hash
+        - pattern: self.location.hash
+        - pattern: location.search
+        - pattern: window.location.search
+        - pattern: document.location.search
+        - pattern: self.location.search
+      - patterns:
+        - pattern: $EVT.target.value
+        - metavariable-regex:
+            metavariable: $EVT
+            regex: (?i)^\$?(e|ev|evt|.*event)$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: resolveComponent($X)
+    - pattern: resolveDynamicComponent($X)
+    - pattern: h($X)
+    - pattern: h($X, ...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $ALLOW[$X]
+    - pattern: COMPONENTS[$X]
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

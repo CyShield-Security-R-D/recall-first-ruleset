@@ -1,0 +1,45 @@
+rules:
+- id: vygl.go.xxe.libxml2-parse-noent
+  languages:
+  - go
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern: parser.New(..., parser.XMLParseNoEnt, ...)
+    - pattern: parser.New(..., libxml2.XMLParseNoEnt, ...)
+  message: |
+    The lestrrat-go/libxml2 parser is constructed with the XMLParseNoEnt option,
+    which enables substitution of XML entities, including SYSTEM/external entities
+    declared in a DTD. Unlike Go's encoding/xml (which does not resolve external
+    entities by default), libxml2 is a C-backed parser and will dereference
+    external entities when this flag is set. Parsing attacker-controlled XML this
+    way exposes the application to XML External Entity (XXE) attacks: local file
+    disclosure (e.g. file:///etc/passwd), server-side request forgery via SYSTEM
+    URLs, and entity-expansion denial of service (billion laughs).
+
+    Do not enable entity substitution when parsing untrusted XML. Construct the
+    parser without XMLParseNoEnt:
+
+        p := parser.New()
+        doc, err := p.ParseString(input)
+
+    If entity processing is genuinely required, ensure the input is fully trusted
+    and reject any document containing a DOCTYPE/DTD before parsing.
+  metadata:
+    shortDescription: XML external entity resolution enabled in libxml2 parser
+    category: security
+    confidence: HIGH
+    cwe:
+    - 'CWE-611: Improper Restriction of XML External Entity Reference'
+    owasp:
+    - 'A05:2021 - Security Misconfiguration'
+    subcategory:
+    - xxe
+    technology:
+    - go
+    - libxml2
+    references:
+    - https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing
+    - https://cwe.mitre.org/data/definitions/611.html
+    - https://github.com/lestrrat-go/libxml2
+    vygl_provenance: net-new

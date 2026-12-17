@@ -1,0 +1,93 @@
+rules:
+  - id: vygl.c.command-exec.createprocess-tainted-cmdline
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into the lpCommandLine argument of CreateProcess /
+      CreateProcessW / ShellExecute / WinExec. CreateProcess parses and tokenizes the
+      command line itself, and ShellExecute/WinExec route through the shell, so tainted
+      data can launch an unintended executable or inject extra arguments. Pass a fixed
+      lpApplicationName, validate/allow-list any user-supplied component, and quote
+      arguments explicitly.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+        - "CWE-88: Improper Neutralization of Argument Delimiters in a Command ('Argument Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [c, cpp, windows]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw"
+        - "https://cwe.mitre.org/data/definitions/88.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: getenv(...)
+              - pattern: _wgetenv(...)
+              - pattern: argv[$I]
+              - pattern: wargv[$I]
+              - pattern: __wargv[$I]
+              - pattern: GetCommandLineW(...)
+              - pattern: GetCommandLineA(...)
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: fgets($BUF, ...)
+              - pattern: _getws($BUF)
+              - pattern: GetEnvironmentVariableW($N, $BUF, ...)
+              - pattern: GetEnvironmentVariableA($N, $BUF, ...)
+              - pattern: recv($S, $BUF, ...)
+              - pattern: recvfrom($S, $BUF, ...)
+              - pattern: ReadFile($H, $BUF, ...)
+          - focus-metavariable: $BUF
+    pattern-propagators:
+      - pattern: wcscat($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: wcscpy($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: lstrcatW($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: lstrcpyW($DST, $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: swprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: _snwprintf($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: wsprintfW($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: StringCchPrintfW($DST, ..., $SRC)
+        from: $SRC
+        to: $DST
+      - pattern: StringCchCatW($DST, $N, $SRC)
+        from: $SRC
+        to: $DST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: CreateProcessW($APP, $CMD, ...)
+              - pattern: CreateProcessA($APP, $CMD, ...)
+              - pattern: CreateProcess($APP, $CMD, ...)
+              - pattern: CreateProcessAsUserW($TOK, $APP, $CMD, ...)
+              - pattern: CreateProcessAsUserA($TOK, $APP, $CMD, ...)
+              - pattern: CreateProcessWithLogonW($U, $D, $P, $F, $APP, $CMD, ...)
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: WinExec($CMD, ...)
+              - pattern: ShellExecuteW($H, $V, $CMD, ...)
+              - pattern: ShellExecuteA($H, $V, $CMD, ...)
+              - pattern: ShellExecute($H, $V, $CMD, ...)
+          - focus-metavariable: $CMD

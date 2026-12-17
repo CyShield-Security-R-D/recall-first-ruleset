@@ -1,0 +1,43 @@
+rules:
+- id: vygl.javascript.express.cookie-missing-secure
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $RES.cookie($NAME, $VAL, $OPTS)
+    - pattern: $RES.cookie($NAME, $VAL)
+  - pattern-not: '$RES.cookie($NAME, $VAL, {..., secure: true, ...})'
+  message: 'A cookie is set via res.cookie() without the secure flag. Without secure, the browser will transmit the cookie over plain HTTP, exposing session tokens to network interception (man-in-the-middle). Set secure: true (plus httpOnly: true and an appropriate sameSite value) so the cookie is only sent over HTTPS.'
+  metadata:
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/614.html
+    vygl_provenance: net-new

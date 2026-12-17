@@ -1,0 +1,77 @@
+rules:
+- id: vygl.python.code-injection.dangerous-annotations-assignment
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application writes a dynamically-computed value into an object's
+    `__annotations__` mapping (e.g. `C.__annotations__["member"] = value`).
+    Python's `typing.get_type_hints()` resolves any *string* found in
+    `__annotations__` as a forward reference by `eval`-ing it in the
+    owning module's globals. If the value placed into `__annotations__`
+    originates from untrusted input, an adversary controls a string that is
+    later evaluated, leading to arbitrary code execution (CWE-95: Eval
+    Injection) the moment `get_type_hints()` (directly or via dataclasses,
+    pydantic, attrs, FastAPI, etc.) inspects the type.
+
+    Never store attacker-controlled data in `__annotations__`. Annotations
+    must be real type objects (or trusted string literals) defined statically:
+
+        class C:
+            member: int = 0          # safe: declared in source
+
+    If you must set annotations programmatically, assign an actual type object,
+    not a value derived from a request parameter, header, file, environment
+    variable or any other external source:
+
+        C.__annotations__["member"] = int        # type object, not a string
+
+    Do not rely on string annotations whose content comes from outside the
+    program, and avoid `get_type_hints()` on objects whose `__annotations__`
+    can be mutated by untrusted input.
+  patterns:
+  - pattern: $OBJ.__annotations__[$KEY] = $VALUE
+  - pattern-not: $OBJ.__annotations__[$KEY] = int
+  - pattern-not: $OBJ.__annotations__[$KEY] = str
+  - pattern-not: $OBJ.__annotations__[$KEY] = bool
+  - pattern-not: $OBJ.__annotations__[$KEY] = float
+  - pattern-not: $OBJ.__annotations__[$KEY] = bytes
+  - pattern-not: $OBJ.__annotations__[$KEY] = complex
+  - pattern-not: $OBJ.__annotations__[$KEY] = list
+  - pattern-not: $OBJ.__annotations__[$KEY] = dict
+  - pattern-not: $OBJ.__annotations__[$KEY] = set
+  - pattern-not: $OBJ.__annotations__[$KEY] = tuple
+  - pattern-not: $OBJ.__annotations__[$KEY] = frozenset
+  - pattern-not: $OBJ.__annotations__[$KEY] = object
+  - pattern-not: $OBJ.__annotations__[$KEY] = type
+  - pattern-not: $OBJ.__annotations__[$KEY] = None
+  - pattern-not: $OBJ.__annotations__[$KEY] = List
+  - pattern-not: $OBJ.__annotations__[$KEY] = Set
+  - pattern-not: $OBJ.__annotations__[$KEY] = Dict
+  - pattern-not: $OBJ.__annotations__[$KEY] = Tuple
+  - pattern-not: $OBJ.__annotations__[$KEY] = Optional
+  - pattern-not: $OBJ.__annotations__[$KEY] = Any
+  - pattern-not: $OBJ.__annotations__[$KEY] = Union
+  - pattern-not: $OBJ.__annotations__[$KEY] = List[...]
+  - pattern-not: $OBJ.__annotations__[$KEY] = Set[...]
+  - pattern-not: $OBJ.__annotations__[$KEY] = Dict[...]
+  - pattern-not: $OBJ.__annotations__[$KEY] = Tuple[...]
+  - pattern-not: $OBJ.__annotations__[$KEY] = Optional[...]
+  - pattern-not: $OBJ.__annotations__[$KEY] = Union[...]
+  metadata:
+    cwe:
+    - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/typing.html#typing.get_type_hints
+    - https://docs.python.org/3/howto/annotations.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new

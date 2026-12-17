@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.sql-string-concatenation
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      SQL is assembled with runtime string concatenation (the "+ &" / push_str /
+      format! pattern on a SELECT/INSERT/UPDATE/DELETE string). Concatenated user
+      values are not parameterized and lead to SQL injection (CWE-89). Build the
+      query with bind placeholders instead of joining strings.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [rust, sqlx, diesel]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $SQL + &$VAR
+      - pattern: $SQL + $VAR.as_str()
+      - pattern: $SQL + &$VAR.to_string()
+      - pattern: $SQL + &$VAR.to_owned()
+      - pattern: $SQL + &format!(...)
+      - pattern: $Q.push_str(&$VAR)
+      - pattern: $Q.push_str($VAR.as_str())
+      - pattern: $Q.push_str(&format!(...))
+      - pattern: $Q.push_str(&$VAR.to_string())
+      - pattern: $Q += &$VAR
+      - pattern: $Q += $VAR.as_str()
+      - pattern: $Q += &format!(...)

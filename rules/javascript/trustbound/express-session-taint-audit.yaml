@@ -1,0 +1,74 @@
+rules:
+- id: vygl.javascript.trustbound.express-session-taint-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data (req.body / req.query / req.params /
+    req.headers / req.cookies) is written directly into the Express server-side session (req.session).
+    Because the session is subsequently treated as authoritative for authentication and authorization
+    decisions, an attacker who can control the stored value can escalate privileges, hijack identity,
+    or bypass access controls (CWE-501 Trust Boundary Violation). Copy only explicitly validated, allowlisted
+    fields into the session — never spread or assign the entire request object.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - express
+    - express-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/expressjs/session
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.express-session-taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+    - pattern: ajv.validate(...)
+    - pattern: $AJV.validate(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REQ.session.$PROP = $TAINT
+    - pattern: $REQ.session[$KEY] = $TAINT
+    - pattern: Object.assign($REQ.session, ...)
+    - pattern: Object.assign($X, $REQ.session, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

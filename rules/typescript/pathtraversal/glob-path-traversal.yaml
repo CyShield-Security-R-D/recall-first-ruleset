@@ -1,0 +1,153 @@
+rules:
+- id: vygl.typescript.pathtraversal.glob-path-traversal
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: Untrusted user input flows into a glob pattern (`glob`, `fast-glob`, or `globby`). An attacker
+    can supply patterns like `**/../../../etc/passwd` or absolute glob patterns to enumerate files outside
+    the intended directory (path traversal via glob). Validate and restrict glob patterns to a known safe
+    base directory before evaluation. Never pass raw user input as a glob pattern.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - typescript
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {...} from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''fast-glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {...} from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''globby'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import {...} from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''globby''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params[...]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[...]
+      - patterns:
+        - pattern-either:
+          - pattern-inside: ($CTX) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: function $H($CTX) { ... }
+          - pattern-inside: function $H($CTX, $NEXT) { ... }
+        - metavariable-regex:
+            metavariable: $CTX
+            regex: (?i)^(ctx|context)$
+        - pattern-either:
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.request.body.$F
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: glob($P, ...)
+      - pattern: glob.sync($P, ...)
+      - pattern: fg($P, ...)
+      - pattern: fg.sync($P, ...)
+      - pattern: fastGlob($P, ...)
+      - pattern: fastGlob.sync($P, ...)
+      - pattern: fastglob($P, ...)
+      - pattern: fastglob.sync($P, ...)
+      - pattern: globby($P, ...)
+      - pattern: globbySync($P, ...)
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

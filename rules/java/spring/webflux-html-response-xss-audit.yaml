@@ -1,0 +1,104 @@
+rules:
+- id: vygl.java.spring.webflux-html-response-xss-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is written into a Spring WebFlux HTTP
+    response body (ServerResponse.bodyValue / body(BodyInserters.fromValue(...)) or a reactive handler
+    returning a Mono<String>/String) that is rendered as HTML. Reflecting unescaped user input enables
+    reflected Cross-Site Scripting (XSS). HTML-encode the value for its output context (OWASP `Encode.forHtml`
+    / `HtmlUtils.htmlEscape`) or emit a non-HTML media type such as application/json with X-Content-Type-Options:
+    nosniff.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-propagators:
+  - pattern: $S + $X
+    from: $X
+    to: $S
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $STR.concat($X)
+    from: $X
+    to: $STR
+  - pattern: String.format($FMT, ..., $X, ...)
+    from: $X
+    to: $FMT
+  - pattern: $MONO.map($F)
+    from: $F
+    to: $MONO
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.bodyValue($X)
+      - pattern: $RESP.body(org.springframework.web.reactive.function.BodyInserters.fromValue($X))
+      - pattern: $RESP.body(BodyInserters.fromValue($X))
+      - pattern: (org.springframework.http.server.reactive.ServerHttpResponse $R).writeWith($X)
+      - pattern: (org.springframework.web.server.ServerWebExchange $E).getResponse().writeWith($X)
+    - pattern-not: $RESP.bodyValue("...")
+    - pattern-not: $RESP.body(BodyInserters.fromValue("..."))
+  pattern-sanitizers:
+  - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+  - pattern: org.owasp.encoder.Encode.forHtml(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlContent(...)
+  - pattern: org.owasp.encoder.Encode.forHtmlAttribute(...)
+  - pattern: Encode.forHtml(...)
+  - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+  - pattern: $POLICY.sanitize(...)
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017-Cross-Site Scripting (XSS)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - webflux
+    - reactive
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://docs.spring.io/spring-framework/reference/web/webflux-functional.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.spring.webflux-html-response-xss

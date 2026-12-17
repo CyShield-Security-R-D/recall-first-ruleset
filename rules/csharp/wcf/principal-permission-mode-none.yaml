@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.csharp.wcf.principal-permission-mode-none
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: $X.PrincipalPermissionMode = PrincipalPermissionMode.None;
+          - pattern: $X.PrincipalPermissionMode = System.ServiceModel.Description.PrincipalPermissionMode.None;
+          - pattern: |
+              new ServiceAuthorizationBehavior { ..., PrincipalPermissionMode = PrincipalPermissionMode.None, ... }
+          - pattern: $X.ImpersonateCallerForAllOperations = true;
+    message: >-
+      WCF authorization is set to PrincipalPermissionMode.None (or callers are
+      impersonated for all operations). With PrincipalPermissionMode.None no role
+      principal is attached to the call, so [PrincipalPermission] / role checks on
+      operations are effectively bypassed and any authenticated (or anonymous) caller
+      can invoke them. Use UseWindowsGroups, UseAspNetRoles, or a custom authorization
+      policy, and enforce per-operation authorization.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+        - "CWE-285: Improper Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [authorization]
+      technology: [csharp, wcf]
+      references:
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.servicemodel.description.serviceauthorizationbehavior.principalpermissionmode"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+      vygl_provenance: net-new

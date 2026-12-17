@@ -1,0 +1,49 @@
+rules:
+- id: vygl.python.flask.wtf-csrf-protection-disabled
+  languages:
+  - python
+  severity: ERROR
+  message: 'Flask-WTF CSRF protection is disabled: WTF_CSRF_ENABLED is set to False (via app.config[...], attribute assignment, app.config.update(...), app.config.from_mapping(...), or a module/object config attribute consumed by from_object). With CSRF protection off, state-changing POST/PUT/DELETE endpoints accept forged cross-site requests, letting an attacker perform actions on behalf of an authenticated victim. Keep WTF_CSRF_ENABLED=True (the default) and use CSRFProtect(app) to protect all views. Only disable it under an explicit TESTING configuration.'
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - csrf
+    - misconfiguration
+    technology:
+    - python
+    - flask
+    - flask-wtf
+    references:
+    - https://flask-wtf.readthedocs.io/en/1.2.x/csrf/
+    - https://cwe.mitre.org/data/definitions/352.html
+    - https://owasp.org/www-community/attacks/csrf
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import flask
+
+        ...
+
+        '
+    - pattern-inside: 'from flask import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $APP.config["WTF_CSRF_ENABLED"] = False
+    - pattern: $APP.config['WTF_CSRF_ENABLED'] = False
+    - pattern: $APP.config.WTF_CSRF_ENABLED = False
+    - pattern: $OBJ.WTF_CSRF_ENABLED = False
+    - pattern: WTF_CSRF_ENABLED = False
+    - pattern: $APP.config.update(..., WTF_CSRF_ENABLED=False, ...)
+    - pattern: $APP.config.from_mapping(..., WTF_CSRF_ENABLED=False, ...)
+  - pattern-not: $APP.config.update(..., WTF_CSRF_ENABLED=False, ..., TESTING=True, ...)
+  - pattern-not: $APP.config.update(..., TESTING=True, ..., WTF_CSRF_ENABLED=False, ...)
+  - pattern-not: $APP.config.from_mapping(..., WTF_CSRF_ENABLED=False, ..., TESTING=True, ...)
+  - pattern-not: $APP.config.from_mapping(..., TESTING=True, ..., WTF_CSRF_ENABLED=False, ...)

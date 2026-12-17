@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.cereal-deserialization-untrusted
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      A cereal input archive (JSON/XML/Binary/PortableBinaryInputArchive) is
+      constructed. cereal reconstructs object graphs and runs user-defined
+      load()/serialize() and constructors during decode, so feeding it request,
+      upload, or network bytes is unsafe deserialization (CWE-502) and can drive
+      memory-corruption or code-execution gadgets. Only deserialize cereal
+      archives whose bytes come from a fully trusted source; authenticate and
+      schema-validate untrusted input before decoding.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [cpp, cereal]
+      references:
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://uscilab.github.io/cereal/"
+      vygl_provenance: net-new
+    pattern-regex: 'cereal::(JSON|XML|Binary|PortableBinary)InputArchive\b'

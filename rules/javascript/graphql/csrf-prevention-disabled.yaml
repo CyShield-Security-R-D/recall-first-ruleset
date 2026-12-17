@@ -1,0 +1,89 @@
+rules:
+- id: vygl.javascript.graphql.csrf-prevention-disabled
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'Apollo Server''s CSRF prevention is explicitly disabled (csrfPrevention: false). When a GraphQL endpoint accepts mutations over "simple" requests (e.g. application/x-www-form-urlencoded, multipart, or text/plain), a malicious site can trigger state-changing mutations using the victim''s cookies (CSRF). Leave csrfPrevention enabled (the default in Apollo Server 4+) so the server requires a preflighted content type or the Apollo-Require-Preflight header.'
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://www.apollographql.com/docs/apollo-server/security/cors/#preventing-cross-site-request-forgery-csrf
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/352.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'new ApolloServer({..., csrfPrevention: false, ...})'
+    - pattern: '{..., csrfPrevention: false, ...}'

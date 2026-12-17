@@ -1,0 +1,91 @@
+rules:
+- id: vygl.go.net-http.ssrf
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a server-side HTTP request URL (http.Get / http.Post
+    / http.NewRequest / client.Get). An attacker can point the request at internal services, cloud metadata
+    endpoints (169.254.169.254), or arbitrary hosts (Server-Side Request Forgery). Validate the URL against
+    a strict allow-list of permitted hosts/schemes and block requests to private, loopback, and link-local
+    address ranges before issuing the request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - go
+    - net-http
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: http.Get($URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.Head($URL)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.Post($URL, ...)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.NewRequest($METHOD, $URL, ...)
+        - focus-metavariable: $URL
+      - patterns:
+        - pattern: http.NewRequestWithContext($CTX, $METHOD, $URL, ...)
+        - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

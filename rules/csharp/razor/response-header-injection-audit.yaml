@@ -1,0 +1,74 @@
+rules:
+- id: vygl.csharp.razor.response-header-injection-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data is written into a response header via
+    Response.Headers[...] / Response.AppendHeader / Response.AddHeader / Response.Cookies.Append without
+    neutralizing CR/LF. On older pipelines this enables HTTP response splitting / header injection (CWE-113),
+    letting an attacker inject extra headers or a response body. Strip or reject newline characters, or
+    set headers only from a server-side allow-list of values.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-113: Improper Neutralization of CRLF Sequences in HTTP Headers (''HTTP Response Splitting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - mvc
+    - razor
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/113.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.razor.response-header-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: $S.Replace("\n", ...)
+  - pattern: $S.Replace("\r\n", ...)
+  - pattern: $ENC.UrlEncode(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $RESP.Headers.Add($K, $V)
+      - pattern: $RESP.Headers.Append($K, $V)
+      - pattern: $RESP.AppendHeader($K, $V)
+      - pattern: $RESP.AddHeader($K, $V)
+      - pattern: $RESP.Cookies.Append($K, $V)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

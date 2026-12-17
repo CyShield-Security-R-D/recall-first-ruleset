@@ -1,0 +1,81 @@
+rules:
+- id: vygl.javascript.trustbound.hapi-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated hapi request data (request.payload / request.query / request.params / request.headers)
+    is written directly into the hapi session (request.yar.set(), request.cookieAuth.set(), or request.auth.credentials
+    override). Because hapi sessions are trusted for subsequent authorization, storing raw request fields
+    there allows privilege escalation or identity tampering (CWE-501 Trust Boundary Violation). Validate
+    and whitelist specific fields before writing any request data to the session.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    - hapi
+    technology:
+    - javascript
+    - hapi
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://hapi.dev/tutorials/auth/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+      - pattern-inside: 'handler: ($REQ, $H) => { ... }'
+      - pattern-inside: 'handler: async ($REQ, $H) => { ... }'
+    - pattern-either:
+      - pattern: $REQ.payload
+      - pattern: $REQ.payload.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $REQ.yar.set(...)
+    - pattern: $REQ.cookieAuth.set(...)
+    - pattern: $REQ.auth.credentials = $TAINT
+    - pattern: $REQ.session.$PROP = $TAINT
+    - pattern: $REQ.session[$KEY] = $TAINT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

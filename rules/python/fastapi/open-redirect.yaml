@@ -1,0 +1,77 @@
+rules:
+- id: vygl.python.fastapi.open-redirect
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: A FastAPI request parameter flows unvalidated into the target URL of a RedirectResponse. An
+    attacker can craft a link to your trusted domain that redirects victims to an arbitrary external site,
+    enabling phishing and OAuth token theft (open redirect). Validate the redirect target against an allow-list
+    of internal paths/hosts, or only allow relative paths that do not start with '//' or a scheme.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - python
+    - fastapi
+    - starlette
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import fastapi
+
+          ...
+
+          '
+      - pattern-inside: 'from fastapi import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-inside: "@$ROUTER.$METHOD(...)\nasync def $VIEW(..., $PARAM, ...):\n    ...\n"
+        - pattern: $PARAM
+      - pattern-either:
+        - pattern: request.query_params[...]
+        - pattern: request.query_params.get(...)
+        - pattern: await request.form()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: RedirectResponse($URL, ...)
+    - pattern: RedirectResponse($URL)
+    - pattern: RedirectResponse(url=$URL, ...)
+    - pattern: starlette.responses.RedirectResponse($URL, ...)
+    - pattern: 'Response(..., headers={..., "Location": $URL, ...}, ...)'
+    - pattern: 'Response(..., headers={..., "Location": $URL, ...})'
+    - pattern: $RESP.headers["Location"] = $URL
+    - pattern: 'HTTPException(..., headers={..., "Location": $URL, ...})'
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

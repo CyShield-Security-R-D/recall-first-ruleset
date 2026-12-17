@@ -1,0 +1,140 @@
+rules:
+- id: vygl.ruby.rails.xss-html-safe-raw
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data reaches a Rails HTML output sink that bypasses auto-escaping (html_safe
+    / raw / safe_concat / concat / safe_join / content_tag / tag / render inline:/html:/text: / <%==).
+    This renders attacker-controlled markup unescaped and enables cross-site scripting (XSS). Render the
+    value through Rails auto-escaping without html_safe, or sanitize it with the `sanitize` helper first.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    - A7:2017 - Cross-Site Scripting (XSS)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - ruby
+    - rails
+    - erb
+    references:
+    - https://guides.rubyonrails.org/security.html#cross-site-scripting-xss
+    - https://cheatsheetseries.owasp.org/cheatsheets/Ruby_on_Rails_Cheat_Sheet.html
+    - https://semgrep.dev/docs/cheat-sheets/rails-xss
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: params.slice(...)
+    - pattern: params.permit(...)
+    - pattern: params.require(...)
+    - pattern: params.to_unsafe_h(...)
+    - pattern: params.to_unsafe_hash(...)
+    - pattern: request.params[...]
+    - pattern: request.parameters[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.GET
+    - pattern: request.POST
+    - pattern: request.body.read(...)
+    - pattern: request.raw_post
+    - pattern: request.body_stream
+    - pattern: cookies[...]
+    - pattern: cookies.signed[...]
+    - pattern: cookies.encrypted[...]
+    - pattern: cookies.permanent[...]
+    - pattern: session[...]
+    - pattern: request.query_string
+    - pattern: request.path_info
+    - pattern: request.path
+    - pattern: request.original_url
+    - pattern: request.original_fullpath
+    - pattern: request.url
+    - pattern: request.fullpath
+    - pattern: request.referer
+    - pattern: request.referrer
+    - pattern: request.user_agent
+    - pattern: request.host
+    - pattern: request.host_with_port
+    - pattern: request.domain(...)
+    - pattern: request.host
+    - pattern: request.headers[...]
+    - pattern: request.headers.fetch(...)
+    - pattern: request.get_header(...)
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: flash[...]
+    - pattern: flash.now[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $X.html_safe
+    - pattern: $X.html_safe(...)
+    - pattern: raw(...)
+    - pattern: ActionController::Base.helpers.raw(...)
+    - pattern: ApplicationController.helpers.raw(...)
+    - pattern: helpers.raw(...)
+    - pattern: view_context.raw(...)
+    - pattern: $X.safe_concat(...)
+    - pattern: safe_concat(...)
+    - pattern: concat(...)
+    - pattern: $X.concat(...)
+    - pattern: safe_join(...)
+    - pattern: content_tag(...)
+    - pattern: tag(...)
+    - pattern: view_context.content_tag(...)
+    - pattern: helpers.content_tag(...)
+    - pattern: 'render(inline: ...)'
+    - pattern: 'render(html: ...)'
+    - pattern: 'render(text: ...)'
+    - pattern: 'render inline: ...'
+    - pattern: 'render html: ...'
+    - pattern: 'render text: ...'
+    - pattern: link_to(...)
+    - pattern: button_to(...)
+    - pattern: 'send_data(..., disposition: "inline", ...)'
+    - pattern: 'send_data(..., type: "text/html", ...)'
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: sanitize(...)
+    - pattern: sanitize_css(...)
+    - pattern: strip_tags(...)
+    - pattern: ActionController::Base.helpers.sanitize(...)
+    - pattern: ActionView::Base.full_sanitizer.sanitize(...)
+    - pattern: Rails::Html::SafeListSanitizer.new.sanitize(...)
+    - pattern: Rails::HTML::SafeListSanitizer.new.sanitize(...)
+    - pattern: CGI.escapeHTML(...)
+    - pattern: CGI.escape_html(...)
+    - pattern: ERB::Util.html_escape(...)
+    - pattern: ERB::Util.html_escape_once(...)
+    - pattern: ERB::Util.h(...)
+    - pattern: h(...)
+    - pattern: html_escape(...)
+    - pattern: html_escape_once(...)
+    - pattern: escape_javascript(...)
+    - pattern: j(...)
+    - pattern: Rack::Utils.escape_html(...)
+    - pattern: HtmlEntities.new.encode(...)
+    - pattern: $X.to_i
+    - pattern: $X.to_f
+    - pattern: Integer(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

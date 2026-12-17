@@ -1,0 +1,68 @@
+# Real-CVE ground truth, Ruby -- second batch. See SCHEMA.md for the method.
+# `vuln_commit` is the FIRST PARENT of `fix_commit`, resolved with
+# `git rev-parse <fix>^1` (two of these fixes are merge commits). Every
+# `files[].lines` was re-read out of the file AT vuln_commit and asserted to
+# contain the claimed pre-fix expression.
+corpus: cve-ruby-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2023-26153
+    repo: https://github.com/geokit/geokit-rails
+    vuln_commit: d1c210832eb7d0ab7b931cba28f5f80a3ddbec33
+    fix_commit: 7ffc5813e57f6f417987043e1039925fd0865c43
+    cwe: 502
+    class: deserialization
+    severity: critical
+    files:
+      - path: lib/geokit-rails/ip_geocode_lookup.rb
+        lines: [31, 37]
+    sink_note: "the geo_location cookie is YAML-loaded with no permitted-class filter"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "stopped round-tripping the cached location through YAML: the cookie is now written with to_json and read back with JSON.parse"
+    source: "https://github.com/geokit/geokit-rails/commit/7ffc5813e57f6f417987043e1039925fd0865c43"
+
+  - id: CVE-2023-27531
+    repo: https://github.com/rails/kredis
+    vuln_commit: 1c2e3a637bcbb60e3fe5965972193c3abc4eef3f
+    fix_commit: d576b7ae5c8d3d74eeb4bd84cad0aa64ffc299fa
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: lib/kredis/type/json.rb
+        lines: [11]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "swapped JSON.load for JSON.parse, which never instantiates arbitrary objects"
+    source: "https://github.com/rails/kredis/commit/d576b7ae5c8d3d74eeb4bd84cad0aa64ffc299fa"
+
+  - id: CVE-2023-28102
+    repo: https://github.com/shardlab/discordrb
+    vuln_commit: 413cd095d41706814179a257129e24560afdbc9d
+    fix_commit: 91e13043ffa89227c3fcdc3408f06da237d28c95
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: lib/discordrb/voice/encoder.rb
+        lines: [80, 81, 90, 91]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "ffmpeg_command now returns an argv array and IO.popen is handed that array, so the file path and options are never parsed by a shell"
+    source: "https://github.com/shardlab/discordrb/commit/91e13043ffa89227c3fcdc3408f06da237d28c95"
+
+  - id: CVE-2024-42360
+    repo: https://github.com/wurmlab/sequenceserver
+    vuln_commit: 4d2985f4c4e7d1d304033d4aa1946a5723f3e2a4
+    fix_commit: 457e52709f7f9ed2fceed59b3db564cb50785dba
+    cwe: 77
+    class: command-injection
+    severity: critical
+    files:
+      - path: lib/sequenceserver/database.rb
+        lines: [40, 42, 44]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "validated the sequence id against BLAST::VALID_SEQUENCE_ID and the range against a coordinate regex, raising InvalidSequenceIdError/InvalidParameterError before the blastdbcmd string is built"
+    source: "https://github.com/wurmlab/sequenceserver/commit/457e52709f7f9ed2fceed59b3db564cb50785dba"

@@ -1,0 +1,119 @@
+rules:
+- id: vygl.typescript.mssql.query-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a `mssql` / `tedious` raw-query call: `request.query(...)`
+    or `request.batch(...)`. These methods send the SQL string to SQL Server verbatim, so attacker-controlled
+    input becomes executable SQL (SQL injection). Keep the SQL text a fixed constant and pass every dynamic
+    value through the `request.input(name, type, value)` parameter binding mechanism before calling `request.query(sql)`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - mssql
+    - tedious
+    - sqlserver
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://tediousjs.github.io/node-mssql/#input-parameters
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.path
+      - pattern: $REQ.originalUrl
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+    - metavariable-regex:
+        metavariable: $CTX
+        regex: ^(ctx|context)$
+  - patterns:
+    - pattern: function $M(..., @Body(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Query(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Param(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $M(..., @Headers(...) $SRC, ...) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: await $REQ.json()
+      - pattern: await $REQ.formData()
+    - metavariable-regex:
+        metavariable: $REQ
+        regex: ^(req|request|_req)$
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ2.query($SQL)
+      - pattern: $REQ2.query($SQL, ...)
+      - pattern: $REQ2.batch($SQL)
+      - pattern: $REQ2.batch($SQL, ...)
+    - pattern-not: $REQ2.query("...", ...)
+    - pattern-not: $REQ2.query("...")
+    - pattern-not: $REQ2.batch("...", ...)
+    - pattern-not: $REQ2.batch("...")
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,93 @@
+rules:
+- id: vygl.python.trustbound.django-session-write
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Unvalidated request data is written directly into the Django session (request.session[...]
+    = ..., request.session.update(...), request.session.setdefault(...)). This is a trust-boundary violation
+    (CWE-501): untrusted request input becomes implicitly trusted once it lives in the session, and the
+    application may later rely on it for logic or authorization. Validate/coerce the value across the
+    trust boundary BEFORE storing it (a Django form/serializer cleaned_data, a typed coercion + enum/regex
+    allowlist), or store only a server-derived value (an opaque ID, the authenticated user). Never copy
+    authorization fields (role / is_admin / tenant) straight from request.GET/POST/COOKIES/headers into
+    the session.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - python
+    - django
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.djangoproject.com/en/stable/topics/http/sessions/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.GET.getlist(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.POST.getlist(...)
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: request.body
+    - pattern: request.read(...)
+    - pattern: request.META.get(...)
+    - pattern: request.META[...]
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.COOKIES[...]
+    - pattern: request.FILES[...]
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.POST.get(...)
+    - pattern: self.request.data.get(...)
+    - pattern: self.request.query_params.get(...)
+    - pattern: self.request.COOKIES.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: request.session[$K] = $V
+      - pattern: request.session.update(...)
+      - pattern: request.session.setdefault(...)
+      - pattern: self.request.session[$K] = $V
+      - pattern: self.request.session.update(...)
+      - pattern: self.request.session.setdefault(...)
+  pattern-sanitizers:
+  - pattern: request.session.get(...)
+  - pattern: self.request.session.get(...)
+  - pattern: $FORM.cleaned_data[...]
+  - pattern: $FORM.cleaned_data.get(...)
+  - pattern: $SER.validated_data[...]
+  - pattern: $SER.validated_data.get(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

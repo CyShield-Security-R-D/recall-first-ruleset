@@ -1,0 +1,72 @@
+rules:
+- id: vygl.php.pdo-mysqli.mysqli-query-sqli
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a mysqli query sink (mysqli_query(), mysqli_real_query(),
+    mysqli_send_query(), $mysqli->query(), $mysqli->real_query(), $mysqli->execute_query()) inside a concatenated
+    or interpolated SQL string. The query is executed as literal SQL, so attacker input alters the statement
+    and enables SQL injection. Use prepared statements: $stmt = $mysqli->prepare(''... WHERE id = ?'');
+    $stmt->bind_param(''i'', $id); $stmt->execute(); — bind every user value rather than concatenating
+    it.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - mysqli
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/mysqli.prepare.php
+    - https://www.php.net/manual/en/mysqli.query.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: request()->input(...)
+    - pattern: request()->query(...)
+    - pattern: request()->get(...)
+    - pattern: request()->post(...)
+    - pattern: request()->all(...)
+    - pattern: request()->only(...)
+    - pattern: request()->route(...)
+    - pattern: request()->header(...)
+    - pattern: request()->cookie(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: mysqli_real_escape_string(...)
+  - pattern: $CONN->real_escape_string(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: mysqli_query($CONN, ...)
+    - pattern: mysqli_real_query($CONN, ...)
+    - pattern: mysqli_send_query($CONN, ...)
+    - pattern: $CONN->query(...)
+    - pattern: $CONN->real_query(...)
+    - pattern: $CONN->execute_query(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

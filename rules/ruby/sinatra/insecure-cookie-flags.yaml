@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.ruby.sinatra.insecure-cookie-flags
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      A session or response cookie is created without the security flags that
+      protect it: httponly: false exposes the cookie to JavaScript (XSS theft),
+      and secure: false lets it be sent over plain HTTP (network interception).
+      Set httponly: true and secure: true (and consider same_site: :lax/:strict)
+      on session cookies.
+    metadata:
+      cwe:
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+        - "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, session]
+      technology: [ruby, sinatra, rack]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: 'use Rack::Session::Cookie, ..., httponly: false, ...'
+          - pattern: 'use Rack::Session::Cookie, ..., secure: false, ...'
+          - pattern: 'set :sessions, ..., httponly: false, ...'
+          - pattern: 'set :sessions, ..., secure: false, ...'
+          - pattern: 'response.set_cookie($NAME, ..., httponly: false, ...)'
+          - pattern: 'response.set_cookie($NAME, ..., secure: false, ...)'

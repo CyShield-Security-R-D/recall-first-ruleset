@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.javascript.koa.cookie-insecure
+    languages: [javascript]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: $CTX.cookies.set($NAME, $VAL, $OPTS)
+          - pattern: $CTX.cookies.set($NAME, $VAL)
+      - pattern-not: "$CTX.cookies.set($NAME, $VAL, {..., httpOnly: true, ..., secure: true, ...})"
+      - pattern-not: "$CTX.cookies.set($NAME, $VAL, {..., secure: true, ..., httpOnly: true, ...})"
+    message: >-
+      A cookie is set via ctx.cookies.set() without both httpOnly and secure
+      flags. A cookie missing httpOnly is readable by client-side JavaScript (an
+      XSS flaw can steal it); one missing secure can be sent over plaintext HTTP
+      and intercepted. Koa defaults httpOnly to true but not secure, and passing
+      an options object can silently disable httpOnly. Set { httpOnly: true,
+      secure: true, sameSite: 'lax' | 'strict' } for any session/auth cookie.
+    metadata:
+      cwe:
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+        - "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [cookie]
+      technology: [javascript, koa]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+      vygl_provenance: net-new

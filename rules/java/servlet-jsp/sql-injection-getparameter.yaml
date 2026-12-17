@@ -1,0 +1,113 @@
+rules:
+- id: vygl.java.servlet-jsp.sql-injection-getparameter
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data (HttpServletRequest.getParameter / getHeader / getQueryString)
+    flows into a JDBC Statement.execute*/addBatch call as a concatenated SQL string. An attacker can alter
+    the query structure and read or modify arbitrary data (SQL injection). Use a PreparedStatement with
+    bound parameters (connection.prepareStatement("... WHERE id = ?")) instead of building SQL by string
+    concatenation.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - servlet
+    - jsp
+    - jdbc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getParameterMap(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getQueryString(...)
+      - pattern: $REQ.getPathInfo(...)
+      - pattern: $REQ.getRequestURI(...)
+      - pattern: $REQ.getRequestURL(...)
+      - pattern: $REQ.getCookies(...)
+      - pattern: $REQ.getReader(...)
+      - pattern: $REQ.getInputStream(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  pattern-sinks:
+  - pattern: (java.sql.Statement $ST).executeQuery(...)
+  - pattern: (java.sql.Statement $ST).executeUpdate(...)
+  - pattern: (java.sql.Statement $ST).execute(...)
+  - pattern: (java.sql.Statement $ST).executeLargeUpdate(...)
+  - pattern: (java.sql.Statement $ST).addBatch(...)
+  - pattern: (java.sql.Connection $C).prepareStatement($Q, ...)
+  - pattern: (java.sql.Connection $C).prepareStatement($Q)
+  - pattern: (java.sql.Connection $C).prepareCall($Q)
+  - pattern: (java.sql.Connection $C).nativeSQL($Q)
+  - pattern: (javax.persistence.EntityManager $EM).createQuery($Q, ...)
+  - pattern: (javax.persistence.EntityManager $EM).createQuery($Q)
+  - pattern: (javax.persistence.EntityManager $EM).createNativeQuery($Q, ...)
+  - pattern: (javax.persistence.EntityManager $EM).createNativeQuery($Q)
+  - pattern: (jakarta.persistence.EntityManager $EM).createQuery($Q, ...)
+  - pattern: (jakarta.persistence.EntityManager $EM).createNativeQuery($Q, ...)
+  - pattern: (org.hibernate.Session $H).createQuery($Q, ...)
+  - pattern: (org.hibernate.Session $H).createNativeQuery($Q, ...)
+  - pattern: (org.hibernate.Session $H).createSQLQuery($Q)
+  - pattern: $JDBC.queryForList($Q, ...)
+  - pattern: $JDBC.queryForObject($Q, ...)
+  - pattern: $JDBC.query($Q, ...)
+  - pattern: $JDBC.update($Q, ...)
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

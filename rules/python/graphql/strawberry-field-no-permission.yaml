@@ -1,0 +1,63 @@
+rules:
+  - id: vygl.python.graphql.strawberry-field-no-permission
+    languages: [python]
+    severity: INFO
+    message: >-
+      A Strawberry field / mutation that resolves sensitive data is declared with
+      a bare @strawberry.field / @strawberry.mutation and no permission_classes,
+      and its resolver body does not check info.context for an authenticated user.
+      Strawberry enforces no authorization by default — without permission_classes
+      or an explicit context check, the field is reachable by any unauthenticated
+      caller. Add permission_classes=[IsAuthenticated, ...] to the decorator or
+      verify info.context.user before returning data.
+    metadata:
+      cwe:
+        - "CWE-862: Missing Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [access-control, authorization]
+      technology: [python, graphql, strawberry]
+      references:
+        - "https://strawberry.rocks/docs/guides/permissions"
+        - "https://cwe.mitre.org/data/definitions/862.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  @strawberry.field
+                  def $F(self, ...):
+                      ...
+              - pattern: |
+                  def $F(self, ...):
+                      ...
+          - patterns:
+              - pattern-inside: |
+                  @strawberry.mutation
+                  def $F(self, ...):
+                      ...
+              - pattern: |
+                  def $F(self, ...):
+                      ...
+      # Resolver name suggests sensitive / privileged data
+      - metavariable-regex:
+          metavariable: $F
+          regex: "(?i).*(user|admin|secret|token|password|credential|account|payment|billing|ssn|private|internal|me)"
+      # Skip when the body consults the auth context
+      - pattern-not: |
+          def $F(self, ...):
+              ...
+              self.info.context.user
+              ...
+      - pattern-not: |
+          def $F(self, $INFO, ...):
+              ...
+              $INFO.context.user
+              ...
+      - pattern-not: |
+          def $F(self, ...):
+              ...
+              get_current_user(...)
+              ...

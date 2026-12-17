@@ -1,0 +1,93 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-laravel
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into a Laravel session store (session()->put(), $request->session()->put(),
+    session()->flash(), Session::put(), or the session() helper array form), crossing the trust boundary.
+    Session data is typically treated as server-trusted by downstream code. An attacker who controls session
+    keys like `role`, `is_admin`, or `user_id` can escalate privileges or inject second-order payloads.
+    Validate and canonicalize all request-derived values before storage, or store only server-derived
+    values (e.g. Auth::id()).
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - laravel
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://laravel.com/docs/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->post(...)
+    - pattern: $REQ->all()
+    - pattern: $REQ->only(...)
+    - pattern: $REQ->except(...)
+    - pattern: $REQ->json(...)
+    - pattern: $REQ->header(...)
+    - pattern: $REQ->cookie(...)
+    - pattern: $REQ->route(...)
+    - pattern: $REQ->segment(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: (bool)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: $REQ->validate(...)
+  - pattern: $REQ->validated()
+  - pattern: Validator::make(...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: session()->put(...)
+    - pattern: session()->push(...)
+    - pattern: session()->flash(...)
+    - pattern: session()->now(...)
+    - pattern: session()->reflash(...)
+    - pattern: session([...])
+    - pattern: $REQ->session()->put(...)
+    - pattern: $REQ->session()->push(...)
+    - pattern: $REQ->session()->flash(...)
+    - pattern: $REQ->session()->now(...)
+    - pattern: Session::put(...)
+    - pattern: Session::push(...)
+    - pattern: Session::flash(...)
+    - pattern: Session::now(...)
+    - pattern: $SESSION->put(...)
+    - pattern: $SESSION->push(...)
+    - pattern: $SESSION->flash(...)
+    - pattern: $SESSION->now(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

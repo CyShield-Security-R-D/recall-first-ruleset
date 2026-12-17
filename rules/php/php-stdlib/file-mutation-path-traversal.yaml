@@ -1,0 +1,62 @@
+rules:
+- id: vygl.php.php-stdlib.file-mutation-path-traversal
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a file write, move, delete, or mutate function (file_put_contents
+    / unlink / rename / copy / move_uploaded_file / mkdir / rmdir / chmod / chown / touch / symlink /
+    link). Because the path is attacker-controlled, ../ sequences allow overwriting or deleting arbitrary
+    files (path traversal / arbitrary file write / delete). Resolve the canonical path with realpath()
+    and confirm it stays within an allowed base directory before use; reject paths containing '..', NUL
+    bytes, or stream-wrapper schemes (phar://, php://, data://).
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: file_put_contents(...)
+    - pattern: unlink(...)
+    - pattern: rename(...)
+    - pattern: copy(...)
+    - pattern: move_uploaded_file(...)
+    - pattern: mkdir(...)
+    - pattern: rmdir(...)
+    - pattern: chmod(...)
+    - pattern: chown(...)
+    - pattern: chgrp(...)
+    - pattern: touch(...)
+    - pattern: symlink(...)
+    - pattern: link(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

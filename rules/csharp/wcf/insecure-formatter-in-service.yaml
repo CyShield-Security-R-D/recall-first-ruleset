@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.csharp.wcf.insecure-formatter-in-service
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: (System.Runtime.Serialization.Formatters.Binary.BinaryFormatter $F).Deserialize(...)
+          - pattern: new BinaryFormatter().Deserialize(...)
+          - pattern: (BinaryFormatter $F).Deserialize(...)
+          - pattern: (System.Runtime.Serialization.Formatters.Soap.SoapFormatter $F).Deserialize(...)
+          - pattern: new SoapFormatter().Deserialize(...)
+          - pattern: (SoapFormatter $F).Deserialize(...)
+          - pattern: (System.Web.UI.LosFormatter $F).Deserialize(...)
+          - pattern: (LosFormatter $F).Deserialize(...)
+          - pattern: (System.Web.UI.ObjectStateFormatter $F).Deserialize(...)
+          - pattern: (ObjectStateFormatter $F).Deserialize(...)
+      - pattern-inside: |
+          class $C : $IFACE
+          {
+            ...
+          }
+    message: >-
+      A WCF service implementation deserializes data with an insecure .NET formatter
+      (BinaryFormatter, SoapFormatter, LosFormatter or ObjectStateFormatter). These
+      formatters reconstruct arbitrary object graphs from type information embedded in
+      the payload and invoke constructors and serialization callbacks, so a service
+      operation that runs them on request data is exploitable for remote code execution
+      via gadget chains. Use DataContractSerializer with restricted known types or
+      System.Text.Json, and never use these formatters on data crossing a trust boundary.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [csharp, wcf]
+      references:
+        - "https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-security-guide"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+      vygl_provenance: net-new

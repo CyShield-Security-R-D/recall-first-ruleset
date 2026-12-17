@@ -1,0 +1,72 @@
+rules:
+- id: vygl.javascript.trustbound.passport-session-taint-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data is passed directly to Passport''s done()
+    callback, req.login(), or stored in req.user, which causes raw, attacker-controlled values to be placed
+    into the authenticated session / user object. Subsequent code trusts req.user for authorization, allowing
+    an attacker to supply privileged fields (role, isAdmin, permissions) and escalate access (CWE-501
+    Trust Boundary Violation). Authenticate against a database record and build the user object exclusively
+    from the verified principal — never from request inputs.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - express
+    - passport
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.passportjs.org/concepts/authentication/strategies/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.trustbound.passport-session-taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+    - pattern: Joi.attempt(...)
+    - pattern: $JOI.attempt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $DONE(null, $TAINT)
+    - pattern: $DONE(null, $TAINT, ...)
+    - pattern: $REQ.login($TAINT, ...)
+    - pattern: $REQ.user = $TAINT
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

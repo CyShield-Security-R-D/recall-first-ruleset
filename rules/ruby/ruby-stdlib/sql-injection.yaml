@@ -1,0 +1,80 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.sql-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted input is interpolated into a raw SQL string passed to a database execute method (execute,
+    exec_query, exec_params, query, find_by_sql, where(string)). This enables SQL injection. Use parameterized
+    queries / bind placeholders (e.g. where("id = ?", id)) instead of string interpolation.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+    - pattern: gets
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $DB.execute(...)
+    - pattern: $DB.execute2(...)
+    - pattern: $DB.execute_batch(...)
+    - pattern: $DB.exec(...)
+    - pattern: $DB.exec_query(...)
+    - pattern: $DB.exec_params(...)
+    - pattern: $DB.async_exec(...)
+    - pattern: $DB.query(...)
+    - pattern: $DB.async_query(...)
+    - pattern: $DB.prepare(...)
+    - pattern: $DB.run(...)
+    - pattern: $DB.fetch("...#{...}...")
+    - pattern: $DB.fetch("..." + ...)
+    - pattern: $DB.get_first_row(...)
+    - pattern: $DB.get_first_value(...)
+    - pattern: $DB["...#{...}..."]
+    - pattern: $DB["..." + ...]
+    - pattern: $DB << "...#{...}..."
+    - pattern: $M.find_by_sql(...)
+    - pattern: $M.count_by_sql(...)
+    - pattern: $M.where("...#{...}...")
+    - pattern: $M.where("...#{...}...", ...)
+    - pattern: $M.where("..." + ...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

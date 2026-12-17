@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.csharp.dapper.dynamic-identifier-injection
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A SQL identifier position (the table/view after FROM/JOIN/INTO/UPDATE) is
+      built by concatenating or interpolating a variable into a Dapper command.
+      SQL identifiers cannot be bound as parameters, so a variable table or
+      column name is a classic injection point that parameterization does not
+      protect. Resolve the identifier from a fixed allow-list of permitted
+      table/column names before composing the SQL; never concatenate a raw
+      identifier into the command text.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query($ARG, ...)
+          - pattern: $CONN.Query<$T>($ARG, ...)
+          - pattern: $CONN.QueryAsync($ARG, ...)
+          - pattern: $CONN.QueryAsync<$T>($ARG, ...)
+          - pattern: $CONN.QueryFirst<$T>($ARG, ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>($ARG, ...)
+          - pattern: $CONN.QuerySingle<$T>($ARG, ...)
+          - pattern: $CONN.QuerySingleOrDefault<$T>($ARG, ...)
+          - pattern: $CONN.Execute($ARG, ...)
+          - pattern: $CONN.ExecuteAsync($ARG, ...)
+          - pattern: $CONN.ExecuteScalar($ARG, ...)
+          - pattern: $CONN.ExecuteScalar<$T>($ARG, ...)
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: "(?is).*(\\bfrom\\b|\\bjoin\\b|\\binto\\b|\\bupdate\\b)\\s*[\"']\\s*\\+.*"

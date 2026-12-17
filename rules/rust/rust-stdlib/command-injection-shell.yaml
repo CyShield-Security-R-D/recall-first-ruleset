@@ -1,0 +1,89 @@
+rules:
+  - id: vygl.rust.rust-stdlib.command-injection-shell
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (CLI args, environment variables, or stdin) flows into a
+      command spawned through a shell interpreter (`sh -c`, `bash -c`,
+      `zsh -c`, `dash -c`, `cmd /C`, `powershell -Command`). The shell re-parses
+      metacharacters, so attacker-controlled data enables arbitrary command
+      execution. Do not run input through a shell; invoke the target program
+      directly with fixed arguments and pass user data as separate `.arg(...)`
+      values, after allowlist validation.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://doc.rust-lang.org/std/process/struct.Command.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          # CLI arguments (string + OsString variants)
+          - pattern: std::env::args().nth(...)
+          - pattern: env::args().nth(...)
+          - pattern: args().nth(...)
+          - pattern: std::env::args()
+          - pattern: env::args()
+          - pattern: std::env::args_os().nth(...)
+          - pattern: env::args_os().nth(...)
+          - pattern: std::env::args_os()
+          - pattern: env::args_os()
+          # Environment variables
+          - pattern: std::env::var(...)
+          - pattern: env::var(...)
+          - pattern: std::env::var_os(...)
+          - pattern: env::var_os(...)
+          - pattern: std::env::vars()
+          - pattern: env::vars()
+          - pattern: std::env::vars_os()
+          - pattern: env::vars_os()
+          # Standard input handle (chained reads flow via taint propagation)
+          - pattern: std::io::stdin()
+          - pattern: io::stdin()
+          # named stdin handle: `let stdin = io::stdin(); stdin.read_line(..)`
+          - patterns:
+              - pattern-either:
+                  - pattern: $STDIN.read_line(...)
+                  - pattern: $STDIN.read_to_string(...)
+                  - pattern: $STDIN.lines()
+                  - pattern: $STDIN.bytes()
+              - metavariable-regex:
+                  metavariable: $STDIN
+                  regex: ^stdin$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # std / tokio / async-std / async-process / smol all share the
+              # `Command::new(shell).arg("-c").arg(payload)` builder shape.
+              - pattern: Command::new("sh").arg("-c").arg(...)
+              - pattern: Command::new("bash").arg("-c").arg(...)
+              - pattern: Command::new("zsh").arg("-c").arg(...)
+              - pattern: Command::new("dash").arg("-c").arg(...)
+              - pattern: Command::new("/bin/sh").arg("-c").arg(...)
+              - pattern: Command::new("/bin/bash").arg("-c").arg(...)
+              - pattern: Command::new("cmd").arg("/C").arg(...)
+              - pattern: Command::new("cmd").arg("/c").arg(...)
+              - pattern: Command::new("cmd.exe").arg("/C").arg(...)
+              - pattern: Command::new("powershell").arg("-Command").arg(...)
+              - pattern: Command::new("powershell").arg("-c").arg(...)
+              - pattern: Command::new("powershell.exe").arg("-Command").arg(...)
+              - pattern: Command::new("pwsh").arg("-Command").arg(...)
+              - pattern: Command::new("pwsh").arg("-c").arg(...)
+              # args([...]) builder form for any shell
+              - pattern: Command::new("sh").args(...)
+              - pattern: Command::new("bash").args(...)
+              - pattern: Command::new("zsh").args(...)
+              - pattern: Command::new("dash").args(...)
+              - pattern: Command::new("cmd").args(...)
+              - pattern: Command::new("powershell").args(...)
+              - pattern: Command::new("pwsh").args(...)

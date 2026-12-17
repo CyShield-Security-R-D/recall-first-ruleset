@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.rust.sqlx-diesel.sqlx-query-format-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A formatted/concatenated string is passed to sqlx::query / query_as /
+      query_scalar / query_with. Interpolating values into SQL with format! or
+      string concatenation is SQL injection (CWE-89). Use bind parameters
+      (placeholders $1/? with .bind(value)) or the compile-time-checked query!
+      macro instead.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, sqlx]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://docs.rs/sqlx/latest/sqlx/macro.query.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: format!(...)
+      - pattern: $A + &$B
+      - pattern: $A + $B.as_str()
+      - pattern: $A + &$B.to_string()
+    pattern-sinks:
+      - pattern-either:
+          - pattern: sqlx::query(...)
+          - pattern: query(...)
+          - pattern: sqlx::query::<$T>(...)
+          - pattern: sqlx::query_as(...)
+          - pattern: query_as(...)
+          - pattern: sqlx::query_as::<$T>(...)
+          - pattern: sqlx::query_as::<$A, $B>(...)
+          - pattern: sqlx::query_scalar(...)
+          - pattern: query_scalar(...)
+          - pattern: sqlx::query_scalar::<$T>(...)
+          - pattern: sqlx::query_with(...)
+          - pattern: query_with(...)
+          - pattern: sqlx::query_as_with(...)
+          - pattern: query_as_with(...)
+          - pattern: sqlx::query_as_with::<$A, $B, $C>(...)
+          - pattern: sqlx::query_scalar_with(...)
+          - pattern: query_scalar_with(...)
+          - pattern: sqlx::raw_sql(...)
+          - pattern: raw_sql(...)

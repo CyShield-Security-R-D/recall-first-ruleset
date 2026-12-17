@@ -1,0 +1,61 @@
+rules:
+- id: vygl.php.codeigniter.db-builder-no-escape
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a CodeIgniter Query Builder method with escaping explicitly
+    disabled (third argument `FALSE` on where()/or_where()/ having(), or the *_string/ raw helpers). With
+    escaping off, the value is concatenated verbatim into the SQL and is vulnerable to SQL injection.
+    Remove the `FALSE` escape flag so the builder parameterizes the value, or escape the input with `$this->db->escape()`
+    before use.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://codeigniter.com/userguide3/database/query_builder.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB->where($K, $V, $ESC)
+      - pattern: $DB->or_where($K, $V, $ESC)
+      - pattern: $DB->having($K, $V, $ESC)
+      - pattern: $DB->where_in($K, $V, $ESC)
+      - pattern: $DB->order_by($V, $D, $ESC)
+    - metavariable-regex:
+        metavariable: $ESC
+        regex: (?i)^false$
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,53 @@
+rules:
+  - id: vygl.swift.ios.webview-html-injection
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a WKWebView/UIWebView HTML or JavaScript sink
+      (loadHTMLString / evaluateJavaScript / stringByEvaluatingJavaScript). An
+      attacker-controlled value rendered as HTML or executed as JavaScript inside
+      the web view leads to cross-site scripting / JS injection in the app's
+      WebKit context. HTML-encode the value or pass it through a strict allow-list
+      before interpolating it into markup or script.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, xss]
+      technology: [swift, ios, webkit]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06h-Testing-Platform-Interaction/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+      vygl_provenance: net-new
+      # Sources are already request/UITextField/UITextView-derived (no naming-
+      # convention pseudo-sources). They are canonical iOS input APIs rooted at free
+      # instances with no uniform lexical wrapper, and Swift has no Semgrep
+      # metavariable-type support to constrain the receiver. Precision comes from the
+      # specific WKWebView/UIWebView HTML/JS sinks and the encoding sanitizers.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS input APIs (UITextField/UITextView.text, URL.query,
+        URLRequest.value(forHTTPHeaderField:)) have no lexical wrapper to anchor and Swift
+        lacks metavariable-type; precision comes from the loadHTMLString/evaluateJavaScript/
+        stringByEvaluatingJavaScript sinks and the addingPercentEncoding/htmlEscape sanitizers.
+    pattern-sources:
+      - pattern-either:
+          - pattern: $TF.text
+          - pattern: $TV.text
+          - pattern: 'URLComponents(url: $U, ...)'
+          - pattern: $URL.query
+          - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+          - pattern: 'UserDefaults.standard.string(forKey: ...)'
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $WV.loadHTMLString($H, ...)
+          - pattern: $WV.evaluateJavaScript(...)
+          - pattern: $WV.stringByEvaluatingJavaScript(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.addingPercentEncoding(...)
+          - pattern: htmlEscape(...)

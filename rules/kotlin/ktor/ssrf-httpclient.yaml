@@ -1,0 +1,72 @@
+rules:
+  - id: vygl.kotlin.ktor.ssrf-httpclient
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted Ktor request data flows into an outbound Ktor HttpClient request
+      URL. An attacker can coerce the server into making requests to arbitrary
+      internal or external hosts (Server-Side Request Forgery), reaching cloud
+      metadata endpoints (169.254.169.254), loopback, or internal services.
+      Validate the target against a strict allow-list of hosts and schemes, and
+      reject private / link-local addresses, before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [kotlin, ktor, http-client]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://ktor.io/docs/client-requests.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.parameters.getOrFail(...)
+              - pattern: $CALL.request.queryParameters[...]
+              - pattern: $CALL.request.queryParameters.get(...)
+              - pattern: $CALL.request.queryParameters.getOrFail(...)
+              - pattern: $CALL.request.headers[...]
+              - pattern: $CALL.request.header(...)
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receive<$T>(...)
+              - pattern: $CALL.receiveText(...)
+              - pattern: $CALL.receiveParameters(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # Ktor client verb helpers (string-URL overloads)
+              - pattern: $CLIENT.get(...)
+              - pattern: $CLIENT.post(...)
+              - pattern: $CLIENT.put(...)
+              - pattern: $CLIENT.delete(...)
+              - pattern: $CLIENT.patch(...)
+              - pattern: $CLIENT.head(...)
+              - pattern: $CLIENT.options(...)
+              - pattern: $CLIENT.request(...)
+              - pattern: $CLIENT.prepareGet(...)
+              - pattern: $CLIENT.preparePost(...)
+              - pattern: $CLIENT.prepareRequest(...)
+              - pattern: $CLIENT.submitForm(...)
+              - pattern: $CLIENT.submitFormWithBinaryData(...)
+              # URL set inside the request-builder DSL
+              - pattern: url(...)
+              - pattern: $B.url(...)
+              - pattern: $B.url.takeFrom(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: isAllowedHost(...)
+              - pattern: isAllowedUrl(...)
+              - pattern: validateUrl(...)

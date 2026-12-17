@@ -1,0 +1,92 @@
+rules:
+- id: vygl.php.php-stdlib.sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data flows into a SQL query sink across any supported PHP database extension
+    (mysqli, PDO, pgsql, sqlite3, legacy mysql, sqlsrv, oci8, odbc, db2, mssql, Firebird). Concatenating
+    request input into a SQL string lets an attacker alter the query and exfiltrate or destroy data. Use
+    parameterized / prepared statements with bound parameters for every user-supplied value.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/pdo.prepare.php
+    - https://www.php.net/manual/en/book.pgsql.php
+    - https://www.php.net/manual/en/book.sqlite3.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: mysqli_real_escape_string(...)
+  - pattern: pg_escape_string(...)
+  - pattern: pg_escape_literal(...)
+  - pattern: pg_escape_identifier(...)
+  - pattern: sqlite_escape_string(...)
+  - pattern: $PDO->quote(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: mysqli_query($CONN, ...)
+    - pattern: mysqli_real_query($CONN, ...)
+    - pattern: mysqli_multi_query($CONN, ...)
+    - pattern: mysqli_send_query($CONN, ...)
+    - pattern: mysqli_prepare($CONN, ...)
+    - pattern: $PDO->query(...)
+    - pattern: $PDO->exec(...)
+    - pattern: $PDO->prepare(...)
+    - pattern: pg_query($CONN, ...)
+    - pattern: pg_send_query($CONN, ...)
+    - pattern: pg_query_params($CONN, ...)
+    - pattern: pg_prepare($CONN, ...)
+    - pattern: pg_exec($CONN, ...)
+    - pattern: $SQLITE->query(...)
+    - pattern: $SQLITE->querySingle(...)
+    - pattern: $SQLITE->exec(...)
+    - pattern: $SQLITE->prepare(...)
+    - pattern: sqlite_query($DB, ...)
+    - pattern: sqlite_exec($DB, ...)
+    - pattern: sqlite_array_query($DB, ...)
+    - pattern: mysql_query(...)
+    - pattern: mysql_unbuffered_query(...)
+    - pattern: mysql_db_query(...)
+    - pattern: sqlsrv_query($CONN, ...)
+    - pattern: sqlsrv_prepare($CONN, ...)
+    - pattern: oci_parse($CONN, ...)
+    - pattern: odbc_exec($CONN, ...)
+    - pattern: odbc_prepare($CONN, ...)
+    - pattern: db2_exec($CONN, ...)
+    - pattern: db2_prepare($CONN, ...)
+    - pattern: mssql_query(...)
+    - pattern: ibase_query($DB, ...)
+    - pattern: fbird_query($DB, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

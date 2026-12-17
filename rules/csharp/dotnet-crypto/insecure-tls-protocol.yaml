@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.insecure-tls-protocol
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3;
+          - pattern: ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls;
+          - pattern: ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls11;
+          - pattern: ServicePointManager.SecurityProtocol |= SecurityProtocolType.Ssl3;
+          - pattern: ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls;
+          - pattern: ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls11;
+          - pattern: ($OPTS).SslProtocols = SslProtocols.Ssl3;
+          - pattern: ($OPTS).SslProtocols = SslProtocols.Tls;
+          - pattern: ($OPTS).SslProtocols = SslProtocols.Tls11;
+          - pattern: ($OPTS).EnabledSslProtocols = SslProtocols.Ssl3;
+          - pattern: ($OPTS).EnabledSslProtocols = SslProtocols.Tls;
+          - pattern: ($OPTS).EnabledSslProtocols = SslProtocols.Tls11;
+    message: >-
+      An obsolete TLS/SSL protocol version (SSL 3.0, TLS 1.0 or TLS 1.1) is being
+      explicitly enabled. These versions are deprecated and vulnerable to attacks
+      such as POODLE and BEAST, and are disallowed by PCI-DSS and modern browsers.
+      Do not pin SecurityProtocol/SslProtocols to these versions; either let the
+      OS negotiate the best protocol (SecurityProtocolType.SystemDefault /
+      SslProtocols.None) or require TLS 1.2+ (Tls12 | Tls13).
+    metadata:
+      cwe:
+        - "CWE-326: Inadequate Encryption Strength"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/326.html"
+        - "https://learn.microsoft.com/en-us/dotnet/framework/network-programming/tls"
+      vygl_provenance: net-new

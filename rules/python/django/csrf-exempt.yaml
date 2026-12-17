@@ -1,0 +1,43 @@
+rules:
+- id: vygl.python.django.csrf-exempt
+  languages:
+  - python
+  severity: WARNING
+  message: 'Cross-Site Request Forgery protection is disabled: a view decorated with @csrf_exempt (or @method_decorator(csrf_exempt) on a class-based view), or CSRF_TRUSTED_ORIGINS set to a wildcard. State-changing endpoints without CSRF protection let attacker-controlled pages submit authenticated requests on behalf of a victim. Remove @csrf_exempt and list explicit trusted origins; for non-browser APIs use a token scheme that does not rely on cookies.'
+  metadata:
+    cwe:
+    - 'CWE-352: Cross-Site Request Forgery (CSRF)'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - csrf
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/ref/csrf/#django.views.decorators.csrf.csrf_exempt
+    - https://cwe.mitre.org/data/definitions/352.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import django
+
+        ...
+
+        '
+    - pattern-inside: 'from django import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: '@csrf_exempt'
+    - pattern: '@django.views.decorators.csrf.csrf_exempt'
+    - pattern: '@method_decorator(csrf_exempt)'
+    - pattern: '@method_decorator(csrf_exempt, ...)'
+    - pattern: '@method_decorator(django.views.decorators.csrf.csrf_exempt, ...)'
+    - pattern: CSRF_TRUSTED_ORIGINS = ["*"]
+    - pattern: CSRF_TRUSTED_ORIGINS = ['*']
+    - pattern: CSRF_TRUSTED_ORIGINS = ["https://*"]

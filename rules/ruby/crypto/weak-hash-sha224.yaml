@@ -1,0 +1,46 @@
+rules:
+  - id: vygl.ruby.crypto.weak-hash-sha224
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Use of the weak SHA-224 hash algorithm via Digest::SHA224,
+      OpenSSL::Digest::SHA224, OpenSSL::Digest.new("SHA224"/"SHA3-224"/"SHA512-224"),
+      or OpenSSL::HMAC with a "sha224" digest. SHA-224 produces a truncated 224-bit
+      digest and is not recommended for new applications. Prefer SHA-256 or stronger
+      (e.g. Digest::SHA256, OpenSSL::Digest::SHA256). For password storage use a
+      dedicated KDF such as bcrypt, scrypt, or Argon2 instead of a bare hash.
+    patterns:
+      - pattern-either:
+          # Stdlib Digest::SHA224.* and OpenSSL::Digest::SHA224.*
+          - pattern: Digest::SHA224.$M(...)
+          - pattern: Digest::SHA224.$M
+          - pattern: OpenSSL::Digest::SHA224.$M(...)
+          - pattern: OpenSSL::Digest::SHA224.$M
+          # OpenSSL::Digest.new("SHA224") and truncated SHA-224 variants
+          - patterns:
+              - pattern: OpenSSL::Digest.new($ALG)
+              - metavariable-regex:
+                  metavariable: $ALG
+                  regex: (?i)\A["'](sha224|sha3-224|sha512-224)["']\Z
+          # OpenSSL::HMAC.new(key, "sha224") and OpenSSL::HMAC.hexdigest("sha224", ...)
+          - patterns:
+              - pattern-either:
+                  - pattern: OpenSSL::HMAC.new($KEY, $ALG)
+                  - pattern: OpenSSL::HMAC.$M($ALG, ...)
+              - metavariable-regex:
+                  metavariable: $ALG
+                  regex: (?i)\A["']sha224["']\Z
+    metadata:
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [ruby, openssl]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/328.html"
+        - "https://ruby-doc.org/stdlib/libdoc/openssl/rdoc/OpenSSL/Digest.html"
+      vygl_provenance: net-new

@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.regex-from-untrusted-input
+    languages: [cpp]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An attacker-controlled string is compiled into a std::regex. std::regex is
+      a backtracking engine, so a malicious pattern (e.g. nested quantifiers) can
+      trigger catastrophic backtracking and hang the process (ReDoS), and complex
+      patterns can exhaust memory at construction time. Never compile regexes from
+      untrusted input; use a fixed pattern or a hardened linear-time engine.
+    metadata:
+      cwe:
+        - "CWE-1333: Inefficient Regular Expression Complexity"
+        - "CWE-625: Permissive Regular Expression"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1333.html"
+        - "https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::getenv(...)
+          - pattern: getenv(...)
+          - pattern: argv[$I]
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern: $REQ.get_param_value(...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::getline($IN, $BUF)
+              - pattern: std::cin >> $BUF
+          - focus-metavariable: $BUF
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: std::regex($PAT, ...)
+              - pattern: std::regex $RE($PAT, ...);
+              - pattern: std::regex $RE = $PAT;
+              - pattern: std::basic_regex<$T>($PAT, ...)
+          - focus-metavariable: $PAT

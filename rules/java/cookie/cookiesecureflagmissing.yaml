@@ -1,0 +1,55 @@
+rules:
+- id: vygl.java.cookie.cookiesecureflagmissing
+  languages:
+  - java
+  severity: WARNING
+  message: |
+    A servlet `Cookie` is created without setting the `Secure` attribute to `true`,
+    or it is explicitly disabled via `setSecure(false)`. Without the `Secure` flag the
+    cookie is transmitted over unencrypted HTTP, exposing session identifiers and other
+    sensitive values to network eavesdropping and man-in-the-middle attacks.
+
+    Always set the `Secure` flag on cookies that carry sensitive data so the browser
+    only sends them over HTTPS:
+    ```
+    Cookie cookie = new Cookie("session", value);
+    cookie.setSecure(true);
+    cookie.setHttpOnly(true);
+    ```
+
+    See:
+    https://owasp.org/www-community/controls/SecureCookieAttribute
+    https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+  patterns:
+  - pattern-either:
+    - pattern: $C.setSecure(false);
+    - patterns:
+      - pattern-either:
+        - pattern: new $PKG.servlet.http.Cookie(...);
+        - pattern: new Cookie(...);
+      - pattern-not-inside: |
+          $T $C = new Cookie(...);
+          ...
+          $C.setSecure(true);
+      - pattern-not-inside: |
+          $T $C = new $PKG.servlet.http.Cookie(...);
+          ...
+          $C.setSecure(true);
+  - pattern-not: $C.setSecure(true);
+  metadata:
+    shortDescription: Sensitive cookie created without the 'Secure' attribute
+    category: security
+    subcategory:
+    - cookie
+    confidence: MEDIUM
+    technology:
+    - java
+    - servlet
+    cwe:
+    - 'CWE-614: Sensitive Cookie in HTTPS Session Without ''Secure'' Attribute'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    references:
+    - https://owasp.org/www-community/controls/SecureCookieAttribute
+    - https://cwe.mitre.org/data/definitions/614.html
+    vygl_provenance: net-new

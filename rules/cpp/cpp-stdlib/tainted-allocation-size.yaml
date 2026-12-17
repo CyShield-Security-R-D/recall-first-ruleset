@@ -1,0 +1,65 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.tainted-allocation-size
+    languages: [cpp]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An attacker-controlled value is used as an allocation / container size
+      (std::vector::resize, reserve, std::string::resize, new T[n], or a vector
+      constructed with a count). A huge or unvalidated value triggers an enormous
+      allocation that exhausts memory and crashes the process (uncontrolled
+      resource consumption / DoS), and an unchecked signed value wraps to a huge
+      size_t. Validate the value against a sane maximum before allocating.
+    metadata:
+      cwe:
+        - "CWE-789: Memory Allocation with Excessive Size Value"
+        - "CWE-400: Uncontrolled Resource Consumption"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/789.html"
+        - "https://cwe.mitre.org/data/definitions/400.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::stoi(...)
+          - pattern: std::stol(...)
+          - pattern: std::stoul(...)
+          - pattern: std::stoull(...)
+          - pattern: std::atoi(...)
+          - pattern: atoi(...)
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern: $REQ.get_param_value(...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+      - by-side-effect: true
+        patterns:
+          - pattern-either:
+              - pattern: std::cin >> $N
+              # stream read anchored to a conventionally named stream/socket.
+              - patterns:
+                  - pattern: $STREAM.read($BUF, ...)
+                  - metavariable-regex:
+                      metavariable: $STREAM
+                      regex: ^(is|in|ins|ifs|fin|stream|strm|s|f|file|sock|socket|conn)$
+          - focus-metavariable: $N
+    pattern-sanitizers:
+      - pattern: std::min(...)
+      - pattern: std::clamp(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $V.resize($N)
+              - pattern: $V.resize($N, ...)
+              - pattern: $V.reserve($N)
+              - pattern: new $T[$N]
+              - pattern: std::vector<$T>($N)
+              - pattern: std::string($N, ...)
+          - focus-metavariable: $N

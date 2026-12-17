@@ -1,0 +1,65 @@
+rules:
+- id: vygl.typescript.angular.bypass-security-trust-html-untrusted-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted input flows into Angular''s `DomSanitizer.bypassSecurityTrustHtml`
+    (or `bypassSecurityTrustResourceUrl`). These methods disable Angular''s built-in contextual output
+    encoding and mark the value as safe, so any attacker-controlled markup becomes a stored/reflected
+    Cross-Site Scripting (XSS) vector. Never bypass the sanitizer for user-supplied data: bind the raw
+    value (Angular auto-sanitizes `[innerHTML]`), or run the value through `DomSanitizer.sanitize(SecurityContext.HTML,
+    value)` and only bypass for trusted, developer-authored constants.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://angular.io/api/platform-browser/DomSanitizer
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.angular.bypass-security-trust-html-untrusted
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $S.bypassSecurityTrustHtml(...)
+    - pattern: $S.bypassSecurityTrustResourceUrl(...)
+  pattern-sanitizers:
+  - pattern: $S.sanitize(...)
+  - pattern: DOMPurify.sanitize(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

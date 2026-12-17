@@ -1,0 +1,43 @@
+rules:
+- id: vygl.typescript.nextjs.middleware-auth-bypass-header
+  languages:
+  - typescript
+  severity: ERROR
+  message: Next.js middleware makes an authorization / routing decision based on a request header that is fully attacker-controlled — `x-middleware-subrequest` (the header behind CVE-2025-29927 middleware bypass), or a custom `x-*`/`x-user`/`x-admin`/`x-auth` header read straight from `request.headers.get(...)`. Because clients can set arbitrary request headers, trusting them lets an attacker bypass the middleware's auth or reach protected routes. Derive identity from a verified session/JWT (cryptographically validated), never from a raw inbound header.
+  metadata:
+    cwe:
+    - 'CWE-290: Authentication Bypass by Spoofing'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - auth
+    technology:
+    - typescript
+    - nextjs
+    - middleware
+    references:
+    - https://cwe.mitre.org/data/definitions/290.html
+    - https://nextjs.org/docs/app/building-your-application/routing/middleware
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+        ...
+
+        '
+    - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $REQ.headers.get($H)
+    - pattern: $REQ.headers.has($H)
+  - metavariable-regex:
+      metavariable: $H
+      regex: (?i)^["'](x-middleware-subrequest|x-user.*|x-admin.*|x-auth.*|x-role.*|x-is-admin|x-authenticated|x-forwarded-user)["']$
+  - pattern-inside: export function middleware($REQ) { ... }

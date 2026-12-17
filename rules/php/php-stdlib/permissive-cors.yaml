@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.php.php-stdlib.permissive-cors
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A wildcard Cross-Origin Resource Sharing policy is sent via
+      header("Access-Control-Allow-Origin: *"). Setting the allowed origin to "*"
+      lets any website on the internet read responses from this endpoint, which
+      can expose data returned to authenticated users to malicious third-party
+      origins. Echo back only a specific, vetted origin (validated against an
+      allow-list of trusted domains) instead of "*", and avoid combining a
+      wildcard origin with Access-Control-Allow-Credentials.
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [cors]
+      technology: [php]
+      references:
+        - "https://owasp.org/www-community/attacks/CORS_OriginHeaderScrutiny"
+        - "https://cwe.mitre.org/data/definitions/942.html"
+        - "https://portswigger.net/web-security/cors"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: header("=~/[Aa][Cc][Cc][Ee][Ss][Ss]-[Cc][Oo][Nn][Tt][Rr][Oo][Ll]-[Aa][Ll][Ll][Oo][Ww]-[Oo][Rr][Ii][Gg][Ii][Nn]:\s*\*\s*$/", ...)

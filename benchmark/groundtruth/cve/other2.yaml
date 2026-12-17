@@ -1,0 +1,103 @@
+# Real-CVE ground truth, long tail -- second batch: Rust, Kotlin, Scala, Swift.
+# See SCHEMA.md for the method. `vuln_commit` is parents[0] of `fix_commit`, read
+# off the commit object; `files[].lines` are line numbers AS THEY EXIST AT
+# vuln_commit and were re-read out of the file at that commit.
+#
+# NOTE for score_cve.py: EXT_LANG must map .rs, .kt, .scala and .swift for these
+# to be scored rather than counted as skipped_missing (same caveat as other.yaml).
+# No Solidity entry is included here: every Solidity CVE with a usable fixing
+# commit that was reviewed is an access-control/upgrade-topology defect of the
+# CVE-2021-41264 shape already recorded in other.yaml, so nothing new was added
+# rather than padding the file.
+corpus: cve-other-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2025-53549
+    repo: https://github.com/matrix-org/matrix-rust-sdk
+    vuln_commit: dc98bf7633534f9b6a668959156b1249ec3c181e
+    fix_commit: d0c01006e4808db5eb96ad5c496416f284d8bd3c
+    cwe: 89
+    class: sql-injection
+    severity: medium
+    files:
+      - path: crates/matrix-sdk-sqlite/src/event_cache_store.rs
+        lines: [1161, 1173, 1183]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "find_event_relations() now builds a '?'-placeholder list with repeat_vars() and binds every relation type through params_from_iter, instead of format!()-ing RelationType::Custom strings into the WHERE clause"
+    source: "https://github.com/matrix-org/matrix-rust-sdk/commit/d0c01006e4808db5eb96ad5c496416f284d8bd3c"
+
+  - id: CVE-2024-55875
+    repo: https://github.com/http4k/http4k
+    vuln_commit: 25696dff2d90206cc1da42f42a1a8dbcdbcdf18c
+    fix_commit: 35297adc6d6aca4951d50d8cdf17ff87a8b19fbc
+    cwe: 611
+    class: xxe
+    severity: high
+    files:
+      - path: core/format/xml/src/main/kotlin/org/http4k/format/Xml.kt
+        lines: [42, 43, 44, 45, 46]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "asXmlDocument() takes an XmlParsingConfig applied to the DocumentBuilderFactory, whose default disables DOCTYPE declarations and external general/parameter entities"
+    source: "https://github.com/http4k/http4k/commit/35297adc6d6aca4951d50d8cdf17ff87a8b19fbc"
+
+  - id: CVE-2023-46122
+    repo: https://github.com/sbt/io
+    vuln_commit: dee89c878dc3d025f42bfe23a4fd30a91508af81
+    fix_commit: 124538348db0713c80793cb57b915f97ec13188a
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: io/src/main/scala/sbt/io/IO.scala
+        lines: [407, 414]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "IO.unzip now resolves entries against a NioPath and calls validateExtractPath(), which rejects any entry whose normalised target escapes the destination directory"
+    source: "https://github.com/sbt/io/commit/124538348db0713c80793cb57b915f97ec13188a"
+
+  - id: CVE-2025-53393
+    repo: https://github.com/akka/akka
+    vuln_commit: 0bbe6d5ba01adf0ef060e0afaae4ebf42ee670cd
+    fix_commit: d69a082abfa26ccc076f090a6486ccfee9d7c481
+    cwe: 502
+    class: deserialization
+    severity: high
+    files:
+      - path: akka-cluster-metrics/src/main/scala/akka/cluster/metrics/protobuf/MessageSerializer.scala
+        lines: [256, 257, 258, 259]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "cluster-metrics numbers are now encoded as protobuf long/double even for BigInteger/BigDecimal, and the Java ObjectInputStream path is only reachable when AllowJavaSerialization is explicitly on (off by default)"
+    source: "https://github.com/akka/akka/commit/d69a082abfa26ccc076f090a6486ccfee9d7c481"
+
+  - id: CVE-2025-29787
+    repo: https://github.com/zip-rs/zip2
+    vuln_commit: c6ba2012352c1b7ba6340d38207538c71aacc797
+    fix_commit: a2e062f37066c3b12860a32eb1cb44856cfb7afe
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/read.rs
+        lines: [739, 740, 741, 743]
+    sast_detectable: false
+    reason_if_not: "canonicalisation-completeness fix: the annotated join already runs the archive member name through enclosed_name(), the crate's own confinement helper, so a pattern rule reading this file sees a sanitised path. The defect is that enclosed_name() did not account for '..' resolving through symlinks written earlier in the same archive -- judging that needs reasoning about the helper's semantics and about cross-entry ordering, neither of which an intrafile rule can represent."
+    fix_summary: "replaced enclosed_name()+join with safe_prepare_path() against a canonicalised destination, added simplified_components() to strip prefix/root/parent components, and handled symlink entries explicitly"
+    source: "https://github.com/zip-rs/zip2/commit/a2e062f37066c3b12860a32eb1cb44856cfb7afe"
+
+  - id: CVE-2020-15230
+    repo: https://github.com/vapor/vapor
+    vuln_commit: 236c616ca1d781e9dc9b6a8f3f1e1427a326c161
+    fix_commit: cf1651f7ff76515593f4d8ca6e6e15d2247fe255
+    cwe: 22
+    class: path-traversal
+    severity: high
+    files:
+      - path: Sources/Vapor/Middleware/FileMiddleware.swift
+        lines: [17, 25, 30]
+    sast_detectable: false
+    reason_if_not: "ordering fix. The '../' guard at line 25 was already present; it simply ran against the still-percent-encoded path, so '%2E%2E%2F' slipped past it and was only decoded at the concatenation on line 30. Before and after the fix the annotated line is the same publicDirectory + request-derived-path concatenation, so a rule that fires on that shape fires on both trees and earns no credit -- the defect is in the order of two statements, not in an expression."
+    fix_summary: "percent-decoded request.url.path up front (400 on failure) so the existing relative-path guard sees the decoded value, and dropped the second decode at the concatenation"
+    source: "https://github.com/vapor/vapor/commit/cf1651f7ff76515593f4d8ca6e6e15d2247fe255"

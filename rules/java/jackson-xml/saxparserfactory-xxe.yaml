@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.java.jackson-xml.saxparserfactory-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A SAXParserFactory is used to build a parser without disabling DOCTYPE declarations or
+      external entities. By default the resulting SAXParser resolves external general/parameter
+      entities, exposing the application to XML External Entity (XXE) attacks: local file
+      disclosure, SSRF, and denial of service. Harden the factory before creating the parser:
+      setFeature("http://apache.org/xml/features/disallow-doctype-decl", true), or disable
+      external-general-entities and external-parameter-entities and set FEATURE_SECURE_PROCESSING.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $FACTORY = javax.xml.parsers.SAXParserFactory.newInstance();
+          ...
+      - pattern: $FACTORY.newSAXParser()
+      - pattern-not-inside: |
+          $FACTORY.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setFeature("http://xml.org/sax/features/external-general-entities", false);
+          ...
+      - pattern-not-inside: |
+          $FACTORY.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
+          ...

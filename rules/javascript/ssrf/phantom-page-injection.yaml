@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.ssrf.phantom-page-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted/dynamic input flows into a PhantomJS headless-browser page sink (page.open / page.openUrl
+    / page.setContent / page.property('content', ...) / page.evaluateJavaScript). An attacker-controlled
+    URL lets the server fetch arbitrary internal or cloud-metadata endpoints (Server-Side Request Forgery),
+    and attacker-controlled HTML/JS is executed inside the rendering context. Restrict the target to a
+    vetted allowlist of hosts, block private/link-local IP ranges, and never pass user content to setContent
+    or evaluateJavaScript.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - phantom
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: input(...)
+    - pattern: system.args[$I]
+    - pattern: system.stdin.$M(...)
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: assertAllowedUrl(...)
+    - pattern: validateUrl(...)
+    - pattern: allowlistUrl(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PAGE.open($URL, ...)
+      - pattern: $PAGE.openUrl($URL, ...)
+      - pattern: $PAGE.setContent($HTML, ...)
+      - pattern: $PAGE.property('content', $HTML)
+      - pattern: $PAGE.property("content", $HTML)
+      - pattern: $PAGE.evaluateJavaScript($JS)
+    - pattern-not: $PAGE.open("...", ...)
+    - pattern-not: $PAGE.open('...', ...)
+    - pattern-not: $PAGE.openUrl("...", ...)
+    - pattern-not: $PAGE.openUrl('...', ...)
+    - pattern-not: $PAGE.setContent("...", ...)
+    - pattern-not: $PAGE.setContent('...', ...)
+    - pattern-not: $PAGE.evaluateJavaScript("...")
+    - pattern-not: $PAGE.evaluateJavaScript('...')
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

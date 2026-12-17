@@ -1,0 +1,99 @@
+rules:
+  - id: vygl.scala.scala-stdlib.ssrf-http-client-libs
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into the URL/target of a third-party HTTP client
+      (Apache HttpClient HttpGet/HttpPost/etc., OkHttp Request.Builder.url,
+      requests-scala requests.get/post, or Dispatch url()/host()). An attacker
+      can redirect the request to internal services, cloud metadata endpoints
+      (169.254.169.254), or arbitrary hosts (Server-Side Request Forgery).
+      Validate the destination against a strict allow-list of hosts and schemes
+      before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, jvm, apache-httpclient, okhttp, requests-scala, dispatch]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getParameter|getParameterValues|getQueryString)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # Apache HttpClient request objects (all ctor overloads)
+              - pattern: new org.apache.http.client.methods.HttpGet(...)
+              - pattern: new org.apache.http.client.methods.HttpPost(...)
+              - pattern: new org.apache.http.client.methods.HttpPut(...)
+              - pattern: new org.apache.http.client.methods.HttpDelete(...)
+              - pattern: new org.apache.http.client.methods.HttpHead(...)
+              - pattern: new org.apache.http.client.methods.HttpPatch(...)
+              - pattern: new org.apache.http.client.methods.HttpOptions(...)
+              - pattern: new org.apache.http.client.methods.HttpTrace(...)
+              - pattern: new HttpGet(...)
+              - pattern: new HttpPost(...)
+              - pattern: new HttpPut(...)
+              - pattern: new HttpDelete(...)
+              - pattern: new HttpHead(...)
+              - pattern: new HttpPatch(...)
+              - pattern: new HttpOptions(...)
+              - pattern: new HttpTrace(...)
+              # Apache HttpClient 5 ClassicRequestBuilder / SimpleHttpRequest
+              - pattern: org.apache.hc.core5.http.io.support.ClassicRequestBuilder.get(...)
+              - pattern: ClassicRequestBuilder.get(...)
+              - pattern: $RB.setUri(...)
+              # OkHttp
+              - pattern: $B.url(...)
+              # requests-scala
+              - pattern: requests.get(...)
+              - pattern: requests.post(...)
+              - pattern: requests.put(...)
+              - pattern: requests.delete(...)
+              - pattern: requests.head(...)
+              - pattern: requests.patch(...)
+              - pattern: requests.options(...)
+              # Dispatch
+              - pattern: dispatch.url(...)
+              - pattern: url(...)
+              - pattern: host(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

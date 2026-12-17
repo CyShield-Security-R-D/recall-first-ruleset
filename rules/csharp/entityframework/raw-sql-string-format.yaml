@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.csharp.entityframework.raw-sql-string-format
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A raw SQL sink (EF FromSqlRaw/ExecuteSqlRaw/ExecuteSqlCommand or a Dapper
+      Query/Execute method) receives a command string produced by
+      string.Format(...). string.Format performs textual substitution -- it does
+      NOT create database parameters -- so any value formatted into the SQL is
+      injectable. Pass the SQL with native {0} placeholders directly to the Raw
+      overload (which parameterizes them), use FromSqlInterpolated /
+      ExecuteSqlInterpolated, or bind Dapper @-named parameters.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $SET.FromSqlRaw(string.Format(...), ...)
+          - pattern: $SET.FromSqlRawAsync(string.Format(...), ...)
+          - pattern: $DB.Database.ExecuteSqlRaw(string.Format(...), ...)
+          - pattern: $DB.Database.ExecuteSqlRawAsync(string.Format(...), ...)
+          - pattern: $DB.Database.ExecuteSqlCommand(string.Format(...), ...)
+          - pattern: $CONN.Query(string.Format(...), ...)
+          - pattern: $CONN.Query<$T>(string.Format(...), ...)
+          - pattern: $CONN.Execute(string.Format(...), ...)
+          - pattern: $CONN.QueryAsync<$T>(string.Format(...), ...)

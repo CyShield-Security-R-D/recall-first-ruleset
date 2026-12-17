@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.scala.scala-stdlib.quill-infix-injection
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A Quill infix"..." / sql"..." interpolation uses the literal-splice
+      operator '#$', which inserts the value directly into the generated SQL
+      text instead of binding it as a parameter (the plain '$value' form is
+      bound). Quill's infix/sql interpolator already allows arbitrary raw SQL, so
+      a '#$' splice of attacker-controlled input is SQL injection. Use the plain
+      '$value' lift so Quill binds it, or validate a dynamic identifier against a
+      fixed allow-list.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, quill, jdbc]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/zio/zio-quill/issues/223"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '\b(infix|sql)"("")?[^"]*#\$'

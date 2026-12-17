@@ -1,0 +1,53 @@
+rules:
+- id: vygl.python.pyyaml.unsafe-load-any
+  languages:
+  - python
+  severity: WARNING
+  message: An unsafe PyYAML loader is used. yaml.load() without a Loader, or with Loader=Loader/FullLoader/UnsafeLoader (and their C-accelerated twins CLoader/CFullLoader/CUnsafeLoader), as well as yaml.unsafe_load / yaml.full_load and their *_all multi-document variants, can construct arbitrary Python objects and lead to remote code execution when the input is attacker-controlled. Use yaml.safe_load() / yaml.safe_load_all() or pass Loader=yaml.SafeLoader.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - pyyaml
+    references:
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://github.com/yaml/pyyaml/issues/420
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import yaml
+
+        ...
+
+        '
+    - pattern-inside: 'from yaml import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern: yaml.$LD($DATA)
+      - metavariable-regex:
+          metavariable: $LD
+          regex: ^(load|load_all)$
+    - patterns:
+      - pattern: yaml.$LD(..., Loader=yaml.$LOADER, ...)
+      - metavariable-regex:
+          metavariable: $LD
+          regex: ^(load|load_all)$
+      - metavariable-regex:
+          metavariable: $LOADER
+          regex: ^(Loader|FullLoader|UnsafeLoader|CLoader|CFullLoader|CUnsafeLoader)$
+    - pattern: yaml.unsafe_load(...)
+    - pattern: yaml.unsafe_load_all(...)
+    - pattern: yaml.full_load(...)
+    - pattern: yaml.full_load_all(...)

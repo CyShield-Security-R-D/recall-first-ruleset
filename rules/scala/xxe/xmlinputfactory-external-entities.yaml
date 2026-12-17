@@ -1,0 +1,61 @@
+rules:
+  - id: vygl.scala.xxe.xmlinputfactory-external-entities
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A StAX javax.xml.stream.XMLInputFactory is created
+      (XMLInputFactory.newInstance / newFactory / new XMLInputFactory) without
+      disabling external entity / DTD support. By default this factory resolves
+      external entities and DOCTYPE declarations, so parsing attacker-controlled
+      XML allows XML External Entity (XXE) attacks: local file disclosure,
+      server-side request forgery, and denial of service (CWE-611). Harden the
+      factory before use by setting
+      factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+      and factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) (or the
+      equivalent "javax.xml.stream.isSupportingExternalEntities" /
+      "javax.xml.stream.supportDTD" property names).
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [scala, jvm, stax]
+      references:
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: XMLInputFactory.newInstance(...)
+          - pattern: XMLInputFactory.newFactory(...)
+          - pattern: XMLInputFactory.newInstance
+          - pattern: XMLInputFactory.newFactory
+          - pattern: new XMLInputFactory(...)
+          - pattern: javax.xml.stream.XMLInputFactory.newInstance(...)
+          - pattern: javax.xml.stream.XMLInputFactory.newFactory(...)
+      # Do not flag a factory that is hardened by disabling external entities
+      # or DTD support somewhere in the same enclosing scope.
+      - pattern-not-inside: |
+          val $F = $FACTORY
+          ...
+          $F.setProperty("javax.xml.stream.isSupportingExternalEntities", false)
+          ...
+      - pattern-not-inside: |
+          val $F = $FACTORY
+          ...
+          $F.setProperty("javax.xml.stream.supportDTD", false)
+          ...
+      - pattern-not-inside: |
+          val $F = $FACTORY
+          ...
+          $F.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+          ...
+      - pattern-not-inside: |
+          val $F = $FACTORY
+          ...
+          $F.setProperty(XMLInputFactory.SUPPORT_DTD, false)
+          ...

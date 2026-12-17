@@ -1,0 +1,100 @@
+rules:
+- id: vygl.javascript.fastify.code-injection-eval
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fastify request data flows into a dynamic code-execution sink (eval, the Function
+    constructor, or the node:vm module). This allows arbitrary JavaScript / remote code execution. Never
+    evaluate request data as code. Parse structured input with JSON.parse and dispatch on an explicit
+    allowlist of operations instead.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: new Function(...)
+    - pattern: Function(...)
+    - pattern: vm.runInNewContext(...)
+    - pattern: vm.runInThisContext(...)
+    - pattern: vm.runInContext(...)
+    - pattern: vm.compileFunction(...)
+    - pattern: $VM.run(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

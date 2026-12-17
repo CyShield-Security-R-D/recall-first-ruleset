@@ -1,0 +1,80 @@
+rules:
+- id: vygl.go.database-sql.gopg-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A SQL string built with fmt.Sprintf or string concatenation flows into go-pg's raw query execution
+    (Model with Exec / Query / QueryOne / ExecOne). go-pg passes the SQL string directly to PostgreSQL;
+    interpolating dynamic values bypasses placeholder binding and enables SQL injection. Use go-pg's parameterized
+    queries instead, e.g. db.Query(&users, "SELECT * WHERE id = ?", id), with ? placeholders and values
+    as separate arguments.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - go-pg
+    - postgres
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://pg.uptrace.dev/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/go-pg/pg/v10"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-pg/pg/v9"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/go-pg/pg"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - patterns:
+          - pattern: fmt.Sprintf($FMT, ...)
+          - pattern-not: fmt.Sprintf($FMT)
+        - patterns:
+          - pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+          - pattern-not: '"..." + "..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($DEST, $Q, ...)
+      - pattern: $DB.QueryOne($DEST, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecOne($Q, ...)
+      - pattern: $DB.Model($M).TableExpr($Q, ...)
+      - pattern: $DB.Model($M).Where($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

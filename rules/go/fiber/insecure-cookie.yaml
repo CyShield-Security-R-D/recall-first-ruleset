@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.go.fiber.insecure-cookie
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A cookie is set via c.Cookie(&fiber.Cookie{...}) with HTTPOnly disabled, Secure
+      disabled, or SameSite set to "None". HTTPOnly:false exposes the cookie to
+      client-side JavaScript (so an XSS bug can steal it); Secure:false lets the cookie
+      travel over plaintext HTTP where it can be sniffed; SameSite:"None" attaches the
+      cookie to cross-site requests. For session or authentication cookies set
+      HTTPOnly:true, Secure:true, and SameSite:"Lax" or "Strict".
+    metadata:
+      cwe:
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [cookie]
+      technology: [go, fiber]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+        - "https://docs.gofiber.io/api/ctx#cookie"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $C.Cookie(&fiber.Cookie{..., HTTPOnly: false, ...})
+          - pattern: |
+              $C.Cookie(&fiber.Cookie{..., Secure: false, ...})
+          - pattern: |
+              $C.Cookie(&fiber.Cookie{..., SameSite: "None", ...})

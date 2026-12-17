@@ -1,0 +1,60 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-jsonparse-merge
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: The result of JSON.parse() flows into a lodash deep-write helper (_.merge / _.mergeWith / _.defaultsDeep
+    / _.set / _.setWith). JSON parsed from an external source (HTTP body, file, message queue, websocket)
+    frequently contains a "__proto__" key, which these recursive helpers copy onto Object.prototype (prototype
+    pollution, CWE-1321). Sanitize parsed objects (strip __proto__/constructor/prototype) or use a JSON.parse
+    reviver / Object.create(null) before deep-merging.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://github.com/advisories/GHSA-jf85-cpcp-j695
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: JSON.parse(...)
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.merge($DST, ...)
+    - pattern: $L.mergeWith($DST, ...)
+    - pattern: $L.defaultsDeep($DST, ...)
+    - pattern: $L.set($DST, ...)
+    - pattern: $L.setWith($DST, ...)
+    - pattern: merge($DST, ...)
+    - pattern: mergeWith($DST, ...)
+    - pattern: defaultsDeep($DST, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

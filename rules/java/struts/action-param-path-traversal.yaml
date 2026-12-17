@@ -1,0 +1,113 @@
+rules:
+- id: vygl.java.struts.action-param-path-traversal
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: A Struts action parameter (request parameter or a field populated by the ParametersInterceptor)
+    flows into a filesystem path (`new File`, `Paths.get`, `FileInputStream`, `FileReader`). Attacker-controlled
+    input can contain `../` sequences to read or write files outside the intended directory. Canonicalize
+    the resolved path and verify it stays within an allowed base directory.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - java
+    - struts
+    - struts2
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: (javax.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: (jakarta.servlet.http.HttpServletRequest $R).$M(...)
+  - patterns:
+    - pattern: com.opensymphony.xwork2.ActionContext.getContext().getParameters().get(...)
+  - patterns:
+    - pattern: org.apache.struts2.ServletActionContext.getRequest().$M(...)
+  - patterns:
+    - pattern-inside: 'class $C extends com.opensymphony.xwork2.ActionSupport { ... }
+
+        '
+    - pattern-either:
+      - pattern: $GETTER()
+      - pattern: this.$GETTER()
+    - metavariable-regex:
+        metavariable: $GETTER
+        regex: ^get[A-Z].*
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+  - pattern: $P.getFileName()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File(...)
+      - pattern: new java.io.FileInputStream(...)
+      - pattern: new java.io.FileOutputStream(...)
+      - pattern: new java.io.FileReader(...)
+      - pattern: new java.io.FileWriter(...)
+      - pattern: new java.io.RandomAccessFile(...)
+      - pattern: new java.io.PrintStream(...)
+      - pattern: new java.io.PrintWriter(...)
+      - pattern: java.nio.file.Paths.get(...)
+      - pattern: java.nio.file.Path.of(...)
+      - pattern: (java.nio.file.FileSystem $FS).getPath(...)
+      - pattern: java.nio.file.Files.newInputStream(...)
+      - pattern: java.nio.file.Files.newOutputStream(...)
+      - pattern: java.nio.file.Files.newBufferedReader(...)
+      - pattern: java.nio.file.Files.newBufferedWriter(...)
+      - pattern: java.nio.file.Files.readAllBytes(...)
+      - pattern: java.nio.file.Files.readAllLines(...)
+      - pattern: java.nio.file.Files.readString(...)
+      - pattern: java.nio.file.Files.lines(...)
+      - pattern: java.nio.file.Files.write(...)
+      - pattern: java.nio.file.Files.writeString(...)
+      - pattern: java.nio.file.Files.copy(...)
+      - pattern: java.nio.file.Files.move(...)
+      - pattern: java.nio.file.Files.delete(...)
+      - pattern: java.nio.file.Files.deleteIfExists(...)
+      - pattern: java.nio.file.Files.newByteChannel(...)
+      - pattern: java.nio.channels.FileChannel.open(...)
+      - pattern: org.apache.commons.io.FileUtils.readFileToString(...)
+      - pattern: org.apache.commons.io.FileUtils.openInputStream(...)
+    - pattern-not: new $T("...")
+    - pattern-not: new java.io.File("...", "...")
+    - pattern-not: $C.$M("...")
+    - pattern-not: $C.$M("...", "...")

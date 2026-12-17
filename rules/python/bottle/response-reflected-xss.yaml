@@ -1,0 +1,87 @@
+rules:
+- id: vygl.python.bottle.response-reflected-xss
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted data from a Bottle request flows into an HTML response: a string compiled by bottle.template()/SimpleTemplate(...).render(),
+    or a response body assigned an HTML content type (response.body/bottle.response.content_type = ''text/html'').
+    Bottle''s SimpleTemplate only escapes the {{...}} form and not {{!...}}, and a template body built
+    from request data is server-side template injection; reflecting raw request data into HTML is reflected
+    cross-site scripting (XSS). Use a fixed template file and pass user data as named variables, or escape
+    with html.escape() before output.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - python
+    - bottle
+    references:
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://bottlepy.org/docs/dev/stpl.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.query.get(...)
+    - pattern: request.query[...]
+    - pattern: request.query.$NAME
+    - pattern: request.forms.get(...)
+    - pattern: request.forms[...]
+    - pattern: request.params.get(...)
+    - pattern: request.params[...]
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.cookies.get(...)
+    - pattern: request.cookies[...]
+    - pattern: request.get_cookie(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.headers[...]
+    - pattern: request.json
+    - pattern: request.body
+    - pattern: request.url
+    - pattern: request.fullpath
+    - pattern: bottle.request.query.get(...)
+    - pattern: bottle.request.forms.get(...)
+    - pattern: bottle.request.params.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: template($BODY, ...)
+    - pattern: template($BODY)
+    - pattern: bottle.template($BODY, ...)
+    - pattern: bottle.template($BODY)
+    - pattern: SimpleTemplate($BODY).render(...)
+    - pattern: bottle.SimpleTemplate($BODY).render(...)
+    - pattern: $TPL.render(...)
+    - pattern: response.body = $BODY
+    - pattern: bottle.response.body = $BODY
+  pattern-sanitizers:
+  - pattern: html.escape(...)
+  - pattern: markupsafe.escape(...)
+  - pattern: escape(...)
+  - pattern: bleach.clean(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

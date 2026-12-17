@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.csharp.xxe.xmlvalidatingreader-insecure
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern: new XmlValidatingReader(...)
+    message: >-
+      XmlValidatingReader is a deprecated .NET Framework reader that performs DTD
+      validation and, by default, expands external entities through a live
+      XmlUrlResolver. Parsing untrusted XML with it is an XML External Entity
+      (XXE) vector enabling file disclosure, SSRF, and entity-expansion denial of
+      service. Replace it with XmlReader.Create plus a hardened XmlReaderSettings
+      (DtdProcessing.Prohibit and XmlResolver = null), using XSD schema
+      validation if validation is required.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.xml.xmlvalidatingreader"
+      vygl_provenance: net-new

@@ -1,0 +1,1439 @@
+corpus: heldout-h1-stage1-out_of_scope
+entries:
+- id: CVE-2022-32065
+  repo: https://github.com/yangzongzhuan/RuoYi
+  vuln_commit: 6df2609d1add00158d6b9125fb134d0fae1562a9
+  fix_commit: d8b2a9a905fb750fa60e2400238cf4750a77c5e6
+  cwe: 434
+  class: file-upload
+  severity: medium
+  files:
+  - path: ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysProfileController.java
+    lines:
+    - 171
+  sink_note: "avatar upload accepts the default extension list incl. html instead of images only"
+  sast_detectable: false
+  reason_if_not: The defect is an over-permissive default extension allow-list (includes html/htm) reached through a project-specific helper overload; the call site shows no dangerous API by itself and locating the flaw needs cross-file knowledge of FileUploadUtils/MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION.
+  fix_summary: Avatar upload now passes MimeTypeUtils.IMAGE_EXTENSION so only image extensions are accepted.
+  source: https://github.com/yangzongzhuan/RuoYi/commit/d8b2a9a905fb750fa60e2400238cf4750a77c5e6
+- id: CVE-2024-22189
+  repo: https://github.com/quic-go/quic-go
+  vuln_commit: 9971fedd42e9cb853d05fa94809d84743ffa010f
+  fix_commit: 4a99b816ae3ab03ae5449d15aac45147c85ed47a
+  cwe: 770
+  class: dos
+  severity: high
+  files:
+  - path: framer.go
+    lines:
+    - 76
+  sink_note: "control frame queue grows without bound when peer withholds ACKs"
+  sast_detectable: false
+  reason_if_not: Unbounded growth of an in-memory queue driven by peer protocol behaviour (resource exhaustion); the append itself is an ordinary construct and the defect is the absence of a queue limit, which requires protocol-level reasoning.
+  fix_summary: Caps the control frame queue at 16384 entries and closes the connection when the cap is exceeded.
+  source: https://github.com/quic-go/quic-go/commit/4a99b816ae3ab03ae5449d15aac45147c85ed47a
+- id: CVE-2018-8266
+  repo: https://github.com/chakra-core/ChakraCore
+  vuln_commit: 63ae30a750a4a0b2a2eb61a35dd3d2fc10104a90
+  fix_commit: d52c72d247cfe6348ae563c6bb4118aa8c42aabf
+  cwe: 843
+  class: memory-safety
+  severity: high
+  files:
+  - path: lib/Backend/GlobOptFields.cpp
+    lines:
+    - 787
+    - 789
+  - path: lib/Backend/Lower.cpp
+    lines:
+    - 7444
+    - 7445
+    - 7446
+    - 7447
+    - 7448
+  sast_detectable: false
+  reason_if_not: JIT compiler optimisation-logic bug (missing type-check requirement across optimisation passes leading to type confusion in generated code); no dangerous API or injectable expression exists in the source, locating it needs semantic reasoning about the compiler's invariants across several files.
+  fix_summary: Added a typeCheckRequired flag on PropertySymOpnd, set in FinishOptPropOp when an object-header-inlined type sym is live and the type was not checked, and honoured it in the backward pass and in Lowerer::GenerateCachedTypeCheck.
+  source: https://github.com/chakra-core/ChakraCore/commit/d52c72d247cfe6348ae563c6bb4118aa8c42aabf
+- id: CVE-2021-41138
+  repo: https://github.com/paritytech/frontier
+  vuln_commit: 0a8e696fdfb9ce73a7f99941a2f2ec22eefd4f38
+  fix_commit: 146bb48849e5393004be5c88beefe76fdf009aba
+  cwe: 20
+  class: other
+  severity: medium
+  files:
+  - path: frame/ethereum/src/lib.rs
+    lines:
+    - 262
+    - 290
+  - path: primitives/self-contained/src/checked_extrinsic.rs
+    lines:
+    - 138
+  sink_note: "transaction applied in block execution without the validity checks that only the pool ran"
+  sast_detectable: false
+  reason_if_not: 'Missing validation in the state-transition path: validity checks (nonce, balance, gas limit, chain id) existed only in the transaction-pool path and were never executed when applying a block. Absence of a check / business logic; no injectable expression or dangerous API.'
+  fix_summary: Split validation into pool and in-block variants and call validate_transaction_in_block via a new pre_dispatch_self_contained hook before applying self-contained/pre-log transactions.
+  source: https://github.com/paritytech/frontier/commit/146bb48849e5393004be5c88beefe76fdf009aba
+- id: CVE-2020-28498
+  repo: https://github.com/indutny/elliptic
+  vuln_commit: e71b2d9359c5fe9437fbf46f1f05096de447de57
+  fix_commit: 441b7428b0e8f6636c42118ad2aaa186d3c34c3f
+  cwe: 347
+  class: weak-crypto
+  severity: medium
+  files:
+  - path: lib/elliptic/ec/key.js
+    lines:
+    - 103
+  sink_note: "ECDH with a peer point never validated to be on the curve (twist attack leaks private key)"
+  sast_detectable: false
+  reason_if_not: Missing cryptographic validation (public point not checked to be on the curve before ECDH); a protocol/crypto design flaw, the multiplication itself is not a dangerous API pattern.
+  fix_summary: Added an assertion that the peer public point validates before deriving the ECDH shared secret.
+  source: https://github.com/indutny/elliptic/commit/441b7428b0e8f6636c42118ad2aaa186d3c34c3f
+- id: CVE-2026-34976
+  repo: https://github.com/dgraph-io/dgraph
+  vuln_commit: fe4d20e3c64a327a5e2e0150bbb2bdd3ab98f3c0
+  fix_commit: b15c87e9353e36618bf8e0df3bd945c0ce7105ef
+  cwe: 862
+  class: access-control
+  severity: critical
+  files:
+  - path: graphql/admin/admin.go
+    lines:
+    - 744
+  sink_note: "mutation resolver registered with no auth middleware entry in adminMutationMWConfig"
+  sast_detectable: false
+  reason_if_not: 'Missing authorization: the restoreTenant admin mutation has no entry in the middleware map so no auth middleware is applied; absence of a map entry is not an injectable expression or dangerous API use.'
+  fix_summary: Adds restoreTenant to the admin mutation middleware config with guardian-of-galaxy auth middlewares.
+  source: https://github.com/dgraph-io/dgraph/commit/b15c87e9353e36618bf8e0df3bd945c0ce7105ef
+- id: CVE-2020-36620
+  repo: https://github.com/Brondahl/EnumStringValues
+  vuln_commit: ef21bf130d20c7c7c4122a9dee2eda0a766bede2
+  fix_commit: c0fc7806beb24883cc2f9543ebc50c0820297307
+  cwe: 400
+  class: dos
+  severity: low
+  files:
+  - path: EnumStringValues/EnumExtensions.cs
+    lines:
+    - 274
+  sast_detectable: false
+  reason_if_not: Unbounded growth of a static cache keyed by caller-supplied strings; this is resource exhaustion through program logic, not a specific dangerous API or injectable expression (ConcurrentDictionary.GetOrAdd is benign in itself).
+  fix_summary: Replaced the lazily populated per-string cache with a dictionary pre-built from the enum's defined string values and a TryGetValue lookup, so invalid input strings are never cached.
+  source: https://github.com/Brondahl/EnumStringValues/commit/c0fc7806beb24883cc2f9543ebc50c0820297307
+- id: CVE-2026-6553
+  repo: https://github.com/TYPO3/typo3
+  vuln_commit: d02c8927fdf27377bcbf9272f1c7e7c78e9b3b43
+  fix_commit: 9a6e913f70767f63b322ae3e2d2f4e302624c291
+  cwe: 312
+  class: information-exposure
+  severity: high
+  files:
+  - path: typo3/sysext/backend/Classes/Controller/SetupModuleController.php
+    lines:
+    - 349
+  sast_detectable: false
+  reason_if_not: 'Business-logic data-handling flaw: a loop over all schema columns copies every submitted field (including password/password2) into the serialized user-settings array; no dangerous API or injectable expression, the defect is which field names reach an ordinary array assignment.'
+  fix_summary: Submitted data is split into be_users and user_settings partitions with prefixed field names, disallowed field names (password, password2, ...) are skipped and explicitly unset from uc, and an upgrade wizard scrubs stored credentials.
+  source: https://github.com/TYPO3/typo3/commit/9a6e913f70767f63b322ae3e2d2f4e302624c291
+- id: CVE-2017-1000430
+  repo: https://github.com/alicemaz/rust-base64
+  vuln_commit: 21a9389cf340f1e36e48856859d5713b97744383
+  fix_commit: 24ead980daf11ba563e4fb2516187a56a71ad319
+  cwe: 190
+  class: buffer-overflow
+  severity: critical
+  files:
+  - path: src/lib.rs
+    lines:
+    - 186
+    - 190
+    - 194
+    - 198
+    - 227
+  sast_detectable: false
+  reason_if_not: Integer overflow in plain usize size arithmetic (encoded_size) leading to an under-sized reserve followed by unchecked ptr::write; locating it requires arithmetic range reasoning and linking the size computation to the later unsafe writes, not a recognisable dangerous construct at a line.
+  fix_summary: encoded_size now uses checked arithmetic and returns Option; callers panic on overflow instead of reserving a wrapped size.
+  source: https://github.com/alicemaz/rust-base64/commit/24ead980daf11ba563e4fb2516187a56a71ad319
+- id: CVE-2026-26314
+  repo: https://github.com/ethereum/go-ethereum
+  vuln_commit: 46bee92f9e64c0a06a12586a5d21cffc49d1ba8e
+  fix_commit: 895a8597cb16c02203e38707ed2d1da5c500fe60
+  cwe: 20
+  class: other
+  severity: high
+  files:
+  - path: crypto/secp256k1/ext.h
+    lines:
+    - 112
+    - 113
+  - path: crypto/secp256k1/curve.go
+    lines:
+    - 75
+  sink_note: "overflow result ignored, out-of-range coordinates accepted"
+  sast_detectable: false
+  reason_if_not: Missing range validation of elliptic-curve coordinates (x,y >= field prime accepted); a cryptographic input-validation logic flaw with no injectable expression. The C side is an ignored return value of a library function, which needs semantic knowledge of that function.
+  fix_summary: Rejects curve points whose coordinates are not below the field prime in IsOnCurve (cgo and nocgo) and in the C scalar multiplication helper.
+  source: https://github.com/ethereum/go-ethereum/commit/895a8597cb16c02203e38707ed2d1da5c500fe60
+- id: CVE-2026-73492
+  repo: https://github.com/flavorjones/loofah
+  vuln_commit: 5e91af861e3cdab47b91dd0b81f3afdfd13a5e19
+  fix_commit: f1be9d893b5a8dd79240441a912d8897e74c38c0
+  cwe: 79
+  class: xss
+  severity: low
+  files:
+  - path: lib/loofah/html5/scrub.rb
+    lines:
+    - 17
+    - 179
+  sast_detectable: false
+  reason_if_not: Incomplete normalization inside a sanitizer library's own URI allow-list logic (semicolon-less numeric character references are not decoded before the scheme check). There is no injectable sink or dangerous API in the file; recognising the defect requires knowing browser HTML entity-decoding semantics, i.e. a logic/semantic flaw rather than a pattern or taint flow.
+  fix_summary: Added decoding of semicolon-less numeric character references in allowed_uri? and made URI_PROTOCOL_REGEX use the encoded-colon-aware PROTOCOL_SEPARATOR.
+  source: https://github.com/flavorjones/loofah/commit/f1be9d893b5a8dd79240441a912d8897e74c38c0
+- id: CVE-2026-26066
+  repo: https://github.com/ImageMagick/ImageMagick
+  vuln_commit: a48c7cb285ae1994b006cfbe7230c6a3545ecad2
+  fix_commit: 880057ce34f6da9dff2fe3b290bbbc45b743e613
+  cwe: 835
+  class: dos
+  severity: medium
+  files:
+  - path: coders/meta.c
+    lines:
+    - 1916
+    - 1917
+  sast_detectable: false
+  reason_if_not: Infinite loop caused by a loop-progress logic error (loop variable reset instead of reading the next byte); no dangerous API or injectable expression, detection needs loop-termination reasoning.
+  fix_summary: Replaced c=0 with c=ReadBlobByte(ifile) before the continue in formatIPTC so the loop consumes input and reaches EOF.
+  source: https://github.com/ImageMagick/ImageMagick/commit/880057ce34f6da9dff2fe3b290bbbc45b743e613
+- id: CVE-2025-58359
+  repo: https://github.com/ZcashFoundation/frost
+  vuln_commit: f62ee736bcc604e6034b56ae3fe962b476525ab5
+  fix_commit: 379ef689c733b3d9c80fd409071d4f3af4dafed2
+  cwe: 325
+  class: other
+  severity: medium
+  files:
+  - path: frost-core/src/keys/refresh.rs
+    lines:
+    - 109
+    - 112
+    - 330
+  sast_detectable: false
+  reason_if_not: Missing protocol-level validation (refreshed share's min_signers not compared with the existing key package's threshold); cryptographic protocol logic with no dangerous construct at any line.
+  fix_summary: refresh_share and refresh_dkg_shares now return Error::InvalidMinSigners when the refresh material's min_signers differs from the current key package's.
+  source: https://github.com/ZcashFoundation/frost/commit/379ef689c733b3d9c80fd409071d4f3af4dafed2
+- id: CVE-2022-29050
+  repo: https://github.com/jenkinsci/publish-over-ftp-plugin
+  vuln_commit: 6cb3f46d8682df54027b7b9231a9dcc65dd6f80f
+  fix_commit: b265201428557ab91304e06199ad38221efc23e7
+  cwe: 352
+  class: csrf
+  severity: high
+  files:
+  - path: src/main/java/jenkins/plugins/publish_over_ftp/descriptor/BapFtpCredentialsDescriptor.java
+    lines:
+    - 57
+  - path: src/main/java/jenkins/plugins/publish_over_ftp/descriptor/BapFtpHostConfigurationDescriptor.java
+    lines:
+    - 73
+  - path: src/main/java/jenkins/plugins/publish_over_ftp/descriptor/BapFtpPublisherPluginDescriptor.java
+    lines:
+    - 131
+  sink_note: "state-changing/connecting endpoint reachable by GET with no permission check"
+  sast_detectable: false
+  reason_if_not: 'CSRF plus missing permission check on Jenkins form-validation endpoints: the defect is the absence of @RequirePOST and checkPermission, not an injectable expression or dangerous API use.'
+  fix_summary: Added @RequirePOST to the doTestConnection endpoints and Jenkins.ADMINISTER / Item.CONFIGURE permission checks.
+  source: https://github.com/jenkinsci/publish-over-ftp-plugin/commit/b265201428557ab91304e06199ad38221efc23e7
+- id: CVE-2025-66017
+  repo: https://github.com/LFDT-Lockness/cggmp21
+  vuln_commit: 9ddcc57417206178b8ee07398db158a66b37b712
+  fix_commit: 9d98157e151596573cb071da59d27a4e0ac9b8dc
+  cwe: 327
+  class: weak-crypto
+  severity: high
+  files:
+  - path: cggmp21/src/signing.rs
+    lines:
+    - 59
+    - 1399
+    - 1401
+  sink_note: "DataToSign constructible from an arbitrary scalar with unknown preimage, then accepted by Presignature::issue_partial_signature"
+  sast_detectable: false
+  reason_if_not: 'Cryptographic protocol/API design flaw: a raw prehashed scalar could be used with a presignature (message chosen after presignature generation) enabling forgery; the fix is a type-level API redesign. Nothing at a line is a dangerous construct recognisable by pattern or taint analysis.'
+  fix_summary: Introduced PrehashedDataToSign for raw scalars and restricted presignature partial signing to DataToSign built from the original message (escape hatch behind an insecure feature flag).
+  source: https://github.com/LFDT-Lockness/cggmp21/commit/9d98157e151596573cb071da59d27a4e0ac9b8dc
+- id: CVE-2023-38700
+  repo: https://github.com/matrix-org/matrix-appservice-irc
+  vuln_commit: cb064b70f28974976044c89eaf5ef192f2ff0ee1
+  fix_commit: 8bbd2b69a16cbcbeffdd9b5c973fd89d61498d75
+  cwe: 200
+  class: information-exposure
+  severity: low
+  files:
+  - path: src/bridge/MatrixHandler.ts
+    lines:
+    - 1051
+    - 1279
+    - 1388
+  sink_note: "cache lookup not scoped to event.room_id leaks message text from other bridged rooms"
+  sast_detectable: false
+  reason_if_not: 'Information exposure through logic: the reply/edit event cache is keyed by event id only, so an event id from another room resolves to that room''s cached message body; no dangerous API or injectable expression is involved.'
+  fix_summary: Event cache keys now include the room id, and lookups pass event.room_id.
+  source: https://github.com/matrix-org/matrix-appservice-irc/commit/8bbd2b69a16cbcbeffdd9b5c973fd89d61498d75
+- id: CVE-2025-9467
+  repo: https://github.com/vaadin/flow-components
+  vuln_commit: c6aa2b2360480091eabbc688be4713462eacc446
+  fix_commit: bfe9e507cdcc5d90a2312c8f0162f798a29ba635
+  cwe: 434
+  class: file-upload
+  severity: medium
+  files:
+  - path: vaadin-upload-flow-parent/vaadin-upload-flow/src/main/java/com/vaadin/flow/component/upload/Upload.java
+    lines:
+    - 471
+  sink_note: "flag cleared when any single upload ends, cancelling the interruption of the other concurrent uploads"
+  sast_detectable: false
+  reason_if_not: State-handling logic error under concurrent uploads (interrupt flag reset when any upload ends, so remaining uploads are no longer interrupted); no injectable expression or dangerous API, requires reasoning about concurrent upload lifecycle.
+  fix_summary: The interrupted flag is now reset only when no active uploads remain, and the field was made volatile.
+  source: https://github.com/vaadin/flow-components/commit/bfe9e507cdcc5d90a2312c8f0162f798a29ba635
+- id: CVE-2020-35381
+  repo: https://github.com/buger/jsonparser
+  vuln_commit: e015c376c426ffb48c325e47081849584b9457ca
+  fix_commit: df3ea76ece10095374fd1c9a22a4fb85a44efc42
+  cwe: 125
+  class: dos
+  severity: high
+  files:
+  - path: parser.go
+    lines:
+    - 311
+  sast_detectable: false
+  reason_if_not: Out-of-range slice expression on a caller-supplied key (panic) caused by a missing length/shape check; locating it requires value-range reasoning rather than a recognisable dangerous construct.
+  fix_summary: Validates that the array-index key has at least 3 chars and is bracketed before slicing it.
+  source: https://github.com/buger/jsonparser/commit/df3ea76ece10095374fd1c9a22a4fb85a44efc42
+- id: CVE-2026-29069
+  repo: https://github.com/craftcms/cms
+  vuln_commit: 1f306196c7c56867cf00240f7b3731850fe9f057
+  fix_commit: c3d02d4a7246f516933f42106c0a67ce062f68d8
+  cwe: 306
+  class: access-control
+  severity: high
+  files:
+  - path: src/controllers/UsersController.php
+    lines:
+    - 166
+    - 1782
+  sast_detectable: false
+  reason_if_not: 'Missing authentication/authorization: the action is whitelisted for anonymous access and performs no permission check; there is no injectable expression or dangerous API.'
+  fix_summary: Removed send-activation-email from the anonymous-allowed action list and replaced requirePostRequest() with a new userActionChecks() (Pro edition, POST, CP request, editUsers permission) across the user-management actions; also removed actionVerifyPassword.
+  source: https://github.com/craftcms/cms/commit/c3d02d4a7246f516933f42106c0a67ce062f68d8
+- id: CVE-2026-24785
+  repo: https://github.com/jmlepisto/clatter
+  vuln_commit: 0fb7a00c0a64a4d4c53bf3319ace8385e4babb87
+  fix_commit: b65ae6e9b8019bed5407771e21f89ddff17c5a71
+  cwe: 327
+  class: weak-crypto
+  severity: high
+  files:
+  - path: src/handshakepattern.rs
+    lines:
+    - 433
+    - 451
+    - 511
+    - 532
+    - 1257
+    - 1339
+  - path: src/handshakestate/nq.rs
+    lines:
+    - 310
+  - path: src/handshakestate/pq.rs
+    lines:
+    - 318
+  - path: src/handshakestate/hybrid.rs
+    lines:
+    - 577
+  sink_note: "payload encrypted after psk token without the sender having mixed in own ephemeral randomness (PSK validity rule)"
+  sast_detectable: false
+  reason_if_not: Noise protocol rule violation (PSK-derived key used to encrypt before the party contributed its own ephemeral randomness); a protocol/cryptographic design flaw spanning handshake pattern definitions and the state machine, not a per-line dangerous construct.
+  fix_summary: Added runtime tracking of psk_applied/own_randomness_applied with a PskValidityViolation error, PQ token ordering checks, and removed the predefined patterns that violate the rule.
+  source: https://github.com/jmlepisto/clatter/commit/b65ae6e9b8019bed5407771e21f89ddff17c5a71
+- id: CVE-2023-46445
+  repo: https://github.com/ronf/asyncssh
+  vuln_commit: f67234fb3c36242be0c5c9f29e1fdbbe544fc4e0
+  fix_commit: 83e43f5ea3470a8617fc388c72b062c7136efd7e
+  cwe: 345
+  class: other
+  severity: medium
+  files:
+  - path: asyncssh/connection.py
+    lines:
+    - 1541
+    - 1547
+    - 2120
+  sink_note: "EXT_INFO (and other handshake messages) accepted in protocol states where they must be rejected, allowing message injection during the handshake"
+  sast_detectable: false
+  reason_if_not: SSH protocol state-machine flaw (missing checks on when handshake messages may be accepted); no injectable expression or dangerous API call, requires protocol-level reasoning.
+  fix_summary: The packet dispatcher and service/ext-info/userauth handlers gain state checks (new _can_recv_ext_info and _auth_final flags, ProtocolError on out-of-sequence messages).
+  source: https://github.com/ronf/asyncssh/commit/83e43f5ea3470a8617fc388c72b062c7136efd7e
+- id: CVE-2026-21728
+  repo: https://github.com/grafana/tempo
+  vuln_commit: db67d66f178216c91707be6a4fb2da595293c704
+  fix_commit: 650eb1985a0776789c8564122990f588a742356f
+  cwe: 770
+  class: dos
+  severity: high
+  files:
+  - path: modules/frontend/config.go
+    lines:
+    - 97
+  sink_note: "default of 0 means no upper bound on search result limit"
+  sast_detectable: false
+  reason_if_not: Insecure default configuration value (search max_result_limit 0 = unlimited) enabling resource exhaustion; a plain integer literal in a config struct with no dangerous construct.
+  fix_summary: Sets the default search max_result_limit to 256*1024 instead of unlimited.
+  source: https://github.com/grafana/tempo/commit/650eb1985a0776789c8564122990f588a742356f
+- id: CVE-2025-53354
+  repo: https://github.com/zauberzeug/nicegui
+  vuln_commit: 3ebfd726b083c2d03e3ed33c25aa6c282b5478e1
+  fix_commit: 4673dc35c94a0c7339e2164378b0977332e60775
+  cwe: 79
+  class: xss
+  severity: medium
+  files:
+  - path: nicegui/elements/html.py
+    lines:
+    - 17
+  - path: nicegui/elements/chat_message.py
+    lines:
+    - 51
+  sink_note: "ui.html renders caller-supplied content as raw HTML with no sanitisation option"
+  sast_detectable: false
+  reason_if_not: 'Unsafe-by-default library API design: the raw-HTML sink is the library function itself and the tainted data only appears in downstream application code, so there is no in-file injectable expression to match.'
+  fix_summary: ui.html gains a required sanitize argument (callable or False) applied to content, and ui.chat_message forwards a sanitize argument when text_html=True.
+  source: https://github.com/zauberzeug/nicegui/commit/4673dc35c94a0c7339e2164378b0977332e60775
+- id: CVE-2018-8030
+  repo: https://github.com/apache/qpid-broker-j
+  vuln_commit: 560d4a3b3a51deb4cb79303976cd87a16b8e0997
+  fix_commit: 025b48f3193e2b10b1c41d2bc3bcfc9cfc238a27
+  cwe: 770
+  class: dos
+  severity: high
+  files:
+  - path: broker-plugins/amqp-0-8-protocol/src/main/java/org/apache/qpid/server/protocol/v0_8/AMQChannel.java
+    lines:
+    - 2220
+  sink_note: "executed even when bodySize exceeds the maximum message size"
+  sast_detectable: false
+  reason_if_not: Control-flow logic error (missing else after an over-size rejection) leading to resource exhaustion/DoS; no specific dangerous construct or tainted sink for a pattern or taint analyser.
+  fix_summary: publishContentHeader is now called only in the else branch of the maximum-message-size check.
+  source: https://github.com/apache/qpid-broker-j/commit/025b48f3193e2b10b1c41d2bc3bcfc9cfc238a27
+- id: CVE-2019-13209
+  repo: https://github.com/rancher/rancher
+  vuln_commit: 88e9e38dc862391555737e2d7e2176529f78e8c1
+  fix_commit: 0ddffe484adccb9e37d9432e8e625d8ebbfb0088
+  cwe: 346
+  class: csrf
+  severity: high
+  files:
+  - path: server/server.go
+    lines:
+    - 62
+  sink_note: "authenticated handler chain accepts websocket upgrades with no Origin validation"
+  sast_detectable: false
+  reason_if_not: Missing Origin check on websocket upgrade requests (cross-site websocket hijacking / CSRF); the defect is an absent check in the handler chain, not an injectable expression.
+  fix_summary: Adds a websocket middleware that rejects upgrade requests whose Origin does not match the request host and inserts it into the server handler chain.
+  source: https://github.com/rancher/rancher/commit/0ddffe484adccb9e37d9432e8e625d8ebbfb0088
+- id: CVE-2021-28032
+  repo: https://github.com/bennetthardwick/nano-arena
+  vuln_commit: f5306c73a0f8f260eb49f9f0a8509ef85f038244
+  fix_commit: 6b83f9d0708337a9f8b709c1624a8587021ceba2
+  cwe: 416
+  class: memory-safety
+  severity: critical
+  files:
+  - path: src/lib.rs
+    lines:
+    - 227
+    - 229
+    - 231
+  sast_detectable: false
+  reason_if_not: 'Rust unsoundness / aliasing: split_at calls the caller-supplied Borrow<Idx>::borrow() twice, so a malicious impl can return different indices and obtain two live &mut T to the same element. A memory-safety logic bug requiring semantic reasoning about trait-impl behaviour, not a dangerous API pattern.'
+  fix_summary: split_at now calls selected.borrow() once and reuses the result for both the lookup and the ArenaSplit.
+  source: https://github.com/bennetthardwick/nano-arena/commit/6b83f9d0708337a9f8b709c1624a8587021ceba2
+- id: CVE-2025-30086
+  repo: https://github.com/goharbor/harbor
+  vuln_commit: 1641c799ed1a7545c532afbae74633b0bdfce8a4
+  fix_commit: dce7d9f5cffbd0d0c5d27e7a2f816f65a930702c
+  cwe: 200
+  class: information-exposure
+  severity: medium
+  files:
+  - path: src/lib/orm/metadata.go
+    lines:
+    - 48
+  sink_note: "returns existence, ignoring k.Filterable, so every model field is filterable"
+  sast_detectable: false
+  reason_if_not: 'Logic bug: metadata.Filterable returns key existence instead of the key''s Filterable flag, so fields tagged non-filterable (password, salt, secrets) can be used in ORM query filters and leaked via an oracle; information exposure through logic, no injectable sink.'
+  fix_summary: Makes Filterable honour the per-field filter flag and tags secret model fields as non-filterable.
+  source: https://github.com/goharbor/harbor/commit/dce7d9f5cffbd0d0c5d27e7a2f816f65a930702c
+- id: CVE-2021-38192
+  repo: https://github.com/tokio-rs/prost
+  vuln_commit: 0833d467bd55ee7ff427e0484fc299366ad9ab7d
+  fix_commit: 59f2a7311dd6540696bfd0145f5281ce495f4385
+  cwe: 190
+  class: dos
+  severity: high
+  files:
+  - path: prost-types/src/lib.rs
+    lines:
+    - 38
+    - 44
+    - 47
+    - 107
+    - 113
+    - 151
+    - 153
+    - 156
+  sink_note: "unchecked add overflows on untrusted Timestamp/Duration values"
+  sast_detectable: false
+  reason_if_not: Integer overflow in plain +=/-= arithmetic on attacker-controlled i64 seconds (and unchecked SystemTime +/-) causing panic or wrong values; arithmetic range reasoning, no specific dangerous construct.
+  fix_summary: normalize() uses checked_add/checked_sub with saturation, and SystemTime conversion became TryFrom using checked arithmetic.
+  source: https://github.com/tokio-rs/prost/commit/59f2a7311dd6540696bfd0145f5281ce495f4385
+- id: CVE-2022-41233
+  repo: https://github.com/jenkinsci/rundeck-plugin
+  vuln_commit: 8f8d88732dfbb12703285815d65ea46dce560c69
+  fix_commit: 032b3bb9eafee5f83e3ddeb023eb34d0eeae19b7
+  cwe: 862
+  class: access-control
+  severity: medium
+  files:
+  - path: src/main/java/org/jenkinsci/plugins/rundeck/OptionProvider.java
+    lines:
+    - 64
+    - 251
+  sink_note: "artifacts enumerated and returned without checking the Run.ARTIFACTS permission"
+  sast_detectable: false
+  reason_if_not: Missing authorization check (Run.ARTIFACTS permission) before listing build artifacts; absence of a permission check is not an injectable expression or dangerous API.
+  fix_summary: Added checkArtifactPermissions(build) (Run.ARTIFACTS when artifact permission is enabled) before artifacts are listed.
+  source: https://github.com/jenkinsci/rundeck-plugin/commit/032b3bb9eafee5f83e3ddeb023eb34d0eeae19b7
+- id: CVE-2026-26205
+  repo: https://github.com/open-policy-agent/opa-envoy-plugin
+  vuln_commit: dd0d2044efa7336b5beeda0485ee5ae136354e9c
+  fix_commit: 58c44d4ec408d5852d1d0287599e7d5c5e2bc5c3
+  cwe: 863
+  class: auth-bypass
+  severity: high
+  files:
+  - path: envoyauth/request.go
+    lines:
+    - 115
+    - 120
+  sast_detectable: false
+  reason_if_not: 'Parser-differential logic flaw: url.Parse treats a leading ''//'' in a request-target as an authority, dropping the first path segment from input.parsed_path and bypassing policy checks. url.Parse is not a dangerous API in itself; recognising the misuse needs semantic knowledge of request-target vs URL parsing.'
+  fix_summary: Stops using url.Parse for the request-target; splits on '?' and uses url.PathUnescape and url.ParseQuery instead.
+  source: https://github.com/open-policy-agent/opa-envoy-plugin/commit/58c44d4ec408d5852d1d0287599e7d5c5e2bc5c3
+- id: CVE-2019-10459
+  repo: https://github.com/jenkinsci/mattermost-plugin
+  vuln_commit: b085597ad25004bd49ba4411d468eaed84d138e9
+  fix_commit: c6e509307812d93ba295a35dea95016f007de158
+  cwe: 522
+  class: information-exposure
+  severity: medium
+  files:
+  - path: src/main/java/jenkins/plugins/mattermost/MattermostNotifier.java
+    lines:
+    - 42
+    - 337
+  sink_note: "secret webhook URL persisted in plain text in job/global config XML"
+  sast_detectable: false
+  reason_if_not: 'Insecure storage of a secret: a webhook endpoint held in a plain String field that Jenkins persists unencrypted. Recognising that this particular String is a credential requires semantic/domain knowledge; there is no dangerous API call or injectable expression.'
+  fix_summary: Changed the type of the endpoint fields, getters and setters from String to hudson.util.Secret so the value is stored encrypted.
+  source: https://github.com/jenkinsci/mattermost-plugin/commit/c6e509307812d93ba295a35dea95016f007de158
+- id: CVE-2026-55764
+  repo: https://github.com/klever-io/klever-go
+  vuln_commit: 085a5d1c9956b71efa8546b7b66314237324c80c
+  fix_commit: 8bcc600b0ac88070740c63c7ce1c8a968dd85251
+  cwe: 190
+  class: other
+  severity: high
+  files:
+  - path: core/kapp/systemAccount/systemAcount.go
+    lines:
+    - 132
+    - 136
+  sast_detectable: false
+  reason_if_not: Signed int64 overflow in an addition whose wrapped result defeats a subsequent supply-cap comparison; integer overflow leading to a business-logic error.
+  fix_summary: Rejects an SFT add whose positive amount makes Circulation decrease (overflow), gated behind the FixMarketBuyOverflow fork flag.
+  source: https://github.com/klever-io/klever-go/commit/8bcc600b0ac88070740c63c7ce1c8a968dd85251
+- id: CVE-2022-48216
+  repo: https://github.com/Uniswap/universal-router
+  vuln_commit: 3615111b58b467f86edbf5df8d4a160df6278944
+  fix_commit: d82c6685ef566d9b280651c99f4b93a8454c08a8
+  cwe: 1265
+  class: other
+  severity: high
+  files:
+  - path: contracts/UniversalRouter.sol
+    lines:
+    - 29
+    - 41
+  sink_note: "no reentrancy lock: external callees reached via dispatch() can re-enter"
+  sast_detectable: false
+  reason_if_not: 'Reentrancy / missing lock in a router design: a third-party contract called during execute() can re-enter execute() and sweep funds held mid-transaction. Locating it needs reasoning about external calls made in other contracts (Dispatcher and protocol modules); the annotated line contains no dangerous expression of its own.'
+  fix_summary: Added a ReentrancyLock base contract and applied its isNotLocked modifier to UniversalRouter.execute().
+  source: https://github.com/Uniswap/universal-router/commit/d82c6685ef566d9b280651c99f4b93a8454c08a8
+- id: CVE-2026-33671
+  repo: https://github.com/micromatch/picomatch
+  vuln_commit: 0db7dd70651ca7c8265601c0442a996ed32e3238
+  fix_commit: 5eceecd27543b8e056b9307d69e105ea03618a7d
+  cwe: 1333
+  class: redos
+  severity: high
+  files:
+  - path: lib/parse.js
+    lines:
+    - 237
+    - 267
+  sink_note: "closes a +()/*() extglob as a quantified regex group with no limit on nested or overlapping repetition"
+  sast_detectable: false
+  reason_if_not: ReDoS arises from regex source generated at runtime out of a user glob (nested/overlapping +() and *() extglob quantifiers); there is no vulnerable regex literal, and the generated source is compiled in another file (lib/picomatch.js new RegExp(source,...)). Detecting it requires reasoning about what the glob-to-regex translator can emit.
+  fix_summary: Added analysis of repeated extglobs (new maxExtglobRecursion option, default 0) that turns risky nested/overlapping +() and *() patterns into literals or a safe character-class form.
+  source: https://github.com/micromatch/picomatch/commit/5eceecd27543b8e056b9307d69e105ea03618a7d
+- id: CVE-2024-27309
+  repo: https://github.com/apache/kafka
+  vuln_commit: 08b68583fa1042c9b9473e4dc9352a3b45c772fb
+  fix_commit: c000b1fae2bd7d4b76713a53508f128a13431ab6
+  cwe: 863
+  class: access-control
+  severity: high
+  files:
+  - path: metadata/src/main/java/org/apache/kafka/metadata/migration/KRaftMigrationZkWriter.java
+    lines:
+    - 624
+    - 633
+    - 635
+  sast_detectable: false
+  reason_if_not: Business-logic error in ACL delta reconciliation during ZK-to-KRaft migration (deleted ACLs not correctly propagated to ZooKeeper); no dangerous API or injectable expression, requires semantic reasoning about metadata images.
+  fix_summary: handleAclsDelta now derives changed/deleted resource patterns from the delta and the previous image and rewrites or deletes each affected resource's full ACL set; AclsDelta.deleted() was removed.
+  source: https://github.com/apache/kafka/commit/c000b1fae2bd7d4b76713a53508f128a13431ab6
+- id: CVE-2024-36620
+  repo: https://github.com/moby/moby
+  vuln_commit: e829cca0eef5ef26fd77fec2a7a3827ab8cb72ef
+  fix_commit: ab570ab3d62038b3d26f96a9bb585d0b6095b9b4
+  cwe: 476
+  class: dos
+  severity: medium
+  files:
+  - path: daemon/images/image_history.go
+    lines:
+    - 48
+  sast_detectable: false
+  reason_if_not: Nil pointer dereference of an optional *time.Time field from image config; identifying that h.Created may be nil requires knowledge of the type and data provenance, not a dangerous construct.
+  fix_summary: Checks h.Created for nil before calling Unix().
+  source: https://github.com/moby/moby/commit/ab570ab3d62038b3d26f96a9bb585d0b6095b9b4
+- id: CVE-2025-27498
+  repo: https://github.com/RustCrypto/AEADs
+  vuln_commit: 8cda109f1128c4c7953a0bb0f53e1056d537e462
+  fix_commit: d1d749ba57e38e65b0e037cd744d0b17f7254037
+  cwe: 347
+  class: information-exposure
+  severity: medium
+  files:
+  - path: ascon-aead/src/asconcore.rs
+    lines:
+    - 357
+    - 363
+  sink_note: "buffer already holds decrypted plaintext and is not zeroized when tag verification fails"
+  sast_detectable: false
+  reason_if_not: 'Protocol/cryptographic logic flaw: plaintext is left in the caller''s buffer when the AEAD tag check fails. There is no injectable expression or dangerous API; recognising it requires understanding AEAD decrypt-then-verify semantics.'
+  fix_summary: Zero the buffer (ciphertext.fill(0)) before returning Err when tag verification fails in decrypt_inplace.
+  source: https://github.com/RustCrypto/AEADs/commit/d1d749ba57e38e65b0e037cd744d0b17f7254037
+- id: CVE-2017-1000395
+  repo: https://github.com/jenkinsci/jenkins
+  vuln_commit: 61781a6d4dfa7d829cc194d3fb7e50972ac150de
+  fix_commit: 7b1f8e96a8d97dd09e5e093fcdb010b3295acc77
+  cwe: 862
+  class: access-control
+  severity: medium
+  files:
+  - path: core/src/main/java/hudson/model/User.java
+    lines:
+    - 292
+  sink_note: "exported via remote API without any permission check"
+  sast_detectable: false
+  reason_if_not: Missing authorization check on an exported API getter (information exposure through logic); no dangerous API or injectable expression.
+  fix_summary: getAllProperties() returns the properties only to users with Jenkins.ADMINISTER and an empty list otherwise.
+  source: https://github.com/jenkinsci/jenkins/commit/7b1f8e96a8d97dd09e5e093fcdb010b3295acc77
+- id: CVE-2026-42273
+  repo: https://github.com/dadrus/heimdall
+  vuln_commit: 8b0de6aba23a047cfee3081df878271bb17f4351
+  fix_commit: 3d05e56a9e7ef0355f17482b4322054af4e85943
+  cwe: 178
+  class: auth-bypass
+  severity: high
+  files:
+  - path: internal/handler/envoyextauth/grpcv3/request_context.go
+    lines:
+    - 114
+  - path: internal/rules/rule_factory_impl.go
+    lines:
+    - 163
+  - path: internal/handler/requestcontext/extract_url.go
+    lines:
+    - 38
+    - 40
+  sink_note: "rule host stored and matched case-sensitively against request host"
+  sast_detectable: false
+  reason_if_not: Case-sensitive comparison of host names between rule configuration and request host leading to policy bypass; a normalisation/business-logic flaw with no injectable sink.
+  fix_summary: Lower-cases the request host and rule host values so host matching is case-insensitive.
+  source: https://github.com/dadrus/heimdall/commit/3d05e56a9e7ef0355f17482b4322054af4e85943
+- id: CVE-2026-63755
+  repo: https://github.com/surrealdb/surrealdb
+  vuln_commit: 1ed76f89009638e4d7383781996b442016a8fdcb
+  fix_commit: 500f4060349580b9cbb9c07b8112a487551c4616
+  cwe: 863
+  class: access-control
+  severity: medium
+  files:
+  - path: surrealdb/core/src/doc/delete.rs
+    lines:
+    - 19
+  - path: surrealdb/core/src/doc/select.rs
+    lines:
+    - 30
+  - path: surrealdb/core/src/doc/update.rs
+    lines:
+    - 19
+    - 20
+  - path: surrealdb/core/src/doc/upsert.rs
+    lines:
+    - 141
+    - 142
+  - path: surrealdb/core/src/doc/insert.rs
+    lines:
+    - 187
+  - path: surrealdb/core/src/doc/relate.rs
+    lines:
+    - 18
+    - 70
+  sink_note: "evaluated before self.check_permissions_table(...), so a side-effecting expression (e.g. THROW) can leak field values of records the caller may not access"
+  sast_detectable: false
+  reason_if_not: 'Authorization check ordering: user-supplied WHERE/data expressions are evaluated against the record before the table-level permission check. Pure business-logic ordering of internal method calls; no dangerous API or taint sink.'
+  fix_summary: Reordered document processing so check_permissions_table runs before data-field and WHERE evaluation (new check_pre_update helper) in select/delete/update/upsert/insert/relate paths.
+  source: https://github.com/surrealdb/surrealdb/commit/500f4060349580b9cbb9c07b8112a487551c4616
+- id: CVE-2026-49293
+  repo: https://github.com/sunnyadn/js-toml
+  vuln_commit: 2470ebf2e9009096aa4cbd1a15e574c54cc36b1a
+  fix_commit: 1abcb31dc7b1fa88e4c848a8d108891cfbb96fa2
+  cwe: 407
+  class: dos
+  severity: high
+  files:
+  - path: src/load/tokens/NonDecimalInteger.ts
+    lines:
+    - 59
+    - 83
+  sink_note: "per-digit BigInt multiply-add over an unbounded literal is O(n^2)"
+  sast_detectable: false
+  reason_if_not: 'Algorithmic-complexity DoS: a hand-written loop accumulates a BigInt one digit at a time, so cost is O(n^2) in the literal length. It is resource exhaustion through ordinary arithmetic in a loop with no specific dangerous API or pattern to match.'
+  fix_summary: Removed the hand-written parseBigInt loop in favour of native BigInt(prefixedString) and capped radix-prefixed literals at 1000 digits.
+  source: https://github.com/sunnyadn/js-toml/commit/1abcb31dc7b1fa88e4c848a8d108891cfbb96fa2
+- id: CVE-2022-36157
+  repo: https://github.com/xuxueli/xxl-job
+  vuln_commit: 4cd8636b7d5984071839c33ca3f369cad5d63969
+  fix_commit: 730c1066b80e8ab44503ed34ced19ef8e0471fec
+  cwe: 862
+  class: access-control
+  severity: high
+  files:
+  - path: xxl-job-admin/src/main/java/com/xxl/job/admin/controller/JobGroupController.java
+    lines:
+    - 37
+    - 43
+    - 62
+    - 105
+    - 173
+    - 192
+  sink_note: "executor-group management endpoint callable by non-admin users"
+  sast_detectable: false
+  reason_if_not: 'Missing authorization: controller endpoints lacked the project-specific @PermissionLimit(adminuser = true) annotation; absence of a custom access-control annotation is not a dangerous API or injectable expression.'
+  fix_summary: Added @PermissionLimit(adminuser = true) to all JobGroupController endpoints.
+  source: https://github.com/xuxueli/xxl-job/commit/730c1066b80e8ab44503ed34ced19ef8e0471fec
+- id: CVE-2025-62506
+  repo: https://github.com/minio/minio
+  vuln_commit: 334c313da4b6f95708e1a81dd176cc31fb2e1289
+  fix_commit: c1a49490c78e9c3ebcad86ba0662319138ace190
+  cwe: 863
+  class: access-control
+  severity: high
+  files:
+  - path: cmd/iam.go
+    lines:
+    - 2427
+    - 2430
+    - 2469
+    - 2472
+  sast_detectable: false
+  reason_if_not: 'Authorization logic flaw: the session (sub) policy is evaluated with the DenyOnly flag inherited from the caller, so ''own account'' operations skip the allow check; requires understanding of the policy evaluation semantics.'
+  fix_summary: Forces DenyOnly=false when evaluating session policies for service accounts and STS credentials.
+  source: https://github.com/minio/minio/commit/c1a49490c78e9c3ebcad86ba0662319138ace190
+- id: CVE-2025-66298
+  repo: https://github.com/getgrav/grav
+  vuln_commit: 3462d94d575064601689b236508c316242e15741
+  fix_commit: e37259527d9c1deb6200f8967197a9fa587c6458
+  cwe: 1336
+  class: template-injection
+  severity: high
+  files:
+  - path: system/src/Grav/Common/Security.php
+    lines:
+    - 273
+    - 285
+  sink_note: "deny-list of dangerous Twig constructs is far too small, so user-supplied Twig still reaches evaluation"
+  sast_detectable: false
+  reason_if_not: The changed code is an incomplete deny-list sanitizer (Security::cleanDangerousTwig); the Twig evaluation sink that processes user-controlled form content lives in other files/plugins. Recognising that a nine-entry keyword list is an insufficient SSTI sandbox is a semantic judgement, not a dangerous API use or injectable expression in this file.
+  fix_summary: cleanDangerousTwig() was rewritten with a much larger deny-list of functions and property/method access patterns, cached compiled regexes, and extra checks for nested calls and string-concatenation bypasses.
+  source: https://github.com/getgrav/grav/commit/e37259527d9c1deb6200f8967197a9fa587c6458
+- id: CVE-2022-0639
+  repo: https://github.com/unshiftio/url-parse
+  vuln_commit: 88df2346855f70cec9713b362ca32a4691dc271a
+  fix_commit: ef45a1355375a8244063793a19059b4f62fc8788
+  cwe: 639
+  class: other
+  severity: medium
+  files:
+  - path: index.js
+    lines:
+    - 544
+  sink_note: "empty userinfo dropped, so an invalid URL with empty host serializes to a valid one whose host is the old pathname"
+  sast_detectable: false
+  reason_if_not: 'URL parser/serializer logic flaw: an input with empty userinfo and empty host (e.g. ''http://@/evil.com'') is re-serialized without the ''@'', turning the path into the host. This is a semantic inconsistency in string building, not an injectable expression or dangerous API.'
+  fix_summary: toString() now re-adds an empty userinfo '@' when the host is empty, the protocol is special (non-file) and the pathname is not '/'.
+  source: https://github.com/unshiftio/url-parse/commit/ef45a1355375a8244063793a19059b4f62fc8788
+- id: CVE-2021-43808
+  repo: https://github.com/laravel/framework
+  vuln_commit: 2d72d1f5553aa4d26e551e49c69e4cfc73f26de5
+  fix_commit: b8174169b1807f36de1837751599e2828ceddb9b
+  cwe: 79
+  class: xss
+  severity: medium
+  files:
+  - path: src/Illuminate/View/Concerns/ManagesLayouts.php
+    lines:
+    - 171
+  - path: src/Illuminate/View/Compilers/Concerns/CompilesLayouts.php
+    lines:
+    - 53
+  sink_note: "predictable placeholder that user-controlled output can contain, causing unescaped parent-section content to be spliced in"
+  sast_detectable: false
+  reason_if_not: 'Design flaw in the Blade layout mechanism: the @parent placeholder is a predictable, unsalted token (''##parent-placeholder-'' . sha1(section) . ''##'') that is later str_replace()d with raw section content, so attacker-supplied text containing the token is substituted after escaping. Nothing injectable or dangerous is visible at the line itself (sha1 here is not protecting a secret in the usual weak-crypto sense); understanding it needs the cross-file render/replace protocol.'
+  fix_summary: The placeholder hash is salted with a per-request random 40-char string, @parent now compiles to a runtime echo of parentPlaceholder() instead of baking the token into the compiled view, and the compiled-view cache key is versioned to invalidate old caches.
+  source: https://github.com/laravel/framework/commit/b8174169b1807f36de1837751599e2828ceddb9b
+- id: CVE-2026-67435
+  repo: https://github.com/Linuxfabrik/lib
+  vuln_commit: dda087b0154718d8e9921959e4d2b148e65b5c58
+  fix_commit: 6573ff9347e541200305d278d2663d2e54e052ff
+  cwe: 200
+  class: information-exposure
+  severity: medium
+  files:
+  - path: url.py
+    lines:
+    - 478
+    - 486
+  sast_detectable: false
+  reason_if_not: 'Information exposure through redirect-handling logic: following redirects is not itself a dangerous construct, and the leak depends on which headers the HTTP library strips across origins; no injectable expression exists.'
+  fix_summary: The httpx client's redirect-header logic is wrapped so that on a cross-origin redirect only a small allow-list of transport headers is kept and all other caller-supplied headers are dropped.
+  source: https://github.com/Linuxfabrik/lib/commit/6573ff9347e541200305d278d2663d2e54e052ff
+- id: CVE-2026-41715
+  repo: https://github.com/reactor/reactor-netty
+  vuln_commit: b26ac28dffa7d745f17fa2cae31feade30bf1f22
+  fix_commit: e7ef551eead84ba465324531683fafa03ab96ee9
+  cwe: 522
+  class: information-exposure
+  severity: medium
+  files:
+  - path: reactor-netty-http/src/main/java/reactor/netty/http/client/HttpClientConnect.java
+    lines:
+    - 618
+  sink_note: "Cookie/Authorization headers kept when the redirect only downgrades https to http"
+  sast_detectable: false
+  reason_if_not: 'Protocol/logic flaw: the condition deciding when to strip credential headers on redirect did not cover an https-to-http downgrade; no dangerous API or injectable expression, the defect is an incomplete predicate.'
+  fix_summary: The header-stripping condition now also fires when the redirect goes from a secure to a non-secure endpoint.
+  source: https://github.com/reactor/reactor-netty/commit/e7ef551eead84ba465324531683fafa03ab96ee9
+- id: CVE-2019-10682
+  repo: https://github.com/relekang/django-nopassword
+  vuln_commit: ea2ba48ad2472bca2b57a4590a80d400dd8f37d5
+  fix_commit: d8b4615f5fbfe3997d96cf4cb3e342406396193c
+  cwe: 312
+  class: information-exposure
+  severity: high
+  files:
+  - path: nopassword/models.py
+    lines:
+    - 14
+    - 35
+  sink_note: "login secret persisted verbatim in the LoginCode.code CharField (line 14)"
+  sast_detectable: false
+  reason_if_not: 'Cleartext storage of a one-time login code in a database column is a data-model/design flaw: the model field and the constructor call are ordinary Django ORM code with no injectable expression or dangerous API; recognising that ''code'' is an authentication secret that must not be persisted needs semantic knowledge, not pattern or taint matching.'
+  fix_summary: Removed the stored code column; the code is now derived on demand as a hash of SECRET_KEY and a UUID primary key, and lookups compare the derived value instead of querying by code.
+  source: https://github.com/relekang/django-nopassword/commit/d8b4615f5fbfe3997d96cf4cb3e342406396193c
+- id: CVE-2023-28669
+  repo: https://github.com/jenkinsci/jacoco-plugin
+  vuln_commit: 79b76d359fe9737c1a04c985b4645bb950c28094
+  fix_commit: 96386f94b00e8802c4905b58e5c3dc4fa4a7c1cd
+  cwe: 79
+  class: xss
+  severity: high
+  files:
+  - path: src/main/java/hudson/plugins/jacoco/report/AbstractReport.java
+    lines:
+    - 34
+  sink_note: "class/method/package name from untrusted .class files stored unsanitised and later rendered in report views"
+  sast_detectable: false
+  reason_if_not: Stored XSS whose output sink is outside the scanned Java code (report names taken from .class files are rendered by Jelly views / other classes); the Java line fixed is a plain field assignment in a setter. Locating the flaw needs cross-file, template-aware reasoning.
+  fix_summary: setName now sanitises the name by replacing HTML/URL-significant characters with underscores.
+  source: https://github.com/jenkinsci/jacoco-plugin/commit/96386f94b00e8802c4905b58e5c3dc4fa4a7c1cd
+- id: CVE-2026-54049
+  repo: https://github.com/sakaiproject/sakai
+  vuln_commit: c9459cc0aa9df34185a322a323fea6bd8bcb8cc8
+  fix_commit: 2696b4b48cbef2e81512f52f84f7477adff78b27
+  cwe: 79
+  class: xss
+  severity: high
+  files:
+  - path: conversations/impl/src/main/java/org/sakaiproject/conversations/impl/ConversationsServiceImpl.java
+    lines:
+    - 529
+    - 1038
+    - 1726
+    - 2244
+  sink_note: "user-supplied rich-text message persisted without HTML sanitisation and later rendered"
+  sast_detectable: false
+  reason_if_not: Stored XSS fixed by adding sanitisation before persistence; the vulnerable Java lines are repository saves of user-supplied rich text, and the HTML output sink lives in front-end components / other modules. No injectable output expression exists in the changed Java files, so the flaw needs cross-file (store-then-render) reasoning.
+  fix_summary: Topic, post, comment and guideline rich text is passed through FormattedText.processFormattedText before being saved (same for tasks, rubrics and dashboard overview).
+  source: https://github.com/sakaiproject/sakai/commit/2696b4b48cbef2e81512f52f84f7477adff78b27
+- id: CVE-2026-26304
+  repo: https://github.com/mattermost/mattermost-plugin-playbooks
+  vuln_commit: a8b057deea8085ad7eb441314d9ca9b201a86cd5
+  fix_commit: 705f54a818410f3612df3865bfde608ed471037e
+  cwe: 863
+  class: access-control
+  severity: medium
+  files:
+  - path: server/app/permissions_service.go
+    lines:
+    - 446
+  - path: server/api/playbook_runs.go
+    lines:
+    - 528
+  sink_note: "permission checked against playbook only, not against playbookRun.TeamID"
+  sast_detectable: false
+  reason_if_not: 'Missing authorization check: run creation verifies run_create permission on the playbook only and never on the target team supplied in the request; an absent permission check, not an injectable expression.'
+  fix_summary: RunCreate now takes the target team id and additionally requires run_create permission in that team when it differs from the playbook's team.
+  source: https://github.com/mattermost/mattermost-plugin-playbooks/commit/705f54a818410f3612df3865bfde608ed471037e
+- id: CVE-2026-46645
+  repo: https://github.com/smithyhq/sqladmin
+  vuln_commit: 984b7458c10fccd1379f8bc876e985bcc4461634
+  fix_commit: b0d3a19fb9b074a9ed243de46930108375dfbb98
+  cwe: 306
+  class: auth-bypass
+  severity: medium
+  files:
+  - path: sqladmin/application.py
+    lines:
+    - 730
+  sink_note: "handler runs the lookup without authenticating the request, unlike sibling admin routes"
+  sast_detectable: false
+  reason_if_not: 'Missing authentication check on a route handler: the defect is the absence of a call to the authentication backend, not any injectable expression or dangerous API at a line.'
+  fix_summary: Added an authentication_backend.authenticate() check at the top of ajax_lookup that redirects unauthenticated requests to the login page.
+  source: https://github.com/smithyhq/sqladmin/commit/b0d3a19fb9b074a9ed243de46930108375dfbb98
+- id: CVE-2023-42277
+  repo: https://github.com/dromara/hutool
+  vuln_commit: 45e9006a94fd222a4328378d777e2a81ea681626
+  fix_commit: 9ba8f9ca5dd32441f2e0f150cb22fa178bb771d3
+  cwe: 770
+  class: dos
+  severity: critical
+  files:
+  - path: hutool-core/src/main/java/cn/hutool/core/collection/ListUtil.java
+    lines:
+    - 434
+    - 435
+  - path: hutool-json/src/main/java/cn/hutool/json/JSONArray.java
+    lines:
+    - 460
+    - 461
+  sink_note: "pads the array up to an arbitrary caller-supplied index with no upper bound"
+  sast_detectable: false
+  reason_if_not: 'Resource exhaustion: an attacker-chosen index drives an unbounded padding loop (OutOfMemoryError). There is no dangerous API or injection sink; flagging it would require recognising an unbounded allocation loop keyed on a caller-supplied int, which is logic-level.'
+  fix_summary: Added a check rejecting an index greater than (size + 1) * 2 before padding in ListUtil.setOrPadding and JSONArray.add.
+  source: https://github.com/dromara/hutool/commit/9ba8f9ca5dd32441f2e0f150cb22fa178bb771d3
+- id: CVE-2023-20883
+  repo: https://github.com/spring-projects/spring-boot
+  vuln_commit: cc2bb7cade622873d353be2c675ee6407fee4a94
+  fix_commit: 418dd1ba5bdad79b55a043000164bfcbda2acd78
+  cwe: 400
+  class: dos
+  severity: high
+  files:
+  - path: spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/web/servlet/WelcomePageHandlerMapping.java
+    lines:
+    - 76
+    - 81
+  sast_detectable: false
+  reason_if_not: Denial of service through request-handling logic (welcome-page handler mapping declines non-HTML Accept requests and lets them fall through, which is abusable behind a caching proxy); no dangerous construct or tainted sink.
+  fix_summary: Added WelcomePageNotAcceptableHandlerMapping that answers 406 Not Acceptable when the welcome page exists but the Accept header does not include text/html.
+  source: https://github.com/spring-projects/spring-boot/commit/418dd1ba5bdad79b55a043000164bfcbda2acd78
+- id: CVE-2022-2995
+  repo: https://github.com/cri-o/cri-o
+  vuln_commit: aaf6efe91693e39c1926c3c5f6c604d2236e0879
+  fix_commit: db3b399a8d7dabf7f073db73894bee98311d7909
+  cwe: 732
+  class: access-control
+  severity: high
+  files:
+  - path: server/container_create.go
+    lines:
+    - 252
+    - 254
+  sink_note: "primary GID set but not included in additional groups"
+  sast_detectable: false
+  reason_if_not: 'Privilege/permission logic flaw: the container''s primary GID is not added to the process supplementary groups, enabling bypass of negative group permissions; requires understanding of Linux group semantics, no injectable sink.'
+  fix_summary: Sets the process GID once (honouring RunAsGroup) and also adds it to the process additional GIDs.
+  source: https://github.com/cri-o/cri-o/commit/db3b399a8d7dabf7f073db73894bee98311d7909
+- id: CVE-2024-40647
+  repo: https://github.com/getsentry/sentry-python
+  vuln_commit: 31efa62c90e5b88c6c15b55f6908a25133d65958
+  fix_commit: 763e40aa4cb57ecced467f48f78f335c87e9bdff
+  cwe: 200
+  class: information-exposure
+  severity: low
+  files:
+  - path: sentry_sdk/integrations/stdlib.py
+    lines:
+    - 210
+  sast_detectable: false
+  reason_if_not: 'Truthiness-versus-None logic error: `x or os.environ` treats an explicitly empty env dict as absent, so the parent environment is inherited. There is no injectable expression or dangerous API; spotting it needs understanding of the intended semantics of env={}.'
+  fix_summary: Changed the fallback to `x if x is not None else os.environ` so only a None env is replaced by os.environ.
+  source: https://github.com/getsentry/sentry-python/commit/763e40aa4cb57ecced467f48f78f335c87e9bdff
+- id: CVE-2026-18401
+  repo: https://github.com/FasterXML/jackson-core
+  vuln_commit: 7c8b6d52632ff87dd40483df44a2b74d3048882c
+  fix_commit: b0c428e6f993e1b5ece5c1c3cb2523e887cd52cf
+  cwe: 770
+  class: dos
+  severity: medium
+  files:
+  - path: src/main/java/com/fasterxml/jackson/core/json/async/NonBlockingUtf8JsonParserBase.java
+    lines:
+    - 366
+    - 1303
+    - 1311
+    - 1330
+    - 1370
+    - 1378
+    - 1396
+    - 1442
+    - 1450
+    - 1468
+    - 1700
+    - 1708
+    - 1722
+    - 1739
+    - 1760
+    - 1796
+    - 1811
+    - 1833
+    - 1853
+    - 1903
+    - 1917
+  sink_note: "number length recorded without validating against StreamReadConstraints.maxNumberLength"
+  sast_detectable: false
+  reason_if_not: 'Missing enforcement of a configured length limit (StreamReadConstraints.maxNumberLength) in the async parser: resource-exhaustion logic gap with no dangerous API or injectable expression.'
+  fix_summary: Length assignments now go through _setIntLength/_setFractLength/_setExpLength, which call the StreamReadConstraints validators.
+  source: https://github.com/FasterXML/jackson-core/commit/b0c428e6f993e1b5ece5c1c3cb2523e887cd52cf
+- id: CVE-2026-9595
+  repo: https://github.com/vuejs/vue-cli
+  vuln_commit: 74fae4454b1fc5167beb3e2eba1c59ba3343fed4
+  fix_commit: 72ba7505aff2a8314e82aa5082379a77504a1fcb
+  cwe: 346
+  class: access-control
+  severity: medium
+  files:
+  - path: packages/@vue/cli-service/lib/util/prepareProxy.js
+    lines:
+    - 50
+  sink_note: "mayProxy allows every non-public-file path, including the dev-server HMR socket endpoint, to be proxied"
+  sast_detectable: false
+  reason_if_not: Missing exclusion in a routing predicate (dev-server proxy forwards the HMR/sockjs socket endpoint to the user-configured proxy target); a logic/design flaw with no injectable expression or dangerous API at the site.
+  fix_summary: mayProxy now also refuses to proxy requests whose pathname starts with /sockjs-node.
+  source: https://github.com/vuejs/vue-cli/commit/72ba7505aff2a8314e82aa5082379a77504a1fcb
+- id: CVE-2018-11802
+  repo: https://github.com/apache/lucene-solr
+  vuln_commit: 386b22203e5c23521344578e367c59f1c746f896
+  fix_commit: add003f217806afb4e1604f697cdb0a5a7115895
+  cwe: 863
+  class: access-control
+  severity: medium
+  files:
+  - path: solr/core/src/java/org/apache/solr/servlet/HttpSolrCall.java
+    lines:
+    - 513
+  - path: solr/core/src/java/org/apache/solr/security/PKIAuthenticationPlugin.java
+    lines:
+    - 275
+  sink_note: "request proxied to another node without request info, so the authenticated principal is not propagated and authorization is skipped"
+  sast_detectable: false
+  reason_if_not: Authorization bypass caused by missing request-context propagation on the REMOTEQUERY path (user principal not forwarded, so the remote node skips rule-based authorization); needs cross-file, cross-node reasoning and has no dangerous API or injectable expression.
+  fix_summary: REMOTEQUERY now sets a SolrRequestInfo built from the HttpServletRequest and PKIAuthenticationPlugin reads the principal via SolrRequestInfo.getUserPrincipal().
+  source: https://github.com/apache/lucene-solr/commit/add003f217806afb4e1604f697cdb0a5a7115895
+- id: CVE-2019-3564
+  repo: https://github.com/facebook/fbthrift
+  vuln_commit: 41af43a0444be86894b0ffc1bf305b63300387d9
+  fix_commit: c461c1bd1a3e130b181aa9c854da3030cd4b5156
+  cwe: 834
+  class: dos
+  severity: high
+  files:
+  - path: thrift/lib/go/thrift/protocol.go
+    lines:
+    - 130
+    - 131
+    - 210
+  sink_note: "unknown field type skipped as a no-op instead of an error"
+  sast_detectable: false
+  reason_if_not: 'Protocol-handling logic flaw: Skip silently succeeds without consuming input for unknown field types, so a small message declaring huge containers of an unknown type causes billions of no-op iterations; no dangerous construct, needs protocol semantics.'
+  fix_summary: Skip now returns an error for unknown type ids (default case) and no longer treats STOP as skippable.
+  source: https://github.com/facebook/fbthrift/commit/c461c1bd1a3e130b181aa9c854da3030cd4b5156
+- id: CVE-2019-20149
+  repo: https://github.com/jonschlinkert/kind-of
+  vuln_commit: 4da96c0047906d22a4d6964a668d3abaca122e50
+  fix_commit: 1df992ce6d5a1292048e5fe9c52c5382f941ee0b
+  cwe: 843
+  class: other
+  severity: high
+  files:
+  - path: index.js
+    lines:
+    - 69
+  sink_note: "constructor may be an attacker-supplied object with a forged name"
+  sast_detectable: false
+  reason_if_not: 'Type-confusion / validation-bypass logic bug: ctorName trusts val.constructor.name without checking that constructor is a function, so a crafted plain object can spoof its reported type. No injectable sink or dangerous API; requires semantic reasoning about attacker-shaped objects.'
+  fix_summary: ctorName only reads constructor.name when val.constructor is a function.
+  source: https://github.com/jonschlinkert/kind-of/commit/1df992ce6d5a1292048e5fe9c52c5382f941ee0b
+- id: CVE-2026-25738
+  repo: https://github.com/indico/indico
+  vuln_commit: fa55300c3ca926973da49a46baaa310527eb66c8
+  fix_commit: 70d341826116fac5868719a6133f2c26d9345137
+  cwe: 367
+  class: ssrf
+  severity: medium
+  files:
+  - path: indico/util/network.py
+    lines:
+    - 32
+  sast_detectable: false
+  reason_if_not: 'DNS-rebinding time-of-check/time-of-use race: the URL validator resolves the hostname once and the HTTP client resolves it again at connect time. The validation helper contains no request sink; the weakness is the gap between two resolutions across modules and time, not an expression a pattern or single-file taint analyser can identify.'
+  fix_summary: Monkey-patched socket.getaddrinfo at import to cache the addresses seen during validate_request_url and raise if a later lookup for the same host yields a new private address.
+  source: https://github.com/indico/indico/commit/70d341826116fac5868719a6133f2c26d9345137
+- id: CVE-2023-44794
+  repo: https://github.com/dromara/Sa-Token
+  vuln_commit: f2416a6175fd4dc30e98a82ddfd7ddcf89c7eb5a
+  fix_commit: 954efeb73277f924f836da2a25322ea35ee1bfa3
+  cwe: 863
+  class: auth-bypass
+  severity: critical
+  files:
+  - path: sa-token-starter/sa-token-jakarta-servlet/src/main/java/cn/dev33/satoken/servlet/model/SaRequestForServlet.java
+    lines:
+    - 127
+  - path: sa-token-starter/sa-token-servlet/src/main/java/cn/dev33/satoken/servlet/model/SaRequestForServlet.java
+    lines:
+    - 128
+  - path: sa-token-starter/sa-token-reactor-spring-boot-starter/src/main/java/cn/dev33/satoken/reactor/model/SaRequestForReactor.java
+    lines:
+    - 115
+  - path: sa-token-starter/sa-token-reactor-spring-boot3-starter/src/main/java/cn/dev33/satoken/reactor/model/SaRequestForReactor.java
+    lines:
+    - 116
+  sast_detectable: false
+  reason_if_not: Authentication/route-interception bypass caused by a mismatch between the path Sa-Token matches against (servlet path / URI path) and the path the framework dispatches on; a path-normalisation logic flaw, not an injectable expression or dangerous API.
+  fix_summary: getRequestPath now derives the path from the raw request URI minus the context path, and new path-check filters reject request paths containing suspicious sequences (//, \, %2e, %2f, %5c, %25, /.).
+  source: https://github.com/dromara/Sa-Token/commit/954efeb73277f924f836da2a25322ea35ee1bfa3
+- id: CVE-2024-11741
+  repo: https://github.com/grafana/grafana
+  vuln_commit: 8e9e3b8362a3007a726296a8c1a426cca64ab8dd
+  fix_commit: 70073427041e15c353e0d467b714527584765aea
+  cwe: 200
+  class: information-exposure
+  severity: medium
+  files:
+  - path: pkg/services/ngalert/api/tooling/definitions/contact_points.go
+    lines:
+    - 271
+  - path: pkg/services/ngalert/notifier/channels_config/available_channels.go
+    lines:
+    - 389
+  sink_note: "VictorOps URL containing the API key not treated as a secret"
+  sast_detectable: false
+  reason_if_not: 'Sensitive-data classification flaw: the VictorOps integration URL (which embeds an API key) is modelled as a plain string / non-secure option, so it is returned to low-privileged users; information exposure through data-model logic, no injectable sink.'
+  fix_summary: Marks the VictorOps URL as a secure/secret field and re-encrypts existing unencrypted secure fields when a receiver is updated.
+  source: https://github.com/grafana/grafana/commit/70073427041e15c353e0d467b714527584765aea
+- id: CVE-2024-30248
+  repo: https://github.com/piccolo-orm/piccolo_admin
+  vuln_commit: 9718c0287fad1946db6a2f4850ec95873a9b9c33
+  fix_commit: c419575c2467959d906154084d305648eb2b8faf
+  cwe: 79
+  class: xss
+  severity: high
+  files:
+  - path: piccolo_admin/endpoints.py
+    lines:
+    - 670
+    - 672
+    - 673
+  sink_note: "uploaded media (incl. SVG with script) served from the admin origin with no CSP"
+  sast_detectable: false
+  reason_if_not: Stored XSS arises because user-uploaded SVG files are served same-origin by a StaticFiles mount without a restrictive Content-Security-Policy. The code is an ordinary static-file mount; there is no HTML/JS output sink or tainted expression, and knowing that the directory holds attacker-uploaded active content and that a CSP header is absent is deployment/semantic knowledge, not a pattern at the line.
+  fix_summary: Wrapped the media StaticFiles app in CSPMiddleware with default_src 'none' and bumped piccolo_api to a version providing it.
+  source: https://github.com/piccolo-orm/piccolo_admin/commit/c419575c2467959d906154084d305648eb2b8faf
+- id: CVE-2022-24778
+  repo: https://github.com/containerd/imgcrypt
+  vuln_commit: f4400580b658c1fcb3cacc52dfb6104ea3c3aa82
+  fix_commit: 6fdd9818a4d8142107b7ecd767d839c9707700d9
+  cwe: 863
+  class: access-control
+  severity: high
+  files:
+  - path: images/encryption/encryption.go
+    lines:
+    - 383
+    - 384
+  sast_detectable: false
+  reason_if_not: 'Incorrect authorization logic: in unwrap-only (CheckAuthorization) mode the manifest-list loop returns after checking only the first manifest regardless of platform; business-logic flaw with no injectable sink.'
+  fix_summary: Skips manifests not matching the local platform during unwrap-only checks and errors if none matches.
+  source: https://github.com/containerd/imgcrypt/commit/6fdd9818a4d8142107b7ecd767d839c9707700d9
+- id: CVE-2021-32674
+  repo: https://github.com/zopefoundation/Zope
+  vuln_commit: 15e521bb5f80e8fdcaef6319764132b20a2eaad7
+  fix_commit: 1d897910139e2c0b11984fc9b78c1da1365bec21
+  cwe: 863
+  class: access-control
+  severity: high
+  files:
+  - path: src/Products/PageTemplates/Expressions.py
+    lines:
+    - 89
+  - path: src/Products/PageTemplates/expression.py
+    lines:
+    - 76
+  sink_note: "result of unrestricted traversal accepted without security validation"
+  sast_detectable: false
+  reason_if_not: 'Missing Zope security-policy validation during TAL path-expression traversal: traversePathElement is called without a subsequent getSecurityManager().validate(), so untrusted template authors can reach attributes they are not authorised for. This is a missing authorization check inside a sandbox, with no file-system or other dangerous API at the line; despite the advisory''s ''path traversal'' wording it is object-graph traversal, not CWE-22 file access.'
+  fix_summary: After traversePathElement the result is now validated with the security manager (Unauthorized converted to NotFound), and the underscore-name check was moved to apply to that branch.
+  source: https://github.com/zopefoundation/Zope/commit/1d897910139e2c0b11984fc9b78c1da1365bec21
+- id: CVE-2025-32793
+  repo: https://github.com/cilium/cilium
+  vuln_commit: b4508ebd8be756c758761716ae5b8e2941079fd5
+  fix_commit: e8543eef05126e9ba8a845dc74e96f4e30f6dba9
+  cwe: 319
+  class: other
+  severity: medium
+  files:
+  - path: bpf/lib/wireguard.h
+    lines:
+    - 99
+    - 118
+    - 149
+    - 156
+  sast_detectable: false
+  reason_if_not: 'Datapath logic/race flaw: the WireGuard encryption decision derives the source security identity from an ipcache lookup that fails once the source endpoint is being torn down, so packets are sent unencrypted; needs whole-datapath and timing reasoning, no dangerous construct.'
+  fix_summary: Passes the source security identity from the skb mark into the WireGuard hook and only falls back to the ipcache lookup when it is unknown.
+  source: https://github.com/cilium/cilium/commit/e8543eef05126e9ba8a845dc74e96f4e30f6dba9
+- id: CVE-2025-25297
+  repo: https://github.com/HumanSignal/label-studio
+  vuln_commit: 728f903fe7be58d3fc2b471353a663013686f52b
+  fix_commit: 06a2b29c1208e1878ccae66e6b84c8b24598fa79
+  cwe: 918
+  class: ssrf
+  severity: high
+  files:
+  - path: label_studio/io_storages/s3/utils.py
+    lines:
+    - 37
+    - 38
+  sast_detectable: false
+  reason_if_not: The fix does not stop requests to a user-chosen S3 endpoint (a product feature); it suppresses exception chaining so responses from untrusted endpoint domains are no longer echoed back in error details. The weakness that was fixed is response disclosure through unhandled exceptions raised across many storage methods, which has no single dangerous expression. The endpoint value reaches boto3 from a Django model field through a cross-file call, not from a request source in the same file.
+  fix_summary: Added a catch_and_reraise_from_none decorator on S3 storage methods that replaces exceptions with a generic S3StorageError (context suppressed) when s3_endpoint is not on a trusted-domain allow-list setting.
+  source: https://github.com/HumanSignal/label-studio/commit/06a2b29c1208e1878ccae66e6b84c8b24598fa79
+- id: CVE-2022-43410
+  repo: https://github.com/jenkinsci/mercurial-plugin
+  vuln_commit: f582e39a61dd92148dafc8211d4830d03887beed
+  fix_commit: dfb723cdcc815875cdf63abd32e314ced5e95ac9
+  cwe: 200
+  class: information-exposure
+  severity: medium
+  files:
+  - path: src/main/java/hudson/plugins/mercurial/MercurialStatus.java
+    lines:
+    - 206
+    - 210
+  sink_note: "job names written to an unauthenticated caller without Item.READ check"
+  sast_detectable: false
+  reason_if_not: Missing permission check before disclosing job names in the response of an unauthenticated webhook; the output statements are not dangerous constructs in themselves, the defect is the absent Item.READ authorization check (logic / information exposure).
+  fix_summary: Captures the caller's authentication and only reveals job URL/name in the response when the caller has Item.READ, otherwise prints a generic string.
+  source: https://github.com/jenkinsci/mercurial-plugin/commit/dfb723cdcc815875cdf63abd32e314ced5e95ac9
+- id: CVE-2019-11289
+  repo: https://github.com/cloudfoundry/gorouter
+  vuln_commit: a658664ae1e3c0afb14716d4f109b1085e2aa7a3
+  fix_commit: b1b5c44e050f73b399b379ca63a42a2c5780a83f
+  cwe: 20
+  class: dos
+  severity: high
+  files:
+  - path: common/secure/crypto.go
+    lines:
+    - 48
+  sast_detectable: false
+  reason_if_not: Missing length validation of an attacker-influenced nonce before cipher.AEAD.Open, which panics on a wrong-length nonce (DoS). The defect is the absence of a check, not a dangerous construct; AEAD.Open itself is a normal API use.
+  fix_summary: Decrypt now returns an error when len(nonce) != gcm.NonceSize() before calling gcm.Open.
+  source: https://github.com/cloudfoundry/gorouter/commit/b1b5c44e050f73b399b379ca63a42a2c5780a83f
+- id: CVE-2026-33495
+  repo: https://github.com/ory/oathkeeper
+  vuln_commit: aee85c319bc77da2d5ac3d29ca5cae001ae1a2a3
+  fix_commit: e9acca14a04d246250557550065e4b4576525bd5
+  cwe: 348
+  class: auth-bypass
+  severity: medium
+  files:
+  - path: proxy/proxy.go
+    lines:
+    - 173
+  sast_detectable: false
+  reason_if_not: 'Trust-boundary logic flaw: the request scheme used for rule matching is taken from the client-supplied X-Forwarded-Proto header regardless of whether forwarded headers are configured as trusted. Reading a header and comparing it is not a dangerous sink; the defect is a missing configuration-dependent trust decision.'
+  fix_summary: EnrichRequestedURL takes a trustForwardedHeaders flag and only honours X-Forwarded-Proto when the proxy is configured to trust forwarded headers.
+  source: https://github.com/ory/oathkeeper/commit/e9acca14a04d246250557550065e4b4576525bd5
+- id: CVE-2023-33185
+  repo: https://github.com/django-ses/django-ses
+  vuln_commit: c01fd529156e08b91b57507332084632067cf85f
+  fix_commit: b71b5f413293a13997b6e6314086cb9c22629795
+  cwe: 347
+  class: auth-bypass
+  severity: low
+  files:
+  - path: django_ses/utils.py
+    lines:
+    - 186
+    - 187
+  sink_note: "host-suffix check accepts any *.amazonaws.com host (e.g. attacker S3 bucket) as a trusted cert source"
+  sast_detectable: false
+  reason_if_not: 'Over-permissive allow-list logic: the signing-certificate URL is accepted if its host merely ends with a trusted domain such as amazonaws.com, so an attacker-controlled S3 bucket under that domain can serve the certificate and forge signed SNS messages. A validation check exists and is syntactically ordinary; recognising that the suffix comparison is too weak for this trust decision requires domain knowledge about AWS hostnames, not pattern or taint matching.'
+  fix_summary: Added a strict regex for SNS certificate URLs (sns.<region>.amazonaws.com/SimpleNotificationService-*.pem) applied when a trusted domain contains amazonaws.com; most of the remaining diff is quote reformatting.
+  source: https://github.com/django-ses/django-ses/commit/b71b5f413293a13997b6e6314086cb9c22629795
+- id: CVE-2019-13126
+  repo: https://github.com/nats-io/nats-server
+  vuln_commit: f8d6dd992b71594e96b8bc34ab91b6e056ac92ce
+  fix_commit: 07ef71ff98f45f8c2711be4aeaf484610d891dda
+  cwe: 190
+  class: dos
+  severity: high
+  files:
+  - path: server/util.go
+    lines:
+    - 54
+  sast_detectable: false
+  reason_if_not: 'Integer overflow in a hand-written decimal parser: an over-long digit string wraps n, yielding a bogus (possibly negative) message size that crashes the server later. Arithmetic overflow leading to a logic error, no injectable or dangerous-API construct.'
+  fix_summary: parseSize rejects inputs longer than 9 digits before parsing.
+  source: https://github.com/nats-io/nats-server/commit/07ef71ff98f45f8c2711be4aeaf484610d891dda
+- id: CVE-2023-46128
+  repo: https://github.com/nautobot/nautobot
+  vuln_commit: 896c10c92162733a9870d9e48a9e66249d7ac956
+  fix_commit: 1ce8e5c658a075c29554d517cd453675e5d40d71
+  cwe: 200
+  class: information-exposure
+  severity: high
+  files:
+  - path: nautobot/core/api/utils.py
+    lines:
+    - 317
+    - 318
+  sink_note: "nested serializer Meta rebuilt from scratch (model/fields/exclude only) instead of subclassing base_serializer_class.Meta, losing field-hiding options"
+  sast_detectable: false
+  reason_if_not: 'Serializer Meta inheritance logic bug: the dynamically built nested serializer''s Meta does not inherit from the base serializer''s Meta, so attributes such as extra_kwargs (e.g. write_only on password) are dropped and hashed passwords are serialised with ?depth=1. No dangerous API or tainted expression; the defect is in framework configuration semantics.'
+  fix_summary: Made the nested serializer's Meta subclass base_serializer_class.Meta so all Meta attributes are inherited, and added API test checks for password-like strings in responses.
+  source: https://github.com/nautobot/nautobot/commit/1ce8e5c658a075c29554d517cd453675e5d40d71
+- id: CVE-2025-25196
+  repo: https://github.com/openfga/openfga
+  vuln_commit: e51273af1420e6f613542481ca2eb2fc7d90745f
+  fix_commit: 0aee4f47e0c642de78831ceb27bb62b116f49588
+  cwe: 863
+  class: access-control
+  severity: medium
+  files:
+  - path: internal/graph/check.go
+    lines:
+    - 1114
+  - path: pkg/server/commands/reverseexpand/reverse_expand.go
+    lines:
+    - 448
+  sink_note: "evaluated even when the request user is a userset, which can never be a wildcard"
+  sast_detectable: false
+  reason_if_not: 'Authorization-model evaluation logic error: a userset user (object#relation) was treated as eligible for the public-wildcard check, yielding incorrect Check/ListObjects results. Pure business/authorization logic.'
+  fix_summary: Skip the public-assignable (wildcard) check when the request user is a userset, in both Check and ReverseExpand.
+  source: https://github.com/openfga/openfga/commit/0aee4f47e0c642de78831ceb27bb62b116f49588
+- id: CVE-2025-57801
+  repo: https://github.com/Consensys/gnark
+  vuln_commit: fe973b92cf4980dde9bbf4229c46daecea32fe01
+  fix_commit: 0ba6730f05537a351517998add89a61a0d82716e
+  cwe: 347
+  class: other
+  severity: high
+  files:
+  - path: std/signature/ecdsa/ecdsa.go
+    lines:
+    - 63
+    - 64
+  - path: std/signature/eddsa/eddsa.go
+    lines:
+    - 58
+  sast_detectable: false
+  reason_if_not: 'Cryptographic circuit-soundness flaw: in-circuit ECDSA/EdDSA verification omits range constraints on signature scalars (S, R), allowing malleable signatures. A missing constraint in a ZK circuit is a cryptographic design defect, not a pattern-visible construct.'
+  fix_summary: Added AssertIsLessOrEqual range constraints on sig.S (EdDSA) and sig.S/sig.R (ECDSA) against the group order/modulus.
+  source: https://github.com/Consensys/gnark/commit/0ba6730f05537a351517998add89a61a0d82716e
+- id: CVE-2022-2582
+  repo: https://github.com/aws/aws-sdk-go
+  vuln_commit: 9dbc703df458bf0c6a62449bf1dae683b9e43c4a
+  fix_commit: 35fa6ddf45c061e0f08d3a3b5119f8f4da38f6d1
+  cwe: 200
+  class: information-exposure
+  severity: medium
+  files:
+  - path: service/s3/s3crypto/strategy.go
+    lines:
+    - 66
+  - path: service/s3/s3crypto/envelope.go
+    lines:
+    - 35
+  sink_note: "plaintext MD5 stored unencrypted as object metadata"
+  sast_detectable: false
+  reason_if_not: 'Cryptographic protocol/design flaw: the encryption client stores an unencrypted MD5 of the plaintext in object metadata next to the ciphertext. The annotated statements are ordinary map/struct assignments; recognising them as a leak requires knowing the semantics of the value and of S3 metadata, not a dangerous API or injectable expression.'
+  fix_summary: Stopped emitting the unencrypted content MD5 in the envelope (header save strategy and JSON instruction file) as part of the V2 client release.
+  source: https://github.com/aws/aws-sdk-go/commit/35fa6ddf45c061e0f08d3a3b5119f8f4da38f6d1
+- id: CVE-2018-18206
+  repo: https://github.com/Bytom/bytom
+  vuln_commit: 69b3d4c7cf41c6628efb34ed79ad35e9e22bbf82
+  fix_commit: 1ac3c8ac4f2b1e1df9675228290bda6b9586ba42
+  cwe: 681
+  class: dos
+  severity: high
+  files:
+  - path: p2p/discover/net.go
+    lines:
+    - 1224
+  sast_detectable: false
+  reason_if_not: 'Unsigned-to-signed conversion error: data.Idx is a uint (declared in p2p/discover/udp.go), so ''data.Idx < 0'' is always false and a huge value becomes a negative int that passes the bounds check and later panics as a slice index. Integer conversion logic error; seeing that the comparison is vacuous needs the field type from another file.'
+  fix_summary: Compare int(data.Idx) < 0 instead of the unsigned data.Idx < 0.
+  source: https://github.com/Bytom/bytom/commit/1ac3c8ac4f2b1e1df9675228290bda6b9586ba42

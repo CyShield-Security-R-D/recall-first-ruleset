@@ -1,0 +1,67 @@
+rules:
+- id: vygl.javascript.node-stdlib.vm-code-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request input flows into a Node.js dynamic code-execution
+    sink (vm.runInNewContext / vm.runInThisContext / vm.runInContext / new vm.Script, or eval). The vm
+    module is NOT a security sandbox; code run through it executes with full access to the Node process
+    and can escape to the host. Never evaluate user-controlled strings as code. Parse structured input
+    with JSON.parse, or dispatch to a fixed allow-list of operations.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://nodejs.org/api/vm.html#vm-executing-javascript
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.node-stdlib.vm-code-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $VM.runInNewContext($CODE, ...)
+    - pattern: $VM.runInThisContext($CODE, ...)
+    - pattern: $VM.runInContext($CODE, ...)
+    - pattern: new $VM.Script($CODE, ...)
+    - pattern: eval($CODE)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

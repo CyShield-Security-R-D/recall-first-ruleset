@@ -1,0 +1,92 @@
+rules:
+- id: vygl.javascript.mongoose.query-where-builder-injection
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data is passed as the field name to a Mongoose query builder method (where(field)
+    / sort(obj) / select(obj)). When the attacker controls which field is filtered, sorted, or projected,
+    they can read fields the endpoint never intended to expose (e.g. a password hash via select), enumerate
+    hidden columns, or sort on indexed secrets to infer values (information disclosure / mass disclosure).
+    Restrict the field name to an explicit allowlist of permitted columns before passing it to the query
+    builder.
+  metadata:
+    cwe:
+    - 'CWE-639: Authorization Bypass Through User-Controlled Key'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - access-control
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://mongoosejs.com/docs/queries.html
+    - https://cwe.mitre.org/data/definitions/639.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.where($FIELD)
+    - pattern: $Q.where($FIELD)
+    - pattern: $Q.sort($FIELD)
+    - pattern: $Q.select($FIELD)
+    focus-metavariable: $FIELD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

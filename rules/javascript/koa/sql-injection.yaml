@@ -1,0 +1,185 @@
+rules:
+- id: vygl.javascript.koa.sql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Koa request data flows into a SQL query string built by concatenation or template
+    literal and reaches a database driver / ORM raw sink (pg/mysql/mysql2 .query()/.execute(), sqlite
+    .prepare()/.exec()/ .run()/.get()/.all()/.each(), mssql Request.query()/.batch(), oracledb .execute()/.executeMany(),
+    Sequelize.query(), knex.raw()/.whereRaw()/ .orderByRaw()/.havingRaw()/.groupByRaw()/.joinRaw()/.fromRaw(),
+    Prisma $queryRawUnsafe()/$executeRawUnsafe()). An attacker can inject arbitrary SQL. Use parameterized
+    queries / prepared statements: pass values as placeholders (? for mysql, $1 for pg) with the values
+    as a separate argument array, or use the query builder''s bind parameters - never interpolate request
+    data into the SQL string.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/cors''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-bodyparser''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-send''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-session''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-static''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa-views''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+        - pattern-either:
+          - pattern: $CTX.request.body
+          - pattern: $CTX.request.body.$F
+          - pattern: $CTX.request.body[$K]
+          - pattern: $CTX.request.query
+          - pattern: $CTX.request.query.$F
+          - pattern: $CTX.query
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.query[$K]
+          - pattern: $CTX.querystring
+          - pattern: $CTX.params
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.params[$K]
+          - pattern: $CTX.request.params
+          - pattern: $CTX.request.params.$F
+          - pattern: $CTX.headers
+          - pattern: $CTX.headers.$F
+          - pattern: $CTX.headers[$K]
+          - pattern: $CTX.header.$F
+          - pattern: $CTX.request.get($H)
+          - pattern: $CTX.get($H)
+          - pattern: $CTX.cookies.get(...)
+          - pattern: $CTX.URL
+          - pattern: $CTX.url
+          - pattern: $CTX.originalUrl
+          - pattern: $CTX.path
+          - pattern: $CTX.href
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.executeMany($SQL, ...)
+      - pattern: $DB.batch($SQL, ...)
+      - pattern: $DB.raw($SQL, ...)
+      - pattern: $DB.whereRaw($SQL, ...)
+      - pattern: $DB.orWhereRaw($SQL, ...)
+      - pattern: $DB.havingRaw($SQL, ...)
+      - pattern: $DB.orderByRaw($SQL, ...)
+      - pattern: $DB.groupByRaw($SQL, ...)
+      - pattern: $DB.joinRaw($SQL, ...)
+      - pattern: $DB.fromRaw($SQL, ...)
+      - pattern: $DB.$queryRawUnsafe($SQL, ...)
+      - pattern: $DB.$executeRawUnsafe($SQL, ...)
+    - pattern-not: $DB.executeMany("...", ...)
+    - pattern-not: $DB.batch("...", ...)
+    - pattern-not: $DB.raw("...", ...)
+    - pattern-not: $DB.whereRaw("...", ...)
+    - pattern-not: $DB.orWhereRaw("...", ...)
+    - pattern-not: $DB.havingRaw("...", ...)
+    - pattern-not: $DB.orderByRaw("...", ...)
+    - pattern-not: $DB.groupByRaw("...", ...)
+    - pattern-not: $DB.joinRaw("...", ...)
+    - pattern-not: $DB.fromRaw("...", ...)
+    - pattern-not: $DB.$queryRawUnsafe("...", ...)
+    - pattern-not: $DB.$executeRawUnsafe("...", ...)
+    - focus-metavariable: $SQL
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.query($SQL, ...)
+      - pattern: $DB.execute($SQL, ...)
+      - pattern: $DB.exec($SQL, ...)
+      - pattern: $DB.run($SQL, ...)
+      - pattern: $DB.get($SQL, ...)
+      - pattern: $DB.all($SQL, ...)
+      - pattern: $DB.each($SQL, ...)
+      - pattern: $DB.prepare($SQL, ...)
+    - metavariable-regex:
+        metavariable: $DB
+        regex: ^([A-Za-z_$][\w$]*\.)*[\w$]*([Dd][Bb]|[Cc]onn|[Cc]lient|[Pp]ool|[Ss]qlite|[Ss]equelize|[Kk]nex|[Pp]risma|[Dd]atabase|[Cc]ursor|[Dd]ataSource|[Dd]atasource|[Kk]nexInstance)[\w$]*$
+    - pattern-not: $DB.query("...", ...)
+    - pattern-not: $DB.execute("...", ...)
+    - pattern-not: $DB.exec("...", ...)
+    - pattern-not: $DB.run("...", ...)
+    - pattern-not: $DB.get("...", ...)
+    - pattern-not: $DB.all("...", ...)
+    - pattern-not: $DB.each("...", ...)
+    - pattern-not: $DB.prepare("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

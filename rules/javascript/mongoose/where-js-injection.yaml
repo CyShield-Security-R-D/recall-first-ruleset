@@ -1,0 +1,94 @@
+rules:
+- id: vygl.javascript.mongoose.where-js-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a MongoDB $where clause or a Mongoose Query.$where() call
+    as a JavaScript string. The $where operator evaluates its argument as server-side JavaScript inside
+    the database, so a string-concatenated or template-literal expression built from user input lets an
+    attacker run arbitrary JS in the DB engine and bypass filters or cause denial of service. Never build
+    $where from input — express the condition with standard query operators ($gt, $eq, $regex) on dedicated
+    fields, or pass a fixed function with bound, type-checked parameters.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/query/where/
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.$where(...)
+    - pattern: '$M.find({ ..., $where: $W, ... })'
+    - pattern: '$M.findOne({ ..., $where: $W, ... })'
+    - pattern: '$M.$METH({ ..., $where: $W, ... }, ...)'
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

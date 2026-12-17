@@ -1,0 +1,142 @@
+rules:
+- id: vygl.python.requests.httpx-client-insecure-context
+  languages:
+  - python
+  severity: ERROR
+  message: An httpx Client/AsyncClient (or a requests Session) is configured with an ssl.SSLContext that does not verify certificates - check_hostname has been set to False or verify_mode set to ssl.CERT_NONE before the context is passed to verify=. This disables TLS verification just as surely as verify=False, letting a man-in-the-middle present any certificate. Build the context with ssl.create_default_context() (which verifies by default) and do not relax check_hostname / verify_mode.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - httpx
+    - requests
+    - ssl
+    references:
+    - https://www.python-httpx.org/advanced/ssl/
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: httpx.Client(..., verify=$CTX, ...)
+    - pattern: httpx.AsyncClient(..., verify=$CTX, ...)
+    - pattern: $SESSION.verify = $CTX
+  - pattern-either:
+    - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+        ...
+
+        $CTX.check_hostname = False
+
+        ...
+
+        '
+    - pattern-inside: '$CTX = ssl.SSLContext(...)
+
+        ...
+
+        $CTX.verify_mode = ssl.CERT_NONE
+
+        ...
+
+        '
+    - pattern-inside: '$CTX = ssl.create_default_context(...)
+
+        ...
+
+        $CTX.check_hostname = False
+
+        ...
+
+        '
+    - pattern-inside: '$CTX = ssl.create_default_context(...)
+
+        ...
+
+        $CTX.verify_mode = ssl.CERT_NONE
+
+        ...
+
+        '

@@ -1,0 +1,67 @@
+rules:
+- id: vygl.php.pdo-mysqli.sqlite3-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a SQLite3 query method (SQLite3::query / querySingle
+    / exec / prepare, or legacy sqlite_query / sqlite_exec / sqlite_array_query). Concatenating user input
+    into the SQL string enables SQL injection. Use prepared statements with bound parameters: $stmt =
+    $db->prepare(''SELECT ... WHERE id = :id''); $stmt->bindValue('':id'', $id); $stmt->execute(); — never
+    interpolate user data directly into the query text.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - sqlite
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://www.php.net/manual/en/class.sqlite3.php
+    - https://www.php.net/manual/en/sqlite3.prepare.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: request()->input(...)
+    - pattern: request()->get(...)
+    - pattern: request()->post(...)
+    - pattern: request()->query(...)
+    - pattern: request()->all(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  - pattern: SQLite3::escapeString(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $DB->query(...)
+    - pattern: $DB->querySingle(...)
+    - pattern: $DB->exec(...)
+    - pattern: $DB->prepare(...)
+    - pattern: sqlite_query($DB, ...)
+    - pattern: sqlite_exec($DB, ...)
+    - pattern: sqlite_array_query($DB, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

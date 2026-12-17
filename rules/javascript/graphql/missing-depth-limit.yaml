@@ -1,0 +1,90 @@
+rules:
+- id: vygl.javascript.graphql.missing-depth-limit
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''@apollo/server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''@apollo/server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''apollo-server-express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''apollo-server-express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-graphql'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''express-graphql''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''graphql-yoga'')
+
+        ...
+
+        '
+    - pattern-inside: 'import ''graphql-yoga''
+
+        ...
+
+        '
+  - pattern: new ApolloServer($CONFIG)
+  - pattern-not: 'new ApolloServer({..., validationRules: [...], ...})'
+  - pattern-not: 'new ApolloServer({..., plugins: [...], ...})'
+  - pattern-not: 'new ApolloServer({..., depthLimit: $D, ...})'
+  message: This Apollo server is created without a query depth or complexity limit (no validationRules with depthLimit/createComplexityLimitRule, no depth-limiting plugin). A malicious client can send deeply nested or cyclic queries that explode into millions of resolver calls, causing denial of service. Add depthLimit/graphql-depth-limit and a cost/complexity analysis rule to validationRules.
+  metadata:
+    cwe:
+    - 'CWE-770: Allocation of Resources Without Limits or Throttling'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - dos
+    technology:
+    - javascript
+    - graphql
+    - apollo
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://escape.tech/blog/9-graphql-security-best-practices/
+    - https://cwe.mitre.org/data/definitions/770.html
+    vygl_provenance: net-new

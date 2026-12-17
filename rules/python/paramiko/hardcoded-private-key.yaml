@@ -1,0 +1,72 @@
+rules:
+- id: vygl.python.paramiko.hardcoded-private-key
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: An SSH private key embedded directly in source code (a PEM/OpenSSH literal) is loaded into
+    paramiko via from_private_key(). A private key in the codebase is a long-lived credential that leaks
+    to anyone with repository access and cannot be rotated without a code change. Load the key from a
+    file outside the repo (from_private_key_file) or from a secrets manager, and never commit private
+    key material.
+  metadata:
+    cwe:
+    - 'CWE-798: Use of Hard-coded Credentials'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - hardcoded-credentials
+    technology:
+    - python
+    - paramiko
+    - ssh
+    references:
+    - https://cwe.mitre.org/data/definitions/798.html
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+    - https://docs.paramiko.org/en/stable/api/keys.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import paramiko
+
+          ...
+
+          '
+      - pattern-inside: 'import paramiko.$ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: $PEM
+        - metavariable-pattern:
+            metavariable: $PEM
+            patterns:
+            - pattern-regex: (?s)BEGIN [A-Z0-9 ]*PRIVATE KEY
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $KEY.from_private_key($S, ...)
+    - pattern: $KEY.from_private_key($S)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

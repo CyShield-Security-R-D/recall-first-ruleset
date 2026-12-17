@@ -1,0 +1,169 @@
+schema: vygl.spec/1
+id: vygl.python.django.cursor-execute-fstring-sqli
+rule: rules/python/django/cursor-execute-fstring-sqli.yaml
+class: sql-injection
+revision: 1
+applicability:
+  summary: Python files importing Django that run raw SQL (connection.cursor().execute, Model.objects.raw,
+    QuerySet.extra, RawSQL) with request data.
+  languages:
+  - python
+  frameworks:
+  - name: django
+    detect:
+      imports:
+      - ^\s*(from\s+django(\.\w+)*\s+import\b|import\s+django\b)
+      manifests:
+        pip:
+        - django
+        - Django
+        - djangorestframework
+    versions:
+      tested:
+      - 6.1.1
+      notes:
+      - 'Checked with Django 6.1.1 (scratch install): raw(sql, params) and extra(where=[...], params=[...])
+        bind their params; a %-formatted raw() string is injectable; URLconf captures arrive as view-function
+        arguments.'
+  libraries:
+  - django.db
+  - djangorestframework
+observation:
+  statement: In a file importing Django, a value read from request.GET/POST/data/query_params/body/META/headers/COOKIES/FILES/path/path_info,
+    request.resolver_match.kwargs, self.request.* or self.kwargs flows into a call of Model.objects.raw
+    / .using(..).raw / .raw, QuerySet.extra(select|where|tables|order_by|params=...), RawSQL(...), or
+    cursor execute/executemany/executescript/callproc, when the SQL argument is not a string literal.
+    The whole call is the sink.
+  location: The sink call expression.
+  bindings:
+    $SQL: The SQL (or extra()) argument.
+    $CUR: The cursor-like receiver; its type is not checked.
+  engine_scope: Intra-file taint; views, URLconfs and managers in other modules are invisible.
+conditions:
+- ref: sql-injection#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: The source is a request attribute; whether the function is a routed view is not checked.
+- ref: sql-injection#enters-sql-text
+  on_match: partially-established
+  resolved_by:
+  - statement-construction
+  note: The whole call is the sink, and extra(params=...) is listed as a sink, so bound parameters can
+    be reported.
+- ref: sql-injection#no-effective-neutralization
+  on_match: not-established
+  resolved_by:
+  - value-origin
+  note: The rule has no sanitizers.
+- ref: sql-injection#executed-as-sql
+  on_match: partially-established
+  resolved_by:
+  - receiver-type
+  note: raw/extra/RawSQL are Django SQL APIs; execute() matches any receiver.
+context:
+- id: handler-routing
+  question: Is the function (or class-based view method) routed in a URLconf?
+  why: Request attributes are attacker-controlled only while serving a request.
+  retrieve:
+  - kind: enclosing-function
+  - kind: callers
+    max_results: 10
+- id: statement-construction
+  question: Is the value part of the SQL text, or passed in params?
+  why: raw(sql, params) and extra(params=...) bind values.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $SQL
+  - kind: flow-steps
+- id: value-origin
+  question: Between the request read and the sink, is the value converted to a number or checked against
+    an allow-list?
+  why: Those neutralise numeric and identifier positions but are invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+  - kind: flow-steps
+- id: dependency-versions
+  question: Which framework and driver versions does the project declare?
+  why: Source and sink APIs are version-specific.
+  retrieve:
+  - kind: manifest
+- id: receiver-type
+  question: Is the receiver a Django connection cursor?
+  why: execute() is a common method name.
+  retrieve:
+  - kind: binding-definition
+    binding: $CUR
+  - kind: imports
+mitigations:
+- ref: sql-injection#parameterized-query
+  rule_handling: partially-recognized
+  idioms:
+  - cursor.execute("... WHERE name = %s", [q])
+  - Model.objects.raw("... %s", [q])
+  - qs.extra(where=["name = %s"], params=[q])
+  note: Literal SQL with separate params is excluded for execute/raw; extra(params=...) is still reported
+    because params= is a sink.
+- ref: sql-injection#numeric-coercion
+  rule_handling: not-recognized
+  note: int() does not stop taint.
+- ref: sql-injection#orm-query-builder
+  rule_handling: recognized
+  note: ORM/builder calls are not sinks, so bound builder queries are never reported.
+- ref: sql-injection#manual-escaping
+  rule_handling: not-recognized
+  note: Correctly still reported; manual escaping is insufficient.
+- ref: sql-injection#identifier-allowlist
+  rule_handling: not-recognized
+  note: Allow-list checks do not stop taint.
+limitations:
+- kind: false-positive
+  statement: extra(where=[...], params=[...]) with bound params is reported.
+  test: knowledge/tests/vygl.python.django.cursor-execute-fstring-sqli/shapes.py (extra_params)
+- kind: false-positive
+  statement: Integer-converted values are reported.
+  test: knowledge/tests/vygl.python.django.cursor-execute-fstring-sqli/shapes.py (numeric)
+- kind: false-negative
+  statement: URLconf captures received as view arguments (def view(request, slug)) are not sources.
+  test: knowledge/tests/vygl.python.django.cursor-execute-fstring-sqli/shapes.py (by_slug)
+- kind: scope
+  statement: Custom managers and raw-SQL helpers in other modules are invisible.
+repair:
+  strategies:
+  - sql-injection#bind-parameters
+  - sql-injection#allowlist-identifier
+  - sql-injection#use-query-builder
+  examples: []
+tests:
+  fixture: rules/python/django/cursor-execute-fstring-sqli.py
+  semantic:
+  - knowledge/tests/vygl.python.django.cursor-execute-fstring-sqli/shapes.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/sql-injection.yaml
+  - https://docs.djangoproject.com/en/stable/topics/db/sql/
+  research:
+  - docs/research/python.yaml (CWE-89)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0; Django 6.1.1
+    raw/extra binding executed in a scratch install.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

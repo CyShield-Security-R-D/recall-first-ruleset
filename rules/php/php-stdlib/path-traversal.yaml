@@ -1,0 +1,83 @@
+rules:
+- id: vygl.php.php-stdlib.path-traversal
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a filesystem read/open function (file_get_contents / fopen
+    / readfile / file / fpassthru / SplFileObject / highlight_file / show_source / parse_ini_file / simplexml_load_file
+    / getimagesize / gzopen / ZipArchive::open / opendir / scandir / glob). Because the path is attacker-controlled,
+    ../ sequences allow reading arbitrary files outside the intended directory (path traversal / arbitrary
+    file read). php:// / phar:// / data:// stream-wrapper schemes widen impact to source disclosure, deserialization,
+    or RCE. Resolve the canonical path with realpath() and confirm it stays within an allowed base directory;
+    reject stream-wrapper prefixes and paths containing '..'.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: basename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: file_get_contents(...)
+    - pattern: fopen(...)
+    - pattern: readfile(...)
+    - pattern: file(...)
+    - pattern: fpassthru(...)
+    - pattern: highlight_file(...)
+    - pattern: show_source(...)
+    - pattern: parse_ini_file(...)
+    - pattern: simplexml_load_file(...)
+    - pattern: getimagesize(...)
+    - pattern: imagecreatefromjpeg(...)
+    - pattern: imagecreatefrompng(...)
+    - pattern: imagecreatefromgif(...)
+    - pattern: imagecreatefromwebp(...)
+    - pattern: imagecreatefromstring(...)
+    - pattern: gzopen(...)
+    - pattern: gzfile(...)
+    - pattern: bzopen(...)
+    - pattern: new ZipArchive(...)
+    - pattern: $ZIP->open(...)
+    - pattern: opendir(...)
+    - pattern: scandir(...)
+    - pattern: glob(...)
+    - pattern: dir(...)
+    - pattern: file_exists(...)
+    - pattern: is_file(...)
+    - pattern: is_dir(...)
+    - pattern: stat(...)
+    - pattern: lstat(...)
+    - pattern: fileperms(...)
+    - pattern: md5_file(...)
+    - pattern: new SplFileObject(...)
+    - pattern: new SplFileInfo(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

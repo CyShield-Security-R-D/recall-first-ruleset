@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.scala.crypto.rsa-without-oaep
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      An RSA Cipher is requested via javax.crypto.Cipher.getInstance with no
+      padding ("RSA/None/NoPadding", "RSA/ECB/NoPadding") or with the legacy
+      PKCS#1 v1.5 padding. Textbook RSA (NoPadding) is deterministic and
+      trivially malleable, and PKCS#1 v1.5 is vulnerable to padding-oracle
+      (Bleichenbacher) attacks. Use OAEP, e.g.
+      Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding").
+    metadata:
+      cwe:
+        - "CWE-780: Use of RSA Algorithm without OAEP"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/780.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: javax.crypto.Cipher.getInstance("=~/(?i)^RSA(\/[^\/]*)?\/(NoPadding|PKCS1Padding)/", ...)
+          - pattern: Cipher.getInstance("=~/(?i)^RSA(\/[^\/]*)?\/(NoPadding|PKCS1Padding)/", ...)
+      - pattern-not: javax.crypto.Cipher.getInstance("=~/(?i)OAEP/", ...)
+      - pattern-not: Cipher.getInstance("=~/(?i)OAEP/", ...)

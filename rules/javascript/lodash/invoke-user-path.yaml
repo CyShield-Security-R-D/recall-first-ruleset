@@ -1,0 +1,71 @@
+rules:
+- id: vygl.javascript.lodash.invoke-user-path
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: An untrusted request value is used as the method-path argument to lodash _.invoke / _.invokeMap
+    / _.method / _.methodOf. These helpers resolve the path against the object and *call* the resolved
+    function, so an attacker can steer execution to unintended methods (for example "constructor" or prototype
+    methods), enabling logic abuse or code execution depending on the target object (CWE-94 / CWE-913).
+    Restrict the method path to an explicit allow-list of safe method names; never derive it from request
+    input.
+  metadata:
+    cwe:
+    - 'CWE-913: Improper Control of Dynamically-Managed Code Resources'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/913.html
+    - https://lodash.com/docs/4.17.15#invoke
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $L.invoke($OBJ, $PATH, ...)
+      - pattern: $L.invokeMap($OBJ, $PATH, ...)
+      - pattern: $L.method($PATH, ...)
+      - pattern: $L.methodOf($OBJ, $PATH, ...)
+      - pattern: invoke($OBJ, $PATH, ...)
+      - pattern: invokeMap($OBJ, $PATH, ...)
+    - focus-metavariable: $PATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

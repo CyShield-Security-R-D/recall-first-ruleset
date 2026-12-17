@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.php.crypto.ftp-cleartext
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Use of the plaintext FTP protocol (ftp_connect / ftp_ssl_connect failures,
+      ftp_login). Classic FTP transmits credentials and file contents in
+      cleartext over the network, exposing them to interception, eavesdropping,
+      and man-in-the-middle attacks. ftp_connect() always opens an unencrypted
+      control channel, and ftp_login() then sends the username and password
+      without any encryption. Use a secure file-transfer mechanism instead:
+      SFTP over SSH (the ssh2_* / phpseclib SFTP APIs) or, at minimum, explicit
+      FTPS via ftp_ssl_connect() with TLS enabled.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+        - "https://www.php.net/manual/en/function.ftp-connect.php"
+        - "https://www.php.net/manual/en/function.ftp-ssl-connect.php"
+        - "https://www.php.net/manual/en/function.ssh2-sftp.php"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: ftp_connect(...)
+      - pattern: ftp_login(...)

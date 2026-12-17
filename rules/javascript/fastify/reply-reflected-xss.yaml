@@ -1,0 +1,164 @@
+rules:
+- id: vygl.javascript.fastify.reply-reflected-xss
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fastify request data is reflected into an HTML response. When the reply Content-Type
+    is text/html (via reply.type('text/html'), reply.header('content-type', ...), or the default for a
+    string body), interpolating request data into reply.send() / reply.raw.write / reply.raw.end (or @fastify/view
+    reply.view) enables reflected cross-site scripting (XSS). HTML-escape the value (escape-html, he.encode,
+    validator.escape, DOMPurify) or return JSON / set a non-HTML content type.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+          - pattern: $REQ.cookies
+          - pattern: $REQ.url
+          - pattern: $REQ.ip
+          - pattern: $REQ.socket.remoteAddress
+          - pattern: $REQ.hostname
+          - pattern: $REQ.raw.url
+          - pattern: $REQ.raw.headers.$F
+  pattern-sanitizers:
+  - pattern: escapeHtml(...)
+  - pattern: escape(...)
+  - pattern: $E.escape(...)
+  - pattern: $E.encode(...)
+  - pattern: $E.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $HE.encode(...)
+  - pattern: $LODASH.escape(...)
+  - pattern: $VALIDATOR.escape(...)
+  - pattern: xss(...)
+  - pattern: he.encode(...)
+  - pattern: validator.escape(...)
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: $F.$M($PATH, async ($REQ, $REPLY) => { ... })
+      - pattern-inside: $F.$M($PATH, ($REQ, $REPLY) => { ... })
+      - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REPLY) => { ... })
+      - pattern-inside: $F.$M($PATH, $OPTS, ($REQ, $REPLY) => { ... })
+      - pattern-inside: $F.$M($PATH, async function ($REQ, $REPLY) { ... })
+      - pattern-inside: $F.$M($PATH, function ($REQ, $REPLY) { ... })
+      - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REPLY) => { ... } })'
+      - pattern-inside: '$F.route({ ..., handler: ($REQ, $REPLY) => { ... } })'
+      - pattern-inside: '$F.route({ ..., handler: async function ($REQ, $REPLY) { ... } })'
+    - pattern-either:
+      - pattern-inside: '$F = require("fastify")(...)
+
+          ...
+
+          '
+      - pattern-inside: '$F = fastify(...)
+
+          ...
+
+          '
+      - pattern-inside: '$F = Fastify(...)
+
+          ...
+
+          '
+      - pattern-inside: '$F = require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: async function $P(fastify, ...) { ... }
+      - pattern-inside: function $P(fastify, ...) { ... }
+      - pattern-inside: async function (fastify, ...) { ... }
+      - pattern-inside: function (fastify, ...) { ... }
+      - pattern-inside: async (fastify, ...) => { ... }
+      - pattern-inside: (fastify, ...) => { ... }
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REPLY.type("text/html").send($X)
+          - pattern: $REPLY.type("text/html; charset=utf-8").send($X)
+          - pattern: $REPLY.header("content-type", "text/html").send($X)
+        - focus-metavariable: $X
+      - pattern: $REPLY.send($X)
+      - pattern: $REPLY.view($V, ...)
+      - pattern: $REPLY.raw.write(...)
+      - pattern: $REPLY.raw.end(...)
+    - pattern-not: $REPLY.send({...})
+    - pattern-not: $REPLY.send("...")
+    - pattern-not: $REPLY.raw.write("...")
+    - pattern-not: $REPLY.raw.end("...")
+    - pattern-not: $REPLY.raw.end()
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

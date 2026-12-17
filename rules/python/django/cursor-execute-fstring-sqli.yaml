@@ -1,0 +1,124 @@
+rules:
+- id: vygl.python.django.cursor-execute-fstring-sqli
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Django raw SQL execution sink (cursor.execute()/executemany(),
+    Model.objects.raw(), QuerySet.extra(), RawSQL(), or QuerySet.using(...).raw()) built with an f-string,
+    .format(), %-formatting, or concatenation. This permits SQL injection. Use parameterized queries:
+    pass the SQL with %s placeholders and supply user values via the params argument, or use the ORM QuerySet
+    API.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.djangoproject.com/en/stable/topics/db/sql/#passing-parameters-into-raw
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/django/cursor-execute-fstring-sqli.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import django
+
+          ...
+
+          '
+      - pattern-inside: 'from django import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.GET.getlist(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.POST[...]
+        - pattern: request.POST.getlist(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.body
+        - pattern: request.read(...)
+        - pattern: request.META.get(...)
+        - pattern: request.META[...]
+        - pattern: request.headers.get(...)
+        - pattern: request.headers[...]
+        - pattern: request.COOKIES.get(...)
+        - pattern: request.COOKIES[...]
+        - pattern: request.FILES.get(...)
+        - pattern: request.FILES[...]
+        - pattern: request.path
+        - pattern: request.path_info
+        - pattern: request.resolver_match.kwargs[...]
+        - pattern: self.request.GET.get(...)
+        - pattern: self.request.GET[...]
+        - pattern: self.request.POST.get(...)
+        - pattern: self.request.POST[...]
+        - pattern: self.request.data.get(...)
+        - pattern: self.request.query_params.get(...)
+        - pattern: self.kwargs[...]
+        - pattern: self.kwargs.get(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $M.objects.raw($SQL, ...)
+      - pattern: $M.objects.raw($SQL)
+      - pattern: $M.objects.using($DB).raw($SQL, ...)
+      - pattern: $M.objects.using($DB).raw($SQL)
+      - pattern: $M.raw($SQL, ...)
+      - pattern: $M.raw($SQL)
+      - pattern: $Q.extra(select=$SQL, ...)
+      - pattern: $Q.extra(where=$SQL, ...)
+      - pattern: $Q.extra(tables=$SQL, ...)
+      - pattern: $Q.extra(order_by=$SQL, ...)
+      - pattern: $Q.extra(params=$SQL, ...)
+      - pattern: RawSQL($SQL, ...)
+      - pattern: RawSQL($SQL)
+      - pattern: $CUR.execute($SQL)
+      - pattern: $CUR.execute($SQL, ...)
+      - pattern: $CUR.executemany($SQL)
+      - pattern: $CUR.executemany($SQL, ...)
+      - pattern: $CUR.executescript($SQL)
+      - pattern: $CUR.callproc($SQL, ...)
+    - pattern-not: $M.objects.raw("...", ...)
+    - pattern-not: $M.objects.raw("...")
+    - pattern-not: $M.raw("...", ...)
+    - pattern-not: $M.raw("...")
+    - pattern-not: $CUR.execute("...")
+    - pattern-not: $CUR.execute("...", ...)
+    - pattern-not: $CUR.executemany("...", ...)
+    - pattern-not: $CUR.executescript("...")
+    - pattern-not: $CUR.callproc("...", ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

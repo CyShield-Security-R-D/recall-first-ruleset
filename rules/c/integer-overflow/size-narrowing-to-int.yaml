@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.c.integer-overflow.size-narrowing-to-int
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A wide length value (the result of strlen/sizeof/recv/read/snprintf, which is
+      size_t/ssize_t/long) is stored into a narrower int/short/unsigned-short and then
+      reused as a buffer size or copy length. Narrowing a 64-bit length into a 32-bit
+      (or 16-bit) field truncates the high bits (CWE-197 / CWE-681): a length just over
+      INT_MAX becomes small or negative, defeating subsequent size checks and causing
+      under-allocation or out-of-bounds writes. Keep length values in size_t end to end
+      and compare against the destination capacity before copying.
+    metadata:
+      cwe:
+        - "CWE-197: Numeric Truncation Error"
+        - "CWE-681: Incorrect Conversion between Numeric Types"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/197.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT31-C.+Ensure+that+integer+conversions+do+not+result+in+lost+or+misinterpreted+data"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: int $V = strlen(...);
+          - pattern: short $V = strlen(...);
+          - pattern: unsigned short $V = strlen(...);
+          - pattern: int $V = recv(...);
+          - pattern: int $V = read(...);
+          - pattern: int $V = snprintf(...);
+          - pattern: int $V = (int)strlen(...);
+          - pattern: short $V = (short)strlen(...);
+          - pattern: int $V = sizeof($T);
+      - pattern-not: int $V = (int)0;

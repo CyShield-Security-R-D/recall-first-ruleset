@@ -1,0 +1,48 @@
+rules:
+  - id: vygl.csharp.dapper.sql-string-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A Dapper command method is invoked with a SQL string assembled by +
+      concatenation. Dapper sends the command text to the database unchanged, so
+      any concatenated variable is a SQL injection vector regardless of where the
+      value came from. Keep the SQL literal static and pass values through
+      Dapper parameters (anonymous object or DynamicParameters), e.g.
+      conn.Query<T>("... WHERE Id = @id", new { id }).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#parameters"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.Query($A + $B, ...)
+          - pattern: $CONN.Query<$T>($A + $B, ...)
+          - pattern: $CONN.QueryAsync($A + $B, ...)
+          - pattern: $CONN.QueryAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirst<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstOrDefault<$T>($A + $B, ...)
+          - pattern: $CONN.QueryFirstOrDefaultAsync<$T>($A + $B, ...)
+          - pattern: $CONN.QuerySingle<$T>($A + $B, ...)
+          - pattern: $CONN.QuerySingleOrDefault<$T>($A + $B, ...)
+          - pattern: $CONN.QueryMultiple($A + $B, ...)
+          - pattern: $CONN.QueryMultipleAsync($A + $B, ...)
+          - pattern: $CONN.Execute($A + $B, ...)
+          - pattern: $CONN.ExecuteAsync($A + $B, ...)
+          - pattern: $CONN.ExecuteScalar($A + $B, ...)
+          - pattern: $CONN.ExecuteScalar<$T>($A + $B, ...)
+          - pattern: $CONN.ExecuteScalarAsync($A + $B, ...)
+          - pattern: $CONN.ExecuteReader($A + $B, ...)
+          - pattern: new CommandDefinition($A + $B, ...)
+      - pattern-not: $CONN.$M("..." + "...", ...)
+      - pattern-not: new CommandDefinition("..." + "...", ...)

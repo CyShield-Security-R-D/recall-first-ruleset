@@ -1,0 +1,82 @@
+rules:
+- id: vygl.java.spring.resttemplate-ssrf
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Spring `RestTemplate` HTTP call as the target URL. An attacker
+    can point the server at internal services (cloud metadata endpoints, internal admin APIs) — Server-Side
+    Request Forgery. Do not build the request URL from user input; validate the host against a strict
+    allow-list and reject internal/link-local addresses.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|RequestPart|MatrixVariable|CookieValue|ModelAttribute)
+    - focus-metavariable: $P
+  - patterns:
+    - pattern: $REQ.$M(...)
+    - metavariable-regex:
+        metavariable: $M
+        regex: (getParameter|getParameterValues|getParameterMap|getHeader|getHeaders|getQueryString|getInputStream|getReader|getCookies|getRequestURL|getRequestURI|getPathInfo)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.springframework.web.client.RestTemplate $RT).$CALL($URL, ...)
+      - pattern: (org.springframework.web.client.RestTemplate $RT).$CALL($URL)
+    - metavariable-regex:
+        metavariable: $CALL
+        regex: (getForObject|getForEntity|postForObject|postForEntity|put|delete|exchange|execute|patchForObject|headForHeaders|optionsForAllow)
+    - focus-metavariable: $URL
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - java
+    - spring
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

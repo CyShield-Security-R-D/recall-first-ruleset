@@ -1,0 +1,93 @@
+rules:
+- id: vygl.go.net-http.template-html-injection
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted HTTP request data is converted to template.HTML, template.JS, template.URL, or template.CSS.
+    These types tell html/template that the value is already safe and must NOT be escaped, defeating the
+    framework's automatic XSS protection. An attacker can inject script that runs in the victim's browser.
+    Never wrap request-derived data in these "safe" types; pass it as a plain string so html/template
+    escapes it contextually.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - net-http
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template#HTML
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "net/http"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.URL.Query()[...]
+          - pattern: $R.URL.RawQuery
+          - pattern: $R.URL.Path
+          - pattern: $R.URL.RawPath
+          - pattern: $R.PathValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.Header[...]
+          - pattern: $R.UserAgent()
+          - pattern: $R.Referer()
+          - pattern: $R.Cookie(...)
+          - pattern: $R.Cookies()
+  pattern-sanitizers:
+  - pattern: html.EscapeString(...)
+  - pattern: template.HTMLEscapeString(...)
+  - pattern: $P.Sanitize(...)
+  - pattern: $P.SanitizeBytes(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: template.HTML(...)
+      - pattern: template.JS(...)
+      - pattern: template.JSStr(...)
+      - pattern: template.URL(...)
+      - pattern: template.CSS(...)
+      - pattern: template.HTMLAttr(...)
+      - pattern: template.Srcset(...)
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

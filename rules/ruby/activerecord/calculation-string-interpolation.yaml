@@ -1,0 +1,65 @@
+rules:
+- id: vygl.ruby.activerecord.calculation-string-interpolation
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an ActiveRecord calculation method (`sum`, `count`, `average`,
+    `minimum`, `maximum`, `calculate`). When the operated column is a user-controlled string it is embedded
+    in the SQL aggregate expression unescaped, enabling SQL injection. Validate the column against an
+    allow-list and pass it as a symbol.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - activerecord
+    references:
+    - https://rails-sqli.org/
+    - https://api.rubyonrails.org/classes/ActiveRecord/Calculations.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.sum(...)
+    - pattern: $M.average(...)
+    - pattern: $M.minimum(...)
+    - pattern: $M.maximum(...)
+    - pattern: $M.count(...)
+    - pattern: $M.calculate(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

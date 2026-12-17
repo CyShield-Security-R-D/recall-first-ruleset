@@ -1,0 +1,84 @@
+rules:
+- id: vygl.javascript.koa.reflected-xss-ctx-body-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Koa request data is written into the response via ctx.body
+    / ctx.response.body (or ctx.res.write/ctx.res.end, or an unescaped ctx.render template via koa-views)
+    without escaping. When the response Content-Type is text/html (e.g. ctx.type = ''html'' or a string
+    body Koa defaults to text/html) this is reflected Cross-Site Scripting (XSS). Escape/encode the value
+    for the HTML context (e.g. escape-html), render via an auto-escaping template engine, or return a
+    JSON/structured body with a non-HTML Content-Type.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - koa
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.koa.reflected-xss-ctx-body
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: escapeHtml(...)
+  - pattern: encodeURIComponent(...)
+  - pattern: escape(...)
+  - pattern: $E.escape(...)
+  - pattern: $E.encode(...)
+  - pattern: $E.sanitize(...)
+  - pattern: sanitizeHtml(...)
+  - pattern: DOMPurify.sanitize(...)
+  - pattern: $HE.encode(...)
+  - pattern: $LODASH.escape(...)
+  - pattern: $VALIDATOR.escape(...)
+  - pattern: xss(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.body = $V
+      - pattern: $CTX.response.body = $V
+    - focus-metavariable: $V
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.res.write(...)
+      - pattern: $CTX.res.end(...)
+    - pattern-not: $CTX.res.write("...")
+    - pattern-not: $CTX.res.end("...")
+    - pattern-not: $CTX.res.end()
+  - pattern: $CTX.render($V, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

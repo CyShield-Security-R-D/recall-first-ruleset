@@ -1,0 +1,292 @@
+rules:
+- id: vygl.typescript.nestjs.child-process-command-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Request data (controller `@Body`/`@Query`/`@Param`/`@Headers`/`@Ip`/`@Req`) flows into a shell-executing
+    `child_process` sink (`exec`, `execSync`, `execFile`, `execFileSync`, `spawnSync`, `spawn`, or `fork`).
+    Building a shell command from untrusted input allows OS command injection. Use `execFile`/`spawn`
+    with a fixed binary and an argument array (no `shell: true`), and strictly validate any user-supplied
+    argument against an allowlist.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - nestjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://nodejs.org/api/child_process.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import ''@koa/router''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/axios''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/common''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/core''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''@nestjs/jwt''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''express''
+
+          ...
+
+          '
+      - pattern-inside: 'import ''koa''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: function $H(@Query($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Param($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Headers($A) $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Ip() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Query() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern: function $H(@Body() $SRC, ...) { ... }
+        - focus-metavariable: $SRC
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H(@Req() $REQ, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.query[...]
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.params
+          - pattern: $REQ.params[...]
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers[...]
+          - pattern: $REQ.get(...)
+          - pattern: $REQ.header(...)
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.exec($CMD, ...)
+      - pattern: $CP.execSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: spawn($CMD, ...)
+      - pattern: spawnSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.spawn($CMD, ...)
+      - pattern: $CP.spawnSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: execFile($CMD, ...)
+      - pattern: execFileSync($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: $CP.execFile($CMD, ...)
+      - pattern: $CP.execFileSync($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: fork($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: $CP.fork($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'import * as $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'import $CP from "node:child_process"
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("child_process")
+
+          ...
+
+          '
+      - pattern-inside: 'const $CP = require("node:child_process")
+
+          ...
+
+          '
+    - focus-metavariable: $CMD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

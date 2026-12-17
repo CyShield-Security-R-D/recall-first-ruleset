@@ -1,0 +1,96 @@
+rules:
+- id: vygl.go.database-sql.http-request-to-query
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted data from a net/http request (r.URL.Query().Get / r.FormValue / r.PostFormValue /
+    r.Header.Get / r.PathValue / r.URL.Path / r.Cookie / r.Referer / r.UserAgent) flows into a database/sql
+    execution method as part of the query text. This is SQL injection driven directly by client input.
+    Pass the request value as a placeholder parameter, e.g. db.Query("SELECT ... WHERE id = $1", id),
+    instead of embedding it in the SQL string.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - net-http
+    - database-sql
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://go.dev/doc/database/sql-injection
+    vygl_provenance: net-new
+  options:
+    taint_assume_safe_indexes: true
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "database/sql"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.URL.Query()[...]
+          - pattern: $R.URL.RawQuery
+          - pattern: $R.URL.Path
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.Header[...]
+          - pattern: $R.PathValue(...)
+          - pattern: $R.Referer()
+          - pattern: $R.UserAgent()
+          - pattern: $R.Cookie(...)
+  pattern-sanitizers:
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query($Q, ...)
+      - pattern: $DB.QueryContext($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($Q, ...)
+      - pattern: $DB.QueryRowContext($CTX, $Q, ...)
+      - pattern: $DB.Exec($Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+      - pattern: $DB.Prepare($Q)
+      - pattern: $DB.PrepareContext($CTX, $Q)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

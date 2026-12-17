@@ -1,0 +1,110 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-nosql-injection
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data from a Next.js route handler / API route (`req.body`, `request.json()`,
+    `searchParams`, `req.query`) flows directly into a MongoDB query operation (`find` / `findOne` / `findOneAndUpdate`
+    / `updateOne` / `deleteOne` / `aggregate`). Passing a raw object lets an attacker inject query operators
+    such as `{"$ne": null}` or `{"$gt": ""}` (NoSQL injection) to bypass authentication or exfiltrate
+    data. Coerce values to their expected primitive types and never spread untrusted JSON directly into
+    a query filter.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - typescript
+    - nextjs
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import {$X} from "=~/^next(-auth)?([/]|$)/"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^next(-auth)?([/]|$)/")
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: await $REQ.json()
+          - pattern: $REQ.nextUrl.searchParams.get(...)
+        - metavariable-regex:
+            metavariable: $REQ
+            regex: ^(req|request|_req)$
+      - patterns:
+        - pattern-either:
+          - patterns:
+            - pattern-either:
+              - pattern-inside: export async function $METHOD($REQ, ...) { ... }
+              - pattern-inside: export function $METHOD($REQ, ...) { ... }
+            - metavariable-regex:
+                metavariable: $METHOD
+                regex: ^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$
+          - pattern-inside: export default async function $H($REQ, $RES) { ... }
+          - pattern-inside: export default function $H($REQ, $RES) { ... }
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body[...]
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: '`...`'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $COL.find($Q, ...)
+      - pattern: $COL.findOne($Q, ...)
+      - pattern: $COL.findOneAndUpdate($Q, ...)
+      - pattern: $COL.findOneAndDelete($Q, ...)
+      - pattern: $COL.updateOne($Q, ...)
+      - pattern: $COL.updateMany($Q, ...)
+      - pattern: $COL.deleteOne($Q, ...)
+      - pattern: $COL.deleteMany($Q, ...)
+      - pattern: $COL.aggregate($Q, ...)
+      - pattern: $COL.countDocuments($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

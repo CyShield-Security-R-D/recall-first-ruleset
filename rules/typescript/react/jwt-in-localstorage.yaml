@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.typescript.react.jwt-in-localstorage
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      An authentication token / credential is written to `localStorage` or
+      `sessionStorage`. Web storage is readable by any JavaScript running in the
+      origin, so a single XSS bug lets an attacker exfiltrate the token and fully
+      impersonate the user; storage also has no expiry or transport protection.
+      Keep session tokens in `HttpOnly`, `Secure`, `SameSite` cookies set by the
+      server so they are never reachable from JavaScript.
+    metadata:
+      cwe:
+        - "CWE-922: Insecure Storage of Sensitive Information"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [auth]
+      technology: [react, typescript]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage"
+        - "https://cwe.mitre.org/data/definitions/922.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($KEY, ...)
+          - pattern: sessionStorage.setItem($KEY, ...)
+          - pattern: localStorage[$KEY] = ...
+          - pattern: sessionStorage[$KEY] = ...
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(token|jwt|access|refresh|secret|password|credential|auth|session|apikey|api_key).*

@@ -1,0 +1,81 @@
+rules:
+- id: vygl.javascript.ssrf.wkhtmltoimage-generate-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted/dynamic input flows into the wkhtmltoimage `generate()` sink. The first argument
+    is rendered as HTML by the headless wkhtmltoimage/wkhtmltopdf engine, which will resolve and fetch
+    any URL it encounters (e.g. via <img src>, <iframe>, <link>, or remote stylesheets). An attacker who
+    controls this content can force the server to issue requests to arbitrary internal or cloud-metadata
+    endpoints (Server-Side Request Forgery) and may exfiltrate local files. Never pass user-controlled
+    HTML or URLs to wkhtmltoimage; render from a fixed template, disable remote/local resource loading,
+    and restrict outbound requests to a vetted allowlist.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - wkhtmltoimage
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://www.npmjs.com/package/wkhtmltoimage
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern: input(...)
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: assertAllowedUrl(...)
+    - pattern: validateUrl(...)
+    - pattern: allowlistUrl(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $WK.generate($HTML, ...)
+      - pattern: $WK.generate($HTML)
+    - pattern-not: $WK.generate("...", ...)
+    - pattern-not: $WK.generate('...', ...)
+    - pattern-not: $WK.generate("...")
+    - pattern-not: $WK.generate('...')
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,49 @@
+rules:
+  - id: vygl.rust.web.reflected-xss
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data is reflected into an HTML response body
+      (Content-Type text/html) without escaping. This enables reflected
+      Cross-Site Scripting (XSS). HTML-escape user input, or render via a
+      template engine with auto-escaping enabled.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [rust, actix-web, axum]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+          - pattern-either:
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: htmlescape::encode_minimal(...)
+          - pattern: htmlescape::encode_attribute(...)
+          - pattern: askama_escape::escape(...)
+          - pattern: ammonia::clean(...)
+          - pattern: $X.replace("<", "&lt;")
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: HttpResponse::Ok().content_type("text/html").body($B)
+              - pattern: HttpResponse::Ok().content_type("text/html; charset=utf-8").body($B)
+              - pattern: Html($B)
+              - pattern: HttpResponse::build($S).content_type("text/html").body($B)

@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.csharp.aspnetcore.xxe-insecure-xml-resolver
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: ($XD).XmlResolver = new XmlUrlResolver();
+          - pattern: "new XmlReaderSettings { ..., DtdProcessing = DtdProcessing.Parse, ... }"
+          - pattern: ($XRS).DtdProcessing = DtdProcessing.Parse;
+          - pattern: ($XD).XmlResolver = new XmlUrlResolver(...);
+      - pattern-not: ($XD).XmlResolver = null;
+    message: >-
+      An XML parser is configured to resolve external entities/DTDs
+      (XmlUrlResolver assigned, or DtdProcessing.Parse), which on attacker-
+      supplied XML enables XML External Entity (XXE) attacks: local file
+      disclosure, SSRF, and denial of service. On .NET, set
+      XmlResolver = null and DtdProcessing = DtdProcessing.Prohibit (the secure
+      defaults in modern .NET) before parsing untrusted XML.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, aspnetcore]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new

@@ -1,0 +1,82 @@
+rules:
+- id: vygl.typescript.angular.httpclient-ssrf-untrusted-url-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted value (route param, query string, DOM input, or
+    location data) is used as the target URL of an Angular `HttpClient` request. When the request runs
+    server-side (Angular Universal / SSR) or is proxied, an attacker can steer it to internal endpoints,
+    causing Server-Side Request Forgery (SSRF); on the client it enables open-redirect-style data exfiltration.
+    Validate the destination against an allow-list of known hosts and reject attacker-supplied absolute
+    URLs before passing them to `HttpClient`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - angular
+    - typescript
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://angular.io/api/common/http/HttpClient
+    - https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.angular.httpclient-ssrf-untrusted-url
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: encodeURIComponent(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: this.$HTTP.get($URL, ...)
+      - pattern: this.$HTTP.get($URL)
+      - pattern: this.$HTTP.post($URL, ...)
+      - pattern: this.$HTTP.post($URL)
+      - pattern: this.$HTTP.put($URL, ...)
+      - pattern: this.$HTTP.put($URL)
+      - pattern: this.$HTTP.patch($URL, ...)
+      - pattern: this.$HTTP.patch($URL)
+      - pattern: this.$HTTP.delete($URL, ...)
+      - pattern: this.$HTTP.delete($URL)
+      - pattern: this.$HTTP.head($URL, ...)
+      - pattern: this.$HTTP.head($URL)
+      - pattern: this.$HTTP.options($URL, ...)
+      - pattern: this.$HTTP.options($URL)
+      - pattern: this.$HTTP.request($M, $URL, ...)
+      - pattern: '$this.$HTTP.request({ url: $URL, ... })'
+      - pattern: this.$HTTP.jsonp($URL, ...)
+    - focus-metavariable: $URL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

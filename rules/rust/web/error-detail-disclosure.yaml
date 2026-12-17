@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.rust.web.error-detail-disclosure
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      An internal error value is formatted with Debug/Display and returned
+      directly in the HTTP response body. This leaks stack details, SQL errors,
+      file paths, or other internals to clients, aiding attackers. Log the full
+      error server-side and return a generic message to the client.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [info-leak]
+      technology: [rust, actix-web, axum]
+      references:
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+        - "https://cwe.mitre.org/data/definitions/209.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: format!("{:?}", $E)
+          - pattern: format!("{}", $E)
+          - pattern: e.to_string()
+          # error value .to_string(), anchored to a conventionally named error
+          # binding so this is not "any .to_string()" call.
+          - patterns:
+              - pattern: $E.to_string()
+              - metavariable-regex:
+                  metavariable: $E
+                  regex: ^(e|err|error|ex|exc|source|cause)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: HttpResponse::InternalServerError().body($B)
+              - pattern: HttpResponse::BadRequest().body($B)
+              - pattern: HttpResponse::InternalServerError().json($B)
+              - pattern: $R.body($B)

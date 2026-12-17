@@ -1,0 +1,38 @@
+# License: Apache 2.0 (c) gosec
+# source (original): https://github.com/securego/gosec/blob/master/rules/bind.go
+# Modified for vygl-rules: rule id renamed, metadata edited.
+rules:
+- id: vygl.go.network.bind-to-all-interfaces
+  languages:
+  - go
+  patterns:
+  - pattern-either:
+    - pattern: net.Listen(..., "$ADDR")
+    - pattern: tls.Listen(..., "$ADDR", ...)
+  - metavariable-regex:
+      metavariable: $ADDR
+      regex: ^(0\.0\.0\.0|\[::\])?(:[0-9]*)?$
+  message: "Binding to all network interfaces can potentially open up a service to\n\
+    traffic on unintended interfaces, that may not be properly documented or\nsecured.\
+    \ By passing \"0.0.0.0\" as the address to the `Listen` family of functions,\n\
+    the application will bind to all interfaces.\n\nConsider passing in the interface\
+    \ ip address through an environment variable,\nconfiguration file, or by determining\
+    \ the primary interface(s) IP address.\n\nExample getting the IP address from\
+    \ an environment variable `IP_ADDRESS`:\n```\naddr := os.Getenv(\"IP_ADDRESS\"\
+    )\nlistener, err := net.Listen(\"tcp\", addr)\nif err != nil {\n  log.Fatal(err)\n\
+    }\n```\n"
+  metadata:
+    shortDescription: Binding to an unrestricted IP address
+    security-severity: Low
+    category: security
+    cwe:
+    - CWE-1327
+    owasp:
+    - A6:2017-Security Misconfiguration
+    - A05:2021-Security Misconfiguration
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: go_network_rule-bind-to-all-interfaces
+    vygl_license: Apache-2.0
+  severity: WARNING

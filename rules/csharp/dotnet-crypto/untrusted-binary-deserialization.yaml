@@ -1,0 +1,67 @@
+rules:
+- id: vygl.csharp.dotnet-crypto.untrusted-binary-deserialization
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: HTTP request data flows into an insecure .NET deserializer (BinaryFormatter / SoapFormatter
+    / LosFormatter / NetDataContractSerializer / ObjectStateFormatter). These serializers reconstruct
+    arbitrary object graphs and execute type callbacks, so deserializing attacker-controlled bytes is
+    a direct remote code execution primitive. Never deserialize request-controlled data with these formatters;
+    use System.Text.Json with explicit models, or verify a server-side signature/HMAC before deserializing.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - csharp
+    - dotnet
+    - aspnet
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-security-guide
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: this.Request.Body
+    - pattern: this.Request.Form[...]
+    - pattern: this.Request.Form.Files[...]
+    - pattern: this.Request.InputStream
+    - pattern: Request.Body
+    - pattern: Request.InputStream
+    - pattern: Request.Form[...]
+    - pattern: (HttpRequest $R).Body
+    - pattern: (HttpRequest $R).InputStream
+  pattern-sinks:
+  - pattern-either:
+    - pattern: (BinaryFormatter $BF).Deserialize(...)
+    - pattern: (BinaryFormatter $BF).UnsafeDeserialize(...)
+    - pattern: (SoapFormatter $S).Deserialize(...)
+    - pattern: (LosFormatter $S).Deserialize(...)
+    - pattern: (NetDataContractSerializer $S).Deserialize(...)
+    - pattern: (ObjectStateFormatter $S).Deserialize(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

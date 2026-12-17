@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.javascript.lodash.proto-key-literal-merge
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A lodash deep-write helper (_.merge / _.mergeWith / _.set / _.setWith /
+      _.defaultsDeep / _.zipObjectDeep) is invoked with an argument that
+      literally contains a dangerous key — __proto__, constructor, or prototype.
+      If this object or path is ever derived from or merged with attacker data,
+      it pollutes Object.prototype (CWE-1321). Avoid these keys entirely in
+      deep-merge / deep-set sources and validate keys against an allow-list.
+    metadata:
+      cwe:
+        - "CWE-1321: Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: LOW
+      category: security
+      subcategory: [injection]
+      technology: [javascript, lodash]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1321.html"
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: '$L.merge(..., {"__proto__": ...}, ...)'
+      - pattern: '$L.mergeWith(..., {"__proto__": ...}, ...)'
+      - pattern: '$L.defaultsDeep(..., {"__proto__": ...}, ...)'
+      - patterns:
+          - pattern-either:
+              - pattern: $L.set($OBJ, $PATH, ...)
+              - pattern: $L.setWith($OBJ, $PATH, ...)
+              - pattern: $L.update($OBJ, $PATH, ...)
+              - pattern: $L.updateWith($OBJ, $PATH, ...)
+          - metavariable-regex:
+              metavariable: $PATH
+              regex: '^"(.*\.)?(__proto__|constructor|prototype)(\..*)?"$'

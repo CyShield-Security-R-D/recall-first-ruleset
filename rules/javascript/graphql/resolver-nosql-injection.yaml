@@ -1,0 +1,65 @@
+rules:
+- id: vygl.javascript.graphql.resolver-nosql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'A GraphQL resolver passes its arguments (args / input object) directly into a MongoDB query
+    method (find, findOne, update, deleteOne, etc.). Because GraphQL arguments can be supplied as objects,
+    an attacker can inject query operators such as {"$ne": null} or {"$gt": ""} to bypass authentication
+    or exfiltrate data (NoSQL injection). Cast each argument to its expected scalar type and reject object-valued
+    inputs, or validate against a strict schema before querying.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - graphql
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: args
+    - pattern: args.$F
+    - pattern: input
+    - pattern: input.$F
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COL.find(...)
+    - pattern: $COL.findOne(...)
+    - pattern: $COL.findOneAndUpdate(...)
+    - pattern: $COL.findOneAndDelete(...)
+    - pattern: $COL.updateOne(...)
+    - pattern: $COL.updateMany(...)
+    - pattern: $COL.deleteOne(...)
+    - pattern: $COL.deleteMany(...)
+    - pattern: $COL.countDocuments(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.swift.swift-crypto.static-iv
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A static or hardcoded initialization vector / nonce is used for encryption
+      (a literal byte array or zero-filled buffer assigned to a variable named
+      iv/nonce, or a literal AES.GCM.Nonce). Reusing a fixed IV/nonce with the same
+      key breaks the semantic security of CBC/CTR/GCM and can leak plaintext or, for
+      GCM, the authentication key. Generate a fresh random IV/nonce per message and
+      transmit it alongside the ciphertext.
+    metadata:
+      cwe:
+        - "CWE-329: Generation of Predictable IV with CBC Mode"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [swift, commoncrypto, cryptokit]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/329.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern-regex: '(?i)\b(let|var)\s+\w*(iv|nonce)\w*\s*(:\s*\[UInt8\])?\s*=\s*\[\s*\d'
+      - pattern-regex: '(?i)\b(let|var)\s+\w*(iv|nonce)\w*\s*(:\s*String)?\s*=\s*"[^"]+"'
+      - pattern: 'AES.GCM.Nonce(data: Data("...".utf8))'

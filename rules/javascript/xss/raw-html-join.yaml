@@ -1,0 +1,58 @@
+rules:
+  - id: vygl.javascript.xss.raw-html-join
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      HTML markup is being assembled by joining an array literal that mixes raw
+      HTML tag fragments with a dynamic (non-constant) value, then handed to an
+      HTML sink: an innerHTML / outerHTML assignment, or jQuery() / $() /
+      $.parseHTML() which parse their argument as markup. Because the dynamic
+      member is concatenated directly into the tag string without escaping,
+      attacker-controlled data can break out of the intended element and inject
+      script. This is Cross-Site Scripting (XSS). Build DOM nodes with
+      document.createElement and set user data via textContent, or sanitize the
+      joined string with DOMPurify.sanitize() before it reaches the sink.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [javascript, jquery]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      # the joined array reaches a markup-interpreting sink
+      - pattern-either:
+          - pattern: $EL.innerHTML = $ARR.join(...)
+          - pattern: $EL.outerHTML = $ARR.join(...)
+          - pattern: jQuery($ARR.join(...))
+          - pattern: $($ARR.join(...))
+          - pattern: $.parseHTML($ARR.join(...))
+          - pattern: jQuery.parseHTML($ARR.join(...))
+          - pattern: $EL.html($ARR.join(...))
+          - pattern: $EL.append($ARR.join(...))
+          - pattern: $EL.prepend($ARR.join(...))
+          - pattern: $EL.before($ARR.join(...))
+          - pattern: $EL.after($ARR.join(...))
+          - pattern: $EL.replaceWith($ARR.join(...))
+      # the joined value is an inline array literal that contains BOTH a raw
+      # HTML tag fragment ($TAG) and a dynamic, non-string-literal member ($X)
+      - metavariable-pattern:
+          metavariable: $ARR
+          patterns:
+            - pattern: "[..., $TAG, ...]"
+            - metavariable-regex:
+                metavariable: $TAG
+                regex: ".*<[a-zA-Z/!].*"
+            - pattern: "[..., $X, ...]"
+            - metavariable-pattern:
+                metavariable: $X
+                patterns:
+                  - pattern-not: '"..."'
+                  - pattern-not: "'...'"

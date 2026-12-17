@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.rust.web.template-injection-tera
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data flows into a dynamically constructed template
+      string rendered by Tera/Handlebars (`render_str` / `render_template`).
+      This allows Server-Side Template Injection (SSTI), which can lead to data
+      disclosure or remote code execution. Render fixed, pre-registered
+      templates and pass user input only as escaped context values.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssti, injection]
+      technology: [rust, tera, handlebars]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://portswigger.net/research/server-side-template-injection"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+          - pattern-either:
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $T.render_str($TMPL, ...)
+              - pattern: Tera::one_off($TMPL, ...)
+              - pattern: $H.render_template($TMPL, ...)
+              - pattern: $H.render_template_to_write($TMPL, ...)

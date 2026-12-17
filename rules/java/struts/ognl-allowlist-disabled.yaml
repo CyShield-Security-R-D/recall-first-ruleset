@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.java.struts.ognl-allowlist-disabled
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Struts' OGNL security guardrails are being weakened at runtime. Clearing the
+      excluded-classes / excluded-package / allowlist sets (e.g.
+      `setExcludedClasses("")`, `setExcludedPackageNames("")`, `setAllowlistClasses`,
+      `clearExcludedClasses`) or relaxing `SecurityMemberAccess` removes the
+      sandbox that blocks OGNL from reaching `Runtime`, `ProcessBuilder`, and the
+      member-access bypass exploited by CVE-2018-11776 / CVE-2016-3081. Never empty
+      or disable these exclusion lists.
+    metadata:
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+        - "CWE-913: Improper Control of Dynamically-Managed Code Resources"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [audit]
+      technology: [java, struts, struts2, ognl]
+      references:
+        - "https://cwiki.apache.org/confluence/display/WW/S2-057"
+        - "https://cwe.mitre.org/data/definitions/94.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $X.setExcludedClasses("")
+      - pattern: $X.setExcludedPackageNames("")
+      - pattern: $X.setExcludedPackageNamePatterns("")
+      - pattern: $X.setExcludedPackageExemptClasses("")
+      - pattern: $X.clearExcludedClasses(...)
+      - pattern: $X.clearExcludedPackageNames(...)
+      - pattern: $X.setAllowStaticMethodAccess(true)
+      - pattern: $X.setAllowStaticMethodAccess("true")
+      - pattern: $SMA.setAllowStaticMethodAccess(true)

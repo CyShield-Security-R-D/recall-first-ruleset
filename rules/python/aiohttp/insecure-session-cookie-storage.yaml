@@ -1,0 +1,57 @@
+rules:
+- id: vygl.python.aiohttp.insecure-session-cookie-storage
+  languages:
+  - python
+  severity: ERROR
+  message: 'The aiohttp session is configured with SimpleCookieStorage, which stores the entire session as plaintext (unencrypted, unsigned JSON) in the client''s cookie. The aiohttp_session docs state it is for testing only: clients can read every session value and tamper with it freely (privilege escalation, session forgery). Use EncryptedCookieStorage with a secret key, or a server-side store (RedisStorage), for any real deployment.'
+  metadata:
+    cwe:
+    - 'CWE-311: Missing Encryption of Sensitive Data'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - session
+    - misconfiguration
+    technology:
+    - python
+    - aiohttp
+    - aiohttp_session
+    references:
+    - https://cwe.mitre.org/data/definitions/311.html
+    - https://docs.aiohttp.org/en/stable/index.html
+    - https://aiohttp-session.readthedocs.io/en/stable/reference.html#aiohttp_session.SimpleCookieStorage
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_session
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp_session import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp_jinja2
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: aiohttp_session.SimpleCookieStorage(...)
+    - pattern: SimpleCookieStorage(...)
+    - pattern: aiohttp_session.setup($APP, SimpleCookieStorage(...))
+    - pattern: aiohttp_session.setup($APP, aiohttp_session.SimpleCookieStorage(...))

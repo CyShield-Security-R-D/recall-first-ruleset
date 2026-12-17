@@ -1,0 +1,158 @@
+schema: vygl.spec/1
+id: vygl.javascript.node-stdlib.fs-path-traversal
+rule: rules/javascript/node-stdlib/fs-path-traversal.yaml
+class: path-traversal
+revision: 1
+applicability:
+  summary: JavaScript handlers passing request data (or process.argv) to fs/fs.promises/graceful-fs/fs-extra
+    file operations on a module bound in the same file.
+  languages:
+  - javascript
+  frameworks:
+  - name: node-fs
+    detect:
+      imports:
+      - from\s+[\"'](node:)?fs(/promises)?[\"']
+      - require\(\s*[\"'](node:)?fs(/promises)?[\"']\s*\)
+      - from\s+[\"']fs-extra[\"']
+      - require\(\s*[\"']fs-extra[\"']\s*\)
+      - from\s+[\"']graceful-fs[\"']
+      - require\(\s*[\"']graceful-fs[\"']\s*\)
+      manifests:
+        npm:
+        - fs-extra
+        - graceful-fs
+    versions:
+      tested:
+      - 22.23.2
+      notes:
+      - Node.js 22.23.2 fs APIs; no containment is applied by any fs call.
+  libraries:
+  - fs
+  - fs/promises
+  - fs-extra
+  - graceful-fs
+observation:
+  statement: Inside a (req, res) handler (including an http.createServer callback) a value from req.body/query/params/headers/cookies/files/file
+    -- or process.argv[...] anywhere -- flows into a file operation on a receiver bound by require/import
+    of fs, fs/promises, node:fs, graceful-fs or fs-extra, without passing path.basename(), Number(), parseInt()
+    or a function named sanitize().
+  location: The fs call.
+  bindings:
+    $FS: The fs module receiver.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: path-traversal#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Handler shape; process.argv is operator input, not a remote attacker's, in most programs.
+- ref: path-traversal#path-escape-possible
+  on_match: not-established
+  resolved_by:
+  - path-construction
+  - validation
+  note: Containment checks are not recognised.
+- ref: path-traversal#reaches-filesystem-operation
+  on_match: established
+  resolved_by: []
+  note: Every sink is a file operation on a bound fs module.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: path-traversal#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: path-construction
+  question: How is the final path built, and is the value only a file name or a relative path?
+  why: path.join keeps '..' segments; path.resolve discards the base for absolute input.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the resolved path checked to stay inside a fixed base (resolve/realpath + startsWith(base
+    + sep)), or served with a root option that enforces containment?
+  why: Those mitigations are effective but invisible to the rule.
+  retrieve:
+  - kind: enclosing-function
+mitigations:
+- ref: path-traversal#resolve-and-contain
+  rule_handling: not-recognized
+  note: Containment checks do not stop taint.
+- ref: path-traversal#basename-only
+  rule_handling: recognized
+  note: path.basename() is a sanitizer; '..' must still be rejected by the caller.
+- ref: path-traversal#dotdot-stripping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: path-traversal#join-without-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-negative
+  statement: Raw http.createServer handlers reading req.url (e.g. new URL(req.url).searchParams) are not
+    sources.
+  test: knowledge/tests/vygl.javascript.node-stdlib.fs-path-traversal/shapes.js (server)
+- kind: false-positive
+  statement: process.argv is a source, so CLI tools reading a path argument are reported.
+  test: knowledge/tests/vygl.javascript.node-stdlib.fs-path-traversal/shapes.js (cliMain)
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - path-traversal#contain-in-base
+  - path-traversal#use-safe-serving-api
+  - path-traversal#map-identifier-to-path
+  examples: []
+tests:
+  fixture: rules/javascript/node-stdlib/fs-path-traversal.js
+  semantic:
+  - knowledge/tests/vygl.javascript.node-stdlib.fs-path-traversal/shapes.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/path-traversal.yaml
+  - https://nodejs.org/api/fs.html
+  research:
+  - docs/research/javascript.yaml (CWE-22)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

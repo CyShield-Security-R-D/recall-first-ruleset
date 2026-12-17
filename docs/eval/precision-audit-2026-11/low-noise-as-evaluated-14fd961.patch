@@ -1,0 +1,227 @@
+diff --git a/rules/javascript/node-stdlib/child-process-command-injection-audit.yaml b/rules/javascript/node-stdlib/child-process-command-injection-audit.yaml
+index 79355df..a395420 100644
+--- a/rules/javascript/node-stdlib/child-process-command-injection-audit.yaml
++++ b/rules/javascript/node-stdlib/child-process-command-injection-audit.yaml
+@@ -155,110 +155,6 @@ rules:
+               ...
+ 
+               '
+-      - patterns:
+-        - pattern-either:
+-          - pattern: $VO.$VP.exec($CMD, ...)
+-          - pattern: $VO.$VP.execSync($CMD, ...)
+-          - pattern: '$VO.$VP.spawn($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.spawnSync($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.execFile($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.execFileSync($CMD, ..., {..., shell: true, ...})'
+-          - pattern: $VO.$VP.fork($CMD, ...)
+-        - pattern-not: $VO.$VP.exec("...", ...)
+-        - pattern-not: $VO.$VP.execSync("...", ...)
+-        - pattern-either:
+-          - pattern-inside: '$VO = {..., $VP: require("=~/^(?:node:)?child_process$/"), ...}
+-
+-              ...
+-
+-              '
+-          - pattern-inside: "class $VC {\n  ...\n  constructor(...) {\n    ...\n    $VO.$VP = require(\"\
+-              =~/^(?:node:)?child_process$/\");\n    ...\n  }\n  ...\n}\n"
+-          - pattern-inside: "function $VC(...) {\n  ...\n  $VO.$VP = require(\"=~/^(?:node:)?child_process$/\"\
+-              );\n  ...\n}\n...\n"
+-      - patterns:
+-        - pattern: $VRUN($CMD, ...)
+-        - pattern-not: $VRUN("...", ...)
+-        - pattern-either:
+-          - pattern-inside: '$VRUN = $VCP.$VF
+-
+-              ...
+-
+-              '
+-          - pattern-inside: '$VRUN = promisify($VCP.$VF)
+-
+-              ...
+-
+-              '
+-          - pattern-inside: '$VRUN = $VU.promisify($VCP.$VF)
+-
+-              ...
+-
+-              '
+-          - pattern-inside: 'const {..., $VF: $VRUN, ...} = $VCP
+-
+-              ...
+-
+-              '
+-        - metavariable-regex:
+-            metavariable: $VF
+-            regex: ^(?:exec|execSync)$
+-        - pattern-either:
+-          - pattern-inside: '$VCP = require("=~/^(?:node:)?child_process$/")
+-
+-              ...
+-
+-              '
+-          - pattern-inside: 'import $VCP from "=~/^(?:node:)?child_process$/"
+-
+-              ...
+-
+-              '
+-          - pattern-inside: 'import * as $VCP from "=~/^(?:node:)?child_process$/"
+-
+-              ...
+-
+-              '
+-      - patterns:
+-        - pattern: $VRUN($CMD, ...)
+-        - pattern-not: $VRUN("...", ...)
+-        - pattern-either:
+-          - pattern-inside: 'const {..., $VF: $VRUN, ...} = require("=~/^(?:node:)?child_process$/")
+-
+-              ...
+-
+-              '
+-          - pattern-inside: 'import {$VF as $VRUN} from "=~/^(?:node:)?child_process$/"
+-
+-              ...
+-
+-              '
+-          - patterns:
+-            - pattern-either:
+-              - pattern-inside: '$VRUN = promisify($VF)
+-
+-                  ...
+-
+-                  '
+-              - pattern-inside: '$VRUN = $VU.promisify($VF)
+-
+-                  ...
+-
+-                  '
+-            - pattern-either:
+-              - pattern-inside: 'const {..., $VF, ...} = require("=~/^(?:node:)?child_process$/")
+-
+-                  ...
+-
+-                  '
+-              - pattern-inside: 'import {$VF} from "=~/^(?:node:)?child_process$/"
+-
+-                  ...
+-
+-                  '
+-        - metavariable-regex:
+-            metavariable: $VF
+-            regex: ^(?:exec|execSync)$
+     - pattern-not: $CP.exec("...", ...)
+     - pattern-not: $CP.execSync("...", ...)
+     - pattern-not: exec("...", ...)
+diff --git a/rules/javascript/node-stdlib/child-process-command-injection.yaml b/rules/javascript/node-stdlib/child-process-command-injection.yaml
+index deffb91..16cda68 100644
+--- a/rules/javascript/node-stdlib/child-process-command-injection.yaml
++++ b/rules/javascript/node-stdlib/child-process-command-injection.yaml
+@@ -181,107 +181,6 @@ rules:
+               ...
+ 
+               '
+-      # The module is held in an object property and called through it:
+-      # `var Node = { child: require("child_process") }` ... `Node.child.exec(cmd)`,
+-      # `this.cp = require("child_process")` in a constructor ... `this.cp.exec(cmd)`
+-      # in a method. The property must be bound to the module in this file; a free
+-      # receiver (`db.exec(sql)`, `regex.exec(s)`, `pool.exec(task)`) is not a shell.
+-      - patterns:
+-        - pattern-either:
+-          - pattern: $VO.$VP.exec($CMD, ...)
+-          - pattern: $VO.$VP.execSync($CMD, ...)
+-          - pattern: '$VO.$VP.spawn($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.spawnSync($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.execFile($CMD, ..., {..., shell: true, ...})'
+-          - pattern: '$VO.$VP.execFileSync($CMD, ..., {..., shell: true, ...})'
+-          - pattern: $VO.$VP.fork($CMD, ...)
+-        - pattern-not: $VO.$VP.exec("...", ...)
+-        - pattern-not: $VO.$VP.execSync("...", ...)
+-        - pattern-either:
+-          - pattern-inside: |
+-              $VO = {..., $VP: require("=~/^(?:node:)?child_process$/"), ...}
+-              ...
+-          - pattern-inside: |
+-              class $VC {
+-                ...
+-                constructor(...) {
+-                  ...
+-                  $VO.$VP = require("=~/^(?:node:)?child_process$/");
+-                  ...
+-                }
+-                ...
+-              }
+-          - pattern-inside: |
+-              function $VC(...) {
+-                ...
+-                $VO.$VP = require("=~/^(?:node:)?child_process$/");
+-                ...
+-              }
+-              ...
+-      # exec / execSync under another name, bound in this file. Only the two
+-      # always-shell functions. (a) taken from a binding of the module itself:
+-      # `const run = cp.exec`, `const run = promisify(cp.exec)`, `const { exec: run } = cp`.
+-      # `$VCP` must be the child_process binding: `const q = db.exec` is not a shell.
+-      - patterns:
+-        - pattern: $VRUN($CMD, ...)
+-        - pattern-not: $VRUN("...", ...)
+-        - pattern-either:
+-          - pattern-inside: |
+-              $VRUN = $VCP.$VF
+-              ...
+-          - pattern-inside: |
+-              $VRUN = promisify($VCP.$VF)
+-              ...
+-          - pattern-inside: |
+-              $VRUN = $VU.promisify($VCP.$VF)
+-              ...
+-          - pattern-inside: |
+-              const {..., $VF: $VRUN, ...} = $VCP
+-              ...
+-        - metavariable-regex:
+-            metavariable: $VF
+-            regex: ^(?:exec|execSync)$
+-        - pattern-either:
+-          - pattern-inside: |
+-              $VCP = require("=~/^(?:node:)?child_process$/")
+-              ...
+-          - pattern-inside: |
+-              import $VCP from "=~/^(?:node:)?child_process$/"
+-              ...
+-          - pattern-inside: |
+-              import * as $VCP from "=~/^(?:node:)?child_process$/"
+-              ...
+-      # (b) renamed while importing, or a promisified `exec` / `execSync` that was
+-      # itself imported by name: `const { exec: run } = require("child_process")`,
+-      # `import { exec as run } from "child_process"`, `const run = promisify(exec)`.
+-      - patterns:
+-        - pattern: $VRUN($CMD, ...)
+-        - pattern-not: $VRUN("...", ...)
+-        - pattern-either:
+-          - pattern-inside: |
+-              const {..., $VF: $VRUN, ...} = require("=~/^(?:node:)?child_process$/")
+-              ...
+-          - pattern-inside: |
+-              import {$VF as $VRUN} from "=~/^(?:node:)?child_process$/"
+-              ...
+-          - patterns:
+-            - pattern-either:
+-              - pattern-inside: |
+-                  $VRUN = promisify($VF)
+-                  ...
+-              - pattern-inside: |
+-                  $VRUN = $VU.promisify($VF)
+-                  ...
+-            - pattern-either:
+-              - pattern-inside: |
+-                  const {..., $VF, ...} = require("=~/^(?:node:)?child_process$/")
+-                  ...
+-              - pattern-inside: |
+-                  import {$VF} from "=~/^(?:node:)?child_process$/"
+-                  ...
+-        - metavariable-regex:
+-            metavariable: $VF
+-            regex: ^(?:exec|execSync)$
+     - pattern-not: $CP.exec("...", ...)
+     - pattern-not: $CP.execSync("...", ...)
+     - pattern-not: exec("...", ...)

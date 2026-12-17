@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-hash
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A cryptographically weak hash function is used (CC_MD5, CC_SHA1, MD5/MD2/MD4,
+      or Insecure.MD5/Insecure.SHA1 from CryptoKit). MD5 and SHA-1 are collision-prone
+      and must not be used for signatures, integrity verification, password storage,
+      or any security decision. Use SHA-256/SHA-512 (CC_SHA256, SHA256 from CryptoKit)
+      and a memory-hard KDF for passwords.
+    metadata:
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [swift, commoncrypto, cryptokit]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/328.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: CC_MD5(...)
+      - pattern: CC_MD2(...)
+      - pattern: CC_MD4(...)
+      - pattern: CC_SHA1(...)
+      - pattern: Insecure.MD5.hash(...)
+      - pattern: Insecure.SHA1.hash(...)
+      - pattern: Insecure.MD5
+      - pattern: Insecure.SHA1

@@ -1,0 +1,47 @@
+rules:
+- id: vygl.python.insecure-transport.dask-require-encryption-disabled
+  languages:
+  - python
+  severity: ERROR
+  message: |
+    A `distributed.security.Security` object is constructed with
+    `require_encryption=False` (the default). This disables mandatory TLS
+    encryption for Dask scheduler/worker/client communication, allowing the
+    cluster to fall back to cleartext TCP. Task payloads, serialized data,
+    and any credentials exchanged over the cluster can then be read or
+    tampered with by a network eavesdropper or man-in-the-middle attacker.
+
+    Enforce encryption by setting `require_encryption=True` together with
+    valid TLS material:
+
+    ```
+    from distributed.security import Security
+    security = Security(
+        tls_client_key=tls_key,
+        tls_client_cert=tls_cert,
+        tls_ca_file=tls_ca,
+        require_encryption=True,
+    )
+    ```
+  patterns:
+  - pattern-either:
+    - pattern: Security(..., require_encryption=False, ...)
+    - pattern: distributed.security.Security(..., require_encryption=False, ...)
+    - pattern: security.Security(..., require_encryption=False, ...)
+  metadata:
+    shortDescription: Dask Security created with encryption not required
+    category: security
+    subcategory:
+    - crypto
+    confidence: HIGH
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    technology:
+    - python
+    - dask
+    references:
+    - https://distributed.dask.org/en/stable/tls.html
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new

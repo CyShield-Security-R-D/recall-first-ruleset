@@ -1,0 +1,61 @@
+rules:
+- id: vygl.ruby.activerecord.order-tainted
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into ActiveRecord `order`. When `order` receives a raw string
+    built from user input it is inserted into the SQL ORDER BY clause unescaped, enabling SQL injection.
+    Map the input to an allow-list of column names, or use the hash form `order(col: :asc)`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    - activerecord
+    references:
+    - https://rails-sqli.org/
+    - https://guides.rubyonrails.org/security.html#sql-injection
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.values_at(...)
+    - pattern: request.params[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.path_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.body
+    - pattern: request.raw_post
+    - pattern: cookies[...]
+    - pattern: request.cookies[...]
+    - pattern: request.headers[...]
+    - pattern: request.env[...]
+    - pattern: session[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.order(...)
+    - pattern: $M.order(..., ...)
+    - pattern: $M.in_order_of(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

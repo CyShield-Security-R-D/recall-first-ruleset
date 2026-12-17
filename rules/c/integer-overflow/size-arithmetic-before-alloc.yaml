@@ -1,0 +1,56 @@
+rules:
+  - id: vygl.c.integer-overflow.size-arithmetic-before-alloc
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A size variable is computed with a multiplication or addition in one statement
+      and then handed to malloc/realloc/alloca/calloc in a later statement. Splitting
+      the arithmetic out of the allocation call hides the overflow from reviewers and
+      from calloc's built-in check: if the operands are large or attacker-influenced
+      the product/sum wraps (CWE-190) and the allocation is undersized (CWE-131),
+      so later writes overflow the buffer. Range-check the operands before computing
+      the size, or use __builtin_mul_overflow / __builtin_add_overflow.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $ALLOC($SZ)
+          - pattern: $ALLOC($CNT, $SZ)
+      - metavariable-pattern:
+          metavariable: $ALLOC
+          pattern-either:
+            - pattern: malloc
+            - pattern: realloc
+            - pattern: alloca
+            - pattern: valloc
+      - pattern-either:
+          - pattern-inside: |
+              $SZ = $A * $B;
+              ...
+          - pattern-inside: |
+              $SZ = $A + $B;
+              ...
+          - pattern-inside: |
+              $SZ *= $A;
+              ...
+          - pattern-inside: |
+              $SZ += $A;
+              ...
+      - pattern-not-inside: |
+          if (<... __builtin_mul_overflow(...) ...>) { ... }
+          ...
+      - pattern-not-inside: |
+          if (<... __builtin_add_overflow(...) ...>) { ... }
+          ...

@@ -1,0 +1,54 @@
+rules:
+  - id: vygl.javascript.xss.script-tag-string-concat
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      A <script> tag is being assembled by string concatenation where a dynamic,
+      non-constant value is placed between (or adjacent to) literal "<script ...>"
+      and "</script>" fragments. When this concatenated markup is later parsed as
+      HTML (inserted via innerHTML, String.replace() into a template, document.write,
+      jQuery markup methods, etc.), the unknown value executes as part of the script
+      body or can break out of the element, resulting in Cross-Site Scripting (XSS).
+      Never interpolate untrusted or unknown data into a <script> element. Pass data
+      as JSON via a safe channel, set element.textContent on a non-script node, or
+      sanitize with DOMPurify.sanitize() before the string reaches an HTML sink.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [javascript]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # "<script ...>" + <dynamic> ( + ... ) — opening tag literal followed
+          # by a non-string-literal operand that supplies the unknown value.
+          - patterns:
+              - pattern: $OPEN + $X
+              - metavariable-regex:
+                  metavariable: $OPEN
+                  regex: "(?i).*<script[ >].*"
+              - metavariable-pattern:
+                  metavariable: $X
+                  patterns:
+                    - pattern-not: '"..."'
+                    - pattern-not: "'...'"
+          # <dynamic> + "</script>" — closing tag literal preceded by a
+          # non-string-literal operand that supplies the unknown value.
+          - patterns:
+              - pattern: $X + $CLOSE
+              - metavariable-regex:
+                  metavariable: $CLOSE
+                  regex: "(?i).*</script>.*"
+              - metavariable-pattern:
+                  metavariable: $X
+                  patterns:
+                    - pattern-not: '"..."'
+                    - pattern-not: "'...'"

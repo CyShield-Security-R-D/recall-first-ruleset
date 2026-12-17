@@ -1,0 +1,85 @@
+rules:
+- id: vygl.go.beego.reflected-xss
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: Untrusted Beego request data is written into the HTTP response without HTML escaping. c.Ctx.WriteString
+    and c.Ctx.ResponseWriter.Write emit content verbatim; when the response Content-Type is text/html
+    an attacker-controlled value executes as script in the victim's browser (reflected XSS). Render untrusted
+    data through an auto-escaping html/template view, or escape it with html.EscapeString before writing.
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - beego
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://pkg.go.dev/html/template
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: 'func ($C *$CTRL) $MTH() { ... }
+
+        '
+    - metavariable-regex:
+        metavariable: $CTRL
+        regex: ^.*Controller$
+    - pattern-either:
+      - pattern: $C.GetString(...)
+      - pattern: $C.GetStrings(...)
+      - pattern: $C.Input().Query(...)
+      - pattern: $C.Ctx.Input.Query(...)
+      - pattern: $C.Ctx.Input.Param(...)
+      - pattern: $C.Ctx.Input.Header(...)
+      - pattern: $C.Ctx.Input.Cookie(...)
+      - pattern: $C.Ctx.Request.FormValue(...)
+      - pattern: $C.Ctx.Request.URL.Query().Get(...)
+      - pattern: $C.Ctx.Request.Header.Get(...)
+      - pattern: $C.ParseForm(...)
+  pattern-sanitizers:
+  - pattern: html.EscapeString(...)
+  - pattern: template.HTMLEscapeString(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  - pattern: strconv.ParseFloat(...)
+  - pattern: strconv.ParseBool(...)
+  - pattern: $P.Sanitize(...)
+  - pattern: $P.SanitizeBytes(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - patterns:
+        - pattern: $C.Ctx.WriteString($S)
+        - focus-metavariable: $S
+      - patterns:
+        - pattern: $C.Ctx.ResponseWriter.Write($B)
+        - focus-metavariable: $B
+      - patterns:
+        - pattern: fmt.Fprintf($C.Ctx.ResponseWriter, $FMT, $ARG, ...)
+        - focus-metavariable: $ARG
+      - patterns:
+        - pattern: io.WriteString($C.Ctx.ResponseWriter, $S)
+        - focus-metavariable: $S
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

@@ -1,0 +1,50 @@
+rules:
+- id: vygl.go.crypto.jwt-none-algorithm
+  languages:
+  - go
+  severity: ERROR
+  message: |
+    This JWT is created with the "none" signing algorithm. The `none`
+    algorithm (`jwt.SigningMethodNone` / `jwt.UnsafeAllowNoneSignatureType`)
+    produces an UNSIGNED token: anyone can forge or tamper with the claims
+    because there is no cryptographic signature to verify.
+
+    Tokens signed with `none` provide no integrity or authenticity guarantee.
+    An attacker can mint arbitrary tokens (e.g. elevate privileges by setting
+    an admin claim) and they will be accepted by any verifier that allows the
+    `none` algorithm.
+
+    Use a real signing method instead, e.g. `jwt.SigningMethodHS256` with a
+    secret key, or an asymmetric method such as `jwt.SigningMethodRS256` /
+    `jwt.SigningMethodES256`. Never allow the `none` algorithm on the
+    verification side either.
+  pattern-either:
+  - pattern: jwt.NewWithClaims(jwt.SigningMethodNone, ...)
+  - pattern: jwt.New(jwt.SigningMethodNone)
+  - pattern: $TOK.SignedString(jwt.UnsafeAllowNoneSignatureType)
+  - patterns:
+    - pattern-inside: |
+        $METHOD = jwt.SigningMethodNone
+        ...
+    - pattern-either:
+      - pattern: jwt.NewWithClaims($METHOD, ...)
+      - pattern: jwt.New($METHOD)
+  metadata:
+    shortDescription: JWT signed with the insecure "none" algorithm
+    category: security
+    confidence: HIGH
+    subcategory:
+    - crypto
+    technology:
+    - go
+    - jwt-go
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    references:
+    - https://owasp.org/www-project-top-ten/2017/A2_2017-Broken_Authentication
+    - https://auth0.com/blog/critical-vulnerabilities-in-json-web-token-libraries/
+    - https://pkg.go.dev/github.com/golang-jwt/jwt
+    vygl_provenance: net-new

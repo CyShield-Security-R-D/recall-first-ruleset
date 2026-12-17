@@ -1,0 +1,39 @@
+rules:
+- id: vygl.c.security.incorrect-use-of-memset
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Mishandled Sensitive Information
+    likelihood: MEDIUM
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://lkml.org/lkml/2009/11/11/336
+    - https://bugs.mysql.com/bug.php?id=23181
+    cwe:
+    - CWE-683
+    owasp:
+    - A04:2025 - Cryptographic Failures
+    confidence: HIGH
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-incorrect-use-of-memset
+    vygl_license: MIT
+  message: The invocation of memset() is easy to get wrong. The second argument is
+    the character and the third argument is the size, but sometimes these arguments
+    are in the wrong order. This results in a no-op.
+  severity: ERROR
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - pattern: memset($_, $_, 0)
+  - pattern: memset($_, $_, '\0')
+  - pattern: memset($_, sizeof(...), $_)
+  - pattern: memset_explicit($_, $_, 0)
+  - pattern: memset_explicit($_, $_, '\0')
+  - pattern: memset_explicit($_, sizeof(...), $_)

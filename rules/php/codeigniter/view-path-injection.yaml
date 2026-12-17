@@ -1,0 +1,101 @@
+rules:
+- id: vygl.php.codeigniter.view-path-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a CodeIgniter view loader ($this->load->view(), view(), $this->load->file())
+    or a filesystem read/write function as the template or file path. An attacker can supply `../` sequences
+    or arbitrary paths to load and execute unintended PHP files (local file inclusion / path traversal).
+    Map the requested view to a fixed allowlist of known view names instead of passing request input directly
+    as the view path.
+  metadata:
+    cwe:
+    - 'CWE-98: Improper Control of Filename for Include/Require Statement in PHP Program (''PHP Remote
+      File Inclusion'')'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - codeigniter
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/98.html
+    - https://codeigniter.com/userguide3/general/views.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $this->input->get(...)
+    - pattern: $this->input->post(...)
+    - pattern: $this->input->get_post(...)
+    - pattern: $this->input->cookie(...)
+    - pattern: $this->input->server(...)
+    - pattern: $this->request->getGet(...)
+    - pattern: $this->request->getPost(...)
+    - pattern: $this->request->getVar(...)
+    - pattern: $this->request->getCookie(...)
+    - pattern: $this->request->getServer(...)
+    - pattern: $REQ->getGet(...)
+    - pattern: $REQ->getPost(...)
+    - pattern: $REQ->getVar(...)
+    - pattern: $REQ->getCookie(...)
+    - pattern: $this->uri->segment(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: $MAP[$this->input->get(...)]
+  - pattern: $MAP[$this->input->post(...)]
+  - pattern: $MAP[$this->input->get_post(...)]
+  - pattern: $MAP[$this->uri->segment(...)]
+  - pattern: $MAP[$this->request->getGet(...)]
+  - pattern: $MAP[$this->request->getVar(...)]
+  - pattern: basename(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $this->load->view(...)
+    - pattern: $this->load->file(...)
+    - pattern: view(...)
+    - pattern: file_get_contents(...)
+    - pattern: fopen(...)
+    - pattern: readfile(...)
+    - pattern: file(...)
+    - pattern: file_put_contents(...)
+    - pattern: unlink(...)
+    - pattern: rename(...)
+    - pattern: copy(...)
+    - pattern: mkdir(...)
+    - pattern: highlight_file(...)
+    - pattern: parse_ini_file(...)
+    - pattern: opendir(...)
+    - pattern: scandir(...)
+    - pattern: glob(...)
+    - pattern: file_exists(...)
+    - pattern: is_file(...)
+    - pattern: is_dir(...)
+    - pattern: include $PATH;
+    - pattern: include_once $PATH;
+    - pattern: require $PATH;
+    - pattern: require_once $PATH;
+    - pattern: include($PATH);
+    - pattern: include_once($PATH);
+    - pattern: require($PATH);
+    - pattern: require_once($PATH);
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

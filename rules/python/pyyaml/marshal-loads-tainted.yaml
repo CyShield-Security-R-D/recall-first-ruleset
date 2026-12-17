@@ -1,0 +1,91 @@
+rules:
+- id: vygl.python.pyyaml.marshal-loads-tainted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Attacker-controlled input flows into marshal.load / marshal.loads. marshal is explicitly documented
+    as unsafe against erroneous or maliciously constructed data and can deserialize code objects; loading
+    untrusted bytes can crash the interpreter or be leveraged for code execution. Do not use marshal for
+    untrusted data; use JSON or a validated schema instead.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - marshal
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://docs.python.org/3/library/marshal.html
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import marshal
+
+          ...
+
+          '
+      - pattern-inside: 'from marshal import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.$ATTR
+        - pattern: flask.request.$M(...)
+        - pattern: flask.request.$D[...]
+        - pattern: flask.request.$D.get(...)
+        - pattern: request.$ATTR
+        - pattern: request.$M(...)
+        - pattern: request.$D[...]
+        - pattern: request.$D.get(...)
+        - pattern: os.environ[...]
+        - pattern: os.environ.get(...)
+        - pattern: os.getenv(...)
+        - pattern: sys.argv[...]
+        - patterns:
+          - pattern: $SOCK.recv(...)
+          - metavariable-regex:
+              metavariable: $SOCK
+              regex: ^(sock|socket|conn|connection|client|clientsock|clientsocket|s|c|sk|cli|peer|channel)$
+        - pattern: requests.$RM(...).content
+        - pattern: httpx.$RM(...).content
+        - pattern: base64.b64decode(...)
+        - pattern: binascii.unhexlify(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: marshal.loads($SINK, ...)
+      - pattern: marshal.load($SINK, ...)
+    focus-metavariable: $SINK
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

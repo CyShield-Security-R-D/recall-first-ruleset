@@ -1,0 +1,47 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.dynamic-method-send
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted input is used as the method name in send / __send__ / public_send. An attacker who
+    controls the method name can invoke arbitrary (including private) methods on the receiver, leading
+    to mass-assignment or remote code execution. Validate the method name against an explicit allow-list.
+  metadata:
+    cwe:
+    - 'CWE-470: Use of Externally-Controlled Input to Select Classes or Code (''Unsafe Reflection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    references:
+    - https://cwe.mitre.org/data/definitions/470.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+    - pattern: ENV[...]
+    - pattern: gets
+    - pattern: ARGV[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $OBJ.send($M, ...)
+    - pattern: $OBJ.__send__($M, ...)
+    - pattern: $OBJ.public_send($M, ...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

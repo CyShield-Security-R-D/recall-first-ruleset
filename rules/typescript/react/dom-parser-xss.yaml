@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.typescript.react.dom-parser-xss
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      A non-constant value is passed to `DOMParser.parseFromString(..., 'text/html')`
+      or `Range.createContextualFragment(...)`. Both APIs parse the string as a
+      full HTML document and can execute scripts if the result is inserted into
+      the live DOM, producing DOM-based Cross-Site Scripting (XSS). Do not pass
+      attacker-controlled values to these APIs; build DOM nodes with
+      `document.createTextNode` / `createElement` / `textContent`, or sanitize
+      the HTML string with DOMPurify (`DOMPurify.sanitize(value)`) before parsing
+      and inserting it.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [react, typescript]
+      references:
+        - "https://owasp.org/www-community/attacks/DOM_Based_XSS"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/DOMParser/parseFromString"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Range/createContextualFragment"
+      vygl_provenance: net-new
+    pattern-either:
+      - patterns:
+          - pattern: $PARSER.parseFromString($HTML, ...)
+          - pattern-not: $PARSER.parseFromString("...", ...)
+          - pattern-not: $PARSER.parseFromString(DOMPurify.sanitize(...), ...)
+          - pattern-not: $PARSER.parseFromString($S.sanitize(...), ...)
+      - patterns:
+          - pattern: $RANGE.createContextualFragment($HTML)
+          - pattern-not: $RANGE.createContextualFragment("...")
+          - pattern-not: $RANGE.createContextualFragment(DOMPurify.sanitize(...))
+          - pattern-not: $RANGE.createContextualFragment($S.sanitize(...))

@@ -1,0 +1,98 @@
+rules:
+- id: vygl.java.jackson-xml.xmlmapper-untrusted-readvalue
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Attacker-controlled data (HTTP request body, parameter, or header) flows into XmlMapper.readValue()
+    / readValue with a target type of Object or a generic base type. Jackson's XML deserialization can
+    be abused with polymorphic type hints or to perform mass-assignment / XXE-style attacks. Bind the
+    XML to a concrete, narrowly-defined DTO (never Object.class), disable default typing, and validate
+    the input before parsing.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - java
+    - jackson
+    - spring
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getCookies(...)
+      - pattern: $REQ.getQueryString(...)
+      - pattern: $REQ.getInputStream(...)
+      - pattern: $REQ.getReader(...)
+      - pattern: $REQ.getPart(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  - patterns:
+    - pattern-either:
+      - pattern: (@org.springframework.web.bind.annotation.RequestParam String $P)
+      - pattern: (@org.springframework.web.bind.annotation.PathVariable String $P)
+      - pattern: (@org.springframework.web.bind.annotation.RequestBody String $P)
+      - pattern: (@org.springframework.web.bind.annotation.RequestHeader String $P)
+    - focus-metavariable: $P
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam String $P)
+      - pattern: (@jakarta.ws.rs.QueryParam String $P)
+      - pattern: (@javax.ws.rs.PathParam String $P)
+      - pattern: (@jakarta.ws.rs.PathParam String $P)
+      - pattern: (@javax.ws.rs.FormParam String $P)
+      - pattern: (@jakarta.ws.rs.FormParam String $P)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (com.fasterxml.jackson.dataformat.xml.XmlMapper $M).readValue($DATA, Object.class)
+      - pattern: (com.fasterxml.jackson.dataformat.xml.XmlMapper $M).readValue($DATA, ...)
+    - focus-metavariable: $DATA
+    - pattern-not: (com.fasterxml.jackson.dataformat.xml.XmlMapper $M).readValue("...", ...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

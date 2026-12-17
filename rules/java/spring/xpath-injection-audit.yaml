@@ -1,0 +1,99 @@
+rules:
+- id: vygl.java.spring.xpath-injection-audit
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Spring MVC request data (@RequestParam / @PathVariable
+    / @RequestBody / @RequestHeader / @CookieValue / @ModelAttribute argument) is concatenated into an
+    XPath expression (javax.xml.xpath.XPath, Apache XPathAPI/CachedXPathAPI, Jaxen, dom4j, JDOM/JDOM2,
+    or Saxon). An attacker can alter the query to bypass authentication or read arbitrary nodes (XPath
+    injection). Use parameterized XPath (XPathVariableResolver + $vars), ESAPI.encodeForXPath, or strictly
+    validate the input against an allow-list before building the expression.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-643: Improper Neutralization of Data within XPath Expressions (''XPath Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - java
+    - spring
+    - spring-mvc
+    - xpath
+    - dom4j
+    - jdom
+    - jaxen
+    - saxon
+    references:
+    - https://owasp.org/www-community/attacks/XPATH_Injection
+    - https://cwe.mitre.org/data/definitions/643.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.java.spring.xpath-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., CharSequence $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String[] $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (javax.xml.xpath.XPath $X).compile($EXPR)
+      - pattern: (javax.xml.xpath.XPath $X).evaluate($EXPR, ...)
+      - pattern: (javax.xml.xpath.XPath $X).evaluateExpression($EXPR, ...)
+      - pattern: org.apache.xpath.XPathAPI.eval(..., $EXPR, ...)
+      - pattern: org.apache.xpath.XPathAPI.selectNodeList(..., $EXPR, ...)
+      - pattern: org.apache.xpath.XPathAPI.selectSingleNode(..., $EXPR, ...)
+      - pattern: org.apache.xpath.XPathAPI.selectNodeIterator(..., $EXPR, ...)
+      - pattern: org.dom4j.DocumentHelper.createXPath($EXPR)
+      - pattern: org.jdom.xpath.XPath.newInstance($EXPR)
+      - pattern: $XP.compile($EXPR)
+      - pattern: $XP.evaluate($EXPR, ...)
+      - pattern: $NODE.selectNodes($EXPR)
+      - pattern: $NODE.selectSingleNode($EXPR)
+      - pattern: $SAXON.createExpression($EXPR)
+    - focus-metavariable: $EXPR
+    - pattern-not: $XP.compile("...")
+    - pattern-not: $XP.evaluate("...", ...)
+  pattern-sanitizers:
+  - pattern: org.owasp.esapi.ESAPI.encoder().encodeForXPath(...)
+  - pattern: $ENC.encodeForXPath(...)
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

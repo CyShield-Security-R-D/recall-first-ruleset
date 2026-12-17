@@ -1,0 +1,129 @@
+# Real-CVE ground truth, C and C++ -- second batch. See SCHEMA.md for the method.
+# `vuln_commit` is parents[0] of `fix_commit`, read off the commit object (one of
+# these fixes is a merge, where a date-ordered feed would hand back the already
+# patched branch). Every `files[].lines` is a line number AS IT EXISTS AT
+# vuln_commit and was re-read out of the file at that commit.
+#
+# Scope note, same as cpp.yaml: the C/C++ CVE population is dominated by
+# use-after-free, type confusion and lifetime bugs that no pattern or intrafile
+# taint rule can see. This file concentrates on the classes a pattern SAST *can*
+# see -- non-constant format strings (CWE-134) and unbounded sprintf/strcpy into
+# fixed buffers (CWE-121/787) -- and records one honest miss (a radare2 UAF) so
+# the corpus documents its own ceiling rather than hiding it.
+#
+# Two OSV "fixed" commits were rejected while building this file because they are
+# release/version-bump commits rather than the security change: CVE-2024-52949
+# (iptraf-ng, bumps DEF_VER only) and CVE-2022-40674 (libexpat, the 2.4.9 release
+# merge). CVE-2024-28219's OSV commit is likewise the 10.3.0 version bump; the
+# real fix (2a93aba5) was used instead.
+corpus: cve-cpp-2
+generated: 2026-09-19
+entries:
+  - id: CVE-2021-30145
+    repo: https://github.com/mpv-player/mpv
+    vuln_commit: ef9596f78ede35dd6aef999d774c76e0e447243d
+    fix_commit: d0c530919d8cd4d7a774e38ab064e0fabdae34e6
+    cwe: 134
+    class: format-string
+    severity: high
+    files:
+      - path: demux/demux_mf.c
+        lines: [124, 154]
+    sink_note: "filename is the user-supplied mf:// pattern used as the printf format"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "open_mf_pattern() now validates the mf:// pattern (only %% and one %[.][NUM]d specifier are accepted) and writes with snprintf() bounded by the allocated size, instead of passing the URI straight to sprintf() as a format string"
+    source: "https://github.com/mpv-player/mpv/commit/d0c530919d8cd4d7a774e38ab064e0fabdae34e6"
+
+  - id: CVE-2022-4639
+    repo: https://github.com/yrutschle/sslh
+    vuln_commit: f418ae6128b9aaf090df622634d2fbab503b720c
+    fix_commit: b19f8a6046b080e4c2e28354a58556bb26040c6f
+    cwe: 134
+    class: format-string
+    severity: medium
+    files:
+      - path: probe.c
+        lines: [119]
+    sink_note: "str is the hexdump of attacker-controlled packet bytes, used as the format"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed the hexdump buffer as an argument to an explicit \"%s\" format instead of using it as the format itself"
+    source: "https://github.com/yrutschle/sslh/commit/b19f8a6046b080e4c2e28354a58556bb26040c6f"
+
+  - id: CVE-2023-48221
+    repo: https://github.com/wireapp/wire-avs
+    vuln_commit: 6376e7094e771a3d1e91424d9c75dd93f41583b6
+    fix_commit: 0aeb00292e2c21161dfe0abb43464d4c73152681
+    cwe: 134
+    class: format-string
+    severity: high
+    files:
+      - path: src/sdp/bundle.c
+        lines: [205]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed the remote SDP group attribute as a \"%s\" argument to mbuf_printf() rather than as the format string"
+    source: "https://github.com/wireapp/wire-avs/commit/0aeb00292e2c21161dfe0abb43464d4c73152681"
+
+  - id: CVE-2024-22087
+    repo: https://github.com/foxweb/pico
+    vuln_commit: f3b69a65d7f8cd1ab0ecb027ae6d02881e8d83f7
+    fix_commit: 7a5e4e242121c839cb77f5b9003e735a852f4e58
+    cwe: 121
+    class: buffer-overflow
+    severity: critical
+    files:
+      - path: main.c
+        lines: [80, 81]
+    sink_note: "uri is the raw HTTP request target"
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded the copy of the request URI into the 255-byte stack buffer with snprintf(file_name, sizeof(file_name), ...)"
+    source: "https://github.com/foxweb/pico/commit/7a5e4e242121c839cb77f5b9003e735a852f4e58"
+
+  - id: CVE-2024-22667
+    repo: https://github.com/vim/vim
+    vuln_commit: 0fb375aae608d7306b4baf9c1f906961f32e2abf
+    fix_commit: b39b240c386a5a29241415541f1c99e2e6b8ce47
+    cwe: 121
+    class: buffer-overflow
+    severity: high
+    files:
+      - path: src/map.c
+        lines: [3117, 3118, 3119]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "passed the error-buffer length down the option-callback call stack and replaced every sprintf(errbuf, ...) with snprintf(errbuf, errbuflen, ...)"
+    source: "https://github.com/vim/vim/commit/b39b240c386a5a29241415541f1c99e2e6b8ce47"
+
+  - id: CVE-2024-28219
+    repo: https://github.com/python-pillow/Pillow
+    vuln_commit: 22376775b02124ed1b91db11058c6bf080bc6b5e
+    fix_commit: 2a93aba5cfcf6e241ab4f9392c13e3b74032c061
+    cwe: 787
+    class: buffer-overflow
+    severity: medium
+    files:
+      - path: src/_imagingcms.c
+        lines: [204, 205]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded both copies of the colour-mode strings into the fixed 8-byte CmsTransformObject fields with strncpy(..., 8)"
+    source: "https://github.com/python-pillow/Pillow/commit/2a93aba5cfcf6e241ab4f9392c13e3b74032c061"
+
+  - id: CVE-2022-0849
+    repo: https://github.com/radareorg/radare2
+    vuln_commit: cf780fd055e36d489c7d64b206200b91f8bf1a14
+    fix_commit: 10517e3ff0e609697eb8cde60ec8dc999ee5ea24
+    cwe: 416
+    class: use-after-free
+    severity: medium
+    files:
+      - path: libr/core/canal.c
+        lines: [5191, 5199, 5213]
+    sink_note: "borrowed pointer kept in EsilBreakCtx across a reg-profile switch that frees it"
+    sast_detectable: false
+    reason_if_not: "lifetime bug, not an injectable expression. The annotated line is an ordinary accessor call; it only becomes a use-after-free because an arm/thumb switch during ESIL analysis reloads the register profile and frees the string the EsilBreakCtx still borrows. Deciding that requires whole-program object-lifetime reasoning that a pattern or intrafile-taint rule cannot represent -- this entry is recorded to document the ceiling, not to be scored."
+    fix_summary: "took owning copies (strdup) of the SP and PC register names before storing them in EsilBreakCtx and freed them at the end of r_core_anal_esil()"
+    source: "https://github.com/radareorg/radare2/commit/10517e3ff0e609697eb8cde60ec8dc999ee5ea24"

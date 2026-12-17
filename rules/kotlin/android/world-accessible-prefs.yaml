@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.kotlin.android.world-accessible-prefs
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A file or SharedPreferences is opened with MODE_WORLD_READABLE or
+      MODE_WORLD_WRITEABLE (via getSharedPreferences / openFileOutput /
+      openOrCreateDatabase). These modes make the data readable or writable by
+      any other app on the device and have been deprecated and unsafe since
+      API 17. Use MODE_PRIVATE, and for secrets use EncryptedSharedPreferences
+      or the Android Keystore.
+    metadata:
+      cwe:
+        - "CWE-732: Incorrect Permission Assignment for Critical Resource"
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M9: Insecure Data Storage"
+      confidence: HIGH
+      category: security
+      subcategory: [mobile, access-control]
+      technology: [kotlin, android, storage]
+      references:
+        - "https://developer.android.com/reference/android/content/Context#MODE_WORLD_READABLE"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/732.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $CTX.getSharedPreferences($N, Context.MODE_WORLD_READABLE)
+      - pattern: $CTX.getSharedPreferences($N, Context.MODE_WORLD_WRITEABLE)
+      - pattern: $CTX.getSharedPreferences($N, MODE_WORLD_READABLE)
+      - pattern: $CTX.getSharedPreferences($N, MODE_WORLD_WRITEABLE)
+      - pattern: $CTX.openFileOutput($N, Context.MODE_WORLD_READABLE)
+      - pattern: $CTX.openFileOutput($N, Context.MODE_WORLD_WRITEABLE)
+      - pattern: $CTX.openFileOutput($N, MODE_WORLD_READABLE)
+      - pattern: $CTX.openFileOutput($N, MODE_WORLD_WRITEABLE)

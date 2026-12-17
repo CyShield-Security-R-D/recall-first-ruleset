@@ -1,0 +1,37 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.weak-hash-algorithm
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: new MD5CryptoServiceProvider()
+          - pattern: new SHA1CryptoServiceProvider()
+          - pattern: new SHA1Managed()
+          - pattern: MD5.Create(...)
+          - pattern: SHA1.Create(...)
+          - pattern: System.Security.Cryptography.MD5.Create(...)
+          - pattern: System.Security.Cryptography.SHA1.Create(...)
+          - pattern: HashAlgorithm.Create("MD5")
+          - pattern: HashAlgorithm.Create("SHA1")
+          - pattern: HashAlgorithm.Create("SHA-1")
+    message: >-
+      MD5 and SHA-1 are cryptographically broken: practical collision attacks
+      exist, so they must not be used for digital signatures, certificate
+      validation, integrity checks or any other security-sensitive hashing. Use
+      SHA-256 or SHA-512 for integrity/signatures, and a dedicated password hash
+      (PBKDF2 / Rfc2898DeriveBytes, bcrypt or Argon2) for credentials. Only keep
+      MD5/SHA-1 for non-security checksums against legacy systems.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha256"
+      vygl_provenance: net-new

@@ -1,0 +1,84 @@
+rules:
+- id: vygl.ruby.trustbound.session-store-taint
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data is written directly into the Rails session store. Developers treat session
+    data as implicitly trusted; storing raw user input there violates the trust boundary and can enable
+    privilege escalation, session fixation, or data-injection attacks (e.g. storing a user-supplied role,
+    admin flag, or user_id). Validate or canonicalise the value before writing it, and never store sensitive
+    flags that came directly from the request without server-side verification.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    - session
+    technology:
+    - ruby
+    - rails
+    - rack
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://guides.rubyonrails.org/security.html#sessions
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://cheatsheetseries.owasp.org/cheatsheets/Ruby_on_Rails_Cheat_Sheet.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: params.slice(...)
+    - pattern: params.require(...)
+    - pattern: params.permit(...)
+    - pattern: params.require(...).permit(...)
+    - pattern: params.to_unsafe_h
+    - pattern: params.to_unsafe_hash
+    - pattern: request.params[...]
+    - pattern: request.params.fetch(...)
+    - pattern: request.parameters[...]
+    - pattern: request.query_parameters[...]
+    - pattern: request.request_parameters[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.body.read
+    - pattern: request.raw_post
+    - pattern: request.env[...]
+    - pattern: env[...]
+    - pattern: JSON.parse(request.body.read)
+    - pattern: JSON.parse(request.body)
+    - pattern: JSON.parse(request.raw_post)
+    - pattern: request.headers[...]
+    - pattern: request.get_header(...)
+    - pattern: request.cookies[...]
+    - pattern: cookies[...]
+    - pattern: cookies.signed[...]
+    - pattern: cookies.encrypted[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: session[...] = ...
+    - pattern: session.merge!(...)
+    - pattern: session.update(...)
+    - pattern: session.store(...)
+    - pattern: session.replace(...)
+    - pattern: request.session[...] = ...
+    - pattern: request.session.merge!(...)
+    - pattern: request.session.update(...)
+    - pattern: request.session.store(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

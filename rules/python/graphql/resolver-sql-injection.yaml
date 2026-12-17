@@ -1,0 +1,149 @@
+rules:
+- id: vygl.python.graphql.resolver-sql-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver argument flows into a raw SQL string that is built by f-string, %, .format(),
+    or + concatenation and then executed (cursor.execute, session.execute(text(...)), Model.objects.raw/extra).
+    GraphQL provides no injection protection — resolver arguments are direct attacker input — so this
+    is a SQL injection. Use parameterized queries (execute(sql, params), bound text() parameters, or ORM
+    filter(**kwargs)) instead of building SQL from the argument.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - pattern: info.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+    - pattern: $INFO.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ..., **$KWARGS):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ..., **$KWARGS):\n    ...\n"
+    - pattern-either:
+      - pattern: $KWARGS[...]
+      - pattern: $KWARGS.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - patterns:
+      - pattern: $CUR.execute($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.execute($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.executemany($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.executescript($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.callproc($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.fetch($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.fetch($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.fetchrow($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CUR.fetchval($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CONN.execute(text($SQL), ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CONN.execute(text($SQL))
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $SESSION.execute(text($SQL))
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CONN.exec_driver_sql($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $CONN.exec_driver_sql($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: text($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: literal_column($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $MODEL.objects.raw($SQL, ...)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $MODEL.objects.raw($SQL)
+      - focus-metavariable: $SQL
+    - patterns:
+      - pattern: $MODEL.raw($SQL)
+      - focus-metavariable: $SQL
+    - pattern: $MODEL.objects.extra(...)
+  pattern-sanitizers:
+  - pattern: int(...)
+  - pattern: float(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

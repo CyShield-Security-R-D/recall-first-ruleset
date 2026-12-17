@@ -1,0 +1,82 @@
+rules:
+- id: vygl.csharp.injection.command-injection-vb-shell
+  languages:
+  - csharp
+  severity: ERROR
+  message: Untrusted input flows into Microsoft.VisualBasic.Interaction.Shell(), which executes the supplied
+    command string via the shell. An attacker can inject arbitrary shell commands. Replace Shell() with
+    Process and a fixed executable; never concatenate user input into a shell command string.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - csharp
+    - vbcompat
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.interaction.shell
+    vygl_provenance: net-new
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.Body
+      - pattern: $CTX.Request.Query[...]
+      - pattern: $CTX.Request.Form[...]
+      - pattern: $CTX.Request.Headers[...]
+      - pattern: $CTX.Request.Cookies[...]
+      - pattern: $REQ.QueryString[...]
+      - pattern: $REQ.Params[...]
+    - pattern-either:
+      - pattern-inside: $RT $M(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: $RT $M(..., HttpContext $CTX, ...) { ... }
+      - pattern-inside: $RT $M(..., IFormFile $FILE, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; HttpContext $CTX = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: 'class $C : PageModel { ... }'
+      - pattern-inside: 'class $C : RazorPage { ... }'
+      - pattern-inside: 'class $C : RazorPage<$T> { ... }'
+  - pattern-either:
+    - pattern: Console.ReadLine()
+    - pattern: Console.In.ReadLine()
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Microsoft.VisualBasic.Interaction.Shell(...)
+    - pattern: Interaction.Shell(...)
+    - pattern: Shell(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

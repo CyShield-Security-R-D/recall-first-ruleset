@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.insecure-deserialization
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into ObjectInputStream.readObject() / readUnshared().
+      Java native deserialization of attacker-controlled bytes is exploitable for
+      remote code execution via gadget chains. Do not deserialize untrusted
+      input with ObjectInputStream; use a safe data format (JSON with a strict
+      schema) or, if unavoidable, an ObjectInputFilter allowlist of expected
+      classes.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [deserialization]
+      technology: [kotlin, jvm]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://docs.oracle.com/javase/8/docs/api/java/io/ObjectInputStream.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request stream / parameter, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.getInputStream(...)
+              - pattern: $REQ.inputStream
+              - pattern: $REQ.getParameter(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+      # Raw socket stream, type-anchored
+      - patterns:
+          - pattern: $SOCK.getInputStream()
+          - metavariable-type:
+              metavariable: $SOCK
+              types: [java.net.Socket]
+      # ByteArrayInputStream wrapping untrusted bytes (concrete)
+      - pattern: ByteArrayInputStream($DATA)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $OIS.readObject(...)
+              - pattern: $OIS.readUnshared(...)

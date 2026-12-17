@@ -1,0 +1,55 @@
+rules:
+- id: vygl.php.laravel.unserialize-untrusted
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into PHP `unserialize()`. Deserializing attacker-controlled data
+    triggers PHP object injection: an attacker can instantiate arbitrary classes and abuse their magic
+    methods (__wakeup, __destruct) as a gadget chain to achieve file writes, SQL injection, or remote
+    code execution. Never `unserialize()` request data. Use `json_decode()` for structured data, or if
+    PHP serialization is unavoidable pass `[''allowed_classes'' => false]` and validate the payload''s
+    integrity with an HMAC.'
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    - https://www.php.net/manual/en/function.unserialize.php
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->cookie(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  - patterns:
+    - pattern: unserialize(...)
+    - pattern-not: unserialize(..., ['allowed_classes' => false])
+    - pattern-not: unserialize(..., ['allowed_classes' => false], ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

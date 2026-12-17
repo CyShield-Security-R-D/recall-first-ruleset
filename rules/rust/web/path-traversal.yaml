@@ -1,0 +1,100 @@
+rules:
+  - id: vygl.rust.web.path-traversal
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A filesystem path built from untrusted HTTP request data (actix-web or axum
+      path/query/form/json extractors, or a request header) is
+      opened/read/written/served without canonicalization or a containment check.
+      This enables path traversal (e.g. `../../etc/passwd`), exposing or
+      overwriting arbitrary files. Canonicalize the path and verify it stays
+      within an allowed base directory before access, or serve files through a
+      hardened static handler.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [rust, actix-web, axum, tower-http, warp]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+        - "https://docs.rs/actix-files/latest/actix_files/struct.NamedFile.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.into_inner().$FIELD
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+              - pattern: $Q
+          - pattern-either:
+              # actix-web extractors
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: actix_web::web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: actix_web::web::Query<$T>, ...) {...}"
+              # axum extractors
+              - pattern-inside: "async fn $F(..., $Q: Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., axum::extract::Path($Q): axum::extract::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Path($Q): Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Query($Q): Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Json($Q): Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Form($Q): Form<$T>, ...) {...}"
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $P.canonicalize()
+          - pattern: std::fs::canonicalize(...)
+          - pattern: fs::canonicalize(...)
+          - pattern: validate_path(...)
+          - pattern: sanitize_path(...)
+          - pattern: sanitize_filename::sanitize(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # std::fs reads/writes
+              - pattern: std::fs::read($P)
+              - pattern: std::fs::read_to_string($P)
+              - pattern: std::fs::read_dir($P)
+              - pattern: std::fs::write($P, ...)
+              - pattern: std::fs::remove_file($P)
+              - pattern: std::fs::File::open($P)
+              - pattern: std::fs::File::create($P)
+              - pattern: fs::read($P)
+              - pattern: fs::read_to_string($P)
+              - pattern: fs::read_dir($P)
+              - pattern: fs::write($P, ...)
+              - pattern: fs::remove_file($P)
+              - pattern: File::open($P)
+              - pattern: File::create($P)
+              - pattern: $OPTS.open($P)
+              # tokio async fs
+              - pattern: tokio::fs::read($P)
+              - pattern: tokio::fs::read_to_string($P)
+              - pattern: tokio::fs::write($P, ...)
+              - pattern: tokio::fs::File::open($P)
+              - pattern: tokio::fs::File::create($P)
+              # framework file-serving sinks
+              - pattern: NamedFile::open($P)
+              - pattern: NamedFile::open_async($P)
+              - pattern: actix_files::NamedFile::open($P)
+              - pattern: actix_files::NamedFile::open_async($P)
+              - pattern: ServeFile::new($P)
+              - pattern: tower_http::services::ServeFile::new($P)
+              # path construction (flows downstream into the above)
+              - pattern: Path::new($P)
+              - pattern: std::path::Path::new($P)
+              - pattern: PathBuf::from($P)
+              - pattern: std::path::PathBuf::from($P)
+              - pattern: $BASE.join($P)

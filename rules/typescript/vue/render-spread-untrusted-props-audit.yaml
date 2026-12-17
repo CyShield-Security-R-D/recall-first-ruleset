@@ -1,0 +1,65 @@
+rules:
+- id: vygl.typescript.vue.render-spread-untrusted-props-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). An untrusted object is passed as the whole props/attrs argument
+    of a Vue render call (`h(tag, untrusted)` or `v-bind="untrusted"` via a spread). Because the attacker
+    controls every key, they can inject `innerHTML`, `onclick`/`on*` event handlers, or dangerous URL
+    attributes, turning the bound element into a Cross-Site Scripting (XSS) sink. Never spread attacker-controlled
+    objects as element bindings: pick a fixed allow-list of safe attributes and copy only those values.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - vue
+    - typescript
+    references:
+    - https://vuejs.org/api/render-function.html#h
+    - https://owasp.org/www-community/attacks/xss/
+    - https://cwe.mitre.org/data/definitions/79.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.vue.render-spread-untrusted-props
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: h($TAG, $PROPS)
+    - pattern: h($TAG, $PROPS, ...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: pick(...)
+    - pattern: allowProps(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

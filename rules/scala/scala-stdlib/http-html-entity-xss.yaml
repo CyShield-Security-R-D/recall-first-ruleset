@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.scala.scala-stdlib.http-html-entity-xss
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      A dynamically built string is placed into an HTTP response entity whose
+      content type is HTML (Akka HTTP HttpEntity(ContentTypes.`text/html(UTF-8)`,
+      ...) / HttpEntity(MediaTypes.`text/html`, ...)). These low-level HTTP
+      frameworks do NOT auto-escape body content, so any request-derived value
+      concatenated or interpolated into the body is rendered as live markup,
+      enabling cross-site scripting (XSS). HTML-encode the value, render through a
+      templating layer that auto-escapes, or use a non-HTML content type.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [scala, akka-http, http4s]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        - "https://doc.akka.io/libraries/akka-http/current/common/http-model.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: HttpEntity(ContentTypes.`text/html(UTF-8)`, $BODY)
+          - pattern: HttpEntity(ContentTypes.`text/html(UTF-8)`, ..., $BODY)
+          - pattern: HttpEntity(MediaTypes.`text/html`, $BODY)
+          - pattern: HttpEntity(`text/html`, $BODY)
+          - pattern: akka.http.scaladsl.model.HttpEntity(ContentTypes.`text/html(UTF-8)`, $BODY)
+          - pattern: HttpEntity.apply(ContentTypes.`text/html(UTF-8)`, $BODY)
+      - focus-metavariable: $BODY
+      - pattern-not: HttpEntity($CT, "...")
+      - pattern-not: HttpEntity($CT, ..., "...")
+      - metavariable-regex:
+          metavariable: $BODY
+          regex: '^(?!.*(?i:escapeHtml|escapeXml|forHtml|htmlEscape|\.toInt|\.toLong)).*$'

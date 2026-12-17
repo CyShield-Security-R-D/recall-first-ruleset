@@ -1,0 +1,107 @@
+rules:
+- id: vygl.typescript.nextjs.route-handler-shell-library-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data from a Next.js route handler flows into
+    a shell-wrapper library sink (`shelljs`, `execa`, `execaCommand`, `cross-spawn`, `node-cmd`, `zx`,
+    `open`/`opn`, `ssh2`, or `sudo-prompt`). These libraries execute OS commands or pass data to a shell
+    interpreter, allowing OS command injection when user-controlled strings are used. Validate input against
+    a strict allowlist and avoid constructing command strings from request data.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.nextjs.route-handler-shell-library-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SHELL.exec($CMD, ...)
+      - pattern: $SHELL.exec($CMD)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: execa($CMD, ...)
+      - pattern: execaCommand($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: crossSpawn($CMD, ...)
+      - pattern: crossSpawn.spawn($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: cmd.run($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: cmd.get($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: open($CMD, ...)
+      - pattern: opn($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern-either:
+      - pattern: sudo.exec($CMD, ...)
+      - pattern: sudoPrompt.exec($CMD, ...)
+    - focus-metavariable: $CMD
+  - patterns:
+    - pattern: $SSHCONN.exec($CMD, ...)
+    - focus-metavariable: $CMD
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $F(...)
+      - pattern: await $F(...)
+    - metavariable-regex:
+        metavariable: $F
+        regex: ^(assert|validate|ensure|check|require|isAllowed)[A-Za-z0-9_]*(Command|Cmd|Binary|Bin|Tool|Executable|Arg|Args|Script|Allowlist|AllowList)$
+  - patterns:
+    - pattern-either:
+      - pattern: $ALLOWED[$X]
+      - pattern: $ALLOWED.get($X)
+    - metavariable-regex:
+        metavariable: $ALLOWED
+        regex: ^(ALLOWED|ALLOW|ALLOWLIST|ALLOW_LIST|VALID|PERMITTED|SAFE|WHITELIST)[A-Za-z0-9_]*$
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

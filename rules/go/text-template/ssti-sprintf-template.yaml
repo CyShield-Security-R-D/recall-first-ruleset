@@ -1,0 +1,50 @@
+rules:
+- id: vygl.go.text-template.ssti-sprintf-template
+  languages:
+  - go
+  severity: ERROR
+  message: 'A template body is built with fmt.Sprintf and then parsed. Interpolating any non-constant value into the template TEXT (rather than passing it as Execute data) risks Server-Side Template Injection: a value that contains template actions like {{.Secret}} or {{call ...}} is interpreted by the engine. Keep the template literal static and supply dynamic values only via the data argument to Execute.'
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - go
+    - text-template
+    - html-template
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/94.html
+    - https://snyk.io/articles/understanding-server-side-template-injection-in-golang/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "html/template"
+
+        ...
+
+        '
+    - pattern-inside: 'import "text/template"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $T.Parse(fmt.Sprintf(...))
+    - pattern: $T.New($N).Parse(fmt.Sprintf(...))
+    - pattern: template.New($N).Parse(fmt.Sprintf(...))
+    - pattern: '$S = fmt.Sprintf(...)
+
+        ...
+
+        $T.Parse($S)
+
+        '
+  - pattern-not: $T.Parse(fmt.Sprintf("..."))

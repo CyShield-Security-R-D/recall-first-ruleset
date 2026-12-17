@@ -1,0 +1,123 @@
+rules:
+- id: vygl.csharp.entityframework.request-to-raw-sql-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data (Query / Form / Headers / RouteValues
+    / Cookies / Path / legacy System.Web Request) flows into a raw SQL sink -- EF Core FromSqlRaw / ExecuteSqlRaw
+    / SqlQueryRaw, EF6 ExecuteSqlCommand / SqlQuery, ObjectContext ExecuteStoreQuery/ExecuteStoreCommand,
+    ADO.NET command constructors or CommandText, SqlDataAdapter constructors, or Dapper Query/Execute
+    methods -- where it is concatenated into the command text. This is an exploitable SQL injection. Use
+    parameterized APIs: EF Core FromSqlInterpolated / ExecuteSqlInterpolated, {0} placeholders for Raw
+    overloads, or Dapper @-named parameters bound through an object.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - entityframework
+    - dapper
+    - aspnetcore
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://learn.microsoft.com/en-us/ef/core/querying/sql-queries
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.entityframework.request-to-raw-sql
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SET.FromSqlRaw($Q, ...)
+      - pattern: $SET.FromSqlRawAsync($Q, ...)
+      - pattern: $SET.SqlQueryRaw($Q, ...)
+      - pattern: $SET.SqlQueryRaw<$T>($Q, ...)
+      - pattern: $DB.Database.ExecuteSqlRaw($Q, ...)
+      - pattern: $DB.Database.ExecuteSqlRawAsync($Q, ...)
+      - pattern: $DB.Database.ExecuteSqlCommand($Q, ...)
+      - pattern: $DB.Database.ExecuteSqlCommandAsync($Q, ...)
+      - pattern: $DB.Database.SqlQuery<$T>($Q, ...)
+      - pattern: $SET.SqlQuery($Q, ...)
+      - pattern: $CTX.ExecuteStoreQuery<$T>($Q, ...)
+      - pattern: $CTX.ExecuteStoreCommand($Q, ...)
+      - pattern: new SqlCommand($Q, ...)
+      - pattern: new NpgsqlCommand($Q, ...)
+      - pattern: new MySqlCommand($Q, ...)
+      - pattern: new OleDbCommand($Q, ...)
+      - pattern: new OdbcCommand($Q, ...)
+      - pattern: new SqliteCommand($Q, ...)
+      - pattern: new SQLiteCommand($Q, ...)
+      - pattern: new OracleCommand($Q, ...)
+      - pattern: $CMD.CommandText = $Q
+      - pattern: new SqlDataAdapter($Q, ...)
+      - pattern: new NpgsqlDataAdapter($Q, ...)
+      - pattern: new MySqlDataAdapter($Q, ...)
+      - pattern: new OleDbDataAdapter($Q, ...)
+      - pattern: new OdbcDataAdapter($Q, ...)
+      - pattern: new OracleDataAdapter($Q, ...)
+      - pattern: $CONN.Query($Q, ...)
+      - pattern: $CONN.Query<$T>($Q, ...)
+      - pattern: $CONN.QueryAsync($Q, ...)
+      - pattern: $CONN.QueryAsync<$T>($Q, ...)
+      - pattern: $CONN.QueryFirst<$T>($Q, ...)
+      - pattern: $CONN.QueryFirstAsync<$T>($Q, ...)
+      - pattern: $CONN.QueryFirstOrDefault<$T>($Q, ...)
+      - pattern: $CONN.QueryFirstOrDefaultAsync<$T>($Q, ...)
+      - pattern: $CONN.QuerySingle<$T>($Q, ...)
+      - pattern: $CONN.QuerySingleAsync<$T>($Q, ...)
+      - pattern: $CONN.QuerySingleOrDefault<$T>($Q, ...)
+      - pattern: $CONN.QuerySingleOrDefaultAsync<$T>($Q, ...)
+      - pattern: $CONN.QueryMultiple($Q, ...)
+      - pattern: $CONN.QueryMultipleAsync($Q, ...)
+      - pattern: $CONN.Execute($Q, ...)
+      - pattern: $CONN.ExecuteAsync($Q, ...)
+      - pattern: $CONN.ExecuteScalar($Q, ...)
+      - pattern: $CONN.ExecuteScalar<$T>($Q, ...)
+      - pattern: $CONN.ExecuteScalarAsync($Q, ...)
+      - pattern: $CONN.ExecuteReader($Q, ...)
+      - pattern: $CONN.ExecuteReaderAsync($Q, ...)
+      - pattern: new CommandDefinition($Q, ...)
+    - pattern-not: $X.$F("...", ...)
+    - pattern-not: $X.$F<$T>("...", ...)
+  pattern-sanitizers:
+  - pattern: int.Parse(...)
+  - pattern: int.TryParse(...)
+  - pattern: System.Guid.Parse(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

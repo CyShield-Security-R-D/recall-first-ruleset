@@ -1,0 +1,69 @@
+rules:
+- id: vygl.java.mybatis.provider-string-concat-return
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: A MyBatis SQL-provider method returns a SQL string assembled by concatenating one of its parameters
+    (`return "... " + param`). MyBatis sends the returned text to the database as-is, so a parameter concatenated
+    into it reaches the query verbatim and yields SQL injection. Return a template that uses `#{...}`
+    bind tokens for values, or validate identifiers against a server-side allow-list before concatenating
+    them.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - mybatis
+    references:
+    - https://mybatis.org/mybatis-3/java-api.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: class $C { ... }
+    - metavariable-regex:
+        metavariable: $C
+        regex: (?i).*(provider|sqlbuilder|sqlprovider)
+    - pattern-inside: $RT $FN(..., String $P, ...) { ... }
+    - focus-metavariable: $P
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sinks:
+  - patterns:
+    - pattern: return $SQL;
+    - focus-metavariable: $SQL
+    - pattern-not: return "...";

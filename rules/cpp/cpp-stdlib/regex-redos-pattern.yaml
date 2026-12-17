@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.regex-redos-pattern
+    languages: [cpp]
+    severity: WARNING
+    message: >-
+      A std::regex is built from a pattern containing nested or adjacent
+      unbounded quantifiers (e.g. (a+)+, (a*)*, (.*)*, (a|aa)+). std::regex uses
+      backtracking and such constructs cause catastrophic backtracking (ReDoS):
+      a crafted input makes matching take exponential time and hang the process.
+      Rewrite the pattern to avoid ambiguous repetition, bound the input length,
+      or use a linear-time engine (RE2).
+    metadata:
+      cwe:
+        - "CWE-1333: Inefficient Regular Expression Complexity"
+        - "CWE-400: Uncontrolled Resource Consumption"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [cpp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1333.html"
+        - "https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS"
+      vygl_provenance: net-new
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: std::regex $RE($PAT, ...);
+              - pattern: std::regex $RE = $PAT;
+              - pattern: std::regex($PAT, ...)
+              - pattern: std::regex_match($SUBJ, $PAT)
+              - pattern: std::regex_search($SUBJ, $PAT)
+          - metavariable-regex:
+              metavariable: $PAT
+              regex: '.*(\([^)]*[+*][^)]*\)\s*[+*]|\(\.[*+]\)[*+]|\([^)|]+\|[^)]+\)[+*]).*'

@@ -1,0 +1,54 @@
+rules:
+- id: vygl.php.laravel.code-injection-eval
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamic code evaluation sink (eval / assert with a string
+    / create_function / preg_replace with the deprecated `/e` modifier / call_user_func on a request-controlled
+    callable). This lets an attacker execute arbitrary PHP, leading to full server compromise. There is
+    almost never a safe way to evaluate user input as code; replace it with explicit data-driven logic
+    (e.g. a whitelist map of allowed operations) and remove the dynamic evaluation entirely.
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->all(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: eval(...)
+    - pattern: assert(...)
+    - pattern: create_function(...)
+    - pattern: call_user_func(...)
+    - pattern: call_user_func_array(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

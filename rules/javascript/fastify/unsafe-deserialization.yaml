@@ -1,0 +1,93 @@
+rules:
+- id: vygl.javascript.fastify.unsafe-deserialization
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Fastify request data flows into an unsafe deserializer (node-serialize unserialize,
+    js-yaml load without a safe schema, or a custom content-type parser). These can instantiate arbitrary
+    objects or execute embedded functions, leading to remote code execution. Use JSON.parse for JSON,
+    and js-yaml's safe load (default in v4+ / JSON_SCHEMA) for YAML; never deserialize attacker data with
+    node-serialize.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require("fastify")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "fastify"
+
+          ...
+
+          '
+      - pattern-inside: 'require("=~/^@fastify[/]/")
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from "=~/^@fastify[/]/"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($REQ, $REP) => { ... }
+          - pattern-inside: ($REQ, $REP) => { ... }
+          - pattern-inside: async ($REQ, $REP, ...) => { ... }
+          - pattern-inside: ($REQ, $REP, ...) => { ... }
+          - pattern-inside: async function ($REQ, $REP) { ... }
+          - pattern-inside: function ($REQ, $REP) { ... }
+          - pattern-inside: async function $H($REQ, $REP) { ... }
+          - pattern-inside: function $H($REQ, $REP) { ... }
+          - pattern-inside: $F.$M($PATH, async ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, ($REQ, $REP) => { ... })
+          - pattern-inside: $F.$M($PATH, $OPTS, async ($REQ, $REP) => { ... })
+          - pattern-inside: '$F.route({ ..., handler: async ($REQ, $REP) => { ... } })'
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.rawBody
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SER.unserialize(...)
+    - pattern: serialize.unserialize(...)
+    - pattern: yaml.load(...)
+    - pattern: jsyaml.load(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

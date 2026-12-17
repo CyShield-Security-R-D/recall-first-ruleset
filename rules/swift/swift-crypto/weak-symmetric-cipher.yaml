@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.swift.swift-crypto.weak-symmetric-cipher
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      A broken or legacy symmetric cipher is selected via CommonCrypto
+      (kCCAlgorithmDES, kCCAlgorithm3DES, or kCCAlgorithmRC4). DES/3DES use small
+      block/key sizes vulnerable to brute-force and Sweet32 birthday attacks, and
+      RC4 has well-known keystream biases. Use AES (kCCAlgorithmAES) in an
+      authenticated mode (GCM via CryptoKit AES.GCM) instead.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [crypto]
+      technology: [swift, commoncrypto]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: CCAlgorithm(kCCAlgorithmDES)
+      - pattern: CCAlgorithm(kCCAlgorithm3DES)
+      - pattern: CCAlgorithm(kCCAlgorithmRC4)
+      - pattern: kCCAlgorithmDES
+      - pattern: kCCAlgorithm3DES
+      - pattern: kCCAlgorithmRC4

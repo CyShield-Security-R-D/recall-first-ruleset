@@ -1,0 +1,176 @@
+schema: vygl.spec/1
+id: vygl.javascript.express.sql-injection-string-concat
+rule: rules/javascript/express/sql-injection-string-concat.yaml
+class: sql-injection
+revision: 1
+applicability:
+  summary: JavaScript files importing express (or express-jwt) whose handlers build SQL strings and pass
+    them to a database handle bound in the same file.
+  languages:
+  - javascript
+  frameworks:
+  - name: express
+    role: primary
+    detect:
+      imports:
+      - from\s+[\"']express[\"']
+      - require\(\s*[\"']express[\"']\s*\)
+      manifests:
+        npm:
+        - express
+    versions:
+      tested:
+      - 5.2.1
+      notes:
+      - Handler shape and req.* accessors checked on Express 5.2.1.
+  libraries:
+  - pg
+  - mysql
+  - mysql2
+  - better-sqlite3
+  - sqlite3
+  - mssql
+  - sequelize
+  - knex
+  - prisma
+  - typeorm
+observation:
+  statement: In a file importing express, inside any function or arrow function with at least two parameters,
+    treated as (req, res), a value from req.body/query/params/headers/cookies/path/originalUrl/hostname/url/files/file
+    or req.get()/header()/param() flows into the first argument of query/execute/exec/run/get/all/each/prepare/batch/executeMany,
+    raw/whereRaw/orWhereRaw/havingRaw/orderByRaw/groupByRaw/joinRaw/fromRaw, or $queryRawUnsafe/$executeRawUnsafe
+    on a receiver bound in the same file by require()/import, `new <Database|Client|Pool|...>()`, createPool/createConnection/getConnection/connect/request/acquire,
+    a repository/connection factory, or a this.<db|pool|conn|client|...> field.
+  location: The SQL argument.
+  bindings:
+    $SQL: The SQL argument.
+    $DB: The bound database receiver.
+  engine_scope: Intra-file taint; a handle injected as a function parameter is not a bound receiver.
+conditions:
+- ref: sql-injection#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: The handler shape is not checked to be registered.
+- ref: sql-injection#enters-sql-text
+  on_match: partially-established
+  resolved_by:
+  - statement-construction
+  note: The value reached the first argument, which can be a config object for some drivers.
+- ref: sql-injection#no-effective-neutralization
+  on_match: not-established
+  resolved_by:
+  - statement-construction
+  note: The rule has no sanitizers (Number()/parseInt() are not recognised).
+- ref: sql-injection#executed-as-sql
+  on_match: established
+  resolved_by: []
+  note: The receiver is bound to a database driver/ORM construction in the same file.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: sql-injection#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: statement-construction
+  question: Is the untrusted value part of the SQL text, or only a bound value?
+  why: Only values in the statement text can change it.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $SQL
+  - kind: flow-steps
+- id: dependency-versions
+  question: Which driver/ORM and framework versions does the project declare?
+  why: Placeholder and escaping semantics are driver-specific.
+  retrieve:
+  - kind: manifest
+mitigations:
+- ref: sql-injection#parameterized-query
+  rule_handling: recognized
+  idioms:
+  - db.query("... WHERE id = ?", [req.query.id])
+  note: Only the first argument is a sink; values in the bind array are not reported.
+- ref: sql-injection#numeric-coercion
+  rule_handling: not-recognized
+  note: Number()/parseInt() are not sanitizers in this rule.
+- ref: sql-injection#identifier-allowlist
+  rule_handling: not-recognized
+  note: includes()/switch allow-lists do not stop taint.
+- ref: sql-injection#manual-escaping
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-positive
+  statement: Number()-converted values are reported.
+  test: knowledge/tests/vygl.javascript.express.sql-injection-string-concat/shapes.js (number)
+- kind: false-negative
+  statement: A database handle passed in as a function parameter (dependency injection) is not a bound
+    receiver.
+  test: knowledge/tests/vygl.javascript.express.sql-injection-string-concat/shapes.js (mountRoutes)
+- kind: false-negative
+  statement: Functions with a single parameter (e.g. a repository method receiving req) are not sources;
+    the positive-control probe's this.db case only fires with a (req, res) signature.
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - sql-injection#bind-parameters
+  - sql-injection#allowlist-identifier
+  - sql-injection#use-query-builder
+  examples: []
+tests:
+  fixture: rules/javascript/express/sql-injection-string-concat.js
+  semantic:
+  - knowledge/tests/vygl.javascript.express.sql-injection-string-concat/shapes.js
+  probes:
+  - probes/express_sqli_positive_control.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/sql-injection.yaml
+  - https://expressjs.com/en/api.html#req
+  research:
+  - docs/research/javascript.yaml (CWE-89)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 against the
+    fixture, shapes and the express receiver-binding probe.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

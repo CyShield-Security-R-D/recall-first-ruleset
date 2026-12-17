@@ -1,0 +1,47 @@
+rules:
+  - id: vygl.javascript.xss.angular-bypass-security-trust
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Angular's DomSanitizer.bypassSecurityTrust* methods disable the built-in
+      HTML/URL/Script/Style sanitization for the supplied value. Passing untrusted
+      input to these methods, or binding tainted values to [innerHTML] /
+      Renderer2.setProperty(el,'innerHTML',x), is Cross-Site Scripting (XSS).
+      Remove the bypass call and let Angular sanitize the value, or sanitize
+      first with DOMPurify.sanitize() when raw HTML is genuinely required.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [xss]
+      technology: [javascript, angular]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://angular.io/guide/security#xss"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # bypassSecurityTrustHtml with non-constant argument
+          - patterns:
+              - pattern: $SANITIZER.bypassSecurityTrustHtml($X)
+              - pattern-not: $SANITIZER.bypassSecurityTrustHtml("...")
+          - patterns:
+              - pattern: $SANITIZER.bypassSecurityTrustScript($X)
+              - pattern-not: $SANITIZER.bypassSecurityTrustScript("...")
+          - patterns:
+              - pattern: $SANITIZER.bypassSecurityTrustStyle($X)
+              - pattern-not: $SANITIZER.bypassSecurityTrustStyle("...")
+          - patterns:
+              - pattern: $SANITIZER.bypassSecurityTrustUrl($X)
+              - pattern-not: $SANITIZER.bypassSecurityTrustUrl("...")
+          - patterns:
+              - pattern: $SANITIZER.bypassSecurityTrustResourceUrl($X)
+              - pattern-not: $SANITIZER.bypassSecurityTrustResourceUrl("...")
+          # Renderer2 innerHTML property setting
+          - patterns:
+              - pattern: $RENDERER.setProperty($EL, 'innerHTML', $X)
+              - pattern-not: $RENDERER.setProperty($EL, 'innerHTML', "...")

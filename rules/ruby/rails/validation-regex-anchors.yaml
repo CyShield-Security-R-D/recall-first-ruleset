@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.ruby.rails.validation-regex-anchors
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      ActiveRecord format validation uses a regular expression anchored with
+      ^ / $ (or \Z) instead of \A / \z. In Ruby, ^ and $ match the start and
+      end of any line, and \Z matches before a trailing newline. An attacker can
+      therefore bypass the validation by embedding a newline in the input: the
+      first line satisfies the pattern while subsequent lines carry malicious
+      content (e.g. "valid\n<script>"). Anchor format validators with \A and \z
+      so the whole string must match, or pass multiline: true only when newlines
+      are genuinely intended.
+    patterns:
+      - pattern-regex: '(?:validates_format_of|validates)\b[^\n]*?(?:format|with)\b[^\n]*?/(?:\^|[^/\n]*(?:[(|]\^|\$(?=[/)|])|\\Z))[^/\n]*/[a-z]*'
+    metadata:
+      cwe:
+        - "CWE-185: Incorrect Regular Expression"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [rails]
+      technology: [ruby, rails]
+      references:
+        - "https://cwe.mitre.org/data/definitions/185.html"
+        - "https://guides.rubyonrails.org/security.html#regular-expressions"
+        - "https://api.rubyonrails.org/classes/ActiveModel/Validations/HelperMethods.html#method-i-validates_format_of"
+      vygl_provenance: net-new

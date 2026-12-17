@@ -1,0 +1,57 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.unchecked-call-return
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      The return value of a low-level call / send is discarded. call(), send(),
+      and delegatecall() do NOT revert on failure — they return false. In
+      particular address.send() never reverts and forwards only 2300 gas, so a
+      discarded send silently strands funds and leaves accounting inconsistent.
+      Ignoring that boolean lets a failed transfer or external call pass
+      silently, which can corrupt accounting (e.g. crediting a withdrawal that
+      never happened). Check the returned success flag with require(...) or
+      revert on false, or prefer the withdrawal (pull) pattern.
+    metadata:
+      cwe:
+        - "CWE-252: Unchecked Return Value"
+        - "CWE-703: Improper Check or Handling of Exceptional Conditions"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [error-handling]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-104"
+        - "https://cwe.mitre.org/data/definitions/252.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$ADDR.call{value: $V}(...);"
+          - pattern: "$ADDR.call{value: $V, gas: $G}(...);"
+          - pattern: "$ADDR.call{gas: $G}(...);"
+          - pattern: "$ADDR.call(...);"
+          - pattern: "$ADDR.send(...);"
+          - pattern: "$ADDR.delegatecall(...);"
+          - pattern: "$ADDR.delegatecall{gas: $G}(...);"
+          - pattern: "$ADDR.staticcall(...);"
+          - pattern: "$ADDR.callcode(...);"
+      # excluded when the boolean result is captured into ANY lvalue shape
+      - pattern-not: "$LHS = $ADDR.call{value: $V}(...);"
+      - pattern-not: "$LHS = $ADDR.call{value: $V, gas: $G}(...);"
+      - pattern-not: "$LHS = $ADDR.call{gas: $G}(...);"
+      - pattern-not: "$LHS = $ADDR.call(...);"
+      - pattern-not: "$LHS = $ADDR.send(...);"
+      - pattern-not: "$LHS = $ADDR.delegatecall(...);"
+      - pattern-not: "$LHS = $ADDR.delegatecall{gas: $G}(...);"
+      - pattern-not: "$LHS = $ADDR.staticcall(...);"
+      - pattern-not: "$LHS = $ADDR.callcode(...);"
+      - pattern-not: "($A, $B) = $ADDR.call{value: $V}(...);"
+      - pattern-not: "($A, $B) = $ADDR.call{value: $V, gas: $G}(...);"
+      - pattern-not: "($A, $B) = $ADDR.call{gas: $G}(...);"
+      - pattern-not: "($A, $B) = $ADDR.call(...);"
+      - pattern-not: "($A, $B) = $ADDR.delegatecall(...);"
+      - pattern-not: "($A, $B) = $ADDR.staticcall(...);"
+      - pattern-not: "(bool $A, ) = $ADDR.call{value: $V}(...);"
+      - pattern-not: "(bool $A, ) = $ADDR.call{gas: $G}(...);"
+      - pattern-not: "(bool $A, ) = $ADDR.call(...);"

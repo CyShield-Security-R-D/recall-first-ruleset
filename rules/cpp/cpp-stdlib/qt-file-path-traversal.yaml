@@ -1,0 +1,136 @@
+rules:
+  - id: vygl.cpp.cpp-stdlib.qt-file-path-traversal
+    languages: [cpp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Attacker-controlled input flows into a Qt file/directory API (QFile,
+      QFileInfo, QDir, QSaveFile, ...) without being canonicalized and confined
+      to an allow-listed base directory. A value containing "../" or an absolute
+      path escapes the intended directory and lets the attacker read, write, or
+      delete arbitrary files (path traversal, CWE-22). Normalize the path with
+      QDir::cleanPath / QFileInfo::canonicalFilePath and verify it stays inside
+      the trusted base directory before opening it.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [cpp, qt]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://doc.qt.io/qt-6/qfile.html"
+        - "https://doc.qt.io/qt-6/qdir.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: getenv(...)
+          - pattern: std::getenv(...)
+          - pattern: argv[$I]
+          # argv reaching a sink under any parameter name, anchored to the
+          # second parameter of main() so it is the real CLI vector.
+          - patterns:
+              - pattern: $ARGV[$I]
+              - pattern-either:
+                  - pattern-inside: "int main(int $ARGC, char **$ARGV) { ... }"
+                  - pattern-inside: "int main(int $ARGC, char *$ARGV[]) { ... }"
+          # cpp-httplib / Crow request object, anchored to a conventionally
+          # named request variable (not any receiver with these members).
+          - patterns:
+              - pattern-either:
+                  - pattern: $REQ.get_param_value(...)
+                  - pattern: $REQ.get_header_value(...)
+                  - pattern: $REQ.body
+                  - pattern: $REQ.target
+                  - pattern: $REQ.url().query(...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(req|request|r|hreq|httpReq|request_|http_request)$
+          # Qt QUrl query accessors via a named QUrl object.
+          - patterns:
+              - pattern-either:
+                  - pattern: $URL.query(...)
+                  - pattern: $URL.queryItemValue(...)
+              - metavariable-regex:
+                  metavariable: $URL
+                  regex: ^(url|u|qurl|requestUrl|reqUrl)$
+          # Qt QUrlQuery accessor via a named query object.
+          - patterns:
+              - pattern: $Q.queryItemValue(...)
+              - metavariable-regex:
+                  metavariable: $Q
+                  regex: ^(q|query|urlQuery|uq|qry)$
+    pattern-propagators:
+      - pattern: $A + $B
+        from: $B
+        to: $A
+      - pattern: $A += $B
+        from: $B
+        to: $A
+      - pattern: $A.append($B)
+        from: $B
+        to: $A
+      - pattern: $A.arg($B)
+        from: $B
+        to: $A
+      - pattern: QString($B)
+        from: $B
+        to: $A
+      - pattern: QString::fromStdString($B)
+        from: $B
+        to: $A
+      - pattern: QDir($BASE).filePath($SUB)
+        from: $SUB
+        to: $A
+      - pattern: $DIR.filePath($SUB)
+        from: $SUB
+        to: $DIR
+      - pattern: $DIR.absoluteFilePath($SUB)
+        from: $SUB
+        to: $DIR
+    pattern-sanitizers:
+      - pattern: QDir::cleanPath(...)
+      - pattern: $FI.canonicalFilePath(...)
+      - pattern: $DIR.canonicalPath(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: QFile($PATH)
+              - pattern: QFile($PATH, ...)
+              - pattern: QFileInfo($PATH)
+              - pattern: QFileInfo($PATH, ...)
+              - pattern: QSaveFile($PATH)
+              - pattern: QSaveFile($PATH, ...)
+              - pattern: QDir($PATH)
+              - pattern: QFile::remove($PATH)
+              - pattern: QFile::copy($PATH, ...)
+              - pattern: QFile::rename($PATH, ...)
+              - pattern: QFile::exists($PATH)
+              - pattern: $F.setFileName($PATH)
+              - pattern: $F.open($PATH, ...)
+              - pattern: $F.remove($PATH)
+              - pattern: $F.copy($PATH)
+              - pattern: $F.rename($PATH)
+              - pattern: $D.mkdir($PATH)
+              - pattern: $D.mkpath($PATH)
+              - pattern: $D.rmdir($PATH)
+              - pattern: $D.remove($PATH)
+              - pattern: $D.setPath($PATH)
+          - focus-metavariable: $PATH
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $QTYPE $V($PATH);
+                  - metavariable-regex:
+                      metavariable: $QTYPE
+                      regex: '.*(QFile|QFileInfo|QSaveFile|QDir).*'
+              - patterns:
+                  - pattern: $QTYPE $V($PATH, $ARG);
+                  - metavariable-regex:
+                      metavariable: $QTYPE
+                      regex: '.*(QFile|QFileInfo|QSaveFile|QDir).*'
+          - focus-metavariable: $PATH

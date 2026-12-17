@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.java.spring.actuator-exposed
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Spring Boot Actuator endpoints are programmatically exposed as a wildcard
+      (`include("*")`) or a sensitive endpoint such as `env`, `heapdump`,
+      `threaddump`, or `shutdown` is enabled. Exposed actuator endpoints leak
+      configuration, secrets, and heap contents, and `shutdown` allows denial of
+      service. Expose only the endpoints you need (typically `health`), secure
+      them behind authentication, and never expose `*` on a public port.
+    patterns:
+      - pattern-either:
+          - pattern: $X.setInclude($COLL)
+          - pattern: $X.add($EP)
+      - pattern-either:
+          - pattern: $X.add("*")
+          - pattern: $X.add("env")
+          - pattern: $X.add("heapdump")
+          - pattern: $X.add("threaddump")
+          - pattern: $X.add("shutdown")
+          - pattern: $X.add("beans")
+          - pattern: $X.add("configprops")
+          - pattern: $X.setInclude(java.util.Set.of("*", ...))
+          - pattern: $X.setInclude(java.util.Set.of(..., "env", ...))
+          - pattern: $X.setInclude(java.util.Set.of(..., "heapdump", ...))
+          - pattern: $X.setInclude(java.util.Set.of(..., "shutdown", ...))
+    metadata:
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [misconfiguration]
+      technology: [java, spring, spring-boot, actuator]
+      references:
+        - "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html"
+        - "https://cwe.mitre.org/data/definitions/200.html"
+      vygl_provenance: net-new

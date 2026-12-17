@@ -1,0 +1,47 @@
+rules:
+  - id: vygl.solidity.access-arithmetic.block-timestamp-dependence
+    languages: [solidity]
+    severity: INFO
+    message: >-
+      Control flow depends on block.timestamp / now / block.number as a proxy
+      for time. Miners/validators can manipulate block.timestamp by a few
+      seconds and block production cadence is not a reliable clock, so any
+      funds-releasing or deadline comparison built on them can be gamed at the
+      margin. NOTE: coarse deadline/timelock checks on block.timestamp are a
+      standard, generally-safe pattern (e.g. permit deadlines, timelock windows)
+      — this is informational; only fine-grained timing or randomness-sensitive
+      decisions are a real concern. Avoid block values for precise timing.
+    metadata:
+      cwe:
+        - "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+        - "CWE-330: Use of Insufficiently Random Values"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [logic]
+      technology: [solidity, ethereum]
+      references:
+        - "https://swcregistry.io/docs/SWC-116"
+        - "https://cwe.mitre.org/data/definitions/829.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: "require(block.timestamp >= ...);"
+      - pattern: "require(block.timestamp <= ...);"
+      - pattern: "require(block.timestamp > ...);"
+      - pattern: "require(block.timestamp < ...);"
+      - pattern: "require(block.timestamp >= ..., ...);"
+      - pattern: "require(block.timestamp <= ..., ...);"
+      - pattern: "require(block.timestamp > ..., ...);"
+      - pattern: "require(block.timestamp < ..., ...);"
+      - pattern: "require(now >= ...);"
+      - pattern: "require(now <= ...);"
+      - pattern: "require(now >= ..., ...);"
+      - pattern: "require(now <= ..., ...);"
+      - pattern: "if (block.timestamp >= ...) { ... }"
+      - pattern: "if (block.timestamp <= ...) { ... }"
+      - pattern: "if (block.timestamp > ...) { ... }"
+      - pattern: "if (block.timestamp < ...) { ... }"
+      - pattern: "if (now >= ...) { ... }"
+      - pattern: "if (block.number >= ...) { ... }"
+      - pattern: "if (block.number <= ...) { ... }"

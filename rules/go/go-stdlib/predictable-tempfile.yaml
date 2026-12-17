@@ -1,0 +1,44 @@
+rules:
+- id: vygl.go.go-stdlib.predictable-tempfile
+  languages:
+  - go
+  severity: WARNING
+  message: A temporary file is created at a hard-coded, predictable path under a world-writable shared temp directory (`/tmp` or `/var/tmp`). Because the name is known in advance, a local attacker can pre-create the path or a symlink pointing elsewhere, leading to a symlink/TOCTOU attack that corrupts or discloses files (CWE-377). Use `os.CreateTemp` / `os.MkdirTemp` (the modern replacements for `ioutil.TempFile`), which generate an unpredictable name and create the file atomically with 0600 permissions.
+  metadata:
+    cwe:
+    - 'CWE-377: Insecure Temporary File'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - filesystem
+    technology:
+    - go
+    - os
+    - io/ioutil
+    references:
+    - https://pkg.go.dev/os#CreateTemp
+    - https://cwe.mitre.org/data/definitions/377.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "os"
+
+        ...
+
+        '
+    - pattern-inside: 'import "io/ioutil"
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: os.Create($PATH)
+    - pattern: os.OpenFile($PATH, ...)
+    - pattern: os.WriteFile($PATH, ...)
+    - pattern: ioutil.WriteFile($PATH, ...)
+  - metavariable-regex:
+      metavariable: $PATH
+      regex: ^"(/tmp/|/var/tmp/)[^"]+"$

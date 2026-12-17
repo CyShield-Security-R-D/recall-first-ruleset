@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.go.go-stdlib.pprof-exposed-handler
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Importing `net/http/pprof` for its side effects registers the profiling
+      endpoints (`/debug/pprof/...`) on `http.DefaultServeMux`. If the default
+      mux is then served on a network-reachable listener, anyone who can reach
+      it can pull heap/goroutine/CPU profiles and command-line arguments,
+      disclosing sensitive runtime data and enabling denial of service via
+      expensive profiles. Serve pprof only on a separate, loopback-bound and
+      authenticated mux, and never register it on a public `ListenAndServe`.
+    metadata:
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [go, net/http/pprof]
+      references:
+        - "https://pkg.go.dev/net/http/pprof"
+        - "https://cwe.mitre.org/data/definitions/200.html"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          import _ "net/http/pprof"
+          ...
+      - pattern-either:
+          - pattern: http.ListenAndServe($ADDR, nil)
+          - pattern: http.ListenAndServeTLS($ADDR, $C, $K, nil)

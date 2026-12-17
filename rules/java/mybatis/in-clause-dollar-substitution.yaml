@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.java.mybatis.in-clause-dollar-substitution
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MyBatis SQL annotation uses `${...}` to build an `IN (...)` list. Developers
+      reach for `${...}` here because `#{...}` cannot expand a list inline, but it
+      concatenates the caller-supplied value straight into the SQL and is
+      SQL-injectable. Use a MyBatis `<foreach>` collection binding (each element
+      emitted as a `#{item}` bind parameter) instead of substituting the whole list
+      with `${...}`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/dynamic-sql.html#foreach"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '@Select($X)'
+          - pattern: '@org.apache.ibatis.annotations.Select($X)'
+          - pattern: '@Update($X)'
+          - pattern: '@org.apache.ibatis.annotations.Update($X)'
+          - pattern: '@Delete($X)'
+          - pattern: '@org.apache.ibatis.annotations.Delete($X)'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?is).*\bin\s*\(\s*\$\{.*'

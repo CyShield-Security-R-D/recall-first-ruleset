@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.csharp.dapper.stored-procedure-name-concat
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A Dapper call uses CommandType.StoredProcedure with a procedure name built
+      by concatenation or interpolation. The stored-procedure identifier is sent
+      to the database as-is and cannot be parameterized, so a variable procedure
+      name lets an attacker invoke arbitrary procedures. Select the procedure
+      name from a fixed allow-list rather than concatenating untrusted input into
+      it.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [csharp, dapper]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://github.com/DapperLib/Dapper#stored-procedures"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$CONN.Query($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.Query<$T>($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.QueryAsync($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.QueryAsync<$T>($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.QueryFirstOrDefault<$T>($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.Execute($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: "$CONN.ExecuteAsync($A + $B, ..., commandType: CommandType.StoredProcedure, ...)"
+          - pattern: '$CONN.Query($"...", ..., commandType: CommandType.StoredProcedure, ...)'
+          - pattern: '$CONN.Query<$T>($"...", ..., commandType: CommandType.StoredProcedure, ...)'
+          - pattern: '$CONN.Execute($"...", ..., commandType: CommandType.StoredProcedure, ...)'
+          - pattern: '$CONN.ExecuteAsync($"...", ..., commandType: CommandType.StoredProcedure, ...)'
+      - pattern-not: '$CONN.$M("..." + "...", ..., commandType: CommandType.StoredProcedure, ...)'

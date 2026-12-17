@@ -1,0 +1,45 @@
+rules:
+- id: vygl.python.code-injection.logging-config-listen
+  languages:
+  - python
+  severity: ERROR
+  message: |
+    The application starts a `logging.config.listen()` socket server. This opens a
+    network socket that accepts logging configuration sent by any client that can
+    reach the port. By default the received configuration is parsed and applied
+    with `eval()`/`exec()` semantics (the config dict is evaluated), so an attacker
+    who can connect to the listening port can execute arbitrary code in the process
+    (CWE-95: Eval Injection), leading to remote code execution.
+
+    Do not expose `logging.config.listen()` on untrusted networks. If you must use
+    it, supply a `verify` callable that authenticates and validates every received
+    configuration payload before it is applied, and bind the socket to a trusted,
+    isolated interface. Prefer loading logging configuration from a trusted local
+    file (`logging.config.fileConfig` / `dictConfig`) instead of a network socket.
+  patterns:
+  - pattern-either:
+    - pattern: logging.config.listen(...)
+    - patterns:
+      - pattern: listen(...)
+      - pattern-inside: |
+          from logging.config import listen
+          ...
+  - pattern-not: logging.config.listen(..., verify=$V, ...)
+  - pattern-not: listen(..., verify=$V, ...)
+  metadata:
+    cwe:
+    - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+    owasp:
+    - "A03:2021 - Injection"
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - code-injection
+    technology:
+    - python
+    - logging
+    references:
+    - https://docs.python.org/3/library/logging.config.html#logging.config.listen
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new

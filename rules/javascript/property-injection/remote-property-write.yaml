@@ -1,0 +1,74 @@
+rules:
+- id: vygl.javascript.property-injection.remote-property-write
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: A value taken directly from the HTTP request (req.body or req.query, and their .property forms)
+    is used as the dynamically computed property key in an assignment `obj[key] = value`. Because the
+    attacker controls which property of the target object is written, they can clobber arbitrary attributes
+    of the object - including special keys such as __proto__, constructor, or prototype - corrupting application
+    state, overwriting methods/flags, or escalating to prototype pollution (remote property injection,
+    CWE-915). Validate the key against a fixed allowlist of expected property names, reject __proto__/constructor/prototype,
+    namespace the key with a constant prefix, or store the data in a Map / Object.create(null) container
+    instead of a plain object.
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    - express
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: req.body
+      - pattern: req.body.$P
+      - pattern: req.query
+      - pattern: req.query.$P
+  pattern-sanitizers:
+  - pattern: '''...'' + ...'
+  - pattern: '"..." + ...'
+  - pattern: $S.concat(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - patterns:
+    - pattern: $K
+    - pattern-inside: 'if ($K !== ''__proto__'' && ...) { ... }
+
+        '
+  - patterns:
+    - pattern: $K
+    - pattern-inside: 'if (... && $K !== ''__proto__'') { ... }
+
+        '
+  pattern-sinks:
+  - patterns:
+    - pattern: $O[$K] = $V
+    - focus-metavariable: $K
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

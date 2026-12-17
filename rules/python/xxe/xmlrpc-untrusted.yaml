@@ -1,0 +1,40 @@
+rules:
+  - id: vygl.python.xxe.xmlrpc-untrusted
+    languages: [python]
+    severity: WARNING
+    message: >-
+      XML-RPC payloads are parsed/exchanged via xmlrpc (client.loads,
+      ServerProxy, SimpleXMLRPCServer, or DocXMLRPCServer), including aliased and
+      from-imported forms. The stdlib xmlrpc module parses XML with the
+      unhardened expat parser and is the only stdlib XML module that also
+      decompresses request/response streams, exposing it to XML External Entity
+      (XXE) disclosure, billion-laughs entity expansion, and gzip
+      decompression-bomb denial of service. Call
+      defusedxml.xmlrpc.monkey_patch() at startup to harden xmlrpc, or avoid it
+      for untrusted peers.
+    metadata:
+      cwe:
+        - "CWE-776: Improper Restriction of Recursive Entity References ('XML Entity Expansion')"
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: LOW
+      category: security
+      subcategory: [xxe]
+      technology: [python]
+      references:
+        - "https://docs.python.org/3/library/xmlrpc.html"
+        - "https://cwe.mitre.org/data/definitions/776.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: xmlrpc.client.loads(...)
+          - pattern: xmlrpc.client.ServerProxy(...)
+          - pattern: xmlrpc.server.SimpleXMLRPCServer(...)
+          - pattern: xmlrpc.server.DocXMLRPCServer(...)
+          - pattern: client.loads(...)
+          - pattern: client.ServerProxy(...)
+      - pattern-not-inside: |
+          defusedxml.xmlrpc.monkey_patch()
+          ...

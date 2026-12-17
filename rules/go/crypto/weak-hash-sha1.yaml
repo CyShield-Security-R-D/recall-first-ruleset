@@ -1,0 +1,38 @@
+rules:
+- id: vygl.go.crypto.weak-hash-sha1
+  languages:
+  - go
+  severity: WARNING
+  message: |
+    Detected use of the SHA-1 hash function from `crypto/sha1`. SHA-1 is
+    cryptographically broken: practical collision attacks (e.g. SHAttered,
+    chosen-prefix collisions) make it unsuitable for digital signatures,
+    certificate fingerprints, integrity verification of untrusted data, or any
+    other security-sensitive purpose.
+
+    Replace SHA-1 with a member of the SHA-2 family (e.g. `crypto/sha256` via
+    `sha256.New()` / `sha256.Sum256(...)`) or SHA-3. For password storage use a
+    dedicated, salted KDF such as bcrypt, scrypt, or Argon2id.
+  patterns:
+  - pattern-either:
+    - pattern: sha1.New()
+    - pattern: sha1.Sum(...)
+    - pattern: sha1.New
+  metadata:
+    shortDescription: Use of weak hash function SHA-1
+    security-severity: Medium
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - go
+    confidence: HIGH
+    cwe:
+    - 'CWE-328: Use of Weak Hash'
+    owasp:
+    - 'A02:2021 - Cryptographic Failures'
+    references:
+    - https://pkg.go.dev/crypto/sha1
+    - https://cwe.mitre.org/data/definitions/328.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    vygl_provenance: net-new

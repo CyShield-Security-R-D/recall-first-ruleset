@@ -1,0 +1,49 @@
+rules:
+- id: vygl.ruby.rails.dynamic-method-dispatch
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a dynamic dispatch / metaprogramming sink (send / public_send
+    / __send__ / constantize / safe_constantize). An attacker can invoke arbitrary methods or instantiate
+    arbitrary classes, leading to object injection or remote code execution. Map the input through a fixed
+    allow-list of permitted method or class names.
+  metadata:
+    cwe:
+    - 'CWE-470: Use of Externally-Controlled Input to Select Classes or Code (''Unsafe Reflection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - ruby
+    - rails
+    references:
+    - https://cwe.mitre.org/data/definitions/470.html
+    - https://guides.rubyonrails.org/security.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $O.send(...)
+    - pattern: $O.public_send(...)
+    - pattern: $O.__send__(...)
+    - pattern: $O.constantize
+    - pattern: $O.safe_constantize
+    - pattern: (...).constantize
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

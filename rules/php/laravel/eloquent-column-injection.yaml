@@ -1,0 +1,70 @@
+rules:
+- id: vygl.php.laravel.eloquent-column-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data is used as a column name, table name, or ORDER BY direction in
+    a Laravel Eloquent / Query Builder method (orderBy / groupBy / pluck / value / select / from / join
+    with a tainted column arg). SQL identifiers (column and table names) cannot be parameterized — passing
+    attacker-controlled values here enables SQL injection even with Eloquent. Validate the identifier
+    against a strict allowlist before use: in_array($col, [''name'',''created_at''], true) or a whitelist
+    switch.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - laravel
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://laravel.com/docs/queries#ordering-grouping-limit-and-offset
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request()->input(...)
+    - pattern: request()->get(...)
+    - pattern: request()->post(...)
+    - pattern: request()->query(...)
+    - pattern: request()->all(...)
+    - pattern: request()->cookie(...)
+    - pattern: request()->header(...)
+    - pattern: request()->route(...)
+    - pattern: request()->json(...)
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $Q->orderBy($COL, ...)
+    - pattern: $Q->groupBy(...)
+    - pattern: $Q->pluck($COL, ...)
+    - pattern: $Q->value($COL)
+    - pattern: $Q->from($TABLE)
+    - pattern: $Q->join($TABLE, ...)
+    - pattern: $Q->leftJoin($TABLE, ...)
+    - pattern: $Q->rightJoin($TABLE, ...)
+    - pattern: $Q->select($COL)
+    - pattern: $Q->addSelect($COL)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

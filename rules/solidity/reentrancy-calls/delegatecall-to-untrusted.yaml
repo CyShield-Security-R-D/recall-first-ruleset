@@ -1,0 +1,50 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.delegatecall-to-untrusted
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      delegatecall is executed against a caller-controlled target address (an
+      address passed in as a function parameter). delegatecall runs the
+      target's code in THIS contract's storage and msg context, so an attacker
+      who controls the address can overwrite arbitrary storage slots (including
+      the owner) or selfdestruct the contract (SWC-112, the Parity wallet bug).
+      Only delegatecall to a hardcoded, trusted, immutable library address.
+    metadata:
+      cwe:
+        - "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-112"
+        - "https://cwe.mitre.org/data/definitions/829.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "$IMPL.delegatecall(...)"
+          - pattern: "$IMPL.delegatecall{gas: $G}(...)"
+          - pattern: "$IMPL.callcode(...)"
+      # internal/private library primitives (e.g. OZ Address.functionDelegateCall)
+      # forward a target chosen by their caller; the untrusted-target decision is
+      # made at the external entry point, not in the generic helper. Excluding
+      # them avoids flagging every import of OpenZeppelin's Address library.
+      - pattern-not-inside: "function $F(...) internal { ... }"
+      - pattern-not-inside: "function $F(...) private { ... }"
+      - pattern-not-inside: "function $F(...) internal $MOD { ... }"
+      - pattern-not-inside: "function $F(...) private $MOD { ... }"
+      - pattern-either:
+          # the delegatecall target is a function parameter (any position)
+          - pattern-inside: function $F(..., address $IMPL, ...) { ... }
+          - pattern-inside: function $F(address $IMPL) { ... }
+          - pattern-inside: function $F(..., address $IMPL) { ... }
+          - pattern-inside: function $F(address $IMPL, ...) { ... }
+          # target is decoded straight from caller-supplied calldata
+          - pattern-inside: |
+              address $IMPL = abi.decode($DATA, (address));
+              ...
+          - pattern-inside: |
+              $IMPL = abi.decode($DATA, (address));
+              ...

@@ -1,0 +1,118 @@
+rules:
+- id: vygl.javascript.node-stdlib.shelljs-exec-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into shelljs.exec(), which always runs the argument through a shell,
+    enabling OS command injection via metacharacters such as ;, &&, |, and $(). Never pass user-controlled
+    data to shelljs.exec(). Use child_process.execFile or spawn with shell:false and an argument array
+    instead, and validate all inputs.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://github.com/shelljs/shelljs
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: async function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+      - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+      - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+      - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+  - pattern-either:
+    - pattern: process.argv
+    - pattern: process.argv[...]
+    - pattern: process.env.$VAR
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: shellQuote.quote(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $SHELL.exec($CMD, ...)
+    - pattern-either:
+      - pattern-inside: 'var $SHELL = require("shelljs");
+
+          ...
+
+          '
+      - pattern-inside: 'var $SHELL = require("shelljs/global");
+
+          ...
+
+          '
+      - pattern-inside: 'import $SHELL from "shelljs";
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $SHELL from "shelljs";
+
+          ...
+
+          '
+    - pattern-not: $SHELL.exec("...", ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

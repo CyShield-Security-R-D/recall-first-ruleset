@@ -1,0 +1,886 @@
+# Real-CVE ground-truth corpus — JavaScript / TypeScript (npm ecosystem), part 3
+#
+# Method (see SCHEMA.md): every entry pins the maintainers' fixing commit and its
+# FIRST parent (`git rev-parse <fix>^`, i.e. the GitHub API `parents[0]` — never the
+# atom feed's date-ordered parent, which for a merge is the already-patched branch).
+# OSV's GIT `fixed` event was NOT trusted: several of them point at a release/version
+# bump rather than the fix (set-value, trim-newlines, http-cache-semantics, request,
+# node-fetch, loader-utils, react-draft-wysiwyg all did), so the real commit was
+# recovered from an explicit `/commit/` reference and the diff was read before the
+# entry was written. `path` and `lines` are as they exist AT vuln_commit and were
+# then re-read out of the file at vuln_commit to confirm the annotated line really
+# carries the pre-fix expression — all 56 entries below were line-verified this way.
+#
+# Entries whose defect a pattern/intrafile-taint scanner cannot see are kept with
+# `sast_detectable: false` and a reason, and are excluded from the scored denominator.
+# The dominant false-reason here is the "guard tweak": a prototype-pollution or
+# argument-injection fix that only adds or widens a key/flag blocklist leaves the
+# assignment or exec sink byte-identical before and after, so no pattern or intrafile
+# taint rule can distinguish the two trees, and crediting recall on it would be fake.
+#
+# No entry repeats a CVE id from javascript.yaml or javascript2.yaml, and no package
+# from those files is reused.
+corpus: cve-javascript-3
+generated: 2026-09-19
+entries:
+
+  # ---------------------------------------------------------------- ReDoS
+  - id: CVE-2021-3765
+    repo: https://github.com/validatorjs/validator.js
+    vuln_commit: 45901ec4f1276d192da6d0eb10a60b64722356c1
+    fix_commit: 496fc8b2a7f5997acaaec33cc44d0b8dba5fb5e1
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: src/lib/rtrim.js
+        lines: [6]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "dropped the trailing-whitespace regex entirely; rtrim() now walks back over the string with charAt so the polynomial `(\\s)+$` backtracking is gone"
+    source: "https://github.com/validatorjs/validator.js/commit/496fc8b2a7f5997acaaec33cc44d0b8dba5fb5e1"
+
+  - id: CVE-2021-3777
+    repo: https://github.com/daaku/nodejs-tmpl
+    vuln_commit: 1dbd350783f04743bd759cc5ae1e1e3633d550ff
+    fix_commit: 4c654e4d1542f329ed561fd95ccd80f30c6872d6
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: lib/tmpl.js
+        lines: [1]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "narrowed the interpolation body from `[\\s\\S]+?` to `[^{]+?` so an unclosed `{` no longer makes the lazy quantifier rescan the whole template"
+    source: "https://github.com/daaku/nodejs-tmpl/commit/4c654e4d1542f329ed561fd95ccd80f30c6872d6"
+
+  - id: CVE-2021-3803
+    repo: https://github.com/fb55/nth-check
+    vuln_commit: 3ba66fc22d68017baa3a6b97dd2475ab246d5a6f
+    fix_commit: 9894c1d2010870c351f66c6f6efcf656e26bb726
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: src/parse.ts
+        lines: [4]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the nth-child formula regex with a hand-rolled character-by-character parser, removing the `\\d*n` / `\\s*` ambiguity that backtracked quadratically"
+    source: "https://github.com/fb55/nth-check/commit/9894c1d2010870c351f66c6f6efcf656e26bb726"
+
+  - id: CVE-2021-35065
+    repo: https://github.com/gulpjs/glob-parent
+    vuln_commit: aa91a482c6678782acc987067ddb4d397df5a8eb
+    fix_commit: 32f6d52663b7addac38d0dff570d8127edf03f47
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: index.js
+        lines: [9]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "required a literal `/` inside the enclosure match (`/[{[].*\\/.*[}\\]]$/`), which anchors the `.*` and removes the exponential path"
+    source: "https://github.com/gulpjs/glob-parent/commit/32f6d52663b7addac38d0dff570d8127edf03f47"
+
+  - id: CVE-2022-21680
+    repo: https://github.com/markedjs/marked
+    vuln_commit: d7212a63841a581de54899c20943627f6aa5dbda
+    fix_commit: c4a3ccd344b6929afa8a1d50ac54a721e57012c0
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: src/rules.js
+        lines: [28, 37, 165, 166]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rewrote the link-label, reflink and nolink grammars so the escape alternative cannot also match a bare backslash, collapsing the cubic backtracking on `[a](b][c]...` input"
+    source: "https://github.com/markedjs/marked/commit/c4a3ccd344b6929afa8a1d50ac54a721e57012c0"
+
+  - id: CVE-2022-25887
+    repo: https://github.com/apostrophecms/sanitize-html
+    vuln_commit: 994f9627206f0fc0a34bcb7bac755ff5d64a3d78
+    fix_commit: b4682c12fd30e12e82fa2d9b766de91d7d2cd23c
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: index.js
+        lines: [615]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the global comment-stripping regex on attribute URLs with an indexOf/substring loop, so a long run of `<!--` openers no longer backtracks"
+    source: "https://github.com/apostrophecms/sanitize-html/commit/b4682c12fd30e12e82fa2d9b766de91d7d2cd23c"
+
+  - id: CVE-2022-25927
+    repo: https://github.com/faisalman/ua-parser-js
+    vuln_commit: a88660493568d6144a551424a8139d6c876635f6
+    fix_commit: a6140a17dd0300a35cfc9cff999545f267889411
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: src/ua-parser.js
+        lines: [96]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed the trailing `/\\s\\s*$/` trim (quadratic on a long whitespace-only User-Agent) and bounded the result with substring(0, UA_MAX_LENGTH)"
+    source: "https://github.com/faisalman/ua-parser-js/commit/a6140a17dd0300a35cfc9cff999545f267889411"
+
+  - id: CVE-2022-21670
+    repo: https://github.com/markdown-it/markdown-it
+    vuln_commit: 76469e83dc1a1e3ed943b483b554003a666bddf7
+    fix_commit: ffc49ab46b5b751cd2be0aabb146f2ef84986101
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/rules_inline/newline.js
+        lines: [23]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the `/ +$/` trim of the pending buffer with an index walk plus slice, removing the quadratic rescan on a long run of trailing spaces before a newline"
+    source: "https://github.com/markdown-it/markdown-it/commit/ffc49ab46b5b751cd2be0aabb146f2ef84986101"
+
+  - id: CVE-2023-25166
+    repo: https://github.com/hapijs/formula
+    vuln_commit: 41ae98e0421913b100886adb0107a25d552d9e1a
+    fix_commit: 9fbc20a02d75ae809c37a610a57802cd1b41b3fe
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/index.js
+        lines: [16]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "made the fractional part a single optional group (`[0-9]*(\\.[0-9]*)?`) instead of two adjacent star-quantified digit runs, which is the classic exponential shape"
+    source: "https://github.com/hapijs/formula/commit/9fbc20a02d75ae809c37a610a57802cd1b41b3fe"
+
+  - id: CVE-2023-43646
+    repo: https://github.com/chaijs/get-func-name
+    vuln_commit: 1436af2a0927bf790b70e246fcb2a7ff2159be02
+    fix_commit: f934b228b5e2cb94d6c8576d3aac05493f667c69
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: index.js
+        lines: [15]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded the input: getFuncName() now refuses to run the nested-quantifier name regex on a function source whose `(` is more than 512 characters in"
+    source: "https://github.com/chaijs/get-func-name/commit/f934b228b5e2cb94d6c8576d3aac05493f667c69"
+
+  - id: CVE-2023-4316
+    repo: https://github.com/colinhacks/zod
+    vuln_commit: ae0f7a2c15e7741ee1b23c03a3bfb9acebd86551
+    fix_commit: 2ba00fe2377f4d53947a84b8cdb314a63bbd6dd4
+    cwe: 1333
+    class: redos
+    severity: high
+    files:
+      - path: src/types.ts
+        lines: [568]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "flattened the nested `([A-Z0-9_+-]+\\.?)*` local part into a single character class guarded by lookaheads, removing the exponential backtracking on a long dotless local part"
+    source: "https://github.com/colinhacks/zod/commit/2ba00fe2377f4d53947a84b8cdb314a63bbd6dd4"
+
+  - id: CVE-2024-4067
+    repo: https://github.com/micromatch/micromatch
+    vuln_commit: 07b887056a0be8c0212cffe9dc7e75fd188e4792
+    fix_commit: 03aa8052171e878897eee5d7bb2ae0ae83ec2ade
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: index.js
+        lines: [448]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the `/\\{.*\\}/` brace probe in micromatch.braces() with a pair of indexOf calls (hasBraces), so a pattern of many `{` no longer backtracks"
+    source: "https://github.com/micromatch/micromatch/commit/03aa8052171e878897eee5d7bb2ae0ae83ec2ade"
+
+  - id: CVE-2024-58379
+    repo: https://github.com/nodemailer/nodemailer
+    vuln_commit: 2c2b46ae4c0d29d76c2b0e7758b03ea10345831e
+    fix_commit: dd8f5e8a4ddc99992e31df76bcff9c590035cd4a
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/mail-composer/index.js
+        lines: [540]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "bounded the repeated `;`-separated parameter group to {0,20} in the data: URL parser (and the matching `<img src=data:>` scan in lib/mailer/index.js), killing the unbounded backtracking"
+    source: "https://github.com/nodemailer/nodemailer/commit/dd8f5e8a4ddc99992e31df76bcff9c590035cd4a"
+
+  - id: CVE-2025-5889
+    repo: https://github.com/juliangruber/brace-expansion
+    vuln_commit: 9ed0f18301a9ae4001d94e0dd5610db0f21fb766
+    fix_commit: a5b98a4f30d7813266b221435e1eaaf25a1b0ac5
+    cwe: 1333
+    class: redos
+    severity: low
+    files:
+      - path: index.js
+        lines: [157]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "changed the post-brace probe to `/,(?!,).*\\}/` so a long run of commas no longer drives quadratic backtracking through expand()"
+    source: "https://github.com/juliangruber/brace-expansion/commit/a5b98a4f30d7813266b221435e1eaaf25a1b0ac5"
+
+  - id: CVE-2025-5891
+    repo: https://github.com/Unitech/pm2
+    vuln_commit: 6178d6b6ed4996818af810656bb2eb901f13b1dc
+    fix_commit: 8b9354800a1d157cb9503a3ec414ef1e4700dc1c
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/tools/Config.js
+        lines: [203]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "replaced the alternation-heavy split regex used to turn a config string into an array with a single global match plus a filter, removing the backtracking blow-up"
+    source: "https://github.com/Unitech/pm2/commit/8b9354800a1d157cb9503a3ec414ef1e4700dc1c"
+
+  - id: CVE-2026-24001
+    repo: https://github.com/kpdecker/jsdiff
+    vuln_commit: de95cca5329730cf9dcdd85c634633693b3ab3db
+    fix_commit: 15a1585230748c8ae6f8274c202e0c87309142f5
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: src/patch/parse.ts
+        lines: [77]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "split the file-header regex so only the `---`/`+++` prefix is matched by a regex and the rest of the line is sliced, removing the `\\s+(.*)\\r?$` overlap that ran in quadratic time"
+    source: "https://github.com/kpdecker/jsdiff/commit/15a1585230748c8ae6f8274c202e0c87309142f5"
+
+  - id: CVE-2026-83606
+    repo: https://github.com/xmldom/xmldom
+    vuln_commit: bb7a085dc5ba1eea3212388509b97bb4b4af32b9
+    fix_commit: 73df6b8bdbd86f904b9e8c3ab9c49aa54ef2802e
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/grammar.js
+        lines: [261]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "added a negative lookahead after the greedy separator `S` in the processing-instruction production, pruning the `S+`/`Char*?` whitespace overlap that made an unterminated `<?pi` backtrack quadratically"
+    source: "https://github.com/xmldom/xmldom/commit/73df6b8bdbd86f904b9e8c3ab9c49aa54ef2802e"
+
+  - id: CVE-2026-45617
+    repo: https://github.com/harttle/liquidjs
+    vuln_commit: 3129d46dc95efa357b00e5a57ee1af80a13d72ed
+    fix_commit: 3616a744b9abeb425c217b340a2397d46176afb8
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: src/filters/html.ts
+        lines: [48]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "rewrote the strip_html filter as a linear single-pass indexOf scan, removing the four-way lazy-alternation regex that is quadratic on unclosed `<script` openers"
+    source: "https://github.com/harttle/liquidjs/commit/3616a744b9abeb425c217b340a2397d46176afb8"
+
+  # ---------------------------------------------------------------- prototype pollution
+  - id: CVE-2021-23518
+    repo: https://github.com/ashaffer/cached-path-relative
+    vuln_commit: dfc753a020508cf42cde98024c68bf16bed12edc
+    fix_commit: 40c73bf70c58add5aec7d11e4f36b93d144bb760
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: lib/index.js
+        lines: [30, 38, 39]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "both remaining `{}` cache accumulators in cachedPathRelative() became Object.create(null), so a path segment of `__proto__` writes an own property instead of reaching Object.prototype"
+    source: "https://github.com/ashaffer/cached-path-relative/commit/40c73bf70c58add5aec7d11e4f36b93d144bb760"
+
+  - id: CVE-2021-26920
+    repo: https://github.com/NaturalIntelligence/fast-xml-parser
+    vuln_commit: 7a7dbac2d0ccf3b7176f38b2ae91600e3c5db0bd
+    fix_commit: 2b032a4f799c63d83991e4f992f1c68e4dd05804
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: src/xmlparser/xmlNode.js
+        lines: [11, 15, 17]
+      - path: src/xmlparser/OrderedObjParser.js
+        lines: [135]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "XmlNode.add()/addChild() and the attribute-map builder now rewrite a key, tag name or attribute name of `__proto__` to `#__proto__` before it is used as a computed property key"
+    source: "https://github.com/NaturalIntelligence/fast-xml-parser/commit/2b032a4f799c63d83991e4f992f1c68e4dd05804"
+
+  - id: CVE-2022-24999
+    repo: https://github.com/ljharb/qs
+    vuln_commit: da1eee03f599f3cdd802557874257091b3c4dac1
+    fix_commit: 4310742efbd8c03f6495f07906b45213da0a32ec
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: lib/parse.js
+        lines: [72]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "parseObjectRecursive() now guards the computed assignment with `cleanRoot !== '__proto__'`, so a query string of `a[__proto__][x]=y` no longer walks into Object.prototype"
+    source: "https://github.com/ljharb/qs/commit/4310742efbd8c03f6495f07906b45213da0a32ec"
+
+  - id: CVE-2025-57324
+    repo: https://github.com/parse-community/Parse-SDK-JS
+    vuln_commit: 4a47f65b68cd7c9c5bfe0ed1e794c40d33a722ba
+    fix_commit: 9e7c1bad472b1ed2463cbac567b8ec752ae5b4c9
+    cwe: 1321
+    class: prototype-pollution
+    severity: medium
+    files:
+      - path: src/SingleInstanceStateController.ts
+        lines: [7, 23]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the module-level objectState map and its per-class buckets are built with Object.create(null), so a Parse class name of `__proto__` can no longer replace the prototype of every state object"
+    source: "https://github.com/parse-community/Parse-SDK-JS/commit/9e7c1bad472b1ed2463cbac567b8ec752ae5b4c9"
+
+  - id: CVE-2025-64718
+    repo: https://github.com/nodeca/js-yaml
+    vuln_commit: 37caaad57dc37d350d9a4577a5da53f482bb2983
+    fix_commit: 5278870a17454fe8621dbd8c445c412529525266
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: lib/js-yaml/loader.js
+        lines: [281, 337]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "mergeMappings() and storeMappingPair() route the computed write through a setProperty() helper that uses Object.defineProperty for the `__proto__` key, so a YAML merge key `<<` can no longer pollute Object.prototype"
+    source: "https://github.com/nodeca/js-yaml/commit/5278870a17454fe8621dbd8c445c412529525266"
+
+  # ---------------------------------------------------------------- XSS
+  - id: CVE-2021-41184
+    repo: https://github.com/jquery/jquery-ui
+    vuln_commit: 32850869d308d5e7c9bf3e3b4d483ea886d373ce
+    fix_commit: effa323f1505f2ce7a324e4f429fa9032c72f280
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: ui/position.js
+        lines: [151]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "a string `of` option is now resolved with `$( document ).find( options.of )` instead of the `$()` factory, which treats markup-looking input as HTML to construct rather than as a selector"
+    source: "https://github.com/jquery/jquery-ui/commit/effa323f1505f2ce7a324e4f429fa9032c72f280"
+
+  - id: CVE-2021-39199
+    repo: https://github.com/remarkjs/remark-html
+    vuln_commit: 3507d999707d8cacb941c6f5e2eb501fb17c7a24
+    fix_commit: b75c9dde582ad87ba498e369c033dc8a350478c1
+    cwe: 79
+    class: xss
+    severity: high
+    files:
+      - path: index.js
+        lines: [36, 42]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "inverted the default: sanitisation is now on unless `sanitize: false` is passed, so `allowDangerousHtml` is no longer true for every caller that simply omitted the option"
+    source: "https://github.com/remarkjs/remark-html/commit/b75c9dde582ad87ba498e369c033dc8a350478c1"
+
+  - id: CVE-2022-0437
+    repo: https://github.com/karma-runner/karma
+    vuln_commit: db53785b3e87eca8269bb2e8d0aa6f615d165adc
+    fix_commit: 839578c45a8ac42fbc1d72105f97eab77dd3eb8a
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: client/karma.js
+        lines: [242]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the `returnUrl` query parameter is checked against `/^https?:\\/\\//` before being assigned to location.href, blocking the `javascript:` navigation that gave script execution"
+    source: "https://github.com/karma-runner/karma/commit/839578c45a8ac42fbc1d72105f97eab77dd3eb8a"
+
+  - id: CVE-2025-32379
+    repo: https://github.com/koajs/koa
+    vuln_commit: d5081a15207cd58ed9251c0d0055095a34d3a1ce
+    fix_commit: ff25eb4a7f2392df46481fe86355161067687312
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: lib/response.js
+        lines: [312]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "ctx.redirect() stopped rendering the (only entity-escaped) target URL inside an anchor href; the HTML body is now plain text, so an attacker-controlled Location can no longer land in an attribute context"
+    source: "https://github.com/koajs/koa/commit/ff25eb4a7f2392df46481fe86355161067687312"
+
+  # ---------------------------------------------------------------- code injection
+  - id: CVE-2021-21353
+    repo: https://github.com/pugjs/pug
+    vuln_commit: 06baa525a23049756de9587461d389a12bc12537
+    fix_commit: 991e78f7c4220b2f8da042877c6f0ef5a4683be0
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: packages/pug-code-gen/index.js
+        lines: [455, 507]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the `pretty` option is interpolated into generated template source through stringify() instead of raw string concatenation (and is additionally rejected unless whitespace-only), closing the quote break-out that gave RCE"
+    source: "https://github.com/pugjs/pug/commit/991e78f7c4220b2f8da042877c6f0ef5a4683be0"
+
+  - id: CVE-2023-34232
+    repo: https://github.com/snowflakedb/snowflake-connector-nodejs
+    vuln_commit: ca2f5e6e49caeafb1f882ab873c3dbab5dde67dc
+    fix_commit: 0c9622ae12cd7d627df404b73a783b4a5f60728a
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: lib/connection/result/column.js
+        lines: [554]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "VARIANT column values are no longer parsed by eval(); the driver calls better-eval on the same string, so a malicious server response cannot execute in the client process"
+    source: "https://github.com/snowflakedb/snowflake-connector-nodejs/commit/0c9622ae12cd7d627df404b73a783b4a5f60728a"
+
+  - id: CVE-2024-54152
+    repo: https://github.com/peerigon/angular-expressions
+    vuln_commit: c0bf5433d88b4527b4670153ff258378f3ef4ff3
+    fix_commit: 97f7ad94006156eeb97fc942332578b6cfbf8eef
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: lib/parse.js
+        lines: [1694]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "locals lookups are now guarded by hasOwnProperty and the compiled function runs with Function.prototype.constructor temporarily deleted, so `compile('__proto__')({}, {})` can no longer reach the Function constructor"
+    source: "https://github.com/peerigon/angular-expressions/commit/97f7ad94006156eeb97fc942332578b6cfbf8eef"
+
+  - id: CVE-2024-51757
+    repo: https://github.com/capricorn86/happy-dom
+    vuln_commit: a20dba9440b5e93b6f0364c220212f0ce4264b27
+    fix_commit: 5ee0b1676d4ce20cc2a70d1c9c8d6f1e3f57efac
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: packages/happy-dom/src/fetch/utilities/SyncFetchScriptBuilder.ts
+        lines: [46]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the request URL is interpolated into the generated synchronous-fetch script inside a template literal rather than a single-quoted JS string, so a URL containing a quote can no longer break out and run server-side code"
+    source: "https://github.com/capricorn86/happy-dom/commit/5ee0b1676d4ce20cc2a70d1c9c8d6f1e3f57efac"
+
+  # ---------------------------------------------------------------- SSRF
+  - id: CVE-2022-35949
+    repo: https://github.com/nodejs/undici
+    vuln_commit: aef314c7fd81a925b1c87217145a65ab6e6e895d
+    fix_commit: 124f7ebf705366b2e1844dff721928d270f87895
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: index.js
+        lines: [56]
+      - path: lib/core/util.js
+        lines: [118]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the request path is concatenated onto the origin explicitly instead of being handed to `new URL(path, base)`, which silently discards the base when the path is itself an absolute URL"
+    source: "https://github.com/nodejs/undici/commit/124f7ebf705366b2e1844dff721928d270f87895"
+
+  - id: CVE-2024-39338
+    repo: https://github.com/axios/axios
+    vuln_commit: 07a661a2a6b9092c4aa640dcc7f724ec5e65bdda
+    fix_commit: 6b6b605eaf73852fb2dae033f1e786155959de3a
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: lib/adapters/http.js
+        lines: [232]
+      - path: lib/helpers/isAbsoluteURL.js
+        lines: [14]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "isAbsoluteURL() now also treats a protocol-relative `//host` URL as absolute, and the http adapter stops resolving against a hard-coded localhost base, so a relative-looking request URL can no longer be redirected to an attacker host"
+    source: "https://github.com/axios/axios/commit/6b6b605eaf73852fb2dae033f1e786155959de3a"
+
+  - id: CVE-2025-64430
+    repo: https://github.com/parse-community/parse-server
+    vuln_commit: 6096449cf622190aadd1cd6c08a2328c2f75327d
+    fix_commit: 8bbe3efbcf4a3b66f4a8db9bfb18cd98c050db51
+    cwe: 918
+    class: ssrf
+    severity: high
+    files:
+      - path: src/Routers/FilesRouter.js
+        lines: [14, 28]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "deleted downloadFileFromURI()/addFileDataIfNeeded() entirely, so uploading a file by giving an origin URL no longer makes the server fetch an attacker-chosen address"
+    source: "https://github.com/parse-community/parse-server/commit/8bbe3efbcf4a3b66f4a8db9bfb18cd98c050db51"
+
+  # ---------------------------------------------------------------- path traversal
+  - id: CVE-2023-39584
+    repo: https://github.com/hexojs/hexo
+    vuln_commit: cefee921153ba597316457f4fedf7b87b6516917
+    fix_commit: b5b63caee27256d71a0cee8954c22375ec885d07
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: lib/plugins/tag/include_code.ts
+        lines: [50, 57]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "include_code no longer joins the tag argument onto source_dir and reads it from disk; it resolves the source through the Page model, so `{% include_code ../../etc/passwd %}` cannot escape the source directory"
+    source: "https://github.com/hexojs/hexo/commit/b5b63caee27256d71a0cee8954c22375ec885d07"
+
+  - id: CVE-2025-67898
+    repo: https://github.com/mjmlio/mjml
+    vuln_commit: e3cc1230086bc199ff89a31d42a3c3d1bbf2d62f
+    fix_commit: 517b376b068e71c713ec4bb4ef9e5b0b7235b8ce
+    cwe: 36
+    class: path-traversal
+    severity: high
+    files:
+      - path: packages/mjml-parser-xml/src/index.js
+        lines: [68, 71, 123, 132]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "both mj-include readers now run the resolved path through isPathAllowed() (realpath + relative-to-root check) and includes default to off, so an absolute or `../`-prefixed include cannot read outside the project"
+    source: "https://github.com/mjmlio/mjml/commit/517b376b068e71c713ec4bb4ef9e5b0b7235b8ce"
+
+  # ---------------------------------------------------------------- command injection
+  - id: CVE-2022-29256
+    repo: https://github.com/lovell/sharp
+    vuln_commit: 7bf6cbd66973a4feedbf670aa20ff184f30553d1
+    fix_commit: a6aeef612be50f5868a77481848b1de674216f0c
+    cwe: 78
+    class: command-injection
+    severity: medium
+    files:
+      - path: lib/libvips.js
+        lines: [68]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "PKG_CONFIG_PATH is passed through the child's `env` instead of being interpolated into a shell command string, so a crafted build environment can no longer inject a command during install"
+    source: "https://github.com/lovell/sharp/commit/a6aeef612be50f5868a77481848b1de674216f0c"
+
+  - id: CVE-2025-64756
+    repo: https://github.com/isaacs/node-glob
+    vuln_commit: 1f0c1ca01a5f256cd17f543f83e9aaeedd133939
+    fix_commit: 1e4e297342a09f2aa0ced87fcd4a70ddc325d75f
+    cwe: 78
+    class: command-injection
+    severity: high
+    files:
+      - path: src/bin.mts
+        lines: [271]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the glob CLI stopped appending matched filenames to a `shell: true` command line; matches are now passed as positional `\"$@\"` arguments to the shell, so a filename containing shell metacharacters is no longer executed"
+    source: "https://github.com/isaacs/node-glob/commit/1e4e297342a09f2aa0ced87fcd4a70ddc325d75f"
+
+  # ---------------------------------------------------------------- open redirect
+  - id: CVE-2025-62595
+    repo: https://github.com/koajs/koa
+    vuln_commit: 433b20c9e5954113e8d7a23a25e9d5bb750c3034
+    fix_commit: 769fd75cc6b30d72493b370b5a3ae2332ca03c5b
+    cwe: 601
+    class: open-redirect
+    severity: medium
+    files:
+      - path: lib/response.js
+        lines: [326, 327]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "removed the relative-path short circuit in ctx.back(), so a Referrer of `//evil.com` is now normalised through `new URL()` and same-origin checked before any redirect"
+    source: "https://github.com/koajs/koa/commit/769fd75cc6b30d72493b370b5a3ae2332ca03c5b"
+
+  # ---------------------------------------------------------------- insecure randomness
+  - id: CVE-2025-7783
+    repo: https://github.com/form-data/form-data
+    vuln_commit: d8d67dc8ac79285154edf7d3f57dbab593b9a146
+    fix_commit: 3d1723080e6577a66f17f163ecd345a21d8d0fd0
+    cwe: 330
+    class: insecure-randomness
+    severity: critical
+    files:
+      - path: lib/form_data.js
+        lines: [350]
+    sast_detectable: true
+    reason_if_not: ""
+    fix_summary: "the multipart boundary is generated with crypto.randomBytes(12) instead of Math.random(), so an attacker who can predict V8's PRNG can no longer forge part boundaries and inject fields"
+    source: "https://github.com/form-data/form-data/commit/3d1723080e6577a66f17f163ecd345a21d8d0fd0"
+
+  # ================================================================
+  # Not pattern/intrafile-taint detectable — kept to document scope.
+  # ================================================================
+
+  - id: CVE-2021-23434
+    repo: https://github.com/mariocasciaro/object-path
+    vuln_commit: ebc5e2c7d435ce0535bc155e73952c38d30c6e20
+    fix_commit: 7bdf4abefd102d16c163d633e8994ef154cab9eb
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: index.js
+        lines: [113]
+    sast_detectable: false
+    reason_if_not: "guard-completeness fix: the existing `currentPath === '__proto__'` check was bypassed by passing the segment as an array (`[['__proto__'], 'x']`). The fix only coerces a non-string segment with String(); the assignment sink and the guard are byte-identical before and after, so nothing distinguishes the two trees for a pattern or intrafile-taint rule."
+    fix_summary: "set() coerces a non-string, non-number path component to a string before the __proto__/constructor guard runs"
+    source: "https://github.com/mariocasciaro/object-path/commit/7bdf4abefd102d16c163d633e8994ef154cab9eb"
+
+  - id: CVE-2021-23807
+    repo: https://github.com/janl/node-jsonpointer
+    vuln_commit: b67e4026a102fe98ed896b4ad271db3c131a944b
+    fix_commit: a0345f3550cd9c4d89f33b126390202b89510ad4
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: jsonpointer.js
+        lines: [20, 21]
+    sast_detectable: false
+    reason_if_not: "guard-completeness fix: the pre-fix guard only inspected pointer positions 1 and 2, so a deeper `/a/__proto__/x` slipped past. The fix moves the same comparison inside the loop; the `obj[part] = value` sink is unchanged, so a pattern rule sees the identical sink in both trees."
+    fix_summary: "moved the __proto__/constructor/prototype check into the pointer walk and rejected non-string/number array segments"
+    source: "https://github.com/janl/node-jsonpointer/commit/a0345f3550cd9c4d89f33b126390202b89510ad4"
+
+  - id: CVE-2021-23436
+    repo: https://github.com/immerjs/immer
+    vuln_commit: 2e0aa95b5002dd235ac51a1e2d6ae4fc65361dbc
+    fix_commit: fa671e55ee9bd42ae08cc239102b665a23958237
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: src/plugins/patches.ts
+        lines: [210]
+    sast_detectable: false
+    reason_if_not: "guard-completeness fix: applyPatches' existing __proto__ guard was defeated by a patch path segment of `[\"__proto__\"]` (an array, not a string). The one-line fix is a `\"\" + path[i]` coercion; no sink expression changes, so recall and specificity would fire identically on both trees."
+    fix_summary: "coerced the patch path segment to a string before the prototype-pollution guard compares it"
+    source: "https://github.com/immerjs/immer/commit/fa671e55ee9bd42ae08cc239102b665a23958237"
+
+  - id: CVE-2021-44906
+    repo: https://github.com/minimistjs/minimist
+    vuln_commit: c0b26618322e94adea26c68e613ef0be482c6c63
+    fix_commit: 34e20b8461118608703d6485326abbb8e35e1703
+    cwe: 1321
+    class: prototype-pollution
+    severity: critical
+    files:
+      - path: index.js
+        lines: [10, 28, 44]
+    sast_detectable: false
+    reason_if_not: "guard-logic fix: the precedence bug in `key === 'constructor' && (typeof obj[key] === 'function' || key === '__proto__')` made the final-segment check miss `constructor`. Only the boolean structure of the guard changes; `o[key] = value` is unchanged, so no pattern or intrafile-taint signal differs."
+    fix_summary: "reworked isConstructorOrProto so the __proto__ case is an independent disjunct and applied it to the last path segment too"
+    source: "https://github.com/minimistjs/minimist/commit/34e20b8461118608703d6485326abbb8e35e1703"
+
+  - id: CVE-2021-3918
+    repo: https://github.com/kriszyp/json-schema
+    vuln_commit: c52a27c653428149e4f9fb776d5e110d04639a9c
+    fix_commit: 22f146111f541d9737e832823699ad3528ca7741
+    cwe: 1321
+    class: prototype-pollution
+    severity: critical
+    files:
+      - path: lib/validate.js
+        lines: [210]
+    sast_detectable: false
+    reason_if_not: "guard-completeness fix: the fix appends `&& i != '__proto__'` to an existing hasOwnProperty check while the coerce/default write itself is untouched, so the flagged shape is present in both trees."
+    fix_summary: "excluded the __proto__ property from schema default/coerce application"
+    source: "https://github.com/kriszyp/json-schema/commit/22f146111f541d9737e832823699ad3528ca7741"
+
+  - id: CVE-2024-21529
+    repo: https://github.com/lukeed/dset
+    vuln_commit: 48f14a1a4b2985c30663133e4699ddab69a393ac
+    fix_commit: 16d6154e085bef01e99f01330e5a421a7f098afa
+    cwe: 1321
+    class: prototype-pollution
+    severity: high
+    files:
+      - path: src/index.js
+        lines: [5]
+    sast_detectable: false
+    reason_if_not: "guard-completeness fix: the `k === '__proto__'` guard was bypassed by an object key whose toString is `__proto__`. The fix is a `''+` coercion on the very next line; `t = t[k] = ...` is unchanged, so the two trees are indistinguishable to a pattern rule."
+    fix_summary: "coerced each path segment to a string before the __proto__/constructor/prototype guard"
+    source: "https://github.com/lukeed/dset/commit/16d6154e085bef01e99f01330e5a421a7f098afa"
+
+  - id: CVE-2021-23358
+    repo: https://github.com/jashkenas/underscore
+    vuln_commit: ef646ccbbbd971e82719c83fc69f56a5585b3a01
+    fix_commit: 4c73526d43838ad6ab43a6134728776632adeb66
+    cwe: 94
+    class: code-injection
+    severity: high
+    files:
+      - path: modules/template.js
+        lines: [63, 71]
+    sast_detectable: false
+    reason_if_not: "validation-only fix: the `new Function(...)` sink is identical before and after; the patch adds a bareIdentifier regex test on `settings.variable`. A rule that flags the Function constructor fires on both trees and earns no specificity credit."
+    fix_summary: "rejected a _.templateSettings.variable that is not a bare identifier, closing the destructuring/default break-out into the generated function's parameter list"
+    source: "https://github.com/jashkenas/underscore/commit/4c73526d43838ad6ab43a6134728776632adeb66"
+
+  - id: CVE-2021-23344
+    repo: https://github.com/totaljs/framework
+    vuln_commit: fcdf74ca6eee6b559502845944e66ada2f460eba
+    fix_commit: c812bbcab8981797d3a1b9993fc42dad3d246f04
+    cwe: 94
+    class: code-injection
+    severity: critical
+    files:
+      - path: utils.js
+        lines: [6628]
+    sast_detectable: false
+    reason_if_not: "blocklist-extension fix: U.set() already refused paths matching /__proto__|constructor|prototype/; the patch only adds `|eval` to that alternation. The generated-source `new Function` sink is unchanged, so nothing a scanner can see differs between the trees."
+    fix_summary: "added `eval` to the forbidden-path regex guarding the dynamically compiled setter"
+    source: "https://github.com/totaljs/framework/commit/c812bbcab8981797d3a1b9993fc42dad3d246f04"
+
+  - id: CVE-2025-69873
+    repo: https://github.com/ajv-validator/ajv
+    vuln_commit: 82735a15826a30cc51e97a1bbfb59b3d388e4b98
+    fix_commit: 720a23fa453ffae8340e92c9b0fe886c54cfe0d5
+    cwe: 1333
+    class: redos
+    severity: medium
+    files:
+      - path: lib/vocabularies/validation/pattern.ts
+        lines: [23]
+    sast_detectable: false
+    reason_if_not: "runtime-generated code: the vulnerable `new RegExp(<user pattern>)` never exists as source in this repository — it is emitted as a string by ajv's code generator and only becomes a regex in the compiled validator. An intrafile scanner reading pattern.ts sees a codegen template, not a sink."
+    fix_summary: "the $data pattern branch now uses the configured RegExp engine (so a safe-regex implementation can be plugged in) and wraps the test in try/catch"
+    source: "https://github.com/ajv-validator/ajv/commit/720a23fa453ffae8340e92c9b0fe886c54cfe0d5"
+
+  - id: CVE-2021-23784
+    repo: https://github.com/lukeed/tempura
+    vuln_commit: d34e56e0e0e969b71aa1ea87bd8fb1d2e7d11ed7
+    fix_commit: 58a5c3671e2f36b26810e77ead9e0dd471902f9b
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: src/$index.js
+        lines: [10]
+    sast_detectable: false
+    reason_if_not: "escaper-internal type check: the defect is that esc() returned non-string values unescaped. There is no injection sink in this file — the vulnerable expression is a typeof guard inside the sanitiser itself, which no injection pattern or intrafile taint rule models."
+    fix_summary: "esc() coerces every value to a string (null/undefined to '') before running the HTML escape scan"
+    source: "https://github.com/lukeed/tempura/commit/58a5c3671e2f36b26810e77ead9e0dd471902f9b"
+
+  - id: CVE-2023-2142
+    repo: https://github.com/mozilla/nunjucks
+    vuln_commit: fd500902d7c88672470c87170796de52fc0f791a
+    fix_commit: ec16d210e7e13f862eccdb0bc9af9f60ff6749d6
+    cwe: 79
+    class: xss
+    severity: medium
+    files:
+      - path: nunjucks/src/lib.js
+        lines: [11]
+    sast_detectable: false
+    reason_if_not: "escape-table completeness: the fix adds one entry (backslash) to the escaper's character map. The defect lives inside the sanitiser's data table, not at a sink, so no pattern or intrafile-taint rule can tell the two trees apart."
+    fix_summary: "added a backslash entry to the autoescape map so `\\` cannot terminate a JS string context in a template"
+    source: "https://github.com/mozilla/nunjucks/commit/ec16d210e7e13f862eccdb0bc9af9f60ff6749d6"
+
+  - id: CVE-2022-24066
+    repo: https://github.com/steveukx/git-js
+    vuln_commit: 9bf9baa54b9389e797992d717afdfc05dceaa524
+    fix_commit: 2040de601c894363050fef9f28af367b169a56c5
+    cwe: 88
+    class: argument-injection
+    severity: high
+    files:
+      - path: simple-git/src/lib/tasks/clone.ts
+        lines: [24]
+    sast_detectable: false
+    reason_if_not: "blocklist addition: the fix adds a `disallowedCommand()` predicate rejecting `--upload-pack`. No exec/spawn expression changes, and the argument array is assembled identically in both trees, so a command-injection rule fires on both or neither."
+    fix_summary: "cloneTask rejects a customArg beginning with --upload-pack, which git would otherwise run as a local command"
+    source: "https://github.com/steveukx/git-js/commit/2040de601c894363050fef9f28af367b169a56c5"
+
+  - id: CVE-2022-0436
+    repo: https://github.com/gruntjs/grunt
+    vuln_commit: fdc7056b9ad12c09b9a8d31d96ab18aa3b75edb1
+    fix_commit: aad3d4521c3098fb255fb2db8f2e1d691a033665
+    cwe: 22
+    class: path-traversal
+    severity: medium
+    files:
+      - path: lib/grunt/file.js
+        lines: [296]
+    sink_note: "file.copy() follows a symlinked source"
+    sast_detectable: false
+    reason_if_not: "missing-check fix: the patch inserts a new `file._isSymbolicLink()` branch ahead of the existing copy logic. The traversal depends on filesystem state (a symlink in the copied tree), not on a source-level sink expression, so it is not pattern or intrafile-taint detectable."
+    fix_summary: "file.copy() detects a symbolic link and recreates it rather than dereferencing and copying through it"
+    source: "https://github.com/gruntjs/grunt/commit/aad3d4521c3098fb255fb2db8f2e1d691a033665"
+
+  - id: CVE-2022-24785
+    repo: https://github.com/moment/moment
+    vuln_commit: f2a813afcfd0dd6e63812ea74c46ecc627f6a6a6
+    fix_commit: 4211bfc8f15746be4019bba557e29a7ba83d54c5
+    cwe: 27
+    class: path-traversal
+    severity: high
+    files:
+      - path: src/lib/locale/locales.js
+        lines: [78]
+    sast_detectable: false
+    reason_if_not: "guard addition: the dynamic require of `'./locale/' + name` is byte-identical in both trees; the fix only adds an `isLocaleNameSane(name)` conjunct to the surrounding condition. A rule flagging the concatenated require path fires before and after the fix alike."
+    fix_summary: "moment.locale() refuses a locale name containing a path separator before loading it from the filesystem"
+    source: "https://github.com/moment/moment/commit/4211bfc8f15746be4019bba557e29a7ba83d54c5"
+
+  - id: CVE-2022-2237
+    repo: https://github.com/keycloak/keycloak-nodejs-connect
+    vuln_commit: e4bd6b7bc8116432bf8fde87c5f06417005f88ea
+    fix_commit: 190a9470e234bbd9ac5d5de43f5a19aead9a2c21
+    cwe: 601
+    class: open-redirect
+    severity: medium
+    files:
+      - path: middleware/check-sso.js
+        lines: [64]
+    sink_note: "handed to the SSO redirect"
+    sast_detectable: false
+    reason_if_not: "normalisation-only fix: the redirect call itself is unchanged; the patch appends `.replace(/^\\/+/, '/')` to collapse leading slashes. A rule flagging the redirect sink fires identically on both trees."
+    fix_summary: "collapsed leading slashes in the reconstructed return URL so `//evil.com` is not treated as a protocol-relative redirect"
+    source: "https://github.com/keycloak/keycloak-nodejs-connect/commit/190a9470e234bbd9ac5d5de43f5a19aead9a2c21"
+
+  - id: CVE-2024-27298
+    repo: https://github.com/parse-community/parse-server
+    vuln_commit: 244e3431cfe33b485df20b18c8ff627c3144f50a
+    fix_commit: a6e654943536932904a69b51e513507fcf90a504
+    cwe: 89
+    class: sql-injection
+    severity: critical
+    files:
+      - path: src/Adapters/Storage/Postgres/PostgresStorageAdapter.js
+        lines: [2659]
+    sast_detectable: false
+    reason_if_not: "escaping-completeness fix: literalizeRegexPart's quote doubling was missing the `g` flag, so only the first quote in the value was escaped. The changed token is a regex flag inside the escaper, not a query-construction sink; no pattern or intrafile-taint rule distinguishes the trees."
+    fix_summary: "made the single-quote doubling in literalizeRegexPart global so every quote in the attacker's regex is escaped"
+    source: "https://github.com/parse-community/parse-server/commit/a6e654943536932904a69b51e513507fcf90a504"

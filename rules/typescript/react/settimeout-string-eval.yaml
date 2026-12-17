@@ -1,0 +1,46 @@
+rules:
+- id: vygl.typescript.react.settimeout-string-eval
+  languages:
+  - typescript
+  severity: WARNING
+  message: '`setTimeout`/`setInterval` is called with a string as its first argument. The string is passed to an implicit `eval`, so any user-influenced content in it executes as code (Cross-Site Scripting / code injection) and the call cannot be minified or tree-shaken safely. Pass a function reference or arrow function instead, e.g. `setTimeout(() => doWork(), 1000)`.'
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - react
+    - typescript
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/95.html
+    - https://developer.mozilla.org/en-US/docs/Web/API/setTimeout#never_use_string_literals
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: setTimeout("...", ...)
+    - pattern: setInterval("...", ...)
+    - pattern: window.setTimeout("...", ...)
+    - pattern: window.setInterval("...", ...)
+    - pattern: setTimeout(`...`, ...)
+    - pattern: setInterval(`...`, ...)
+    - pattern: setTimeout($A + $B, ...)
+    - pattern: setInterval($A + $B, ...)
+    - pattern: window.setTimeout($A + $B, ...)
+    - pattern: window.setInterval($A + $B, ...)

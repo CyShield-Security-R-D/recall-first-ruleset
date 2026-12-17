@@ -1,0 +1,142 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.command-injection
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into an OS command execution sink
+      (Runtime.exec, ProcessBuilder, Apache Commons Exec / zt-exec, the
+      kotlin-process helper, or a Groovy String.execute()). Concatenating
+      attacker-controlled input into a shell command — or invoking a shell
+      such as `sh -c` / `cmd /c` / `bash -c` with untrusted data — allows
+      arbitrary command execution. Pass the program plus its arguments as a
+      fixed list / vararg, never invoke a shell with untrusted data, and
+      strictly allow-list any dynamic value.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [kotlin, jvm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://docs.oracle.com/javase/8/docs/api/java/lang/ProcessBuilder.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/java/IDS07-J.+Sanitize+untrusted+data+passed+to+the+Runtime.exec%28%29+method"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / generic HTTP request getters, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getParameterValues|getParameterMap|getHeader|getHeaders|getQueryString|getCookies|getPathInfo|getRequestURI|getInputStream|getReader)$
+      # Ktor request accessors (receiver is the ApplicationCall named `call`)
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.receiveText()
+      # Process / environment / interactive entry points (concrete)
+      - pattern: readLine()
+      - pattern: readln()
+      - pattern: System.getenv(...)
+      - pattern: System.getProperty(...)
+      # Program arguments (main(args: Array<String>))
+      - patterns:
+          - pattern: $ARGS[$I]
+          - metavariable-regex:
+              metavariable: $ARGS
+              regex: ^args$
+      # Android Intent / Bundle extras, type-anchored
+      - patterns:
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getStringArrayExtra(...)
+              - pattern: $INTENT.getData()
+          - metavariable-type:
+              metavariable: $INTENT
+              types: [android.content.Intent]
+      - patterns:
+          - pattern: $BUNDLE.getString(...)
+          - metavariable-type:
+              metavariable: $BUNDLE
+              types: [android.os.Bundle]
+    pattern-propagators:
+      - pattern: $SB.append($X)
+        from: $X
+        to: $SB
+      - pattern: $S.plus($X)
+        from: $X
+        to: $S
+      - pattern: listOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: arrayOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: mutableListOf(..., $X, ...)
+        from: $X
+        to: $RES
+      - pattern: $LIST.add($X)
+        from: $X
+        to: $LIST
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # java.lang.Runtime.exec — every overload (String, String[], envp, dir)
+              - pattern: Runtime.getRuntime().exec(...)
+              - pattern: $RT.exec(...)
+              # java.lang.ProcessBuilder — constructor + builder methods + pipeline
+              - pattern: ProcessBuilder(...)
+              - pattern: java.lang.ProcessBuilder(...)
+              - pattern: $PB.command(...)
+              - pattern: $PB.start(...)
+              - pattern: ProcessBuilder.startPipeline(...)
+              - pattern: java.lang.ProcessBuilder.startPipeline(...)
+              # Apache Commons Exec
+              - pattern: CommandLine.parse(...)
+              - pattern: $CL.addArgument(...)
+              - pattern: $CL.addArguments(...)
+              - pattern: $EX.execute($CL, ...)
+              # zt-exec
+              - pattern: ProcessExecutor(...)
+              - pattern: $PE.command(...)
+              - pattern: $PE.commandSplit(...)
+              - pattern: $PE.executeNoTimeout(...)
+              # kotlin-process (com.github.pgreze:kotlin-process)
+              - pattern: process(...)
+              # Groovy-style String.execute() / common Kotlin runCommand helpers
+              - pattern: $S.execute(...)
+              - pattern: $S.runCommand(...)
+              - pattern: $S.runShellCommand(...)
+              - pattern: $S.shell(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt()
+              - pattern: $X.toLong()
+              - pattern: $X.toDouble()
+              - pattern: $X.toBoolean()
+              - pattern: $X.toIntOrNull()
+              - pattern: $X.toLongOrNull()
+              - pattern: $X?.toInt()
+              - pattern: $X?.toLong()
+              - pattern: $X?.toDouble()
+              - pattern: $X?.toBoolean()
+              - pattern: $X?.toIntOrNull()
+              - pattern: $X?.toLongOrNull()

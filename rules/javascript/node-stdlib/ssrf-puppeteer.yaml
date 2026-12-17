@@ -1,0 +1,158 @@
+rules:
+- id: vygl.javascript.node-stdlib.ssrf-puppeteer
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted user input flows into a headless browser navigation call (puppeteer/playwright page.goto).
+    An attacker can make the server render arbitrary URLs, accessing internal services or metadata endpoints
+    (Server-Side Request Forgery). Validate the URL against an allowlist of permitted origins before navigating.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - javascript
+    - node
+    - puppeteer
+    - playwright
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://pptr.dev/api/puppeteer.page.goto
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''puppeteer'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''puppeteer''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''puppeteer''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''puppeteer''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''puppeteer-core'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''puppeteer-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''puppeteer-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''puppeteer-core''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''playwright'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''playwright''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''playwright''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''playwright''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''playwright-core'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''playwright-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''playwright-core''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''playwright-core''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $PAGE.goto($URL, ...)
+      - pattern: $PAGE.goto($URL)
+      - pattern: $PAGE.evaluate($EXPR, $URL)
+    - pattern-not: $PAGE.goto("...", ...)
+    - pattern-not: $PAGE.goto("...")
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

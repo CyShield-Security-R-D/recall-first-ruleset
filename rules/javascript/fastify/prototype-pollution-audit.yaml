@@ -1,0 +1,65 @@
+rules:
+- id: vygl.javascript.fastify.prototype-pollution-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Fastify request data is recursively merged or assigned
+    into an object using an unsafe merge/extend (lodash.merge, Object.assign of the raw body, or a custom
+    deep-merge). If the input contains __proto__ / constructor / prototype keys, an attacker can pollute
+    Object.prototype (prototype pollution), leading to DoS, property injection, or RCE. Validate against
+    a JSON schema, reject those keys, or use a null-prototype target.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - fastify
+    references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://cwe.mitre.org/data/definitions/1321.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.fastify.prototype-pollution
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $_.merge($DST, $SRC)
+    - pattern: $_.mergeWith($DST, $SRC, ...)
+    - pattern: $_.defaultsDeep($DST, $SRC)
+    - pattern: $_.extend($DST, $SRC)
+    - pattern: Object.assign($DST, $SRC)
+    - pattern: merge($DST, $SRC)
+    - pattern: deepMerge($DST, $SRC)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

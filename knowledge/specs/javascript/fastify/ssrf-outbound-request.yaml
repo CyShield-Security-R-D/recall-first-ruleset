@@ -1,0 +1,168 @@
+schema: vygl.spec/1
+id: vygl.javascript.fastify.ssrf-outbound-request
+rule: rules/javascript/fastify/ssrf-outbound-request.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: JavaScript files importing fastify (or an @fastify/* plugin) whose route handlers make outbound
+    HTTP requests.
+  languages:
+  - javascript
+  frameworks:
+  - name: fastify
+    detect:
+      imports:
+      - from\s+[\"']fastify[\"']
+      - require\(\s*[\"']fastify[\"']\s*\)
+      - from\s+[\"']@fastify/[\w-]+[\"']
+      - require\(\s*[\"']@fastify/[\w-]+[\"']\s*\)
+      manifests:
+        npm:
+        - fastify
+    versions:
+      tested:
+      - 5.12.5
+      notes:
+      - Installed 5.12.5 in a scratch directory; handlers are (request, reply) functions registered with
+        route shorthands or fastify.route({handler}).
+  libraries:
+  - axios
+  - undici
+  - got
+  - node-fetch
+observation:
+  statement: In a file importing fastify, inside a (request, reply) handler (inline in a route shorthand,
+    in fastify.route({handler}), or a named function), request.body/query/params/headers/cookies flows
+    into the URL argument of fetch, node-fetch, axios (call, get/post/put/delete/patch/head/options, request(config)),
+    undici fetch/request/stream/pipeline, got (call and methods), http(s).get/request, request, superagent,
+    needle, phin, ky, wreck, when it is not a string literal.
+  location: The outbound call.
+  bindings:
+    $URL: The URL argument.
+  engine_scope: Intra-file taint.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: Handler shape inside a fastify file; registration of named handlers is not checked.
+- ref: ssrf#destination-control
+  on_match: partially-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The URL argument is tainted; the tainted part may still be a path segment.
+- ref: ssrf#reaches-network-request
+  on_match: established
+  resolved_by:
+  - client-config
+  note: Every sink performs a request.
+context:
+- id: handler-routing
+  question: Is the function registered as a route handler that clients can reach?
+  why: The source pattern matches handler-shaped functions without checking registration.
+  retrieve:
+  - kind: enclosing-function
+  - kind: route-registration
+  - kind: decorators
+  checks:
+  - id: inline-route-handler
+    kind: regex-present
+    item_kinds:
+    - enclosing-function
+    pattern: ^\s*(?:app|router|api|server|fastify|\w+Router)\.(get|post|put|patch|delete|all)\s*\(\s*[\"'`]
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: The function is defined inline in a route registration.
+  - id: route-by-reference
+    kind: regex-present
+    item_kinds:
+    - route-registration
+    pattern: \.(get|post|put|patch|delete|all|use)\s*\([^)]*,\s*(?:[\w$]+\.)*{function}\s*[,)]
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: The enclosing function is passed by reference to a route registration.
+- id: destination-construction
+  question: Which part of the URL does the untrusted value control?
+  why: Only control of scheme, host or port makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: binding-definition
+    binding: $URL
+  - kind: flow-steps
+- id: validation
+  question: Is the URL parsed and its hostname compared exactly against an allow-list before the call,
+    with redirects disabled or re-validated?
+  why: Exact parsed-host allow-lists are effective; prefix and name-based checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: fetch and axios follow redirects by default.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: not-recognized
+  note: Allow-list checks do not stop taint.
+- ref: ssrf#server-side-mapping
+  rule_handling: not-recognized
+  note: Mapped URLs are reported.
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#scheme-check-only
+  rule_handling: not-recognized
+  note: Correctly still reported.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: Address checks do not stop taint.
+limitations:
+- kind: false-positive
+  statement: Destinations validated against a parsed-host allow-list are reported.
+  test: knowledge/tests/vygl.javascript.fastify.ssrf-outbound-request/shapes.js (allowlisted)
+- kind: false-negative
+  statement: Requests through client instances (axios.create(), got.extend(), undici Client) are not sinks.
+  test: knowledge/tests/vygl.javascript.fastify.ssrf-outbound-request/shapes.js (client)
+- kind: scope
+  statement: The rule declares `javascript` only.
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/javascript/fastify/ssrf-outbound-request.js
+  semantic:
+  - knowledge/tests/vygl.javascript.fastify.ssrf-outbound-request/shapes.js
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://fastify.dev/docs/latest/Reference/Routes/
+  research:
+  - docs/research/javascript.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0.
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

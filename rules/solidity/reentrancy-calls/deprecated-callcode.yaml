@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.deprecated-callcode
+    languages: [solidity]
+    severity: WARNING
+    message: >-
+      Use of the deprecated low-level .callcode. callcode has the same
+      storage/context confusion risks as delegatecall but with subtly different
+      (and broken) msg semantics; it was deprecated and removed from the
+      language. Any contract still using it is almost certainly unsafe — replace
+      it with delegatecall to a trusted library, or a normal call.
+    metadata:
+      cwe:
+        - "CWE-477: Use of Obsolete Function"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-112"
+        - "https://cwe.mitre.org/data/definitions/477.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: "$T.callcode(...)"
+      - pattern: "$T.callcode{gas: $G}(...)"

@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.go.crypto.hardcoded-jwt-key
+    languages: [go]
+    severity: ERROR
+    message: >-
+      A JWT is signed with a hard-coded secret key. The signing secret passed to
+      SignedString is a string/[]byte literal embedded directly in source code,
+      either inline or via a variable initialized from a constant []byte("...")
+      literal. Anyone with access to the source, binary, or VCS history can recover
+      the key and forge arbitrary tokens, defeating authentication entirely. Load
+      the signing secret from a secrets manager, environment variable, or runtime
+      configuration instead of compiling it into the program.
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [go, jwt]
+      references:
+        - "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
+        - "https://cwe.mitre.org/data/definitions/798.html"
+        - "https://golang-jwt.github.io/jwt/usage/signing_methods/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $TOK.SignedString([]byte("..."))
+          - pattern: $TOK.SignedString("...")
+          - patterns:
+              - pattern: $TOK.SignedString($KEY)
+              - pattern-inside: |
+                  $KEY = []byte("...")
+                  ...

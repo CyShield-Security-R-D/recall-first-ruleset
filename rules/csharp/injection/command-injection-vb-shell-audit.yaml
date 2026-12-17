@@ -1,0 +1,64 @@
+rules:
+- id: vygl.csharp.injection.command-injection-vb-shell-audit
+  languages:
+  - csharp
+  severity: WARNING
+  message: 'AUDIT TIER (low confidence). Untrusted input flows into Microsoft.VisualBasic.Interaction.Shell(),
+    which executes the supplied command string via the shell. An attacker can inject arbitrary shell commands.
+    Replace Shell() with Process and a fixed executable; never concatenate user input into a shell command
+    string.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - vbcompat
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.interaction.shell
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.command-injection-vb-shell
+  mode: taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - pattern-either:
+    - pattern: Microsoft.VisualBasic.Interaction.Shell(...)
+    - pattern: Interaction.Shell(...)
+    - pattern: Shell(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

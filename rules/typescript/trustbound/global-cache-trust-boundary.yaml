@@ -1,0 +1,85 @@
+rules:
+- id: vygl.typescript.trustbound.global-cache-trust-boundary
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: Unvalidated request data is stored into a process-wide trusted store (`app.locals`, `app.set(...)`,
+    `Map`/`global`/`globalThis` acting as a shared cache) from a request handler. Because these stores
+    are shared across all requests and all tenants, writing attacker-controlled values into them can corrupt
+    state visible to other users (cross-tenant data leakage or poisoning). Validate and scope data to
+    the request/session context; never write raw request fields into process-global state.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - express
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[...]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[...]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $APP.locals.$KEY = ...
+    - pattern: $APP.locals[...] = ...
+    - pattern: $APP.set($KEY, ...)
+    - pattern: $CACHE.set($KEY, ...)
+    - pattern: global.$KEY = ...
+    - pattern: globalThis.$KEY = ...
+    - pattern: $MAP.set($KEY, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

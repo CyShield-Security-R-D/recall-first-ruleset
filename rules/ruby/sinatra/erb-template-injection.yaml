@@ -1,0 +1,49 @@
+rules:
+- id: vygl.ruby.sinatra.erb-template-injection
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted Sinatra request data flows into an ERB / Erubi / Tilt template string that is then
+    compiled and rendered. Because ERB executes embedded Ruby (<%= %> / <% %>), attacker-controlled template
+    content yields server-side template injection (SSTI) and remote code execution. Render static templates
+    and pass user data only as locals — never build the template body from request input.
+  metadata:
+    cwe:
+    - 'CWE-94: Improper Control of Generation of Code (''Code Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - ruby
+    - sinatra
+    - erb
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server-side_Template_Injection
+    - https://cwe.mitre.org/data/definitions/94.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: request.params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: ERB.new($SRC, ...)
+    - pattern: Erubi::Engine.new($SRC, ...)
+    - pattern: Erubis::Eruby.new($SRC, ...)
+    - pattern: Tilt.new($SRC, ...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

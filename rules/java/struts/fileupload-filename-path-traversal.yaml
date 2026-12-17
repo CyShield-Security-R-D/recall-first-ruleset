@@ -1,0 +1,124 @@
+rules:
+- id: vygl.java.struts.fileupload-filename-path-traversal
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: The client-supplied upload filename (the `*FileName` field set by the Struts FileUploadInterceptor,
+    or `getOriginalName()` / `getSubmittedFileName()`) flows into the destination path used to persist
+    the uploaded file. An attacker can supply `../` sequences to write outside the upload directory —
+    e.g. dropping a JSP into a web-accessible folder for remote code execution (the CVE-2024-53677 / S2-067
+    class). Generate a server-side name and validate the resolved path stays under the upload root.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    - 'CWE-434: Unrestricted Upload of File with Dangerous Type'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - java
+    - struts
+    - struts2
+    references:
+    - https://cwiki.apache.org/confluence/display/WW/S2-067
+    - https://cwe.mitre.org/data/definitions/434.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: 'class $C extends com.opensymphony.xwork2.ActionSupport { ... }
+
+        '
+    - pattern-either:
+      - pattern: $GETTER()
+      - pattern: this.$GETTER()
+    - metavariable-regex:
+        metavariable: $GETTER
+        regex: ^get.*FileName$
+  - patterns:
+    - pattern: $PART.getSubmittedFileName()
+    - metavariable-type:
+        metavariable: $PART
+        types:
+        - javax.servlet.http.Part
+        - jakarta.servlet.http.Part
+  - patterns:
+    - pattern-either:
+      - pattern: $ITEM.getOriginalName()
+      - pattern: $ITEM.getName()
+    - metavariable-type:
+        metavariable: $ITEM
+        types:
+        - org.apache.commons.fileupload.FileItem
+        - org.apache.commons.fileupload.disk.DiskFileItem
+        - org.apache.commons.fileupload2.core.FileItem
+        - java.util.zip.ZipEntry
+        - java.util.jar.JarEntry
+  - patterns:
+    - pattern: $MF.getOriginalFilename()
+    - metavariable-type:
+        metavariable: $MF
+        types:
+        - org.springframework.web.multipart.MultipartFile
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A
+  pattern-sanitizers:
+  - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+  - pattern: $P.getFileName()
+  - pattern: java.util.UUID.randomUUID()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File(...)
+      - pattern: new java.io.FileOutputStream(...)
+      - pattern: new java.io.FileWriter(...)
+      - pattern: new java.io.RandomAccessFile(...)
+      - pattern: new java.io.PrintStream(...)
+      - pattern: new java.io.PrintWriter(...)
+      - pattern: java.nio.file.Paths.get(...)
+      - pattern: java.nio.file.Path.of(...)
+      - pattern: java.nio.file.Files.copy(...)
+      - pattern: java.nio.file.Files.move(...)
+      - pattern: java.nio.file.Files.write(...)
+      - pattern: java.nio.file.Files.writeString(...)
+      - pattern: java.nio.file.Files.newOutputStream(...)
+      - pattern: java.nio.file.Files.newBufferedWriter(...)
+      - pattern: java.nio.file.Files.createFile(...)
+      - pattern: java.nio.file.Files.createDirectories(...)
+      - pattern: (org.springframework.web.multipart.MultipartFile $MF).transferTo(...)
+      - pattern: (javax.servlet.http.Part $PART).write(...)
+      - pattern: (jakarta.servlet.http.Part $PART).write(...)
+    - pattern-not: new $T("...")
+    - pattern-not: new java.io.File("...", "...")
+    - pattern-not: $C.$M("...")
+    - pattern-not: $C.$M("...", "...")

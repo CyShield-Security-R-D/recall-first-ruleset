@@ -1,0 +1,160 @@
+rules:
+- id: vygl.javascript.node-stdlib.glob-path-traversal
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: A user-controlled string flows into a glob / fast-glob pattern, allowing an attacker to inject
+    traversal sequences (e.g. "../../**/secret") and read file listings or file contents outside the intended
+    directory. Validate that the pattern resolves only within an allowed base directory (resolve + startsWith),
+    or allowlist the permitted glob patterns rather than passing raw user input.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    - glob
+    technology:
+    - javascript
+    - node
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://github.com/mrmlnc/fast-glob
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''fast-glob'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''fast-glob''
+
+          ...
+
+          '
+      - pattern-inside: 'require(''globby'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$X} from ''globby''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''globby''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: $APP.$M($PATH, function ($REQ, $RES) { ... })
+          - pattern-inside: $APP.$M($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(($REQ, $RES) => { ... })
+          - pattern-inside: $HTTP.createServer(function ($REQ, $RES) { ... })
+        - pattern-either:
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.body
+          - pattern: $REQ.headers.$H
+      - patterns:
+        - pattern-either:
+          - pattern-inside: async ($CTX, $NEXT) => { ... }
+          - pattern-inside: ($CTX, $NEXT) => { ... }
+          - pattern-inside: async ($CTX) => { ... }
+          - pattern-inside: ($CTX) => { ... }
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+          - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+          - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+        - pattern-either:
+          - pattern: $CTX.query.$F
+          - pattern: $CTX.params.$F
+          - pattern: $CTX.request.body.$F
+  pattern-sanitizers:
+  - pattern: path.basename(...)
+  - pattern: sanitize(...)
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: glob(...)
+    - pattern: glob.sync(...)
+    - pattern: glob.stream(...)
+    - pattern: fg(...)
+    - pattern: fg.sync(...)
+    - pattern: fg.stream(...)
+    - pattern: fastGlob(...)
+    - pattern: fastGlob.sync(...)
+    - pattern: globby(...)
+    - pattern: globby.sync(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

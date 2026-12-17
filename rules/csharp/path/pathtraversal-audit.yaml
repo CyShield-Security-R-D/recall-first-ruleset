@@ -1,0 +1,169 @@
+rules:
+- id: vygl.csharp.path.pathtraversal-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). The application dynamically constructs file or path information
+    from user input, enabling path traversal attacks. An attacker can supply "../" sequences or absolute
+    paths to read sensitive files, modify or delete data, or achieve code execution (e.g. via Assembly.LoadFile).
+    Never use raw user input in filesystem paths. Canonicalize the combined path with Path.GetFullPath
+    and verify it starts with the expected root directory (including a trailing separator), or map an
+    opaque identifier to a fixed server-side path.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A5:2017 - Broken Access Control
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://learn.microsoft.com/en-us/dotnet/api/system.io.path.getfullpath
+    vygl_provenance: net-new
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: csharp_path_rule-PathTraversal
+    vygl_license: MIT
+    vygl_audit_tier_of: vygl.csharp.path.pathtraversal
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: Path.GetFileName(...)
+  - pattern: System.IO.Path.GetFileName(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: System.IO.File.ReadAllBytes(...)
+    - pattern: System.IO.File.ReadAllBytesAsync(...)
+    - pattern: System.IO.File.ReadAllText(...)
+    - pattern: System.IO.File.ReadAllTextAsync(...)
+    - pattern: System.IO.File.ReadAllLines(...)
+    - pattern: System.IO.File.ReadAllLinesAsync(...)
+    - pattern: System.IO.File.ReadLines(...)
+    - pattern: System.IO.File.OpenRead(...)
+    - pattern: System.IO.File.OpenText(...)
+    - pattern: System.IO.File.Open(...)
+    - pattern: System.IO.File.OpenWrite(...)
+    - pattern: System.IO.File.Create(...)
+    - pattern: System.IO.File.CreateText(...)
+    - pattern: System.IO.File.WriteAllText(...)
+    - pattern: System.IO.File.WriteAllTextAsync(...)
+    - pattern: System.IO.File.WriteAllBytes(...)
+    - pattern: System.IO.File.WriteAllBytesAsync(...)
+    - pattern: System.IO.File.WriteAllLines(...)
+    - pattern: System.IO.File.WriteAllLinesAsync(...)
+    - pattern: System.IO.File.AppendAllText(...)
+    - pattern: System.IO.File.AppendAllTextAsync(...)
+    - pattern: System.IO.File.AppendAllLines(...)
+    - pattern: System.IO.File.AppendAllLinesAsync(...)
+    - pattern: System.IO.File.AppendText(...)
+    - pattern: System.IO.File.Copy(...)
+    - pattern: System.IO.File.Move(...)
+    - pattern: System.IO.File.Delete(...)
+    - pattern: System.IO.File.Replace(...)
+    - pattern: System.IO.File.SetAccessControl(...)
+    - pattern: File.ReadAllBytes(...)
+    - pattern: File.ReadAllBytesAsync(...)
+    - pattern: File.ReadAllText(...)
+    - pattern: File.ReadAllTextAsync(...)
+    - pattern: File.ReadAllLines(...)
+    - pattern: File.ReadAllLinesAsync(...)
+    - pattern: File.ReadLines(...)
+    - pattern: File.OpenRead(...)
+    - pattern: File.Open(...)
+    - pattern: File.OpenText(...)
+    - pattern: File.OpenWrite(...)
+    - pattern: File.Create(...)
+    - pattern: File.CreateText(...)
+    - pattern: File.WriteAllText(...)
+    - pattern: File.WriteAllBytes(...)
+    - pattern: File.AppendAllText(...)
+    - pattern: File.AppendAllLines(...)
+    - pattern: File.Copy(...)
+    - pattern: File.Move(...)
+    - pattern: File.Delete(...)
+    - pattern: System.IO.Directory.GetFiles(...)
+    - pattern: System.IO.Directory.GetDirectories(...)
+    - pattern: System.IO.Directory.EnumerateFiles(...)
+    - pattern: System.IO.Directory.EnumerateDirectories(...)
+    - pattern: System.IO.Directory.CreateDirectory(...)
+    - pattern: System.IO.Directory.Delete(...)
+    - pattern: System.IO.Directory.Move(...)
+    - pattern: new System.IO.DirectoryInfo(...)
+    - pattern: Directory.GetFiles(...)
+    - pattern: Directory.EnumerateFiles(...)
+    - pattern: Directory.CreateDirectory(...)
+    - pattern: Directory.Delete(...)
+    - pattern: Directory.Move(...)
+    - pattern: new System.IO.FileInfo(...)
+    - pattern: new FileInfo(...)
+    - pattern: (System.IO.FileInfo $E).CopyTo(...)
+    - pattern: (System.IO.FileInfo $E).MoveTo(...)
+    - pattern: (System.IO.FileInfo $E).Replace(...)
+    - pattern: (System.IO.FileInfo $E).Delete(...)
+    - pattern: new System.IO.FileStream(...)
+    - pattern: new FileStream(...)
+    - pattern: new System.IO.StreamReader(...)
+    - pattern: new StreamReader(...)
+    - pattern: new System.IO.StreamWriter(...)
+    - pattern: new StreamWriter(...)
+    - pattern: new Microsoft.AspNetCore.Mvc.PhysicalFileResult(...)
+    - pattern: (Microsoft.AspNetCore.Mvc.RazorPages.PageModel $E).PhysicalFile(...)
+    - pattern: PhysicalFile(...)
+    - pattern: Results.File(...)
+    - pattern: Results.PhysicalFile(...)
+    - pattern: new System.Web.Mvc.FilePathResult(...)
+    - pattern: (System.Web.HttpResponse $E).TransmitFile(...)
+    - pattern: (System.Web.HttpResponse $E).WriteFile(...)
+    - pattern: (System.Web.HttpResponseBase $E).TransmitFile(...)
+    - pattern: (System.Web.HttpResponseBase $E).WriteFile(...)
+    - pattern: (System.Web.UI.WebControls.FileUpload $E).SaveAs(...)
+    - pattern: (System.IO.Compression.ZipFileExtensions $E).ExtractToFile(...)
+    - pattern: (System.IO.Compression.ZipFileExtensions $E).ExtractToDirectory(...)
+    - pattern: (System.IO.Compression.ZipFileExtensions $E).CreateEntryFromFile(...)
+    - pattern: System.Reflection.Assembly.LoadFile(...)
+    - pattern: System.Reflection.Assembly.LoadFrom(...)
+    - pattern: System.Reflection.Assembly.ReflectionOnlyLoadFrom(...)
+    - pattern: System.Reflection.Assembly.UnsafeLoadFrom(...)
+    - pattern: Assembly.LoadFile(...)
+    - pattern: Assembly.LoadFrom(...)
+    - pattern: (System.Net.WebClient $E).DownloadFile(...)
+    - pattern: (System.Net.WebClient $E).DownloadFileAsync(...)
+    - pattern: (System.Net.WebClient $E).DownloadFileTaskAsync(...)
+    - pattern: System.Xml.XmlReader.Create(...)
+    - pattern: XmlReader.Create(...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

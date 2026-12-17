@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.ruby.sinatra.verbose-errors-enabled
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Sinatra is configured to expose verbose error output (enable :show_exceptions,
+      set :show_exceptions, true, set :dump_errors, true, or set :raise_errors, true)
+      outside development. These render full stack traces and source snippets to the
+      client, leaking file paths, gem versions, and internal logic to attackers.
+      Disable show_exceptions/dump_errors in production and render a generic error page.
+    metadata:
+      cwe:
+        - "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration, information-disclosure]
+      technology: [ruby, sinatra]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/209.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: enable :show_exceptions
+          - pattern: 'set :show_exceptions, true'
+          - pattern: 'set :dump_errors, true'
+          - pattern: enable :dump_errors
+          - pattern: 'set :raise_errors, true'

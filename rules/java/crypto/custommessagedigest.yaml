@@ -1,0 +1,59 @@
+rules:
+- id: vygl.java.crypto.custommessagedigest
+  languages:
+  - java
+  patterns:
+  - pattern: "class $CLAZZ extends java.security.MessageDigest {\n  ...\n}\n"
+  message: 'The application was found implementing a custom `java.security.MessageDigest`.
+    It is
+
+    strongly recommended that a standard Digest algorithm be chosen instead as implementing
+
+    a digest by hand is error-prone. The National Institute of Standards and
+
+    Technology (NIST) recommends the use of SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224,
+    or
+
+    SHA-512/256.
+
+
+    Example of creating a SHA-384 hash:
+
+    ```
+
+    // Create a MessageDigest using the SHA-384 algorithm
+
+    MessageDigest sha384Digest = MessageDigest.getInstance("SHA-384");
+
+    // Call update with your data
+
+    sha384Digest.update(input);
+
+    // Only call digest once all data has been fed into the update sha384digest instance
+
+    byte[] output = sha384Digest.digest();
+
+    // output base64 encoded version of the hash
+
+    System.out.println("hash: " + Base64.getEncoder().encodeToString(output));
+
+    ```
+
+    '
+  severity: WARNING
+  metadata:
+    shortDescription: Use of a broken or risky cryptographic algorithm
+    category: security
+    technology:
+    - java
+    security-severity: Medium
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    owasp:
+    - A6:2017-Security Misconfiguration
+    - A04:2021-Insecure Design
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: java_crypto_rule-CustomMessageDigest
+    vygl_license: MIT

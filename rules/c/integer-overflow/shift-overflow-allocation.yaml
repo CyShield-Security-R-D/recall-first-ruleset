@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.c.integer-overflow.shift-overflow-allocation
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A left-shift is used to compute an allocation size (e.g. malloc(n << 4),
+      realloc(p, count << shift)). Left-shifting discards the high bits that overflow
+      the type, so a moderately large operand wraps to a small (or zero) size
+      (CWE-190), under-allocating the buffer that later writes overrun (CWE-131).
+      Range-check the operand so that the shifted value cannot exceed the type width,
+      or compute the size with an overflow-checked multiply.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT34-C.+Do+not+shift+an+expression+by+a+negative+number+of+bits+or+by+greater+than+or+equal+to+the+number+of+bits+that+exist+in+the+operand"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: malloc($A << $B)
+          - pattern: realloc($P, $A << $B)
+          - pattern: alloca($A << $B)
+          - pattern: calloc($A << $B, $S)
+          - pattern: calloc($C, $A << $B)
+          - pattern: valloc($A << $B)

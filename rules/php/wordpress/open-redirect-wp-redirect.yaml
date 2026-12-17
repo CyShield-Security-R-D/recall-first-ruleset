@@ -1,0 +1,50 @@
+rules:
+- id: vygl.php.wordpress.open-redirect-wp-redirect
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted HTTP request data flows into wp_redirect() / wp_safe_redirect()'s unsafe sibling
+    as the redirect target. An attacker can craft a link that sends the victim to an external phishing
+    site (open redirect). Use wp_safe_redirect(), which only allows hosts on the site's allowlist, or
+    validate the target against wp_validate_redirect() before redirecting.
+  metadata:
+    cwe:
+    - 'CWE-601: URL Redirection to Untrusted Site (''Open Redirect'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - open-redirect
+    technology:
+    - php
+    - wordpress
+    references:
+    - https://cwe.mitre.org/data/definitions/601.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://developer.wordpress.org/reference/functions/wp_safe_redirect/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+  pattern-sanitizers:
+  - pattern: wp_validate_redirect(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: wp_redirect($URL)
+    - pattern: wp_redirect($URL, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

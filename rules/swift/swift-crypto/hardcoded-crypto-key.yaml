@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.swift.swift-crypto.hardcoded-crypto-key
+    languages: [swift]
+    severity: ERROR
+    message: >-
+      A cryptographic key appears to be hardcoded from a string or byte literal
+      (SymmetricKey(data:) over a literal, a String key passed to CCCrypt, or a
+      variable named key/secret/password assigned a string literal). Embedded keys
+      are extractable from the app binary and cannot be rotated. Derive keys with a
+      KDF from a user secret or load them from the Keychain / a secure backend.
+    metadata:
+      cwe:
+        - "CWE-321: Use of Hard-coded Cryptographic Key"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto, secrets]
+      technology: [swift, cryptokit, commoncrypto]
+      references:
+        - "https://mas.owasp.org/MASTG/0x04g-Testing-Cryptography/"
+        - "https://cwe.mitre.org/data/definitions/321.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: 'SymmetricKey(data: Data("...".utf8))'
+      - pattern: 'SymmetricKey(data: "...")'
+      - pattern: 'SymmetricKey(data: Array("...".utf8))'
+      - pattern: 'SymmetricKey(data: [UInt8]("...".utf8))'
+      - patterns:
+          - pattern-regex: '(?i)\b(let|var)\s+\w*(key|secret|password|passphrase)\w*\s*(:\s*String)?\s*=\s*"[^"]{6,}"'

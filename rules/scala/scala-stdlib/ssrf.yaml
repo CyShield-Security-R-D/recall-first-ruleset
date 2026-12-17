@@ -1,0 +1,87 @@
+rules:
+  - id: vygl.scala.scala-stdlib.ssrf
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into an outbound HTTP/URL fetch (java.net.URL /
+      java.net.URI construction, URLConnection/openStream, the java.net.http
+      HttpClient/HttpRequest API, or scala.io.Source.fromURL). An attacker can
+      point the request at internal services, cloud metadata endpoints
+      (169.254.169.254), or arbitrary hosts (Server-Side Request Forgery).
+      Validate the destination against a strict allow-list of hosts and schemes
+      before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getHeaders|getInputStream|getParameter|getParameterValues|getQueryString|getReader|getRequestURL)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.headers.get(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+      - pattern: scala.sys.env.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # java.net.URL / URI construction (all overloads via ellipsis)
+              - pattern: new java.net.URL(...)
+              - pattern: new URL(...)
+              - pattern: new java.net.URI(...)
+              - pattern: new URI(...)
+              - pattern: java.net.URI.create(...)
+              - pattern: URI.create(...)
+              - pattern: java.net.URL.of(...)
+              - pattern: URL.of(...)
+              # opening the connection / stream
+              - pattern: $U.openConnection(...)
+              - pattern: $U.openStream(...)
+              # scala.io.Source
+              - pattern: scala.io.Source.fromURL(...)
+              - pattern: Source.fromURL(...)
+              # java.net.http HttpRequest / HttpClient
+              - pattern: java.net.http.HttpRequest.newBuilder(...)
+              - pattern: HttpRequest.newBuilder(...)
+              - pattern: $B.uri(...)
+              - pattern: $CLIENT.send(...)
+              - pattern: $CLIENT.sendAsync(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: $X.toDouble
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

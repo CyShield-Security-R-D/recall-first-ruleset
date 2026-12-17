@@ -1,0 +1,85 @@
+rules:
+- id: vygl.python.pymongo.update-document-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the update document of a MongoDB write (update_one / update_many
+    / replace_one / find_one_and_update). A user-controlled update document lets an attacker inject update
+    operators such as $set, $rename, $unset, or $inc against arbitrary fields — a privilege-escalation
+    / mass-assignment vector (e.g. setting role:"admin"). A user-controlled query filter additionally
+    enables operator injection ($ne / $gt) that broadens which documents are written. Build both the filter
+    and the update document from an explicit, validated allow-list of fields rather than from the raw
+    request body.
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/update/
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/www-community/Injection_Flaws
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.get_json(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.form.get(...)
+    - pattern: request.data
+    - pattern: request.POST.get(...)
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: await request.json()
+    - pattern: request.args.get(...)
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bool(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COLL.update_one($FILTER, $UPDATE, ...)
+    - pattern: $COLL.update_many($FILTER, $UPDATE, ...)
+    - pattern: $COLL.replace_one($FILTER, $REPL, ...)
+    - pattern: $COLL.find_one_and_update($FILTER, $UPDATE, ...)
+    - pattern: $COLL.find_one_and_replace($FILTER, $REPL, ...)
+    - pattern: await $COLL.update_one($FILTER, $UPDATE, ...)
+    - pattern: await $COLL.update_many($FILTER, $UPDATE, ...)
+    - pattern: await $COLL.replace_one($FILTER, $REPL, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

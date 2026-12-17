@@ -1,0 +1,116 @@
+rules:
+- id: vygl.python.pymongo.code-js-eval
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data is used to build a server-side JavaScript body executed by MongoDB
+    — a `bson.Code` object, a deprecated `Database.eval` call, or a `db.command({"eval": ...})`. The JavaScript
+    body runs on the database engine, so user-controlled content here is arbitrary code execution. A JavaScript
+    body must be a static constant; `str()` coercion does not make it safe. Remove the eval/Code usage
+    or hardcode the JS.'
+  metadata:
+    cwe:
+    - 'CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code (''Eval Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/method/db.eval/
+    - https://pymongo.readthedocs.io/en/stable/api/bson/code.html
+    - https://cwe.mitre.org/data/definitions/95.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import pymongo
+
+          ...
+
+          '
+      - pattern-inside: 'from pymongo import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import bson
+
+          ...
+
+          '
+      - pattern-inside: 'from bson import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import motor
+
+          ...
+
+          '
+      - pattern-inside: 'from motor import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.values.get(...)
+        - pattern: flask.request.args[...]
+        - pattern: flask.request.form[...]
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json
+        - pattern: request.get_json(...)
+        - pattern: request.data
+        - pattern: request.GET.get(...)
+        - pattern: request.POST.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST[...]
+        - pattern: request.body
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+  pattern-sinks:
+  - pattern-either:
+    - pattern: bson.Code($X, ...)
+    - pattern: bson.code.Code($X, ...)
+    - pattern: Code($X, ...)
+    - pattern: $DB.eval($X, ...)
+    - pattern: '$DB.command({..., "eval": $X, ...}, ...)'
+    - pattern: $DB.command("eval", $X, ...)
+    - pattern: $DB.system_js.$NAME = $X
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

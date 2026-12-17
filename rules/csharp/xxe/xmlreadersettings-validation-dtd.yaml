@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.csharp.xxe.xmlreadersettings-validation-dtd
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: "new XmlReaderSettings { ..., ValidationType = ValidationType.DTD, ... }"
+          - pattern: ($XRS).ValidationType = ValidationType.DTD;
+      - pattern-not-inside: |
+          $XRS.XmlResolver = null;
+          ...
+      - pattern-not: "new XmlReaderSettings { ..., ValidationType = ValidationType.DTD, ..., XmlResolver = null, ... }"
+    message: >-
+      XmlReaderSettings turns on DTD validation (ValidationType.DTD). DTD
+      validation implies DTD processing, and with a non-null XmlResolver the
+      reader will fetch external DTDs and expand external entities, so untrusted
+      XML can trigger XML External Entity (XXE) file disclosure, SSRF, and entity-
+      expansion denial of service. If you must validate, prefer XSD schema
+      validation, and always set XmlResolver = null when the DTD is not from a
+      trusted source.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.xml.xmlreadersettings.validationtype"
+      vygl_provenance: net-new

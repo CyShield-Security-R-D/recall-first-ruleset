@@ -1,0 +1,33 @@
+rules:
+- id: vygl.go.grpc.grpc-hardcoded-token-creds
+  languages:
+  - go
+  severity: WARNING
+  message: A gRPC per-RPC credential is constructed from a hardcoded bearer/access token string literal (oauth.NewOauthAccess with a literal AccessToken). Embedding a long-lived token in source code leaks it to anyone with repo access and makes rotation impossible. Load the token from a secret manager or environment variable at runtime instead.
+  metadata:
+    cwe:
+    - 'CWE-798: Use of Hard-coded Credentials'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - secret
+    technology:
+    - go
+    - grpc
+    references:
+    - https://pkg.go.dev/google.golang.org/grpc/credentials/oauth#NewOauthAccess
+    - https://cwe.mitre.org/data/definitions/798.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "google.golang.org/grpc"
+
+        ...
+
+        '
+  - pattern: 'oauth.NewOauthAccess(&oauth2.Token{..., AccessToken: $TOK, ...})'
+  - metavariable-regex:
+      metavariable: $TOK
+      regex: ^"[^"]+"$

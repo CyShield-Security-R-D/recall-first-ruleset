@@ -1,0 +1,78 @@
+rules:
+- id: vygl.java.file.tainted-file-path
+  languages:
+  - java
+  severity: ERROR
+  message: >
+    Relative Path Traversal: a filesystem path is built by concatenating or
+    resolving a non-constant value into a file sink (new File, new
+    FileInputStream, new FileReader, new FileOutputStream, new FileWriter, new
+    RandomAccessFile, new PrintStream/PrintWriter, java.nio.file.Paths.get, or
+    Path.of). In web handlers the trailing component is almost always
+    request-controlled (a Spring @PathVariable / @RequestParam, a JAX-RS
+    @QueryParam / @PathParam, or a servlet getParameter/getHeader value). An
+    attacker can supply "../" sequences or an absolute path to read or write
+    files outside the intended base directory (CWE-23 / CWE-22), disclosing
+    secrets or overwriting application files. Reduce the value to its basename
+    (org.apache.commons.io.FilenameUtils.getName(name) or
+    Paths.get(name).getFileName()), then canonicalize the resolved file and
+    verify file.getCanonicalPath().startsWith(baseDir.getCanonicalPath() +
+    File.separator) before opening it. Reject input containing "..", null bytes,
+    or absolute-path markers, or map an opaque validated id to a fixed
+    server-side path. Never concatenate request input straight into a path.
+  pattern-either:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.FileInputStream($A + $B)
+      - pattern: new java.io.FileReader($A + $B)
+      - pattern: new java.io.FileOutputStream($A + $B)
+      - pattern: new java.io.FileWriter($A + $B)
+      - pattern: new java.io.RandomAccessFile($A + $B, ...)
+      - pattern: new java.io.File($A + $B)
+      - pattern: new java.io.PrintStream($A + $B)
+      - pattern: new java.io.PrintWriter($A + $B)
+    - pattern-not: new $CLS($A + "...")
+    - pattern-not: new $CLS("...")
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getName(...);
+        ...
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getBaseName(...);
+        ...
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File($DIR, $CHILD)
+      - pattern: java.nio.file.Paths.get($DIR, $CHILD)
+      - pattern: java.nio.file.Path.of($DIR, $CHILD)
+    - pattern-not: new java.io.File($DIR, "...")
+    - pattern-not: java.nio.file.Paths.get($DIR, "...")
+    - pattern-not: java.nio.file.Path.of($DIR, "...")
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getName(...);
+        ...
+    - pattern-not-inside: |
+        $T $CLEAN = org.apache.commons.io.FilenameUtils.getBaseName(...);
+        ...
+  metadata:
+    shortDescription: Non-constant value used to construct a filesystem path (Relative Path Traversal)
+    category: security
+    subcategory:
+    - file
+    technology:
+    - java
+    - spring
+    - jax-rs
+    - servlet
+    security-severity: High
+    cwe:
+    - 'CWE-23: Relative Path Traversal'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (Path Traversal)'
+    owasp:
+    - 'A01:2021 - Broken Access Control'
+    - A5:2017-Broken Access Control
+    confidence: MEDIUM
+    references:
+    - 'https://cwe.mitre.org/data/definitions/23.html'
+    - 'https://owasp.org/www-community/attacks/Path_Traversal'
+    - 'https://cheatsheetseries.owasp.org/cheatsheets/File_System_Cheat_Sheet.html'
+    vygl_provenance: net-new

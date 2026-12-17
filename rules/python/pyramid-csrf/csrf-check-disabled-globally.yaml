@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.python.pyramid-csrf.csrf-check-disabled-globally
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Pyramid's application-wide CSRF protection is disabled at configuration
+      time via Configurator.set_default_csrf_options(require_csrf=False). This
+      call sets the default for EVERY view in the application, so unless a view
+      individually re-enables it, no state-changing request is protected against
+      Cross-Site Request Forgery. An attacker can then trick an authenticated
+      victim's browser into submitting forged requests (fund transfers, password
+      changes, privileged actions). Do not pass require_csrf=False to
+      set_default_csrf_options; leave it at its secure default (True), and only
+      relax CSRF on an explicit, audited per-view basis for genuinely safe
+      (read-only) endpoints.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [pyramid]
+      technology: [python, pyramid]
+      references:
+        - "https://docs.pylonsproject.org/projects/pyramid/en/latest/api/config.html#pyramid.config.Configurator.set_default_csrf_options"
+        - "https://docs.pylonsproject.org/projects/pyramid/en/latest/narr/security.html#preventing-cross-site-request-forgery-attacks"
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $CONFIG.set_default_csrf_options(..., require_csrf=False, ...)
+          - pattern: set_default_csrf_options(..., require_csrf=False, ...)
+      - pattern-not: $CONFIG.set_default_csrf_options(..., require_csrf=True, ...)

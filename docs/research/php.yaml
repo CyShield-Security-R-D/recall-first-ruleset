@@ -1,0 +1,697 @@
+# PHP SAST Detection Knowledge Base (DKB)
+# Single source of truth for PHP sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every alias/wrapper/framework variant).
+# Notation:
+#   - "func()" = the global function (case-insensitive in PHP).
+#   - "Class::method()" / "$obj->method()" = method on that class or any subclass.
+#   - Variable interpolation into a string argument ("$x", "{$x}", concatenation with .) is
+#     the taint vector unless a sanitizer applies.
+#   - PHP function names are case-insensitive; rules must match SYSTEM($x) == system($x).
+#   - Variable-variables and call_user_func("system", $x) / $fn($x) indirection must be considered.
+classes:
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- ext/mysqli (procedural + OO) ---
+      - "mysqli_query($link, $sql)"
+      - "mysqli_real_query($link, $sql)"
+      - "mysqli_multi_query($link, $sql)"
+      - "mysqli_send_query($link, $sql)"
+      - "mysqli_prepare($link, $sql)        # injectable if the SQL TEXT is concatenated, not the bound params"
+      - "mysqli::query($sql)"
+      - "mysqli::real_query($sql)"
+      - "mysqli::multi_query($sql)"
+      - "mysqli::prepare($sql)              # same caveat: binding does not save a concatenated query string"
+      - "mysqli::execute_query($sql, ...)   # PHP 8.2+; safe ONLY with placeholders + params array"
+      # --- ext/PDO ---
+      - "PDO::query($sql)"
+      - "PDO::exec($sql)"
+      - "PDO::prepare($sql)                 # injectable if $sql is built by concatenation; ? / :name binding does not help a tainted query string"
+      - "PDOStatement::execute(...)         # unsafe when prepare() got a concatenated string"
+      # --- legacy ext/mysql (deprecated/removed but still seen) ---
+      - "mysql_query($sql)"
+      - "mysql_unbuffered_query($sql)"
+      - "mysql_db_query($db, $sql)"
+      # --- ext/pgsql ---
+      - "pg_query($conn, $sql)"
+      - "pg_send_query($conn, $sql)"
+      - "pg_query_params(...)               # safe with $1 placeholders + params; unsafe if query text concatenated"
+      - "pg_prepare(...)                    # safe when the statement text is constant"
+      - "pg_exec($conn, $sql)               # deprecated alias of pg_query"
+      # --- ext/sqlite3 / SQLite ---
+      - "SQLite3::query($sql)"
+      - "SQLite3::querySingle($sql)"
+      - "SQLite3::exec($sql)"
+      - "SQLite3::prepare($sql)             # injectable if $sql concatenated"
+      - "sqlite_query / sqlite_exec / sqlite_array_query  (old ext/sqlite)"
+      # --- ext/sqlsrv (Microsoft SQL Server) ---
+      - "sqlsrv_query($conn, $sql)"
+      - "sqlsrv_prepare($conn, $sql)        # safe with ? params; unsafe if concatenated"
+      # --- ext/oci8 (Oracle) ---
+      - "oci_parse($conn, $sql)             # then oci_execute(); injectable if $sql concatenated"
+      # --- ext/odbc / ibm_db2 / interbase / mssql (legacy) ---
+      - "odbc_exec / odbc_prepare / odbc_execute"
+      - "db2_exec / db2_prepare"
+      - "mssql_query (legacy)"
+      - "ibase_query / fbird_query (Firebird/Interbase)"
+      # --- Laravel: Eloquent / Query Builder raw escapes (PDO under the hood) ---
+      - "DB::select($sql)"
+      - "DB::statement($sql)"
+      - "DB::insert($sql) / DB::update($sql) / DB::delete($sql)"
+      - "DB::unprepared($sql)               # never parameterized"
+      - "DB::raw($expr)                     # raw expression embedded into a query"
+      - "DB::scalar($sql) / DB::cursor($sql)"
+      - "->whereRaw($expr) / ->orWhereRaw($expr)"
+      - "->havingRaw($expr) / ->orHavingRaw($expr)"
+      - "->selectRaw($expr)"
+      - "->orderByRaw($expr)"
+      - "->groupByRaw($expr)"
+      - "->fromRaw($expr)"
+      - "->join(..., DB::raw(...)) / joinSub with raw"
+      - "->whereColumn / ->orderBy with tainted COLUMN name (identifiers are not bindable)"
+      - "Model::whereRaw / Model::selectRaw (inherited Eloquent builder)"
+      - "Illuminate\\Database\\Query\\Expression with interpolated input"
+      # --- Doctrine DBAL / ORM ---
+      - "Doctrine\\DBAL\\Connection::executeQuery($sql, ...)   # safe with params array, unsafe if $sql concatenated"
+      - "Doctrine\\DBAL\\Connection::executeStatement($sql, ...)"
+      - "Doctrine\\DBAL\\Connection::query($sql)"
+      - "Doctrine\\DBAL\\Connection::exec($sql)"
+      - "Doctrine\\DBAL\\Connection::prepare($sql)             # injectable if concatenated"
+      - "Doctrine\\DBAL\\Connection::fetchAssociative/fetchAllAssociative/fetchOne/fetchNumeric($sql, ...)"
+      - "Doctrine\\DBAL\\Query\\QueryBuilder::where($predicate) with concatenated string (use setParameter + :ph)"
+      - "Doctrine\\ORM\\EntityManager::createQuery($dql)        # DQL injection if concatenated"
+      - "EntityManager::createNativeQuery($sql, $rsm)          # native SQL"
+      - "EntityManager::createQueryBuilder()->where($expr) with interpolation"
+      - "Repository::createQueryBuilder(...)->andWhere(\"x = $v\")"
+      # --- Symfony (wraps Doctrine DBAL) ---
+      - "Connection methods via Symfony (same DBAL sinks)"
+      # --- CodeIgniter ---
+      - "$this->db->query($sql)"
+      - "$this->db->simple_query($sql)"
+      - "$builder->where($str, NULL, FALSE)  # 3rd arg FALSE disables escaping"
+      - "$builder->orderBy($col, $dir, FALSE)"
+      - "$this->db->escape* misuse / query() with concatenation"
+      # --- Yii / CakePHP / Zend / Phalcon ---
+      - "Yii::$app->db->createCommand($sql)->query/execute()  # raw SQL"
+      - "$query->where(\"col = $v\") raw string in Yii ActiveQuery"
+      - "CakePHP $connection->execute($sql) / query($sql)"
+      - "CakePHP ->where(['col' => $v]) is safe; ->where(\"col = $v\") raw is not"
+      - "Zend\\Db\\Adapter\\Adapter::query($sql, ...) raw mode"
+      - "Phalcon\\Db\\Adapter::query/execute($sql) raw"
+      - "Phalcon PHQL $this->modelsManager->createQuery($phql) with concatenation"
+      # --- WordPress ($wpdb) ---
+      - "$wpdb->query($sql)"
+      - "$wpdb->get_results($sql) / get_row / get_col / get_var($sql)"
+      - "$wpdb->prepare(...) MISUSED (e.g. %s already quoted, or unquoted %s, or concatenation around it)"
+      - "Direct concatenation into any $wpdb method without $wpdb->prepare()"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE"
+      - "$_SERVER (HTTP_*, QUERY_STRING, REQUEST_URI, PATH_INFO, HTTP_USER_AGENT, HTTP_REFERER, HTTP_X_FORWARDED_FOR)"
+      - "$_FILES (name, type — attacker controlled)"
+      - "php://input / file_get_contents('php://input')"
+      - "getenv() when request-influenced"
+      - "$request->input() / ->get() / ->query() / ->post() / ->all() / ->only() / ->json() (Laravel)"
+      - "$request->route('param') / ->segment() / ->header() / ->cookie() (Laravel)"
+      - "Symfony $request->query->get() / ->request->get() / ->attributes->get() / ->cookies->get() / ->headers->get()"
+      - "Symfony Request::createFromGlobals() derived data; controller arg autowiring"
+      - "$this->input->get/post/get_post/cookie/server (CodeIgniter)"
+      - "Yii Yii::$app->request->get()/post()/getQueryParam()/getBodyParam()/cookies"
+      - "CakePHP $this->request->getQuery()/getData()/getParam()/getCookie()"
+      - "PSR-7 ServerRequestInterface::getQueryParams()/getParsedBody()/getCookieParams()/getHeaderLine()/getAttribute()"
+      - "Slim $request->getQueryParams()/getParsedBody(); route args"
+      - "$_SESSION values that were populated from request data (trust-boundary, see CWE-501)"
+    sanitizers:
+      - "Parameterized queries with placeholders AND constant SQL text: PDO prepare(':name'/'?') + bindValue/bindParam/execute([...])"
+      - "mysqli prepare() + bind_param() with constant query text"
+      - "pg_query_params($conn, '... $1 ...', [$v]) / pg_prepare + pg_execute"
+      - "sqlsrv_query($conn, $sql, $params) with ? placeholders"
+      - "Laravel Eloquent/Query Builder bindings: where('c', $v), where('c','=',$v), whereRaw('c = ?', [$v]), DB::select($sql, [$v])"
+      - "Doctrine setParameter(':p',$v) / executeQuery($sql, [$v]) with :named or ? placeholders + constant text"
+      - "$wpdb->prepare('... %s ... %d ...', $v) used correctly (whole query, no extra quotes, no concatenation)"
+      - "Allowlist mapping for un-bindable identifiers (table/column/ORDER BY direction): in_array($col, $allowed, true) or switch/array map"
+      - "Integer cast for numeric tokens: (int)$v / intval($v) before interpolation (only neutralizes that token)"
+      - "mysqli_real_escape_string / PDO::quote / pg_escape_literal as LAST RESORT only (charset/context pitfalls; prefer binding)"
+    fp_traps:
+      - "prepare() / executeQuery() with a CONSTANT query string and bound params — safe, do not flag"
+      - "Eloquent/Query Builder fluent methods where(), find(), pluck() with value args — auto-parameterized"
+      - "$wpdb->prepare() used correctly around the full statement"
+      - "Fully literal SQL strings with no interpolation/concatenation"
+      - "Integer-cast identifiers/limits ((int)$page) interpolated into LIMIT/OFFSET"
+      - "Column/table name chosen from a static allowlist array or switch"
+      - "Logging or building SQL-looking strings that never reach a DB execute call"
+    notes: >
+      Critical PHP nuance: prepare() is only safe when the SQL TEXT is constant. A
+      concatenated string passed to PDO::prepare/mysqli::prepare/Doctrine prepare is
+      still injectable — the surviving ?/:name bindings do nothing. Detect interpolation
+      INTO the query-string argument, not merely absence of prepare(). Laravel/Doctrine/
+      CakePHP fluent builders are safe by default; the recall surface is the *Raw / raw /
+      query / statement / unprepared / DB::raw / executeQuery-with-concatenation escapes.
+      Identifiers (table, column, ORDER BY, ASC|DESC) cannot be bound — require allowlist.
+      WordPress recall hinges on detecting missing/ misused $wpdb->prepare. NoSQL (Mongo)
+      injection is tracked separately below.
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Raw output of tainted data to HTML response (reflected/stored) ---
+      - "echo $x; / print $x; / printf($x) / vprintf"
+      - "print_r($x) / var_dump($x) / var_export($x) into HTML"
+      - "<?= $x ?>            # short echo tag"
+      - "heredoc/nowdoc containing interpolated $x emitted to response"
+      - "die($x) / exit($x) with HTML payload"
+      - "fwrite(STDOUT/response, $x) / fputs into HTTP body"
+      - "printf/sprintf result echoed (format-string + injected markup)"
+      # --- DOM / header-based reflection (PHP side that influences client) ---
+      - "header('Location: ' . $x)            # also open-redirect (CWE-601)"
+      - "header('Content-Type: text/html') then echo of tainted body"
+      - "setcookie/setrawcookie with reflected value rendered later"
+      # --- Template engines: UNESCAPED output constructs ---
+      - "Twig {{ x|raw }}                       # raw filter disables autoescape"
+      - "Twig {% autoescape false %} ... {% endautoescape %}"
+      - "Twig new Environment([...'autoescape'=>false...])"
+      - "Twig {{ x|e('js'/'css'/'url'/'html_attr') }} used in WRONG context"
+      - "Blade {!! $x !!}                       # unescaped echo (vs {{ }} which escapes)"
+      - "Blade @json with user data into <script> without care"
+      - "Smarty {$x nofilter}  / {$x|smarty:nodefaults} / $smarty->escape_html=false"
+      - "Plates / Mustache raw {{{ }}} sections / triple-stache"
+      - "Laravel: Str::of(...)->toHtmlString() / new HtmlString($x) bypassing escaping"
+      - "Symfony Form/Twig with |raw on user data"
+      # --- WordPress sinks (echo without esc_*) ---
+      - "echo of get_query_var / $_GET into output without esc_html/esc_attr/esc_url"
+      - "the_content / echo $post_meta unescaped"
+      - "add_query_arg() / remove_query_arg() output without esc_url() (reflected XSS)"
+      - "wp_die($html_message) with tainted markup"
+      # --- JS / DOM injection from server-rendered values ---
+      - "echo into <script> context: var d = '<?= $x ?>';"
+      - "echo into event-handler attribute: onclick=\"<?= $x ?>\""
+      - "json_encode($x) emitted into <script> WITHOUT JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT flags"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE / $_FILES (name)"
+      - "$_SERVER: PHP_SELF, PATH_INFO, REQUEST_URI, QUERY_STRING, HTTP_REFERER, HTTP_USER_AGENT, HTTP_* headers"
+      - "php://input / raw body"
+      - "Laravel $request->input/get/query/all/old(); session flash reflected"
+      - "Symfony $request->query->get / request->get / headers->get / attributes->get"
+      - "CodeIgniter $this->input->get/post/get_post"
+      - "Yii Yii::$app->request->get/post; CakePHP $this->request->getQuery/getData"
+      - "PSR-7 getQueryParams/getParsedBody/getCookieParams/getHeaderLine"
+      - "Database/stored values originally from user input (stored XSS) — treat DB reads as tainted in stored-XSS rules"
+      - "$_SESSION values populated from request (trust boundary; see CWE-501)"
+    sanitizers:
+      - "htmlspecialchars($x, ENT_QUOTES|ENT_HTML5, 'UTF-8')  — for HTML text/attribute (single+double quotes)"
+      - "htmlentities($x, ENT_QUOTES, 'UTF-8')"
+      - "Twig autoescape (default ON for .html.twig) / {{ x }} without |raw"
+      - "Blade {{ $x }} (auto htmlspecialchars) — NOT {!! !!}"
+      - "Laravel e($x) helper / Illuminate Str::e"
+      - "WordPress esc_html / esc_attr / esc_url / esc_js / esc_textarea / wp_kses / wp_kses_post / sanitize_text_field"
+      - "json_encode($x, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) for data into <script>"
+      - "Context-correct encoder: rawurlencode for URL param, CSS escaping for style context"
+      - "Strict allowlist / casting (intval, in_array) before echo"
+      - "HTMLPurifier::purify($html) for rich-text allow contexts"
+    fp_traps:
+      - "Blade {{ }} and Twig {{ }} default-escaped output — safe unless |raw / {!! !!}"
+      - "htmlspecialchars/htmlentities applied immediately before echo"
+      - "Output of constant/literal strings with no taint"
+      - "Numeric-cast values ((int)$x) echoed"
+      - "esc_* / sanitize_* wrapped WordPress output"
+      - "json_encode with hex flags into script context"
+      - "Values written to logs/files that are never returned in an HTTP response"
+    notes: >
+      PHP XSS recall must cover (1) every raw-output construct: echo, print, printf,
+      <?= ?>, heredoc, die/exit with HTML; (2) the UNESCAPED template escapes per engine —
+      Twig |raw and autoescape:false, Blade {!! !!}, Smarty nofilter, Mustache triple-stache;
+      (3) context confusion — htmlspecialchars is NOT sufficient inside <script>, event
+      handlers, href/src (javascript:), or unquoted attributes. json_encode into <script>
+      needs the JSON_HEX_* flags. WordPress is a huge surface: missing esc_html/esc_attr/
+      esc_url is the dominant pattern. Stored XSS requires treating DB reads as sources in a
+      dedicated rule variant.
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Direct command execution functions (all run via /bin/sh -c on *nix) ---
+      - "exec($cmd)"
+      - "shell_exec($cmd)"
+      - "system($cmd)"
+      - "passthru($cmd)"
+      - "`$cmd`             # backtick operator == shell_exec"
+      - "popen($cmd, $mode)"
+      - "proc_open($cmd, ...)   # array form is safer; string form goes through shell"
+      - "pcntl_exec($path, $args)   # no shell, but tainted $path/$args = arg injection / RCE"
+      # --- Functions that take a command name + args ---
+      - "expect_popen($cmd)        # ext/expect"
+      - "ssh2_exec($session, $cmd) # ext/ssh2 runs remote shell command"
+      # --- Mail functions (sendmail -f additional_params injection) ---
+      - "mail($to, $subj, $msg, $headers, $additional_params)  # 5th arg -> sendmail args"
+      - "PEAR Mail / mb_send_mail additional params"
+      # --- Indirect / wrapper invocations that reach the above ---
+      - "call_user_func('system', $x) / variable function $fn($x) where $fn resolves to exec/system/..."
+      - "array_map('system', $arr) / array_walk reaching a command fn"
+      - "Symfony Process: new Process($cmd) when $cmd is a STRING (Process::fromShellCommandline($cmd))"
+      - "Symfony Process::fromShellCommandline($cmdLine)   # passes through shell — tainted = injection"
+      - "Laravel Process::run($cmd) / Process::command($cmd) string form; artisan exec helpers"
+      - "Illuminate\\Support\\Facades\\Process::run('cmd '.$x)"
+      # --- Functions whose argument is shell-interpreted ---
+      - "dl($extension)  # loads native module; tainted = code load"
+      - "putenv() then exec relying on PATH (env injection precursor)"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE / $_FILES (name) / $_SERVER (HTTP_*)"
+      - "php://input"
+      - "Laravel $request->input/get/query/all; Symfony $request->query/request/headers->get"
+      - "PSR-7 getQueryParams/getParsedBody/getHeaderLine"
+      - "$_SESSION populated from request (trust boundary)"
+      - "Filenames from $_FILES['x']['name'] (attacker-named uploads)"
+    sanitizers:
+      - "escapeshellarg($x) wrapping EACH argument (quotes + escapes) — and the value used as a single arg"
+      - "escapeshellcmd($cmd) — WEAKER: escapes metachars but NOT safe alone (still allows arg injection like -oProxyCommand); prefer escapeshellarg per-arg"
+      - "Symfony Process with ARRAY argument form: new Process(['git','clone',$url]) — no shell"
+      - "proc_open with ARRAY command form (PHP 7.4+) — bypasses shell"
+      - "pcntl_exec with controlled $path + escaped args (no shell, but validate path)"
+      - "Strict allowlist of permitted commands/subcommands; reject if not in_array"
+      - "Avoid passing user data as the program name (argument injection still possible even with escapeshellarg if it's an option like -X)"
+    fp_traps:
+      - "escapeshellarg() applied to every interpolated argument"
+      - "Symfony/proc_open ARRAY form with no shell"
+      - "Fully constant command strings with no taint"
+      - "Allowlisted command selected via switch/in_array"
+      - "Building command-like strings only for logging/display"
+    notes: >
+      All of exec/shell_exec/system/passthru/popen/`backticks`/proc_open(string) route
+      through /bin/sh -c, so ANY interpolated input is injectable. escapeshellarg neutralizes
+      a value used as a SINGLE quoted argument, but does NOT prevent ARGUMENT injection when
+      the tainted value becomes an option flag (e.g. user controls a filename that starts with
+      "-"). escapeshellcmd is weaker and frequently misused — flag it as insufficient on its
+      own. Recall must include framework wrappers: Symfony Process::fromShellCommandline and
+      string-form Process, Laravel Process facade string form, ssh2_exec, and the 5th param of
+      mail() (sendmail -X/-C injection -> file write/RCE).
+
+  - cwe: "CWE-22"
+    name: "Path Traversal / Local File Inclusion"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      # --- File inclusion (LFI/RFI -> code execution) ---
+      - "include $path / include_once $path"
+      - "require $path / require_once $path     # tainted -> LFI; with allow_url_include -> RFI/RCE; data:// / php://filter chains"
+      # --- Filesystem read/write/open ---
+      - "fopen($path, $mode)"
+      - "file_get_contents($path)"
+      - "file_put_contents($path, $data)"
+      - "file($path)"
+      - "readfile($path)"
+      - "fread / fgets / fgetcsv (after tainted fopen)"
+      - "fpassthru($handle)"
+      - "fscanf($handle, ...)"
+      - "SplFileObject(__construct $path) / SplFileInfo"
+      - "highlight_file($path) / show_source($path)"
+      - "parse_ini_file($path)"
+      - "simplexml_load_file($path) / DOMDocument::load($path)"
+      - "imagecreatefrom* ($path) (GD)"
+      - "getimagesize($path)"
+      - "gzopen / gzfile / bzopen / zip_open / ZipArchive::open($path)"
+      # --- Directory / metadata operations ---
+      - "opendir($path) / scandir($path) / glob($pattern) / dir($path)"
+      - "is_file / is_dir / file_exists / stat / lstat / fileperms (info leak + phar trigger)"
+      # --- File mutation / deletion ---
+      - "unlink($path)"
+      - "rename($old, $new) / copy($src, $dst) / move_uploaded_file($tmp, $dst)"
+      - "mkdir($path) / rmdir($path) / chmod / chown / touch($path)"
+      - "symlink($target, $link) / link($target, $link)"
+      # --- Stream wrappers that widen impact (treat tainted scheme as critical) ---
+      - "phar://  (triggers unserialize on metadata -> object injection; see CWE-502)"
+      - "php://filter (LFI -> source disclosure / RCE via convert.base64 / iconv chains)"
+      - "data://, expect://, zip://, glob://, ssh2:// when scheme is attacker-controlled"
+      # --- Framework file responses ---
+      - "Laravel Storage::get($path) / response()->download($path) / File::get($path) / readStream"
+      - "Symfony BinaryFileResponse($path) / new File($path)"
+      - "Laravel View / Blade @include($var) with tainted view name"
+      - "Twig {% include var %} / template name from user (template path traversal)"
+      - "WordPress include of plugin/theme template from $_GET (e.g. ?page=../../)"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE"
+      - "$_FILES['x']['name'] (upload original filename) / ['tmp_name'] misuse"
+      - "$_SERVER PATH_INFO / PATH_TRANSLATED / REQUEST_URI"
+      - "Laravel $request->input/route/segment; Symfony $request->query/attributes->get"
+      - "PSR-7 getQueryParams/getAttribute / route placeholders"
+      - "$_SESSION populated from request (trust boundary)"
+    sanitizers:
+      - "basename($path) to strip directory components (still validate extension)"
+      - "realpath($path) THEN verify str_starts_with($resolved, $allowedBaseDir) (canonicalize + containment check)"
+      - "Strict allowlist of permitted filenames/ids mapped to fixed paths (in_array / switch)"
+      - "Reject input containing '..', NUL byte (\\0), leading '/', or stream-wrapper schemes (php:// data:// phar:// etc.) — but canonicalization is the robust fix"
+      - "preg_match('/^[A-Za-z0-9_\\-]+$/', $name) allowlist before path build"
+      - "Pin the directory and append only a sanitized basename; force a known extension"
+      - "Disable allow_url_include / allow_url_fopen (config-level; blocks RFI)"
+    fp_traps:
+      - "Paths built only from constants / no taint"
+      - "basename() applied AND extension forced AND base dir pinned"
+      - "realpath containment check confirmed before use"
+      - "Filename resolved from an allowlist array keyed by an id"
+      - "Note: basename() alone does NOT stop all attacks (null byte historically, or when the dir part is the taint); require it be combined with allowlist/extension pin to clear"
+    notes: >
+      Two impact tiers: include/require with taint is LFI->RCE (and RFI if allow_url_include),
+      far more severe than read-only file_get_contents/readfile. Both must be in scope. PHP
+      stream wrappers massively widen impact: php://filter for source disclosure / RCE chains,
+      phar:// triggers deserialization (cross-link CWE-502), data:///expect:// for RCE.
+      Treat any tainted value that could control the scheme as critical. The robust sanitizer
+      is realpath()+prefix containment OR an id->path allowlist; basename() alone is weak.
+      Template name traversal (Blade/Twig dynamic include) is an easily-missed variant.
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - Server-Side Request Forgery"
+    sinks:
+      # --- cURL ---
+      - "curl_setopt($ch, CURLOPT_URL, $url)"
+      - "curl_setopt_array($ch, ['CURLOPT_URL'=>$url, ...])"
+      - "curl_init($url)"
+      - "curl_exec($ch)   # the request firing point; URL set earlier from taint"
+      - "curl_multi_add_handle / curl_multi_exec with tainted URL handles"
+      # --- HTTP via stream/file functions (need allow_url_fopen) ---
+      - "file_get_contents($url)        # http(s)://, ftp://, also gopher:// etc."
+      - "fopen($url, 'r')"
+      - "readfile($url)"
+      - "file($url)"
+      - "get_headers($url)"
+      - "getimagesize($url) / imagecreatefromstring(file_get_contents($url))"
+      - "copy($url, $dst)"
+      - "stream_get_contents(fopen($url,...))"
+      - "stream_context_create + fopen/file_get_contents with tainted URL"
+      # --- Sockets ---
+      - "fsockopen($host, $port)"
+      - "pfsockopen($host, $port)"
+      - "stream_socket_client($remote)"
+      - "socket_connect($sock, $host, $port)"
+      # --- XML / SOAP / feed loaders that fetch URLs ---
+      - "SoapClient(__construct $wsdlUrl) / SoapClient with tainted location/uri"
+      - "simplexml_load_file($url) / DOMDocument::load($url) / XMLReader::open($url)"
+      - "SimplePie / feed parsers set_feed_url($url)"
+      # --- HTTP client libraries ---
+      - "GuzzleHttp\\Client::request($method, $url) / get/post/put/delete($url) / requestAsync"
+      - "Guzzle send(new Request($method, $url))"
+      - "Symfony HttpClient::request($method, $url)"
+      - "Laravel Http::get($url)/post($url)/withOptions(...)->get($url)"
+      - "Symfony\\Component\\HttpClient\\HttpClient::create()->request(...)"
+      - "PHP-HTTP / HTTPlug, Buzz, Requests (WordPress wp_remote_get/wp_remote_post/wp_safe_remote_get)"
+      - "Httpful / Unirest / Zend\\Http\\Client::setUri($url)->send()"
+      # --- Webhook / redirect followers, image proxies, URL preview, PDF/HTML renderers ---
+      - "wkhtmltopdf / dompdf / mPDF fetching remote assets from user HTML (indirect SSRF)"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE / php://input"
+      - "Laravel $request->input/get/query/all; Symfony $request->query/request->get"
+      - "PSR-7 getQueryParams/getParsedBody"
+      - "User-supplied URL for webhooks, avatar/image import, link preview, PDF generation, OAuth redirect, SSO metadata URL"
+      - "$_SESSION / stored config originally set from user (trust boundary)"
+      - "HTTP headers used to build outbound URLs (Host, X-Forwarded-Host)"
+    sanitizers:
+      - "Allowlist of permitted hosts/domains (exact-match, parsed via parse_url then compared) — NOT substring/regex on raw URL"
+      - "Resolve DNS then validate IP is public (reject RFC1918 10/172.16-31/192.168, 127.0.0.0/8, 169.254.169.254 link-local/metadata, ::1, fc00::/7, 0.0.0.0) — and re-check after redirects (DNS rebinding)"
+      - "Scheme allowlist: only http/https (block file://, gopher://, dict://, ftp://, php://, data://)"
+      - "Disable redirect following (CURLOPT_FOLLOWLOCATION=false) or validate each hop"
+      - "Use a dedicated egress proxy / network segmentation (defense in depth)"
+      - "WordPress wp_safe_remote_get (applies http_request_host_is_external / blocks internal by default) vs raw wp_remote_get"
+    fp_traps:
+      - "URL is a compile-time constant / from config not request"
+      - "Host validated against a strict allowlist before the request"
+      - "Scheme + resolved-IP validation present (public-IP check)"
+      - "Static base URL with only a path segment appended (and segment sanitized)"
+    notes: >
+      Recall must cover three sink families: (1) cURL (URL set via CURLOPT_URL then curl_exec),
+      (2) stream/file functions (file_get_contents/fopen/readfile/get_headers with a URL — needs
+      allow_url_fopen), (3) raw sockets (fsockopen/stream_socket_client) and HTTP client libs
+      (Guzzle/Symfony HttpClient/Laravel Http/WordPress wp_remote_*). Naive host checks
+      (substring/regex on the raw URL) are bypassable — the robust sanitizer parses the URL,
+      enforces a scheme + host allowlist, resolves DNS and rejects private/link-local IPs
+      (esp. 169.254.169.254 cloud metadata), and re-validates after redirects. file:// and
+      gopher:// schemes turn SSRF into file read / protocol smuggling.
+
+  - cwe: "CWE-502"
+    name: "Insecure Deserialization / PHP Object Injection"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      # --- Native PHP deserialization ---
+      - "unserialize($data)                 # core sink; instantiates arbitrary objects -> __wakeup/__destruct/__toString POP chains"
+      - "unserialize($data, ['allowed_classes'=>...])  # safe ONLY with allowed_classes=false or a strict list"
+      # --- Phar deserialization: filesystem ops on a phar:// path unserialize metadata ---
+      - "include/require/file_exists/file_get_contents/file_put_contents/fopen/copy/rename/unlink/stat/is_file/getimagesize/md5_file with a phar:// path (or tainted path that could be phar://)"
+      - "Any of the CWE-22 file functions reached with a phar:// scheme = implicit unserialize"
+      # --- YAML / other formats that can instantiate objects ---
+      - "yaml_parse($data) / yaml_parse_file (ext-yaml can build objects via !php/object tags)"
+      - "Symfony Yaml::parse($data, Yaml::PARSE_OBJECT | PARSE_OBJECT_FOR_MAP)  # object flags = unsafe"
+      - "Symfony Serializer::deserialize($data, $type, 'format') with object-capable formats"
+      # --- Laravel ---
+      - "Laravel decrypt()/Crypt::decrypt() of tainted ciphertext that is then unserialized (encrypted-cookie POP via leaked APP_KEY)"
+      - "Illuminate cookie/session payloads unserialized when APP_KEY compromised"
+      # --- Other ---
+      - "WordPress maybe_unserialize($data) on attacker-controlled meta/options"
+      - "msgpack_unpack / igbinary_unserialize($data) on tainted data"
+      - "ext-amqp / cache layers that unserialize values an attacker can poison"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE (esp. serialized cookies/sessions) / php://input"
+      - "$_FILES content; uploaded file that may be a crafted phar"
+      - "HTTP headers / API request bodies"
+      - "Database/cache values that an attacker could have poisoned (second-order)"
+      - "Laravel/Symfony $request->* inputs feeding unserialize"
+      - "$_SESSION blobs derived from request"
+    sanitizers:
+      - "Do NOT unserialize untrusted data — use json_decode($data, true) (no object instantiation)"
+      - "unserialize($data, ['allowed_classes' => false]) — blocks all object instantiation (returns __PHP_Incomplete_Class)"
+      - "unserialize($data, ['allowed_classes' => [SafeType::class]]) — strict allowlist of expected classes"
+      - "HMAC/signature-verify serialized blobs BEFORE unserialize (integrity check) and reject phar:// inputs"
+      - "Symfony Yaml::parse without PARSE_OBJECT flags; YAML without !php/object"
+      - "Disable phar wrapper / validate file is not phar (check magic, restrict stream wrappers)"
+    fp_traps:
+      - "json_decode used instead of unserialize — safe"
+      - "unserialize with allowed_classes=false or strict allowlist"
+      - "unserialize of a value that is provably constant / from trusted internal source"
+      - "Serialized data that is HMAC-verified before deserialization"
+    notes: >
+      unserialize() on attacker data = PHP Object Injection: arbitrary class instantiation
+      triggering magic methods (__wakeup, __destruct, __toString, __call) chained into POP
+      gadgets for RCE/file-write/SQLi. The non-obvious, high-recall vector is PHAR
+      deserialization: ANY filesystem function (file_exists, file_get_contents, fopen, copy,
+      include, getimagesize, etc.) called on a phar:// path unserializes the archive metadata —
+      so a tainted path that could carry the phar:// scheme is a deserialization sink even
+      without unserialize() in the code. Also cover YAML object tags, Laravel encrypted-cookie
+      POP (needs leaked APP_KEY), and WordPress maybe_unserialize. Safe path: json_decode or
+      unserialize(..., ['allowed_classes'=>false]).
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation (unvalidated request data stored into session)"
+    owasp: "A04:2021 - Insecure Design"
+    sinks:
+      # The sink is an ASSIGNMENT of tainted request data DIRECTLY into the session store
+      # (crossing the trust boundary) without validation/canonicalization first.
+      - "$_SESSION['key'] = $_GET[...] / $_POST[...] / $_REQUEST[...] / $_COOKIE[...]"
+      - "$_SESSION['key'] = $_SERVER['HTTP_*' | 'REQUEST_URI' | 'HTTP_USER_AGENT' | 'HTTP_REFERER' | 'REMOTE_ADDR-from-XFF']"
+      - "$_SESSION['key'] = file_get_contents('php://input') / json_decode(php://input)"
+      - "$_SESSION = $request-derived array (bulk assign of request data into session)"
+      - "session_register() of a request var (legacy)"
+      # --- Framework session writes of raw request data ---
+      - "Laravel session()->put($k, $request->input($k)) / $request->session()->put(...) / session([...]) with raw input"
+      - "Laravel $request->session()->flash($k, request value) without validation"
+      - "Symfony $session->set($k, $request->query/request->get(...)) (SessionInterface::set)"
+      - "Symfony $request->getSession()->set(...) with raw input"
+      - "CodeIgniter $this->session->set_userdata($key, $this->input->get/post(...))"
+      - "Yii Yii::$app->session->set($k, request value) / ->offsetSet"
+      - "CakePHP $this->request->getSession()->write($k, request value)"
+      - "WordPress $_SESSION write of $_GET/$_POST (when sessions used)"
+      - "PSR-7/PSR-15 session middleware ->set($k, $request input) without validation"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE"
+      - "$_SERVER HTTP_* headers, REQUEST_URI, QUERY_STRING, PATH_INFO, HTTP_USER_AGENT, HTTP_REFERER, HTTP_X_FORWARDED_FOR, REMOTE_ADDR (when behind proxy and spoofable)"
+      - "php://input / raw request body"
+      - "$_FILES metadata (name/type)"
+      - "Laravel $request->input/get/query/all/header/cookie"
+      - "Symfony $request->query/request/headers/cookies/attributes->get"
+      - "PSR-7 getQueryParams/getParsedBody/getCookieParams/getHeaderLine/getAttribute"
+    sanitizers:
+      - "Validate/canonicalize BEFORE storing: cast to expected type ((int)/(bool)/filter_var with FILTER_VALIDATE_*)"
+      - "Allowlist check (in_array($v, $allowed, true) / preg_match a strict pattern) before $_SESSION assignment"
+      - "Map request value to a server-side trusted value (e.g. look up an id, store the looked-up record not the raw input)"
+      - "filter_var($v, FILTER_VALIDATE_EMAIL/INT/URL) / ctype_* checks before storing"
+      - "Store only derived/authenticated identity from server (e.g. Auth::id()), not raw client claims (esp. roles/privileges/auth flags)"
+    fp_traps:
+      - "Request value validated, cast, or allowlisted before the $_SESSION/session->set assignment"
+      - "Storing a server-derived value (authenticated user id, CSRF token generated server-side) — not raw client input"
+      - "Storing into session a value already sanitized upstream in the same flow"
+      - "Framework session storing of the framework's own CSRF token / auth state (not user-supplied)"
+    notes: >
+      CWE-501 RECALL GAP — currently zero rules. The pattern is an ASSIGNMENT, not a function
+      call: request data flows DIRECTLY into the session store without crossing a validation/
+      canonicalization step. Detect taint from $_GET/$_POST/$_REQUEST/$_COOKIE/$_SERVER[HTTP_*]/
+      php://input reaching $_SESSION['x'] = ... OR framework session writes (Laravel
+      session()->put / Symfony $session->set / CI set_userdata / Yii session->set / CakePHP
+      session->write). The danger is twofold: (1) data placed in session is later TRUSTED by
+      downstream code (privilege/role/auth flags from the client = privilege escalation), and
+      (2) it can carry second-order payloads (stored XSS/SQLi) once read back. Sanitizers are
+      type-cast, filter_var validation, allowlist, or — best — replacing the client value with
+      a server-derived/looked-up trusted value before storage. Treat security-sensitive keys
+      (role, is_admin, user_id, permissions, authenticated) as HIGH severity.
+
+  # ============================================================================
+  # PHP-SPECIFIC HIGH-VALUE CLASSES (secondary coverage)
+  # ============================================================================
+
+  - cwe: "CWE-94"
+    name: "Code Injection (PHP eval / dynamic code) & SSTI"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Direct PHP code execution ---
+      - "eval($code)"
+      - "assert($code)            # string arg evaluated as PHP in PHP < 8.0"
+      - "create_function($args, $code)   # removed in PHP 8, internally eval"
+      - "preg_replace('/.../e', $repl, $subj)   # /e modifier evaluates replacement as PHP (removed 7.0, still seen)"
+      - "preg_replace_callback with user-controlled callback"
+      - "mb_ereg_replace(..., 'e' option)"
+      # --- Dynamic callables / variable functions / dynamic instantiation ---
+      - "$fn($args)               # variable function where $fn is tainted"
+      - "call_user_func($fn, ...) / call_user_func_array($fn, $args) with tainted callable"
+      - "array_map($fn, ...) / array_filter / usort($arr, $fn) with tainted callable"
+      - "new $class($args)        # dynamic class instantiation from tainted name"
+      - "$obj->$method() / ($class)::$method()   # dynamic method dispatch from taint"
+      - "ReflectionFunction/ReflectionMethod::invoke with tainted target"
+      - "register_shutdown_function($fn) / set_error_handler($fn) with tainted callable"
+      - "include/require of php:// or data:// producing code (cross-link CWE-22)"
+      # --- Server-Side Template Injection (user controls the TEMPLATE, not just data) ---
+      - "Twig: $twig->createTemplate($userTemplate) / render of user-controlled template string -> SSTI -> RCE"
+      - "Smarty: $smarty->display('string:'.$user) / fetch('eval:'.$user) / {php} tags -> RCE"
+      - "Blade: Blade::render($userString) / compileString on user input"
+      - "Plates / Mustache / Latte rendering a user-supplied template body"
+      - "twig_template_from_string with taint"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE / php://input / $_SERVER HTTP_*"
+      - "Framework request inputs (Laravel/Symfony/PSR-7) as above"
+      - "$_SESSION populated from request (trust boundary)"
+    sanitizers:
+      - "Never pass user input to eval/assert/create_function — remove the dynamic-code path"
+      - "Callable allowlist: map request token to a fixed set of permitted functions/classes (in_array / switch)"
+      - "Templates: render only FIXED template files; pass user data strictly as VARIABLES (autoescaped), never as the template body"
+      - "Disable Smarty {php}/eval/string resources; use sandboxed Twig SandboxExtension if dynamic templates unavoidable"
+    fp_traps:
+      - "eval/callable with a constant or allowlisted value"
+      - "Template name resolved from an allowlist; user data passed only as escaped variables"
+      - "preg_replace WITHOUT the /e modifier (safe)"
+    notes: >
+      eval/assert(string)/create_function/preg_replace-/e are direct RCE. Variable functions
+      ($fn($x)), call_user_func with tainted callable, and dynamic new $class are easily-missed
+      code-execution sinks. SSTI is the framework face of CWE-94: it occurs only when the user
+      controls the TEMPLATE STRING (createTemplate, string:/eval: resources, Blade::render on
+      input) — NOT when they merely supply data to a fixed template. Distinguish these to hold
+      precision while keeping recall on the dangerous render APIs.
+
+  - cwe: "CWE-943"
+    name: "NoSQL Injection (MongoDB)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "MongoDB\\Collection::find($filter) / findOne($filter) with tainted array filter"
+      - "MongoDB\\Collection::deleteMany/updateMany/aggregate($pipeline) with taint"
+      - "MongoDB\\Driver\\Query(__construct $filter)"
+      - "MongoDB\\BSON\\Javascript / $where operator with user JS"
+      - "Legacy MongoCollection::find($query) (ext-mongo)"
+      - "Laravel jenssegers/mongodb or laravel-mongodb where() with raw user array"
+      - "Doctrine MongoDB ODM query builder ->field()->equals($userArray)"
+    sources:
+      - "$_GET / $_POST / $_REQUEST — ESPECIALLY array-typed params (?user[$ne]=) that arrive as PHP arrays"
+      - "php://input JSON body decoded to associative array"
+      - "Framework request inputs (Laravel/Symfony/PSR-7)"
+    sanitizers:
+      - "Cast scalar inputs to string/int BEFORE building the filter: (string)$_GET['x'] — defeats operator-injection ($ne/$gt/$where) via array params"
+      - "Reject array-typed values where a scalar is expected (is_array() check)"
+      - "Use typed query builders with explicit operators; never spread raw user arrays into filters"
+      - "Disable server-side JS ($where) on the database"
+    fp_traps:
+      - "Inputs explicitly cast to scalar (string/int) before query"
+      - "is_array guard rejecting operator-injection payloads"
+      - "Fixed filter with bound scalar values"
+    notes: >
+      PHP's array-parsing of query strings (?u[$ne]=1 becomes ['$ne'=>1]) makes Mongo operator
+      injection trivial: a param expected as a string arrives as an array of operators. The
+      primary defense is scalar-casting / is_array rejection before the value enters a Mongo
+      filter. $where with user JS is direct code execution on the DB.
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE)"
+    owasp: "A05:2021 - Security Misconfiguration"
+    sinks:
+      - "simplexml_load_string($xml) / simplexml_load_file($url) with external entities enabled"
+      - "DOMDocument::loadXML($xml) / DOMDocument::load($path) without LIBXML_NOENT control"
+      - "DOMDocument with LIBXML_NOENT | LIBXML_DTDLOAD set (entity substitution ON = dangerous)"
+      - "XMLReader::open($uri) / XMLReader::XML($xml) without entity restriction"
+      - "xml_parse (ext/xml expat) on tainted XML"
+      - "SoapClient parsing untrusted WSDL/response with DTD enabled"
+      - "SimpleXMLElement(__construct $xml)"
+      - "sabre/xml, Symfony Serializer XmlEncoder on untrusted XML with DTD"
+    sources:
+      - "$_POST / php://input (XML request body) / uploaded XML files ($_FILES)"
+      - "SAML responses, SOAP bodies, RSS/Atom feeds, SVG/Office (zip) XML, XML APIs"
+      - "Framework request bodies parsed as XML"
+    sanitizers:
+      - "libxml_disable_entity_loader(true) (PHP < 8.0; default-safe in libxml2 >= 2.9 / PHP 8+ where external entities are off by default)"
+      - "Do NOT pass LIBXML_NOENT / LIBXML_DTDLOAD / LIBXML_DTDVALID when loading untrusted XML"
+      - "Disable DTD processing entirely; reject documents containing <!DOCTYPE> / <!ENTITY>"
+      - "Use JSON instead of XML where possible"
+    fp_traps:
+      - "PHP 8+ / libxml2 >= 2.9 default config (external entity loading off) — lower severity unless LIBXML_NOENT set"
+      - "Parsing constant/trusted XML"
+      - "libxml_disable_entity_loader(true) called before parse"
+    notes: >
+      In modern PHP (8.0+) libxml2 disables external entity loading by default, but XXE is still
+      live when code explicitly passes LIBXML_NOENT/LIBXML_DTDLOAD or runs on older stacks. Flag
+      the presence of those flags on untrusted XML as high severity; treat plain load on user XML
+      as medium (version-dependent). Billion-laughs (entity expansion DoS) is a related concern.
+
+  - cwe: "CWE-601"
+    name: "Open Redirect"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      - "header('Location: ' . $url)"
+      - "header('Refresh: 0; url=' . $url)"
+      - "Laravel redirect($url) / redirect()->to($url) / redirect()->away($url) / Redirect::to($url)"
+      - "Laravel return redirect()->intended($url) with tainted default"
+      - "Symfony new RedirectResponse($url) / $this->redirect($url)"
+      - "PSR-7 Response withHeader('Location', $url)"
+      - "echo \"<meta http-equiv='refresh' content='0;url=$url'>\""
+      - "echo \"<script>location.href='$url'</script>\""
+      - "wp_redirect($url) (vs wp_safe_redirect)"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE (esp. ?next= ?return= ?url= ?redirect= ?continue=)"
+      - "$_SERVER['HTTP_REFERER']"
+      - "Framework request inputs"
+    sanitizers:
+      - "Allowlist of permitted redirect targets / relative-path-only (reject absolute URLs and //host)"
+      - "parse_url then verify host is in allowed set; reject if scheme/host present and not allowed"
+      - "Laravel redirect()->to() to internal named routes only; URL::isValidUrl + host check"
+      - "wp_safe_redirect (restricts to same host via allowed_redirect_hosts)"
+      - "Reject values starting with // , /\\ , or containing a scheme (http:, javascript:, data:)"
+    fp_traps:
+      - "Redirect to a fixed internal route/path constant"
+      - "Target validated against an allowlist / forced relative"
+      - "wp_safe_redirect instead of wp_redirect"
+    notes: >
+      Watch for protocol-relative bypass (//evil.com), backslash tricks (/\evil.com),
+      and javascript:/data: schemes. Robust fix is an allowlist or forcing relative paths.
+
+  - cwe: "CWE-1336"
+    name: "Header Injection / HTTP Response Splitting & Email Header Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "header($name . ': ' . $value)   # CR/LF in $value -> response splitting (mitigated in PHP 5.1.2+ which blocks multiple headers, but value injection still possible)"
+      - "setcookie / setrawcookie with tainted name/value (CRLF)"
+      - "mail($to, $subject, $msg, $headers) — CR/LF in $to/$subject/$headers = email header injection (BCC, spoof)"
+      - "Framework header setters with raw CRLF-bearing input"
+    sources:
+      - "$_GET / $_POST / $_REQUEST / $_COOKIE / $_SERVER HTTP_*"
+      - "User email/subject fields feeding mail() headers"
+    sanitizers:
+      - "Strip/reject \\r and \\n from any value placed in a header (preg_replace('/[\\r\\n]/','',$v))"
+      - "Use framework header APIs that validate (Symfony Response headers reject CRLF)"
+      - "Validate email with filter_var FILTER_VALIDATE_EMAIL before using in mail()"
+    fp_traps:
+      - "PHP header() already blocks injecting additional headers via a single call (5.1.2+) — but value-context injection and mail() header injection remain"
+      - "CRLF stripped/validated before use"
+    notes: >
+      PHP's header() since 5.1.2 prevents multiple-header injection, but email header injection
+      via mail()'s $to/$subject/$additional_headers (CRLF -> extra Bcc/From) is still a major
+      PHP-specific vector, as is cookie CRLF.

@@ -1,0 +1,74 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-extra-sources
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: Request cookies, headers, or parsed querystrings flow into a lodash deep-write helper (_.merge
+    / _.mergeWith / _.defaultsDeep / _.set / _.setWith). These channels are equally attacker-controlled
+    and can carry a "__proto__" key (object value) or path, polluting Object.prototype via the recursive
+    copy (CWE-1321). Validate and whitelist keys/paths, or build the destination explicitly from validated
+    scalar values instead of deep-merging raw header/cookie data.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.get(...)
+  - pattern: qs.parse(...)
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $L.merge($DST, ...)
+    - pattern: $L.mergeWith($DST, ...)
+    - pattern: $L.defaultsDeep($DST, ...)
+    - pattern: $L.set($DST, ...)
+    - pattern: $L.setWith($DST, ...)
+    - pattern: merge($DST, ...)
+    - pattern: defaultsDeep($DST, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

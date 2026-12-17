@@ -1,0 +1,43 @@
+rules:
+  - id: vygl.c.integer-overflow.loop-bound-from-untrusted
+    languages: [c]
+    severity: WARNING
+    message: >-
+      A loop counter is driven to an upper bound parsed from untrusted input
+      (atoi/atol/strtol/strtoul) while the loop body indexes a fixed-size buffer.
+      Because the bound is fully attacker-controlled and unvalidated, the loop writes
+      past the end of the buffer (CWE-787 out-of-bounds write); a negative atoi result
+      converted to a large unsigned bound makes this worse. Bound the loop by the
+      actual array length (sizeof(arr)/sizeof(arr[0])) and reject counts that exceed it.
+    metadata:
+      cwe:
+        - "CWE-787: Out-of-bounds Write"
+        - "CWE-129: Improper Validation of Array Index"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/787.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/ARR30-C.+Do+not+form+or+use+out-of-bounds+pointers+or+array+subscripts"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $N = atoi(...);
+              ...
+              for ($I = 0; $I < $N; $I++) { ... $ARR[$I] = $V; ... }
+          - pattern: |
+              $N = atol(...);
+              ...
+              for ($I = 0; $I < $N; $I++) { ... $ARR[$I] = $V; ... }
+          - pattern: |
+              $N = strtol(...);
+              ...
+              for ($I = 0; $I < $N; $I++) { ... $ARR[$I] = $V; ... }
+          - pattern: |
+              $N = strtoul(...);
+              ...
+              for ($I = 0; $I < $N; $I++) { ... $ARR[$I] = $V; ... }

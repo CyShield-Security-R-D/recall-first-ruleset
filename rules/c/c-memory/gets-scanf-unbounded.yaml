@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.c.c-memory.gets-scanf-unbounded
+    languages: [c]
+    severity: ERROR
+    message: >-
+      gets() and scanf/fscanf/sscanf with an unbounded "%s" (or "%[") conversion read an
+      arbitrary amount of input into a fixed buffer with no length limit, overflowing the
+      stack. gets() is unusable safely and was removed from C11. Replace gets() with
+      fgets(buf, sizeof(buf), stdin) and give every %s a field width matching the buffer
+      (e.g. "%63s" for a 64-byte buffer).
+    metadata:
+      cwe:
+        - "CWE-242: Use of Inherently Dangerous Function"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: HIGH
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/242.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MSC24-C.+Do+not+use+deprecated+or+obsolescent+functions"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: gets($DST)
+          - patterns:
+              - pattern-either:
+                  - pattern: scanf($FMT, ...)
+                  - pattern: fscanf($F, $FMT, ...)
+                  - pattern: sscanf($S, $FMT, ...)
+              - metavariable-regex:
+                  metavariable: $FMT
+                  regex: '"[^"]*%s'
+              - metavariable-pattern:
+                  metavariable: $FMT
+                  patterns:
+                    - pattern-not-regex: '%[0-9]+s'

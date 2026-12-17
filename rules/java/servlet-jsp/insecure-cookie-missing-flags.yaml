@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.java.servlet-jsp.insecure-cookie-missing-flags
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A session/auth cookie is added to the response without being marked
+      HttpOnly. JavaScript can then read the cookie, so any XSS leads directly to
+      session theft. Call cookie.setHttpOnly(true) (and setSecure(true) for
+      cookies sent over HTTPS) before response.addCookie(...).
+    metadata:
+      cwe:
+        - "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [cookie]
+      technology: [java, servlet, jsp]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1004.html"
+        - "https://owasp.org/www-community/controls/SecureCookieAttribute"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: |
+          $C = new $COOKIE($NAME, $VAL);
+          ...
+          $RESP.addCookie($C);
+      - metavariable-pattern:
+          metavariable: $COOKIE
+          pattern-either:
+            - pattern: Cookie
+            - pattern: javax.servlet.http.Cookie
+            - pattern: jakarta.servlet.http.Cookie
+      - pattern-not: |
+          $C = new $COOKIE($NAME, $VAL);
+          ...
+          $C.setHttpOnly(true);
+          ...
+          $RESP.addCookie($C);

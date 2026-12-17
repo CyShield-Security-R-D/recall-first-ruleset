@@ -1,0 +1,61 @@
+rules:
+- id: vygl.c.security.mismatched-memory-management
+  metadata:
+    author: Marco Ivaldi <raptor@0xdeadbeef.info>
+    category: security
+    subcategory:
+    - vuln
+    vulnerability_class: Memory Issues
+    likelihood: LOW
+    impact: MEDIUM
+    technology:
+    - c
+    - cpp
+    references:
+    - https://github.com/struct/mms
+    cwe:
+    - CWE-762
+    owasp:
+    - A06:2025 - Insecure Design
+    confidence: LOW
+    vygl_provenance: vendored
+    vygl_source: 0xdea-semgrep-rules
+    vygl_source_id: raptor-mismatched-memory-management
+    vygl_license: MIT
+  message: The software attempts to return a memory resource to the system, but it
+    calls a release function that is not compatible with the function that was originally
+    used to allocate that resource. Due to inherent limitations of Semgrep, this rule
+    might generate many false positives and should therefore be customized for your
+    codebase.
+  severity: INFO
+  languages:
+  - c
+  - cpp
+  pattern-either:
+  - patterns:
+    - pattern: free($PTR)
+    - pattern-not-inside: '$PTR = malloc(...);
+
+        ...
+
+        '
+    - pattern-not-inside: '$PTR = calloc(...);
+
+        ...
+
+        '
+    - pattern-not-inside: '$PTR = realloc(...);
+
+        ...
+
+        '
+    - pattern-not-inside: '$PTR = strdup(...);
+
+        ...
+
+        '
+    - pattern-not-inside: '$PTR = strndup(...);
+
+        ...
+
+        '

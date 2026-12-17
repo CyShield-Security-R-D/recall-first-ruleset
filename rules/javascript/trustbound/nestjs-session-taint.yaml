@@ -1,0 +1,80 @@
+rules:
+- id: vygl.javascript.trustbound.nestjs-session-taint
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Unvalidated NestJS request data (body / query / params or the raw request object) is written
+    directly into the session store or used to sign a JWT without prior validation. Because these session
+    values are subsequently trusted for authorization, an attacker can inject privileged fields (role,
+    isAdmin, userId) to escalate access (CWE-501 Trust Boundary Violation). Use a validated DTO (class-validator
+    with whitelist: true) and build session or token payloads only from authenticated principal data from
+    your service layer.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - session
+    - trust-boundary
+    - nestjs
+    technology:
+    - javascript
+    - nestjs
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.nestjs.com/security/authentication
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$FIELD
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$FIELD
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$FIELD
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers[$KEY]
+      - pattern: $REQ.headers.$FIELD
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: $SCHEMA.parse(...)
+    - pattern: $SCHEMA.validate(...)
+    - pattern: $SCHEMA.validateSync(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SESSION.$PROP = $TAINT
+    - pattern: $SESSION[$KEY] = $TAINT
+    - pattern: $SESSION.set(...)
+    - pattern: Object.assign($SESSION, ...)
+    - pattern: jwt.sign(...)
+    - pattern: $JWT.sign(...)
+    - pattern: $JWTSERVICE.sign(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

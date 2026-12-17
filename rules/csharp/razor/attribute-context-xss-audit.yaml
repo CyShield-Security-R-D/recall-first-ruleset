@@ -1,0 +1,77 @@
+rules:
+- id: vygl.csharp.razor.attribute-context-xss-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into an HTML attribute value built
+    with TagBuilder.MergeAttribute / Attributes[...] / TagBuilder.Attributes.Add or an ITagBuilder, which
+    does not provide attribute-context output encoding for the supplied value. An attacker can break out
+    of the attribute (e.g. " onmouseover=...) to inject script, producing attribute-context cross-site
+    scripting (XSS). HTML-attribute encode the value (HtmlEncoder.Default.Encode) or use Razor tag helpers
+    that encode.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    - 'CWE-83: Improper Neutralization of Script in Attributes in a Web Page'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - aspnetcore
+    - razor
+    - mvc
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/83.html
+    - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.razor.attribute-context-xss
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: $SAN.Sanitize(...)
+  - pattern: $ENC.Encode(...)
+  - pattern: $ENC.HtmlEncode(...)
+  - pattern: HtmlEncoder.Default.Encode(...)
+  - pattern: System.Net.WebUtility.HtmlEncode(...)
+  - pattern: WebUtility.HtmlEncode(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $TB.MergeAttribute($K, $V)
+    - pattern: $TB.MergeAttribute($K, $V, ...)
+    - pattern: $TB.Attributes[$K] = $V
+    - pattern: $TB.Attributes.Add($K, $V)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

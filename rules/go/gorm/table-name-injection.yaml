@@ -1,0 +1,102 @@
+rules:
+- id: vygl.go.gorm.table-name-injection
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: 'Heuristic: dynamic SQL table-name construction. A table name passed to GORM''s Table is built
+    from untrusted HTTP request data, fmt.Sprintf, or string concatenation. GORM cannot parameterize table
+    identifiers, so it emits the value as raw SQL; a dynamic table name can allow SQL injection when any
+    part of it is attacker-influenced. Resolve the request value to a fixed table name through an allow-list
+    before calling Table.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    - net-http
+    references:
+    - https://gorm.io/docs/advanced_query.html#Table
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.PathValue(...)
+      - patterns:
+        - pattern: fmt.Sprintf($FMT, ...)
+        - pattern-not: fmt.Sprintf($FMT)
+        - pattern-not: fmt.Sprintf($FMT, strconv.Itoa($N))
+        - pattern-not: fmt.Sprintf($FMT, strconv.FormatInt($N, $B))
+      - patterns:
+        - pattern-either:
+          - pattern: '"..." + $X'
+          - pattern: $X + "..."
+        - pattern-not: '"..." + "..."'
+        - metavariable-pattern:
+            metavariable: $X
+            patterns:
+            - pattern-not: strconv.Itoa(...)
+            - pattern-not: strconv.FormatInt(...)
+            - pattern-not: strconv.FormatUint(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.FormatInt(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB.Table($T, ...)
+    - focus-metavariable: $T
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

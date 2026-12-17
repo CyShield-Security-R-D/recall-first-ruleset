@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.php.laravel.blade-unescaped-xss
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Blade's unescaped output syntax `{!! ... !!}` (or the `Blade::compileString`
+      equivalent) renders a value without HTML-entity encoding. When the value is
+      derived from request input, model attributes, or any user-controlled source,
+      this produces stored or reflected Cross-Site Scripting (XSS). Use the default
+      escaped echo `{{ $value }}` instead, which runs the value through
+      `htmlspecialchars`. Only use `{!! !!}` for trusted, server-generated HTML
+      that has been sanitized (e.g. via an HTML purifier).
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [php, laravel, blade]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://laravel.com/docs/blade#displaying-unescaped-data"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '\{!!\s*\$\w+.*?!!\}'
+      # Blade engine internals, never user-controlled.
+      - pattern-not-regex: '\{!!\s*\$__env'
+      # Framework-safe renderers that already escape/sanitize their output.
+      - pattern-not-regex: '\{!!\s*(\\?[A-Za-z_][\w\\]*::)?(Str::)?markdown\s*\('
+      - pattern-not-regex: "\\{!!\\s*__\\s*\\("
+      - pattern-not-regex: '\{!!\s*e\s*\('
+      # Laravel exception-renderer trusted content (framework own templates):
+      # getter method calls on the bound $exception/$previous objects and the
+      # constant context variables the renderer injects.
+      - pattern-not-regex: '\{!!\s*\$(exception|previous)\b[^!]*->\w+\s*\([^!]*\)\s*!!\}'
+      - pattern-not-regex: '\{!!\s*\$(routeParametersContext|sql|value)\s*!!\}'

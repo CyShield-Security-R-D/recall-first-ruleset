@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.typescript.react.setattribute-event-handler
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      A non-constant value is set as an inline event handler or a URL-bearing
+      attribute (`on*`, `href`, `src`, `srcdoc`, `action`, `formaction`,
+      `xlink:href`) via `element.setAttribute(...)`. Setting an event-handler
+      attribute (`onclick`, `onload`, etc.) to a string executes it as JavaScript
+      when the event fires. Setting a URL attribute to a `javascript:`/`data:`
+      value also executes code. Both paths produce DOM-based Cross-Site Scripting
+      (XSS). Set content through `textContent`, use typed DOM properties with
+      validated values, or bind through React state rather than mutating the DOM
+      directly.
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [react, typescript]
+      references:
+        - "https://owasp.org/www-community/attacks/DOM_Based_XSS"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://developer.mozilla.org/en-US/docs/Web/API/Element/setAttribute"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: $EL.setAttribute($ATTR, $VAL)
+      - metavariable-regex:
+          metavariable: $ATTR
+          regex: (?i)^["'](on\w+|href|src|srcdoc|action|formaction|xlink:href|data)["']$
+      - metavariable-pattern:
+          metavariable: $VAL
+          patterns:
+            - pattern-not: '"..."'
+            - pattern-not: "`...`"
+            - pattern-not: sanitizeUrl(...)
+            - pattern-not: $S.sanitizeUrl(...)
+            - pattern-not: DOMPurify.sanitize(...)

@@ -1,0 +1,85 @@
+rules:
+- id: vygl.typescript.typeorm.querybuilder-where-injection-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into a TypeORM QueryBuilder condition
+    string (`where` / `andWhere` / `orWhere` / `having` / `andHaving` / `orHaving`). When the condition
+    is built by string concatenation or template interpolation the value is spliced into the SQL verbatim,
+    bypassing TypeORM''s parameter binding and enabling SQL injection. Use a placeholder and a parameters
+    object instead, e.g. `.where("user.id = :id", { id })` or `.andWhere("name = :name", { name })`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://typeorm.io/docs/query-builder/select-query-builder/#using-parameters-to-escape-data
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.typeorm.querybuilder-where-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $QB.where($COND, ...)
+      - pattern: $QB.where($COND)
+      - pattern: $QB.andWhere($COND, ...)
+      - pattern: $QB.andWhere($COND)
+      - pattern: $QB.orWhere($COND, ...)
+      - pattern: $QB.orWhere($COND)
+      - pattern: $QB.having($COND, ...)
+      - pattern: $QB.having($COND)
+      - pattern: $QB.andHaving($COND, ...)
+      - pattern: $QB.orHaving($COND, ...)
+    - pattern-not: $QB.where("...", ...)
+    - pattern-not: $QB.where("...")
+    - pattern-not: $QB.andWhere("...", ...)
+    - pattern-not: $QB.andWhere("...")
+    - pattern-not: $QB.orWhere("...", ...)
+    - pattern-not: $QB.orWhere("...")
+    - pattern-not: $QB.having("...", ...)
+    - pattern-not: $QB.having("...")
+    - pattern-not: $QB.andHaving("...", ...)
+    - pattern-not: $QB.orHaving("...", ...)
+    - focus-metavariable: $COND
+  pattern-sanitizers:
+  - pattern: parseInt(...)
+  - pattern: Number(...)
+  - pattern: Number.parseInt(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

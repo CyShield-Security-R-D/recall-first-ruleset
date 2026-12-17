@@ -1,0 +1,158 @@
+rules:
+- id: vygl.python.requests.user-controlled-proxy
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the proxy configuration of an outbound HTTP call (requests
+    proxies=, a Session.proxies assignment, or httpx proxy=/proxies=/ mounts=). An attacker who controls
+    the proxy can route the application's traffic (including credentials and auth headers) through a server
+    they own, enabling interception, credential theft, and request forgery. Never build proxy configuration
+    from user input; select proxies from a fixed server-side configuration only.
+  metadata:
+    cwe:
+    - 'CWE-441: Unintended Proxy or Intermediary (''Confused Deputy'')'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - python
+    - requests
+    - httpx
+    references:
+    - https://cwe.mitre.org/data/definitions/441.html
+    - https://requests.readthedocs.io/en/latest/user/advanced/#proxies
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import requests
+
+          ...
+
+          '
+      - pattern-inside: 'from requests import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import httpx
+
+          ...
+
+          '
+      - pattern-inside: 'from httpx import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib.request
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib.request import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib2
+
+          ...
+
+          '
+      - pattern-inside: 'import urllib3
+
+          ...
+
+          '
+      - pattern-inside: 'from urllib3 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import aiohttp
+
+          ...
+
+          '
+      - pattern-inside: 'from aiohttp import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import treq
+
+          ...
+
+          '
+      - pattern-inside: 'from treq import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'import httplib2
+
+          ...
+
+          '
+      - pattern-inside: 'from httplib2 import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: flask.request.json.get(...)
+        - pattern: request.args.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form.get(...)
+        - pattern: request.form[...]
+        - pattern: request.values.get(...)
+        - pattern: request.json.get(...)
+        - pattern: request.GET.get(...)
+        - pattern: request.GET[...]
+        - pattern: request.POST.get(...)
+        - pattern: request.data.get(...)
+        - pattern: request.data[...]
+        - pattern: request.query_params.get(...)
+        - pattern: request.query_params[...]
+        - pattern: request.path_params[...]
+        - pattern: self.get_argument(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: requests.$METHOD(..., proxies=$P, ...)
+    - pattern: $SESSION.$METHOD(..., proxies=$P, ...)
+    - pattern: httpx.Client(..., proxies=$P, ...)
+    - pattern: httpx.AsyncClient(..., proxies=$P, ...)
+    - pattern: httpx.Client(..., proxy=$P, ...)
+    - pattern: httpx.AsyncClient(..., proxy=$P, ...)
+    - pattern: httpx.Client(..., mounts=$P, ...)
+    - pattern: httpx.AsyncClient(..., mounts=$P, ...)
+    - pattern: httpx.$METHOD(..., proxies=$P, ...)
+    - pattern: httpx.$METHOD(..., proxy=$P, ...)
+    - pattern: $SESSION.proxies = $P
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

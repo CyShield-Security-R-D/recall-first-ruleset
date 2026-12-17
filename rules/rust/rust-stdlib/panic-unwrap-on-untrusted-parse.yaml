@@ -1,0 +1,42 @@
+rules:
+  - id: vygl.rust.rust-stdlib.panic-unwrap-on-untrusted-parse
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      `.unwrap()` / `.expect()` is called on the `Result`/`Option` produced by
+      parsing untrusted input (CLI args, env vars). Malformed input makes the
+      parse fail and the process panics, which on a long-running service is a
+      denial-of-service primitive. Handle the error path explicitly with
+      `match`, `?`, `unwrap_or`, or `ok_or` and return a controlled error
+      instead of panicking.
+    metadata:
+      cwe:
+        - "CWE-248: Uncaught Exception"
+        - "CWE-400: Uncontrolled Resource Consumption"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: LOW
+      category: security
+      subcategory: [denial-of-service]
+      technology: [rust, rust-stdlib]
+      references:
+        - "https://cwe.mitre.org/data/definitions/248.html"
+        - "https://doc.rust-lang.org/book/ch09-00-error-handling.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern-either:
+          - pattern: std::env::var($K)
+          - pattern: env::var($K)
+          - pattern: std::env::var($K).unwrap()
+          - pattern: env::var($K).unwrap()
+          - pattern: std::env::args().nth($N)
+          - pattern: env::args().nth($N)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $X.parse::<$T>().unwrap()
+          - pattern: $X.parse().unwrap()
+          - pattern: $X.parse::<$T>().expect($M)
+          - pattern: $X.parse().expect($M)
+          - pattern: serde_json::from_str($X).unwrap()
+          - pattern: serde_json::from_str($X).expect($M)

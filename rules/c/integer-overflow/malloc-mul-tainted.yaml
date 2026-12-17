@@ -1,0 +1,45 @@
+rules:
+  - id: vygl.c.integer-overflow.malloc-mul-tainted
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      An attacker-influenced value (from recv/read/fgets/argv/getenv/atoi/strtol)
+      flows into a multiplication used directly as the size argument of
+      malloc/realloc/alloca. On a 32-bit size_t the product can wrap around
+      (CWE-190), producing a smaller-than-expected buffer that later writes overrun
+      (CWE-131 / heap overflow). Validate each factor against a safe upper bound, or
+      use calloc(count, size) / __builtin_mul_overflow to detect the overflow.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/190.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: recv(...)
+      - pattern: read(...)
+      - pattern: fgets(...)
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: getenv(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: malloc($A * $B)
+              - pattern: realloc($P, $A * $B)
+              - pattern: alloca($A * $B)
+              - pattern: valloc($A * $B)

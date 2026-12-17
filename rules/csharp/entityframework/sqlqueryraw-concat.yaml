@@ -1,0 +1,38 @@
+rules:
+  - id: vygl.csharp.entityframework.sqlqueryraw-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      DbSet.SqlQueryRaw / DatabaseFacade.SqlQueryRaw (EF Core 7+) is called with
+      a SQL string built by concatenation or interpolation. SqlQueryRaw does NOT
+      parameterize interpolated values or concatenated fragments; the fully
+      expanded string is sent to the database verbatim, enabling SQL injection.
+      Use SqlQuery (FormattableString overload, EF Core 7+) which turns
+      interpolation holes into DbParameters, or pass positional {0} placeholders
+      with explicit parameters to SqlQueryRaw.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $X.SqlQueryRaw($A + $B, ...)
+          - pattern: $X.SqlQueryRaw<$T>($A + $B, ...)
+          - pattern: $X.SqlQueryRaw($"...", ...)
+          - pattern: $X.SqlQueryRaw<$T>($"...", ...)
+          - pattern: $X.SqlQueryRaw(string.Format(...), ...)
+          - pattern: $X.SqlQueryRaw<$T>(string.Format(...), ...)
+          - pattern: $X.SqlQueryRaw(string.Concat(...), ...)
+          - pattern: $X.SqlQueryRaw<$T>(string.Concat(...), ...)
+      - pattern-not: $X.SqlQueryRaw("..." + "...", ...)
+      - pattern-not: $X.SqlQueryRaw<$T>("..." + "...", ...)

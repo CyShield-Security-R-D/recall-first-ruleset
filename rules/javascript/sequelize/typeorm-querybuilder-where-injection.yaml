@@ -1,0 +1,126 @@
+rules:
+- id: vygl.javascript.sequelize.typeorm-querybuilder-where-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a TypeORM QueryBuilder condition method (.where() / .andWhere()
+    / .orWhere() / .having()) as a concatenated or template-literal string. The condition string is emitted
+    as raw SQL, so attacker input is injected into the query (SQL injection). Keep the condition a fixed
+    string with :named placeholders and pass the dynamic value via the parameters object: .where(''user.id
+    = :id'', { id }).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - typeorm
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://typeorm.io/select-query-builder#what-are-aliases-for
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''typeorm'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $VYGLIMPORT from ''typeorm''
+
+          ...
+
+          '
+      - pattern-inside: 'import {$VYGLIMPORT} from ''typeorm''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $VYGLIMPORT from ''typeorm''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.body[$K]
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.query[$K]
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+          - pattern: $REQ.params[$K]
+          - pattern: $REQ.headers
+          - pattern: $REQ.headers.$F
+          - pattern: $REQ.headers[$K]
+          - pattern: $REQ.cookies
+          - pattern: $REQ.cookies.$F
+          - pattern: $REQ.cookies[$K]
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $QB.where($COND, ...)
+      - pattern: $QB.where($COND)
+      - pattern: $QB.andWhere($COND, ...)
+      - pattern: $QB.andWhere($COND)
+      - pattern: $QB.orWhere($COND, ...)
+      - pattern: $QB.orWhere($COND)
+      - pattern: $QB.having($COND, ...)
+      - pattern: $QB.having($COND)
+      - pattern: $QB.andHaving($COND, ...)
+      - pattern: $QB.andHaving($COND)
+      - pattern: $QB.orHaving($COND, ...)
+      - pattern: $QB.orHaving($COND)
+      - pattern: $QB.orderBy($COND, ...)
+    - pattern-not: $QB.where("...", ...)
+    - pattern-not: $QB.where("...")
+    - pattern-not: $QB.andWhere("...", ...)
+    - pattern-not: $QB.andWhere("...")
+    - pattern-not: $QB.orWhere("...", ...)
+    - pattern-not: $QB.orWhere("...")
+    - pattern-not: $QB.having("...", ...)
+    - pattern-not: $QB.having("...")
+    - pattern-not: $QB.andHaving("...", ...)
+    - pattern-not: $QB.andHaving("...")
+    - pattern-not: $QB.orHaving("...", ...)
+    - pattern-not: $QB.orHaving("...")
+    - pattern-not: $QB.orderBy("...", ...)
+    - focus-metavariable: $COND
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

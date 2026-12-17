@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.rust.web.insecure-session-cookie
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      A session/auth cookie is created with the Secure or HttpOnly flag
+      explicitly disabled (actix `CookieSessionStore` / `Cookie::build` with
+      `.secure(false)` or `.http_only(false)`). This exposes the cookie to
+      theft over plaintext HTTP or via client-side scripts. Set
+      `.secure(true)`, `.http_only(true)`, and an appropriate SameSite policy.
+    metadata:
+      cwe:
+        - "CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [session, cookie]
+      technology: [rust, actix-web, actix-session]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/614.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: $C.secure(false)
+      - pattern: $C.http_only(false)
+      - pattern: $C.cookie_secure(false)
+      - pattern: $C.cookie_http_only(false)

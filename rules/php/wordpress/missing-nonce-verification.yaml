@@ -1,0 +1,95 @@
+rules:
+  - id: vygl.php.wordpress.missing-nonce-verification
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A state-changing WordPress action handler (wp_ajax_* / admin_post_* /
+      admin-post form processor) consumes request data and performs a privileged
+      write (update_option / update_post_meta / wp_insert_post / wp_update_post /
+      delete_post / wp_delete_post / $wpdb->query) but does not verify a nonce
+      with check_admin_referer(), check_ajax_referer(), or wp_verify_nonce().
+      Without nonce verification the handler is vulnerable to cross-site request
+      forgery (CSRF). Add a nonce field on output and verify it before processing.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [csrf]
+      technology: [php, wordpress]
+      references:
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+        - "https://developer.wordpress.org/apis/security/nonces/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                update_option(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                update_post_meta(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_insert_post(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_update_post(...);
+                ...
+              }
+          - pattern: |
+              function $HANDLER(...) {
+                ...
+                wp_delete_post(...);
+                ...
+              }
+      - pattern-either:
+          - pattern-inside: |
+              function $HANDLER(...) {
+                ...
+                $_POST[...];
+                ...
+              }
+          - pattern-inside: |
+              function $HANDLER(...) {
+                ...
+                $_REQUEST[...];
+                ...
+              }
+          - pattern-inside: |
+              function $HANDLER(...) {
+                ...
+                $_GET[...];
+                ...
+              }
+      - pattern-not: |
+          function $HANDLER(...) {
+            ...
+            check_admin_referer(...);
+            ...
+          }
+      - pattern-not: |
+          function $HANDLER(...) {
+            ...
+            check_ajax_referer(...);
+            ...
+          }
+      - pattern-not: |
+          function $HANDLER(...) {
+            ...
+            wp_verify_nonce(...);
+            ...
+          }

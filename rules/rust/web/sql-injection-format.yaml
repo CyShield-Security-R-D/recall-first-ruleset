@@ -1,0 +1,60 @@
+rules:
+  - id: vygl.rust.web.sql-injection-format
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data (web::Query/Path/Json/Form extractor) flows into a
+      SQL string built with format!/concatenation and then executed via sqlx /
+      diesel / rusqlite. This enables SQL injection. Use parameterized queries
+      (bind parameters / sqlx::query!) instead of interpolating user input.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, actix-web, axum, sqlx]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+          - pattern-either:
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Json<$T>, ...) {...}"
+    pattern-sinks:
+      - pattern-either:
+          - pattern: sqlx::query(...)
+          - pattern: query(...)
+          - pattern: sqlx::query::<$DB>(...)
+          - pattern: sqlx::query_as(...)
+          - pattern: sqlx::query_as::<$DB, $T>(...)
+          - pattern: query_as(...)
+          - pattern: sqlx::query_scalar(...)
+          - pattern: sqlx::raw_sql(...)
+          - pattern: $CONN.execute(...)
+          - pattern: $CONN.query(...)
+          - pattern: $CONN.query_one(...)
+          - pattern: $CONN.query_first(...)
+          - pattern: $CONN.query_drop(...)
+          - pattern: $CONN.query_row(...)
+          - pattern: $CONN.batch_execute(...)
+          - pattern: $CONN.simple_query(...)
+          - pattern: diesel::sql_query(...)
+          - pattern: sql_query(...)
+          - pattern: Statement::from_string(...)

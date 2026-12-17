@@ -1,0 +1,79 @@
+rules:
+- id: vygl.python.sqlalchemy.create-engine-insecure-tls-disabled
+  languages:
+  - python
+  severity: WARNING
+  message: A SQLAlchemy database connection disables TLS or certificate verification (e.g. `sslmode=disable`, `ssl=False`, `ssl_disabled=True`, `check_hostname=False`, `cert_reqs=CERT_NONE`, `verify_cert=False`). This transmits credentials and query data in cleartext or accepts any server certificate, exposing the connection to eavesdropping and man-in-the-middle attacks. Use `sslmode=verify-full` (Postgres) or an equivalent that validates the server certificate and hostname against a trusted CA.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/engines.html#custom-dbapi-connect-arguments-on-connect-routines
+    - https://www.postgresql.org/docs/current/libpq-ssl.html
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: sqlalchemy.create_engine("$URL", ...)
+        - pattern: create_engine("$URL", ...)
+        - pattern: sqlalchemy.ext.asyncio.create_async_engine("$URL", ...)
+        - pattern: create_async_engine("$URL", ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: (?i).*(sslmode=disable|sslmode=allow|sslmode=prefer|ssl=false|ssl_disabled=true|ssl_verify_cert=false|verify_cert=false|ssl_verify_identity=false|tls=skip-verify).*
+    - pattern: 'sqlalchemy.create_engine(..., connect_args={..., "sslmode": "disable", ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "sslmode": "disable", ...}, ...)'
+    - pattern: 'sqlalchemy.create_engine(..., connect_args={..., "ssl_disabled": True, ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "ssl_disabled": True, ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "check_hostname": False, ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "cert_reqs": ssl.CERT_NONE, ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "verify_cert": False, ...}, ...)'
+    - pattern: 'create_async_engine(..., connect_args={..., "ssl": False, ...}, ...)'
+    - pattern: 'create_engine(..., connect_args={..., "ssl": False, ...}, ...)'

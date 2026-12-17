@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.typescript.angular.jwt-in-localstorage
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      An authentication token / JWT is persisted in `localStorage` (or
+      `sessionStorage`). Web Storage is readable by any JavaScript on the origin,
+      so a single XSS flaw lets an attacker exfiltrate the token and hijack the
+      session; storage also survives until explicitly cleared. Store session
+      tokens in a `HttpOnly`, `Secure`, `SameSite` cookie managed by the server,
+      or keep short-lived access tokens only in memory and refresh them silently.
+    metadata:
+      cwe:
+        - "CWE-922: Insecure Storage of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [storage]
+      technology: [angular, typescript]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage"
+        - "https://cwe.mitre.org/data/definitions/922.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, $V)
+          - pattern: sessionStorage.setItem($K, $V)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(token|jwt|auth|access|refresh|secret|password|credential).*

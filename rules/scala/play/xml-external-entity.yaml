@@ -1,0 +1,51 @@
+rules:
+  - id: vygl.scala.play.xml-external-entity
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted request data is parsed with scala.xml.XML, which by default
+      resolves external entities and DTDs. An attacker can supply a crafted
+      document to read local files, perform SSRF, or trigger a billion-laughs
+      denial of service (XML External Entity injection). Parse with a hardened
+      factory that disables DOCTYPE/external entities, or avoid XML for untrusted
+      input.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [scala, play]
+      references:
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # Anchor: the request must be a Play Action/handler-bound request
+              - pattern-inside: "Action { $REQ => ... }"
+              - pattern-inside: "Action.async { $REQ => ... }"
+              - pattern-inside: "Action($BP) { $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { $REQ => ... }"
+              - pattern-inside: "Action { implicit $REQ => ... }"
+              - pattern-inside: "Action.async { implicit $REQ => ... }"
+              - pattern-inside: "Action($BP) { implicit $REQ => ... }"
+              - pattern-inside: "Action.async($BP) { implicit $REQ => ... }"
+          - pattern-either:
+              - pattern: $REQ.body.asText.get
+              - pattern: $REQ.body.asText.getOrElse(...)
+              - pattern: $REQ.getQueryString(...)
+              - pattern: $REQ.body.asXml
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: 'scala.xml.XML.loadString($X)'
+              - pattern: 'XML.loadString($X)'
+              - pattern: 'scala.xml.XML.load($X)'
+              - pattern: 'XML.load($X)'
+              - pattern: 'XML.loadFile($X)'

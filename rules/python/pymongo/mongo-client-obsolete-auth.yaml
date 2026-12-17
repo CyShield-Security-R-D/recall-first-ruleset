@@ -1,0 +1,61 @@
+rules:
+- id: vygl.python.pymongo.mongo-client-obsolete-auth
+  languages:
+  - python
+  severity: WARNING
+  message: 'A pymongo `MongoClient` is configured with an obsolete authentication mechanism. `MONGODB-CR` is the legacy MongoDB challenge-response mechanism: it was deprecated in MongoDB 3.0 and removed entirely in MongoDB 4.0. It transmits a weak MD5-based credential digest and is vulnerable to credential replay and offline cracking. Continuing to request it forces a downgrade to insecure authentication (or silently fails on modern servers). Use a modern SCRAM mechanism instead (`authMechanism=''SCRAM-SHA-256''`, or `SCRAM-SHA-1` for older clusters), or an x.509 / Kerberos / AWS-IAM mechanism as appropriate.'
+  metadata:
+    cwe:
+    - 'CWE-477: Use of Obsolete Function'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - crypto
+    technology:
+    - python
+    - pymongo
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/477.html
+    - https://www.mongodb.com/docs/manual/core/security-scram/
+    - https://pymongo.readthedocs.io/en/stable/examples/authentication.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import pymongo
+
+        ...
+
+        '
+    - pattern-inside: 'from pymongo import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import bson
+
+        ...
+
+        '
+    - pattern-inside: 'from bson import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import motor
+
+        ...
+
+        '
+    - pattern-inside: 'from motor import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: MongoClient(..., authMechanism="MONGODB-CR", ...)
+    - pattern: pymongo.MongoClient(..., authMechanism="MONGODB-CR", ...)
+    - pattern: MongoClient(..., authMechanism='MONGODB-CR', ...)
+    - pattern: pymongo.MongoClient(..., authMechanism='MONGODB-CR', ...)

@@ -1,0 +1,41 @@
+rules:
+  - id: vygl.ruby.ruby-stdlib.divide-by-zero
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Integer division by a constant zero. In Ruby, dividing an Integer by 0
+      (e.g. `n / 0`, or `n / z` where z is a literal 0) raises ZeroDivisionError
+      at runtime, which can crash the process or be triggered as a
+      denial-of-service. Note that float division (e.g. `1.0 / 0`) returns
+      Infinity and does NOT raise. Validate the divisor before dividing, or
+      coerce operands to Float when an Infinity/NaN result is acceptable.
+    metadata:
+      cwe:
+        - "CWE-369: Divide By Zero"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: MEDIUM
+      category: security
+      subcategory: [denial-of-service]
+      technology: [ruby]
+      references:
+        - "https://cwe.mitre.org/data/definitions/369.html"
+        - "https://owasp.org/Top10/A04_2021-Insecure_Design/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          # division by a literal integer zero
+          - pattern: $X / 0
+          # division by a variable that was assigned a literal integer zero
+          - patterns:
+              - pattern: $X / $Z
+              - pattern-inside: |
+                  $Z = 0
+                  ...
+      # exclude float dividends: `1.0 / 0` returns Infinity, not an error
+      - metavariable-pattern:
+          metavariable: $X
+          patterns:
+            - pattern-not-regex: '^[0-9]+\.[0-9]'
+      # exclude explicit float zero divisor
+      - pattern-not: $X / 0.0

@@ -1,0 +1,54 @@
+rules:
+- id: vygl.javascript.jsonwebtoken.jose-jwk-none-key
+  languages:
+  - javascript
+  severity: ERROR
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''jose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''jose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''jose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: JWK.None
+    - pattern: $JOSE.JWK.None
+    - pattern: JWT.verify($TOKEN, JWK.None, ...)
+    - pattern: JWT.verify($TOKEN, $JOSE.JWK.None, ...)
+    - pattern: $JOSE.JWT.verify($TOKEN, JWK.None, ...)
+    - pattern: $JOSE.JWT.verify($TOKEN, $JOSE.JWK.None, ...)
+  - pattern-not: JWK.None.toJWK
+  message: 'A JWT is verified using jose''s `JWK.None` key (the "none" / unsecured JWS key). Verifying a token against `JWK.None` accepts tokens whose JWS header declares `alg: none`, i.e. unsigned tokens. This defeats signature verification entirely: an attacker can forge arbitrary claims (user id, roles, expiry) and the token will be accepted as valid. Verify tokens with a real key for a fixed asymmetric or symmetric algorithm (e.g. `JWK.asKey(publicKey)` with RS256/ES256), and never use `JWK.None`.'
+  metadata:
+    cwe:
+    - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'
+    - 'CWE-347: Improper Verification of Cryptographic Signature'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - jwt
+    - crypto
+    technology:
+    - javascript
+    - jose
+    references:
+    - https://cwe.mitre.org/data/definitions/327.html
+    - https://datatracker.ietf.org/doc/html/rfc7518#section-3.6
+    vygl_provenance: net-new

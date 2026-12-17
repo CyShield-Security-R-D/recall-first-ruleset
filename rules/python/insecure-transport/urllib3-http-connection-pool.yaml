@@ -1,0 +1,42 @@
+rules:
+- id: vygl.python.insecure-transport.urllib3-http-connection-pool
+  languages:
+  - python
+  severity: WARNING
+  message: |
+    The application creates an unencrypted `HTTPConnectionPool` from `urllib3`.
+    This opens a plain-HTTP connection pool, so every request issued through it
+    transmits data and credentials in cleartext, exposing sensitive information
+    to network eavesdroppers and man-in-the-middle attackers.
+
+    Use the TLS-protected `HTTPSConnectionPool` (or build a pool with
+    `urllib3.PoolManager()` targeting `https://` URLs) so traffic is encrypted:
+
+    ```
+    import urllib3
+    pool = urllib3.HTTPSConnectionPool("example.com")
+    ```
+  patterns:
+  - pattern-either:
+    - pattern: $MOD.HTTPConnectionPool(...)
+    - pattern: HTTPConnectionPool(...)
+  # do not flag the encrypted variant; HTTPSConnectionPool must never match
+  - pattern-not: $MOD.HTTPSConnectionPool(...)
+  - pattern-not: HTTPSConnectionPool(...)
+  metadata:
+    shortDescription: Cleartext urllib3 HTTPConnectionPool
+    category: security
+    subcategory:
+    - crypto
+    confidence: HIGH
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    technology:
+    - python
+    - urllib3
+    references:
+    - https://urllib3.readthedocs.io/en/stable/reference/urllib3.connectionpool.html
+    - https://cwe.mitre.org/data/definitions/319.html
+    vygl_provenance: net-new

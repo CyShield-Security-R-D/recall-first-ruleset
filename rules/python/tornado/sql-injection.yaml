@@ -1,0 +1,109 @@
+rules:
+- id: vygl.python.tornado.sql-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data from a Tornado RequestHandler (get_argument / get_query_argument / get_body_argument
+    / get_cookie / path_args / request.* ) is concatenated or interpolated into a SQL string that is then
+    executed via a DB-API cursor (cursor.execute / executemany) or a raw connection. Tornado ships no
+    ORM, so apps wire raw drivers (psycopg2, aiomysql, momoko) and build queries by f-string / % / + from
+    request arguments, allowing SQL injection. Pass user values as query parameters (e.g. cur.execute("...
+    WHERE id = %s", (uid,))) instead of building the SQL string yourself.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    - sql
+    technology:
+    - python
+    - tornado
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/tornado/sql-injection.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import tornado
+
+          ...
+
+          '
+      - pattern-inside: 'import tornado.$ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from tornado import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: self.get_argument(...)
+        - pattern: self.get_arguments(...)
+        - pattern: self.get_query_argument(...)
+        - pattern: self.get_query_arguments(...)
+        - pattern: self.get_body_argument(...)
+        - pattern: self.get_body_arguments(...)
+        - pattern: self.get_cookie(...)
+        - pattern: self.path_args[...]
+        - pattern: self.path_kwargs[...]
+        - pattern: self.request.arguments[...]
+        - pattern: self.request.body
+        - pattern: self.request.headers.get(...)
+        - pattern: self.request.uri
+        - pattern: self.request.query
+        - pattern: self.request.full_url()
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CUR.execute($SQL, ...)
+      - pattern: $CUR.execute($SQL)
+      - pattern: $CUR.executemany($SQL, ...)
+      - pattern: $CUR.executemany($SQL)
+      - pattern: $CUR.executescript($SQL)
+      - pattern: $CUR.callproc($SQL, ...)
+      - pattern: $CUR.fetch($SQL, ...)
+      - pattern: $CUR.fetch($SQL)
+      - pattern: $CUR.fetchrow($SQL, ...)
+      - pattern: $CUR.fetchrow($SQL)
+      - pattern: $CUR.fetchval($SQL, ...)
+      - pattern: $CUR.fetchval($SQL)
+    - pattern-not: $CUR.execute("...", ...)
+    - pattern-not: $CUR.execute("...")
+    - pattern-not: $CUR.executemany("...", ...)
+    - pattern-not: $CUR.executemany("...")
+    - pattern-not: $CUR.executescript("...")
+    - pattern-not: $CUR.callproc("...", ...)
+    - pattern-not: $CUR.fetch("...", ...)
+    - pattern-not: $CUR.fetch("...")
+    - pattern-not: $CUR.fetchrow("...", ...)
+    - pattern-not: $CUR.fetchval("...", ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

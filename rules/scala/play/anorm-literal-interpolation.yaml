@@ -1,0 +1,26 @@
+rules:
+  - id: vygl.scala.play.anorm-literal-interpolation
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      An Anorm SQL string interpolation uses the literal-splice operator '#$',
+      which inserts the value directly into the query text instead of binding it
+      as a parameter. If the value is attacker-controlled this is SQL injection.
+      Use a plain '$value' interpolation so Anorm binds it, or validate the value
+      against a strict allow-list when a dynamic identifier is unavoidable.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [scala, play, anorm]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://playframework.github.io/anorm/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-regex: '\bSQL"("")?[^"]*#\$'

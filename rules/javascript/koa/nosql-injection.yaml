@@ -1,0 +1,82 @@
+rules:
+- id: vygl.javascript.koa.nosql-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted Koa request data (often an entire ctx.request.body / ctx.query object) flows into
+    a MongoDB query method such as find(), findOne(), update(), or deleteOne(). Because parsed bodies/queries
+    are objects, an attacker can submit operator payloads like {"$ne": null} or {"$gt": ""} to bypass
+    authentication or exfiltrate data (NoSQL injection). Cast inputs to their expected scalar types (String(...),
+    Number(...)) and reject any value that is an object, or validate with a schema before querying.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - koa
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: function ($CTX, $NEXT) { ... }
+      - pattern-inside: function ($CTX) { ... }
+      - pattern-inside: async function ($CTX, $NEXT) { ... }
+      - pattern-inside: async function ($CTX) { ... }
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.request.query
+      - pattern: $CTX.request.query.$F
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.params.$F
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COL.find(...)
+    - pattern: $COL.findOne(...)
+    - pattern: $COL.findOneAndUpdate(...)
+    - pattern: $COL.findOneAndDelete(...)
+    - pattern: $COL.update(...)
+    - pattern: $COL.updateOne(...)
+    - pattern: $COL.updateMany(...)
+    - pattern: $COL.deleteOne(...)
+    - pattern: $COL.deleteMany(...)
+    - pattern: $COL.remove(...)
+    - pattern: $COL.count(...)
+    - pattern: $COL.countDocuments(...)
+    - pattern: $COL.aggregate(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

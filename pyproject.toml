@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vygl-rules"
+dynamic = ["version"]
+description = "Portable runner, security-knowledge contracts, and evaluation tooling for the vygl-rules OpenGrep/Semgrep ruleset."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+# Deliberately small: YAML for rules/knowledge, jsonschema for the contracts.
+# The scanning engine (opengrep or semgrep) is an external executable, and no
+# model provider SDK is required -- real inference adapters use the stdlib HTTP
+# client and are only reached when explicitly configured.
+dependencies = [
+    "pyyaml>=6.0",
+    "jsonschema>=4.18",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+# Only needed for `--provider anthropic`; imported lazily, never by default.
+anthropic = ["anthropic"]
+
+[project.scripts]
+vygl-rules = "vygl_rules.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "vygl_rules.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["vygl_rules*"]
+
+[tool.setuptools.package-data]
+vygl_rules = ["contracts/*.json", "prompts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "engine: needs an opengrep or semgrep executable on PATH (skipped otherwise)",
+    "network: needs network access (never run by default CI)",
+]

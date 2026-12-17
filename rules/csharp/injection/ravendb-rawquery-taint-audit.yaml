@@ -1,0 +1,66 @@
+rules:
+- id: vygl.csharp.injection.ravendb-rawquery-taint-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a RavenDB raw RQL query
+    string (session.Advanced.RawQuery / AsyncRawQuery) built by concatenation or interpolation. RavenDB
+    executes the query text verbatim, so injected values can alter the query logic and leak documents.
+    Use session.Query<T> LINQ expression APIs (which auto-parameterize) or pass values as .AddParameter("name",
+    value) bindings on a constant RQL string.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - ravendb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://ravendb.net/docs/article-page/latest/Csharp/client-api/session/querying/how-to-query
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.ravendb-rawquery-taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $SESSION.Advanced.RawQuery<$T>($Q)
+      - pattern: $SESSION.Advanced.AsyncRawQuery<$T>($Q)
+    - pattern-not: $SESSION.Advanced.$M<$T>("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

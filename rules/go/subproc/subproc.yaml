@@ -1,0 +1,51 @@
+# License: Apache 2.0 (c) gosec
+# Modified for vygl-rules: rule id renamed, metadata edited, patterns changed, message changed.
+rules:
+  - id: vygl.go.subproc.subproc
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A non-constant value is used as the executable name in exec.Command,
+      exec.CommandContext, syscall.ForkExec, or syscall.StartProcess. When the
+      program name or path is attacker-influenced (e.g. from os.Args, os.Getenv,
+      or any user-supplied variable), an adversary can run an arbitrary binary.
+      Use a hardcoded set of allowed program names via a switch or allowlist map,
+      never pass a user-controlled value as the executable path.
+    metadata:
+      shortDescription: Improper neutralization of special elements used in an OS command ('OS Command Injection')
+      security-severity: High
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A1:2017-Injection"
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [go, os/exec]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://pkg.go.dev/os/exec"
+        - "https://pkg.go.dev/syscall"
+      vygl_provenance: vendored
+      vygl_source: gitlab-sast-rules
+      vygl_source_id: go_subproc_rule-subproc
+      vygl_license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: exec.CommandContext($CTX, $EXE, ...)
+              - pattern-not: exec.CommandContext($CTX, "...", ...)
+          - patterns:
+              - pattern: exec.Command($EXE, ...)
+              - pattern-not: exec.Command("...", ...)
+          - patterns:
+              - pattern: syscall.ForkExec($EXE, ...)
+              - pattern-not: syscall.ForkExec("...", ...)
+          - patterns:
+              - pattern: syscall.StartProcess($EXE, ...)
+              - pattern-not: syscall.StartProcess("...", ...)
+          - patterns:
+              - pattern: os.StartProcess($EXE, ...)
+              - pattern-not: os.StartProcess("...", ...)

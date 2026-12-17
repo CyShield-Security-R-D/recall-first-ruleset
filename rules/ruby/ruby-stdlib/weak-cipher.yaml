@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.ruby.ruby-stdlib.weak-cipher
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Use of a broken or risky symmetric cipher (DES, 3DES/DES-EDE3, RC4, RC2,
+      Blowfish) or ECB mode via OpenSSL::Cipher. These are cryptographically weak.
+      Use AES-256 in an authenticated mode such as GCM, with a random IV.
+    patterns:
+      - pattern-either:
+          - pattern: OpenSSL::Cipher::DES.new(...)
+          - pattern: OpenSSL::Cipher::RC4.new(...)
+          - pattern: OpenSSL::Cipher::Blowfish.new(...)
+          - pattern: OpenSSL::Cipher.new("DES")
+          - pattern: OpenSSL::Cipher.new("RC4")
+          - pattern: OpenSSL::Cipher.new("RC2")
+          - pattern: OpenSSL::Cipher.new("DES-EDE3-CBC")
+          - pattern: OpenSSL::Cipher.new("BF-CBC")
+          - pattern-regex: 'OpenSSL::Cipher\.new\(\s*["''](?i:des|rc4|rc2|bf|[a-z0-9-]*-ecb)[a-z0-9-]*["'']'
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [ruby]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/327.html"
+      vygl_provenance: net-new

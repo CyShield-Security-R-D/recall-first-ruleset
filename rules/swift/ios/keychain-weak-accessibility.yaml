@@ -1,0 +1,28 @@
+rules:
+  - id: vygl.swift.ios.keychain-weak-accessibility
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A Keychain item is stored with a weak accessibility class
+      (kSecAttrAccessibleAlways or kSecAttrAccessibleAlwaysThisDeviceOnly). These
+      classes make the secret readable even while the device is locked and, for
+      the non-ThisDeviceOnly variant, allow it to migrate to a restored backup.
+      Use kSecAttrAccessibleWhenUnlockedThisDeviceOnly or
+      kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly so the secret is bound to an
+      unlocked, passcode-protected device.
+    metadata:
+      cwe:
+        - "CWE-312: Cleartext Storage of Sensitive Information"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: HIGH
+      category: security
+      subcategory: [storage, access-control]
+      technology: [swift, ios, keychain]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06d-Testing-Data-Storage/"
+        - "https://developer.apple.com/documentation/security/ksecattraccessible"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: kSecAttrAccessibleAlways
+      - pattern: kSecAttrAccessibleAlwaysThisDeviceOnly

@@ -1,0 +1,53 @@
+rules:
+- id: vygl.go.go-stdlib.world-writable-file
+  languages:
+  - go
+  severity: WARNING
+  message: A file or directory is being created with permission bits that grant write access to "other" (the world-writable bit, e.g. 0666/0777/0002). Any local user can then modify the file's contents, enabling tampering, privilege escalation, or planting of malicious data. Restrict the mode to the owner (e.g. 0600 for files, 0700 for directories), or 0640/0750 if a trusted group needs read access.
+  metadata:
+    cwe:
+    - 'CWE-732: Incorrect Permission Assignment for Critical Resource'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - access-control
+    technology:
+    - go
+    - os
+    references:
+    - https://pkg.go.dev/os#OpenFile
+    - https://cwe.mitre.org/data/definitions/732.html
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import "os"
+
+        ...
+
+        '
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: os.OpenFile($PATH, $FLAG, $MODE)
+        - pattern: os.WriteFile($PATH, $DATA, $MODE)
+        - pattern: os.Mkdir($PATH, $MODE)
+        - pattern: os.MkdirAll($PATH, $MODE)
+        - pattern: os.Chmod($PATH, $MODE)
+        - pattern: $F.Chmod($MODE)
+      - metavariable-comparison:
+          metavariable: $MODE
+          comparison: $MODE % 8 >= 2
+    - patterns:
+      - pattern-either:
+        - pattern: os.OpenFile($PATH, $FLAG, $MODE)
+        - pattern: os.WriteFile($PATH, $DATA, $MODE)
+        - pattern: os.Mkdir($PATH, $MODE)
+        - pattern: os.MkdirAll($PATH, $MODE)
+        - pattern: os.Chmod($PATH, $MODE)
+        - pattern: $F.Chmod($MODE)
+      - metavariable-regex:
+          metavariable: $MODE
+          regex: ^0[oO][0-7]*[2367]$

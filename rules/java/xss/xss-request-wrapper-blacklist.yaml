@@ -1,0 +1,59 @@
+rules:
+  - id: vygl.java.xss.xss-request-wrapper-blacklist
+    languages: [java]
+    severity: WARNING
+    message: >-
+      This class extends `HttpServletRequestWrapper` and attempts to sanitize
+      Cross-Site Scripting (XSS) payloads with a regular-expression blacklist
+      (`String.replaceAll(...)` / `Pattern.compile(...).matcher(...).replaceAll(...)`).
+      Blacklist-based XSS stripping is fundamentally insecure: it is trivially
+      bypassed by case variation, broken tags, malformed/partial tags, alternate
+      encodings (HTML entities, URL/Unicode escapes), and attribute-based vectors
+      that the patterns do not anticipate. Because the wrapped request appears
+      "sanitized", downstream code is given a false sense of safety and renders
+      attacker-controlled markup or script, leading to stored or reflected XSS.
+      Do not filter dangerous strings out of input. Instead, perform
+      context-aware output encoding at the point of use (e.g.
+      `org.owasp.encoder.Encode.forHtml(...)`,
+      `org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)`, or your
+      template engine's auto-escaping) and rely on a vetted library
+      (OWASP Java Encoder / ESAPI) rather than a hand-rolled regex filter.
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              class $W extends HttpServletRequestWrapper {
+                ...
+              }
+          - pattern-inside: |
+              class $W extends javax.servlet.http.HttpServletRequestWrapper {
+                ...
+              }
+          - pattern-inside: |
+              class $W extends jakarta.servlet.http.HttpServletRequestWrapper {
+                ...
+              }
+      - pattern-either:
+          - pattern: $V = $P.matcher($IN).replaceAll(...)
+          - pattern: $V = $IN.replaceAll($RE, ...)
+          - pattern: return $P.matcher($IN).replaceAll(...);
+          - pattern: return $IN.replaceAll($RE, ...);
+      # Proper, library-based output encoding is not a blacklist filter.
+      - pattern-not: $V = org.owasp.encoder.Encode.$M(...)
+      - pattern-not: $V = org.owasp.esapi.ESAPI.encoder().$M(...)
+      - pattern-not: $V = $IN.replaceAll("\\0", ...)
+      - pattern-not: $V = $IN.replaceAll("\0", ...)
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "A7:2017-Cross-Site Scripting (XSS)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xss]
+      technology: [java, servlet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/79.html"
+        - "https://owasp.org/www-project-java-encoder/"
+      vygl_provenance: net-new

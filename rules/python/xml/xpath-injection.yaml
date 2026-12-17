@@ -1,0 +1,121 @@
+rules:
+- id: vygl.python.xml.xpath-injection
+  languages:
+  - python
+  severity: ERROR
+  message: An XPath expression is built by string interpolation (%, .format(), f-string, or concatenation) and passed to an XPath evaluator (lxml Element.xpath / etree.XPath, or ElementTree find / findall / iterfind / findtext). If any interpolated value is attacker-controlled, they can inject XPath syntax to read sibling nodes, bypass predicates, or extract the entire document (XPath injection). Build a constant expression and pass user values as variables instead — lxml supports tree.xpath("//user[@id=$id]", id=value); never format input into the query string.
+  metadata:
+    cwe:
+    - 'CWE-643: Improper Neutralization of Data within XPath Expressions (''XPath Injection'')'
+    - 'CWE-91: XML Injection (aka Blind XPath Injection)'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - xpath
+    technology:
+    - python
+    - lxml
+    - xml
+    references:
+    - https://owasp.org/www-community/attacks/XPATH_Injection
+    - https://lxml.de/xpathxslt.html#the-xpath-method
+    - https://cwe.mitre.org/data/definitions/643.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'from lxml import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.dom import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.dom.minidom import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.dom.pulldom import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.etree import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.etree.ElementTree import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from xml.etree.cElementTree import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import lxml
+
+        ...
+
+        '
+    - pattern-inside: 'import lxml.etree
+
+        ...
+
+        '
+    - pattern-inside: 'import xml.dom.minidom
+
+        ...
+
+        '
+    - pattern-inside: 'import xml.dom.pulldom
+
+        ...
+
+        '
+    - pattern-inside: 'import xml.etree
+
+        ...
+
+        '
+    - pattern-inside: 'import xml.etree.ElementTree
+
+        ...
+
+        '
+    - pattern-inside: 'import xml.etree.cElementTree
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $X.xpath("..." % ...)
+    - pattern: $X.xpath("...".format(...))
+    - pattern: $X.xpath(f"...")
+    - pattern: $X.xpath($A + $B)
+    - pattern: lxml.etree.XPath("..." % ...)
+    - pattern: lxml.etree.XPath("...".format(...))
+    - pattern: lxml.etree.XPath(f"...")
+    - pattern: etree.XPath("..." % ...)
+    - pattern: etree.XPath(f"...")
+    - patterns:
+      - pattern-either:
+        - pattern: $X.find($Q % ...)
+        - pattern: $X.findall($Q % ...)
+        - pattern: $X.iterfind($Q % ...)
+        - pattern: $X.findtext($Q % ...)
+      - metavariable-regex:
+          metavariable: $Q
+          regex: ^(?s)['"].*[/\[].*['"]$
+    - pattern: $X.find(f"...")
+    - pattern: $X.findall(f"...")
+    - pattern: $X.iterfind(f"...")
+    - pattern: $X.findtext(f"...")

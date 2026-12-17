@@ -1,0 +1,77 @@
+rules:
+- id: vygl.typescript.trustbound.nextjs-session-trust-boundary-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data (`req.body`, `req.query`, `request.json()`,
+    `request.nextUrl.searchParams`) is stored directly into a Next.js session store (`iron-session` `session.<key>`,
+    `next-auth` session user object, or `cookies().set` with sensitive identity data). Writing attacker-controlled
+    values into a trusted session violates the trust boundary and can allow identity spoofing or privilege
+    escalation. Validate all inputs before storing; derive identity from a DB lookup or verified OAuth
+    claims, not raw request fields.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - nextjs
+    - iron-session
+    - next-auth
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/vvo/iron-session
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.trustbound.nextjs-session-trust-boundary
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SESSION.$KEY = ...
+    - pattern: $SESSION[...] = ...
+    - pattern: $SESSION.user = ...
+    - pattern: $SESSION.user.$F = ...
+    - pattern: Object.assign($SESSION, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

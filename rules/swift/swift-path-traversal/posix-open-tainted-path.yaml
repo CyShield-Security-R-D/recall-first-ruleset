@@ -1,0 +1,97 @@
+rules:
+  - id: vygl.swift.swift-path-traversal.posix-open-tainted-path
+    languages: [swift]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input flows into a POSIX/libc file API called from Swift
+      (fopen/freopen/open/openat/creat/opendir/access/stat/lstat/unlink/
+      remove/rename/mkdir/rmdir/symlink/link/realpath). These take a raw C
+      path with no sandbox enforcement, so an attacker-controlled path with
+      "../" sequences or an absolute path reads, overwrites, or deletes files
+      anywhere the process can reach (CWE-22 path traversal). Confine and
+      canonicalize the path under a fixed base directory before the call;
+      reject ".." segments and absolute paths.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [swift, posix, libc, darwin, glibc]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html"
+        - "https://pubs.opengroup.org/onlinepubs/9699919799/functions/open.html"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.filename/.fileName/.path/.stringValue/
+      # .userInput/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted values. The remaining
+      # sources are canonical iOS/Foundation input APIs rooted at free instances
+      # with no uniform lexical wrapper, and Swift has no Semgrep metavariable-type
+      # support.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:)/
+        httpBody/allHTTPHeaderFields, URL.query/.lastPathComponent, URLComponents.queryItems,
+        UITextField.text, UserDefaults.string(forKey:)) have no lexical wrapper to anchor and
+        Swift lacks metavariable-type; precision comes from the specific POSIX/libc file sinks
+        and the path-canonicalization sanitizers. Naming-convention pseudo-sources were removed.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / web request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $URL.lastPathComponent
+              - pattern: $COMP.queryItems
+              - pattern: $REQ.httpBody
+              - pattern: $REQ.allHTTPHeaderFields
+              # UI / user-entered text
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # pasteboard
+              - pattern: UIPasteboard.general.string
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fopen($P, ...)
+              - pattern: freopen($P, ...)
+              # `open` is a Swift access keyword and won't parse bare; match the
+              # module-qualified forms that POSIX code actually uses.
+              - pattern: Darwin.open($P, ...)
+              - pattern: Glibc.open($P, ...)
+              - pattern: creat($P, ...)
+              - pattern: opendir($P, ...)
+              - pattern: access($P, ...)
+              - pattern: stat($P, ...)
+              - pattern: lstat($P, ...)
+              - pattern: unlink($P, ...)
+              - pattern: remove($P, ...)
+              - pattern: rename($P, ...)
+              - pattern: mkdir($P, ...)
+              - pattern: rmdir($P, ...)
+              - pattern: symlink($P, ...)
+              - pattern: link($P, ...)
+              - pattern: readlink($P, ...)
+              - pattern: realpath($P, ...)
+              - pattern: chmod($P, ...)
+              - pattern: chown($P, ...)
+              - pattern: truncate($P, ...)
+              - pattern: mkfifo($P, ...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: $X.standardizedFileURL
+          - pattern: '$X.contains("..")'
+          - pattern: isPathWithinBase(...)
+          - pattern: sanitizePath(...)

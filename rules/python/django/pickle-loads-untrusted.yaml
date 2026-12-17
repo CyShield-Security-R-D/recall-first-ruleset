@@ -1,0 +1,77 @@
+rules:
+- id: vygl.python.django.pickle-loads-untrusted
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into an insecure deserialization sink (pickle.loads/load, cPickle/_pickle,
+    dill.loads/load, shelve.open, or jsonpickle.decode). Unpickling attacker-controlled bytes leads to
+    arbitrary code execution; there is no safe unpickler. Never deserialize untrusted input with pickle-family
+    loaders. Use a safe, schema-validated format such as json.loads() instead.
+  metadata:
+    cwe:
+    - 'CWE-502: Deserialization of Untrusted Data'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - deserialization
+    technology:
+    - python
+    - django
+    references:
+    - https://docs.python.org/3/library/pickle.html
+    - https://cwe.mitre.org/data/definitions/502.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: request.GET.get(...)
+    - pattern: request.GET[...]
+    - pattern: request.POST.get(...)
+    - pattern: request.POST[...]
+    - pattern: request.data.get(...)
+    - pattern: request.data[...]
+    - pattern: request.query_params.get(...)
+    - pattern: request.body
+    - pattern: request.read(...)
+    - pattern: request.FILES.get(...)
+    - pattern: request.FILES[...]
+    - pattern: request.META.get(...)
+    - pattern: request.headers.get(...)
+    - pattern: request.COOKIES.get(...)
+    - pattern: request.COOKIES[...]
+    - pattern: self.request.GET.get(...)
+    - pattern: self.request.POST.get(...)
+    - pattern: self.request.data.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: pickle.loads(...)
+    - pattern: pickle.load(...)
+    - pattern: cPickle.loads(...)
+    - pattern: cPickle.load(...)
+    - pattern: _pickle.loads(...)
+    - pattern: _pickle.load(...)
+    - pattern: dill.loads(...)
+    - pattern: dill.load(...)
+    - pattern: shelve.open(...)
+    - pattern: jsonpickle.decode(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

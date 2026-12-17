@@ -1,0 +1,586 @@
+# C# / .NET SAST Detection Knowledge Base (DKB)
+# Single source of truth for C#/.NET sink/source/sanitizer coverage.
+# RECALL-FIRST: sink lists are intentionally exhaustive (every overload/alias/wrapper).
+# Sink notation: "Type.Method(...)" means ANY overload of that method on that type
+# (or any type assignable to it, e.g. SqlCommand/OleDbCommand/etc all implement DbCommand).
+# Fully-qualified namespace noted where ambiguous. "*" = all ADO.NET provider variants
+# (System.Data.SqlClient, Microsoft.Data.SqlClient, Npgsql, MySql.Data, MySqlConnector,
+#  Oracle.ManagedDataAccess, System.Data.SQLite, System.Data.OleDb, System.Data.Odbc).
+classes:
+  - cwe: "CWE-89"
+    name: "SQL Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- ADO.NET core: command text built from concatenation/interpolation ---
+      # Applies across ALL providers (SqlCommand, NpgsqlCommand, MySqlCommand,
+      # OracleCommand, SQLiteCommand, OleDbCommand, OdbcCommand, OdbcCommand, DbCommand)
+      - "new SqlCommand(<concatenated/interpolated string>, ...)        (* all providers)"
+      - "DbCommand.CommandText = <concatenated/interpolated string>     (* all providers)"
+      - "SqlCommand.CommandText = ...  / NpgsqlCommand.CommandText = ... / MySqlCommand.CommandText = ..."
+      - "DbCommand.ExecuteReader() / ExecuteReaderAsync() with tainted CommandText (* all providers)"
+      - "DbCommand.ExecuteNonQuery() / ExecuteNonQueryAsync()           (* all providers)"
+      - "DbCommand.ExecuteScalar() / ExecuteScalarAsync()               (* all providers)"
+      - "DbCommand.ExecuteXmlReader() / ExecuteXmlReaderAsync()         (SqlCommand)"
+      - "SqlCommand.Prepare() over a tainted CommandText (binding does not help once text is tainted)"
+      - "SqlDataAdapter(<concatenated string>, connection)  / OleDbDataAdapter / MySqlDataAdapter / NpgsqlDataAdapter / OdbcDataAdapter"
+      - "DataAdapter.SelectCommand/InsertCommand/UpdateCommand/DeleteCommand.CommandText = <tainted>"
+      - "SqlCommandBuilder with tainted table/column identifiers"
+      # --- Critical nuance: parameters present but query text still concatenated ---
+      - "Parameterized command whose CommandText itself is concatenated/interpolated user input (the SqlParameter bindings do nothing once the text is tainted)"
+      - "Dynamic table/column/ORDER BY/sort-direction names spliced into CommandText (cannot be parameterized; needs allowlist)"
+      # --- Entity Framework Core: raw SQL APIs ---
+      - "DbSet<T>.FromSqlRaw(string, params object[])  with concatenated/interpolated string"
+      - "RelationalQueryableExtensions.FromSqlRaw(...)"
+      - "DbSet<T>.FromSql(FormattableString)  ONLY unsafe if the FormattableString was pre-built by concatenation ($\"...\" inline is safe)"
+      - "DbContext.Database.ExecuteSqlRaw(string, ...)  / ExecuteSqlRawAsync(...)"
+      - "DatabaseFacade.ExecuteSqlRaw / ExecuteSqlRawAsync with concatenated string"
+      - "DbSet<T>.SqlQueryRaw<T>(string, ...)  (EF Core 7+, scalar/keyless raw query)"
+      - "EF Core .FromSqlInterpolated/.ExecuteSqlInterpolated ONLY unsafe if FormattableString assembled from concatenation"
+      # --- Entity Framework 6 (legacy) ---
+      - "DbContext.Database.SqlQuery<T>(string, ...)  (EF6, concatenated)"
+      - "DbContext.Database.ExecuteSqlCommand(string, ...)  (EF6, concatenated)"
+      - "ObjectContext.ExecuteStoreQuery<T>(string, ...) / ExecuteStoreCommand(string, ...)"
+      - "ObjectQuery<T> / Entity SQL (ESQL) CreateQuery(string) built by concatenation"
+      # --- Dapper (string SQL is always raw; safety is from passing param object) ---
+      - "IDbConnection.Query<T>(<concatenated/interpolated sql>, ...)        (Dapper)"
+      - "IDbConnection.QueryAsync<T>(...) / QueryFirst / QueryFirstOrDefault / QuerySingle / QuerySingleOrDefault (+ Async)"
+      - "IDbConnection.QueryMultiple(...) / QueryMultipleAsync(...)"
+      - "IDbConnection.Execute(<concatenated sql>, ...) / ExecuteAsync(...)"
+      - "IDbConnection.ExecuteScalar<T>(...) / ExecuteScalarAsync(...)"
+      - "IDbConnection.ExecuteReader(...) / ExecuteReaderAsync(...)"
+      - "Dapper.SqlBuilder with raw concatenated fragments"
+      - "Dapper.Contrib / Dapper.FastCrud dynamic where-clause concatenation"
+      # --- Micro-ORMs / query builders ---
+      - "ServiceStack.OrmLite Db.SqlList<T>(string)/Db.Select(string)/Db.ExecuteSql(string) concatenated"
+      - "NHibernate ISession.CreateSQLQuery(string)  (native SQL)"
+      - "NHibernate ISession.CreateQuery(string)  (HQL injection)"
+      - "NHibernate ICriteria + Restrictions.Sql(string) / SQLCriterion with raw fragment"
+      - "LINQ to DB (linq2db) DataConnection.Query<T>(string) / Execute(string) concatenated"
+      - "RepoDb ExecuteQuery/ExecuteNonQuery/ExecuteScalar(string) concatenated"
+      - "PetaPoco / NPoco db.Query/Fetch/Execute(string) concatenated (not Sql.Builder params)"
+      - "SqlKata raw(string) / WhereRaw / SelectRaw / OrderByRaw with tainted fragment"
+      # --- NoSQL / document stores (injection family, folded here) ---
+      - "MongoDB BsonDocument.Parse(<concatenated JSON>) used as filter"
+      - "MongoDB collection.Find(new BsonDocument(\"$where\", <user JS>))  / $where with user-controlled JS"
+      - "MongoDB FilterDefinition built from raw user-controlled JSON string"
+      - "Cosmos DB Container.GetItemQueryIterator(new QueryDefinition(<concatenated SQL>))  (use .WithParameter instead)"
+      - "RavenDB session.Advanced.RawQuery<T>(<concatenated RQL>)"
+    sources:
+      # --- ASP.NET Core / MVC / Razor Pages / Minimal APIs ---
+      - "[FromQuery] / [FromRoute] / [FromBody] / [FromForm] / [FromHeader] bound action parameters"
+      - "Controller action parameters bound implicitly (model binding) from query/route/form"
+      - "[BindProperty] properties on Razor Page models"
+      - "HttpContext.Request.Query[...] / Request.Query.TryGetValue(...)"
+      - "HttpContext.Request.Form[...] / Request.Form.Files (IFormFile.FileName)"
+      - "HttpContext.Request.Headers[...] / Request.Cookies[...]"
+      - "HttpContext.Request.RouteValues[...]"
+      - "HttpContext.Request.Path / Request.PathBase / Request.QueryString.Value"
+      - "HttpContext.Request.Body / BodyReader (raw stream) / ReadFromJsonAsync<T>()"
+      - "Request.GetTypedHeaders() / Request.HasFormContentType form values"
+      - "Minimal API handler parameters (string id) bound from route/query, [AsParameters]"
+      - "Model bound DTO/ViewModel properties (any property populated from the request)"
+      # --- Legacy ASP.NET (System.Web) ---
+      - "Request.QueryString[...] / Request[...] / Request.Params[...]"
+      - "Request.Form[...] / Request.Files / HttpPostedFile.FileName"
+      - "Request.Cookies[...].Value / Request.Headers[...] / Request.ServerVariables[...]"
+      - "Request.Url / Request.RawUrl / Request.UrlReferrer / Request.PathInfo"
+      - "Request.InputStream / Request.BinaryRead(...)"
+      - "WebForms control state: TextBox.Text, control.Text, DropDownList.SelectedValue (post-back, user-controlled)"
+      # --- Other entry points ---
+      - "SignalR Hub method parameters"
+      - "gRPC service method request message fields"
+      - "WCF / ASMX service operation parameters"
+      - "Message queue / event payloads (Azure Service Bus, RabbitMQ, Kafka consumer message body)"
+      - "Deserialized JSON/XML bodies (System.Text.Json, Newtonsoft) once treated as untrusted"
+      - "Environment.GetEnvironmentVariable / config when attacker-influenced (context dependent)"
+    sanitizers:
+      - "Parameterized ADO.NET: SqlParameter / cmd.Parameters.Add / AddWithValue with placeholders (@p) and CONSTANT CommandText"
+      - "EF Core LINQ queries (Where/FirstOrDefault/etc) — auto-parameterized"
+      - "EF Core FromSqlInterpolated / ExecuteSqlInterpolated with an INLINE $\"...\" interpolated string (compiler captures args as DbParameters)"
+      - "EF Core FromSqlRaw/ExecuteSqlRaw with {0} placeholders + params object[] args (values become parameters)"
+      - "Dapper with anonymous/parameter object: Query(sql, new { id }) and @named placeholders + CONSTANT sql"
+      - "DbParameter / NpgsqlParameter / MySqlParameter / OracleParameter binding with constant text"
+      - "Strict allowlist (enum / dictionary lookup) for un-parameterizable identifiers (table/column/ORDER BY/ASC|DESC)"
+      - "int.TryParse / Guid.TryParse / numeric cast of a single token before splicing"
+    fp_traps:
+      - "Parameterized SqlCommand over a CONSTANT/literal CommandText (the @p binding is the safe path)"
+      - "EF Core LINQ method chains (no raw SQL string at all)"
+      - "FromSqlInterpolated/ExecuteSqlInterpolated with inline interpolation — SAFE (args auto-parameterized); only unsafe if the FormattableString was pre-concatenated"
+      - "Dapper call where sql is a const string and values pass via the param object"
+      - "Concatenation of compile-time constants / nameof() / typeof().Name only"
+      - "String interpolation that injects only literal/enum/whitelisted-identifier values"
+      - "ORM stored-procedure calls with CommandType.StoredProcedure + parameters"
+
+  - cwe: "CWE-79"
+    name: "Cross-Site Scripting (XSS)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- Razor (MVC views / Razor Pages) — Razor HTML-encodes by default; these bypass it ---
+      - "@Html.Raw(<tainted>)  (HtmlHelper.Raw)"
+      - "new HtmlString(<tainted>) / new HtmlString().ToString() rendered in view"
+      - "new Microsoft.AspNetCore.Html.HtmlString(<tainted>)"
+      - "MvcHtmlString.Create(<tainted>)  (legacy MVC5)"
+      - "IHtmlContent / IHtmlString returned to a view from tainted text (bypasses encoding)"
+      - "@Html.Raw(Json.Serialize(...)) / @Html.Raw(JsonConvert.SerializeObject(...)) embedding user data in <script> (use System.Text.Json HtmlEncode or @Json.Serialize)"
+      - "TagBuilder.InnerHtml.AppendHtml(<tainted>) / .SetHtmlContent(<tainted>)"
+      - "HtmlContentBuilder.AppendHtml(<tainted>)"
+      - "@Html.Encode misused as if it removed need for context-aware encoding in attribute/JS/URL contexts"
+      # --- Razor attribute/JS/URL contexts that Html-encoding does NOT cover ---
+      - "Tainted value inside <script> block in .cshtml (HTML-encoding ≠ JS-encoding)"
+      - "Tainted value inside an event handler / href=javascript: / style attribute (needs JS/URL/CSS encoder)"
+      - "Tainted value inside unquoted HTML attribute"
+      # --- Blazor ---
+      - "(MarkupString)<tainted>  / new MarkupString(<tainted>)  (renders raw HTML)"
+      - "Blazor @((MarkupString)userInput)"
+      - "JSRuntime.InvokeAsync(\"eval\"/\"document.write\", <tainted>) / InvokeVoidAsync with DOM-writing JS"
+      # --- Legacy WebForms / classic ASP.NET ---
+      - "Response.Write(<tainted>) / Response.Output.Write(<tainted>)"
+      - "HttpResponse.Write / Context.Response.Write(<tainted>)"
+      - "Literal.Text = <tainted> with Literal.Mode = PassThrough (encoding disabled)"
+      - "control.InnerHtml = <tainted> (HtmlGenericControl) / Page.RegisterStartupScript with tainted text"
+      - "<%= tainted %> in .aspx (un-encoded inline) vs <%: %> (encoded)"
+      - "ClientScriptManager.RegisterStartupScript / RegisterClientScriptBlock with tainted script"
+      # --- Minimal API / raw response writing ---
+      - "Results.Content(<tainted>, \"text/html\") / Content(tainted, \"text/html\")"
+      - "ContentResult { Content = <tainted>, ContentType = \"text/html\" }"
+      - "HttpResponse.WriteAsync(<tainted html>) with text/html content type"
+      - "return \"<html>...\" + tainted (string returned as text/html)"
+      # --- Reflected via headers/JSON to JS clients ---
+      - "Setting Content-Type text/html on a response body containing unencoded user input"
+    sources:
+      - "[FromQuery] / [FromRoute] / [FromBody] / [FromForm] / [FromHeader] / model-bound parameters & properties"
+      - "[BindProperty] Razor Page properties"
+      - "HttpContext.Request.Query / .Form / .Headers / .Cookies / .RouteValues / .Path"
+      - "Request.QueryString / Request.Form / Request.Params / Request.Cookies (System.Web)"
+      - "Request.Headers (esp. Referer, User-Agent, X-Forwarded-*) reflected in response"
+      - "WebForms control values (TextBox.Text etc.) reflected back"
+      - "Data read from DB/file that originated from user input (stored XSS)"
+      - "SignalR / WebSocket message payloads rendered in browser"
+    sanitizers:
+      - "Razor default output encoding (@model.Prop without Html.Raw) — context-aware HTML-encodes"
+      - "<%: %> syntax (WebForms 4.0+) — auto HTML-encodes"
+      - "HtmlEncoder.Default.Encode(...) / System.Text.Encodings.Web HtmlEncoder"
+      - "JavaScriptEncoder.Default.Encode(...) for <script> / JS-string contexts"
+      - "UrlEncoder.Default.Encode(...) for URL contexts"
+      - "Microsoft.Security.Application.Encoder (legacy AntiXSS) HtmlEncode/HtmlAttributeEncode/JavaScriptEncode/UrlEncode"
+      - "HttpUtility.HtmlEncode / WebUtility.HtmlEncode (HTML body context only — NOT attribute/JS/URL safe)"
+      - "HTML sanitizer allowlist library (HtmlSanitizer / Ganss.Xss) for rich-text that must stay HTML"
+      - "Content-Security-Policy header (defense-in-depth, not a primary sink sanitizer)"
+    fp_traps:
+      - "Plain @model.Property in Razor (auto-encoded) — NOT a finding"
+      - "<%: %> encoded output in WebForms"
+      - "Html.Raw over a constant/literal trusted string (e.g. Html.Raw(\"<br/>\"))"
+      - "Html.Raw(Json.Serialize(...)) where the JSON encoder HTML-escapes (System.Text.Json default escapes <>&) — context dependent"
+      - "MarkupString over a hard-coded/trusted constant"
+      - "Encoded value passed to Html.Raw (double-checking the encoder applied first)"
+
+  - cwe: "CWE-78"
+    name: "OS Command Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      # --- System.Diagnostics.Process ---
+      - "Process.Start(string fileName)  with tainted fileName"
+      - "Process.Start(string fileName, string arguments)  with tainted arguments"
+      - "Process.Start(string fileName, IEnumerable<string> arguments)  (.NET Core ArgumentList overload)"
+      - "Process.Start(string fileName, string userName, SecureString password, string domain)"
+      - "Process.Start(ProcessStartInfo)  where FileName/Arguments/ArgumentList are tainted"
+      - "new Process { StartInfo = new ProcessStartInfo { FileName=<tainted>, Arguments=<tainted> } }.Start()"
+      - "ProcessStartInfo.Arguments = <tainted>  (string form — shell/CommandLineToArgvW tokenization)"
+      - "ProcessStartInfo.ArgumentList.Add(<tainted>)  (safer per-arg, but tainted FileName still RCE)"
+      - "ProcessStartInfo.FileName = <tainted>  (lets attacker choose the executable)"
+      - "ProcessStartInfo.UseShellExecute = true  with tainted FileName (shell interprets, enables more injection / arbitrary file/URL launch)"
+      # --- Shell wrappers (the classic 'cmd /c' / 'bash -c' pattern) ---
+      - "Process.Start(\"cmd.exe\", \"/c \" + <tainted>)  / \"cmd\", \"/c ...\""
+      - "Process.Start(\"/bin/bash\", \"-c \\\"\" + <tainted> + \"\\\"\")  / \"bash\",\"-c\" / sh -c / powershell -Command"
+      - "Process.Start(\"powershell.exe\", \"-Command \" + <tainted>) / pwsh -c"
+      # --- PowerShell SDK ---
+      - "System.Management.Automation.PowerShell.AddScript(<tainted>).Invoke()"
+      - "PowerShell.AddCommand(<tainted>) / Runspace.CreatePipeline(<tainted command string>)"
+      - "ScriptBlock.Create(<tainted>).Invoke()"
+      # --- VB/COM/legacy shell helpers ---
+      - "Microsoft.VisualBasic.Interaction.Shell(<tainted>)"
+      - "WScript.Shell COM (IWshShell.Run/Exec) via interop with tainted command"
+      # --- CliWrap / Medallion.Shell / SharpShell-style wrappers ---
+      - "CliWrap Cli.Wrap(<tainted exe>).WithArguments(<tainted>) — arguments via raw string (WithArguments(string) is NOT auto-escaped)"
+      - "Medallion.Shell Command.Run(<tainted exe>, <tainted args>)"
+    sources:
+      - "[FromQuery]/[FromRoute]/[FromBody]/[FromForm]/[FromHeader]/model-bound params"
+      - "HttpContext.Request.Query/.Form/.Headers/.Cookies/.RouteValues"
+      - "Request.QueryString/.Form/.Params/.Cookies (System.Web)"
+      - "IFormFile.FileName (multipart upload filename — attacker controlled)"
+      - "Deserialized request body fields used as filename/argument"
+      - "Message-queue / webhook payloads passed to a process invocation"
+    sanitizers:
+      - "Use ProcessStartInfo.ArgumentList (per-argument list) AND a fixed/allowlisted FileName — avoids shell tokenization"
+      - "UseShellExecute = false with a constant FileName and ArgumentList entries"
+      - "Strict allowlist of permitted commands (dictionary/enum → fixed exe path), user only selects an index/key"
+      - "Validate arguments against a strict regex allowlist (e.g. ^[A-Za-z0-9_.-]+$) before use"
+      - "CliWrap WithArguments(IEnumerable<string>) (escapes each arg) over WithArguments(string)"
+    fp_traps:
+      - "Process.Start with constant FileName + constant Arguments (no taint)"
+      - "ArgumentList populated solely from validated/allowlisted tokens"
+      - "Launching a fixed well-known executable with UseShellExecute=false and only numeric/enum args"
+      - "Opening a file/URL via Process.Start where the value is from a trusted config constant"
+
+  - cwe: "CWE-22"
+    name: "Path Traversal / Local File Inclusion"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      # --- System.IO.File / FileInfo ---
+      - "System.IO.File.ReadAllText/ReadAllBytes/ReadAllLines/ReadLines(<tainted path>) (+ Async)"
+      - "File.WriteAllText/WriteAllBytes/WriteAllLines/AppendAllText/AppendAllLines(<tainted path>) (+ Async)"
+      - "File.Open/OpenRead/OpenWrite/OpenText/Create/CreateText(<tainted path>)"
+      - "File.Copy/Move/Delete/Replace(<tainted path>)"
+      - "new FileStream(<tainted path>, ...)  / new StreamReader(<tainted path>) / new StreamWriter(<tainted path>)"
+      - "new FileInfo(<tainted path>) / FileInfo.OpenRead/.Delete/.MoveTo/.CopyTo"
+      # --- Directory ---
+      - "Directory.GetFiles/GetDirectories/EnumerateFiles/EnumerateDirectories(<tainted path>)"
+      - "Directory.CreateDirectory/Delete/Move(<tainted path>)"
+      - "new DirectoryInfo(<tainted path>)"
+      # --- Path helpers feeding the above (esp. Path.Combine pitfall) ---
+      - "Path.Combine(baseDir, <tainted>)  — if tainted is rooted/contains '..' or absolute, it ESCAPES baseDir"
+      - "Path.GetFullPath(<tainted>) used without a containment check"
+      # --- ASP.NET Core static / physical files ---
+      - "PhysicalFile(<tainted path>, ...) / PhysicalFileResult"
+      - "File(<tainted path/stream>, contentType, fileDownloadName)  (FileResult / Controller.File)"
+      - "Results.File(<tainted>) / Results.PhysicalFile(<tainted>) (Minimal API)"
+      - "IFileProvider.GetFileInfo(<tainted>) / PhysicalFileProvider with tainted subpath"
+      - "IWebHostEnvironment.ContentRootFileProvider / WebRootPath + Path.Combine(<tainted>)"
+      - "static-files mapping where request path maps to filesystem (mis-scoped)"
+      # --- Legacy / WebForms ---
+      - "Server.MapPath(<tainted>) then File.* (resolves to physical path)"
+      - "HttpResponse.WriteFile(<tainted>) / Response.TransmitFile(<tainted>)"
+      - "Response.AddHeader(\"Content-Disposition\", \"attachment; filename=\"+<tainted>)  (header injection variant)"
+      # --- Archive extraction (Zip Slip) ---
+      - "ZipArchiveEntry.ExtractToFile(<dest from entry.FullName>)  (Zip Slip — entry name traversal)"
+      - "ZipFile.ExtractToDirectory(...) on attacker-supplied archive without per-entry containment check"
+      - "TarFile.ExtractToDirectory / SharpCompress / DotNetZip extraction without path validation"
+      # --- Config / XML / Razor view loading ---
+      - "XmlDocument.Load(<tainted path>) / XDocument.Load(<tainted path>) (file load = traversal + XXE)"
+      - "Assembly.LoadFile/LoadFrom(<tainted path>)  (also code-exec risk)"
+    sources:
+      - "[FromQuery]/[FromRoute]/[FromBody]/[FromForm]/model-bound params (filename, path, id)"
+      - "IFormFile.FileName (upload filename → save path)"
+      - "HttpContext.Request.Query/.Form/.RouteValues/.Path"
+      - "Request.QueryString/.Form/.Params (System.Web)"
+      - "Archive entry names (entry.FullName / entry.Name) — treated as untrusted"
+      - "Deserialized body fields used as path components"
+    sanitizers:
+      - "Path.GetFileName(<tainted>) to strip directory components before combining (drops '..' and separators)"
+      - "Canonicalize then containment check: Path.GetFullPath(combined).StartsWith(Path.GetFullPath(baseDir) + separator)"
+      - "Allowlist of permitted filenames / map an id → known fixed path"
+      - "Reject inputs containing '..', '/', '\\\\', ':' , rooted paths (Path.IsPathRooted), or invalid chars (Path.GetInvalidFileNameChars)"
+      - "GetFullPath + ordinal StartsWith with a trailing directory separator (avoid prefix-sibling bypass like base vs base-evil)"
+    fp_traps:
+      - "Path.Combine(baseDir, Path.GetFileName(userInput)) — directory part already stripped"
+      - "Constant/whitelisted path; id mapped through a dictionary to a fixed file"
+      - "Reading from a fixed app directory with a validated, contained relative path"
+      - "Path constructed only from server-trusted config values"
+
+  - cwe: "CWE-918"
+    name: "Server-Side Request Forgery (SSRF)"
+    owasp: "A10:2021 - Server-Side Request Forgery"
+    sinks:
+      # --- HttpClient (System.Net.Http) ---
+      - "HttpClient.GetAsync/GetStringAsync/GetByteArrayAsync/GetStreamAsync(<tainted url>)"
+      - "HttpClient.PostAsync/PutAsync/PatchAsync/DeleteAsync(<tainted url>, ...)"
+      - "HttpClient.SendAsync(new HttpRequestMessage(method, <tainted url>))"
+      - "new HttpRequestMessage(HttpMethod.Get, <tainted uri/url>)"
+      - "HttpClient.GetFromJsonAsync<T>(<tainted url>) / PostAsJsonAsync(<tainted url>, ...)"
+      - "new Uri(<tainted>) passed to any of the above"
+      # --- Legacy WebRequest / WebClient (deprecated but widespread) ---
+      - "WebRequest.Create(<tainted url>) / WebRequest.CreateHttp(<tainted>)"
+      - "HttpWebRequest from WebRequest.Create(<tainted>).GetResponse()"
+      - "new WebClient().DownloadString/DownloadData/DownloadFile/OpenRead(<tainted url>) (+ Async)"
+      - "new WebClient().UploadString/UploadData/UploadFile(<tainted url>, ...)"
+      # --- Higher-level HTTP clients ---
+      - "RestSharp new RestClient(<tainted baseUrl>) / new RestRequest(<tainted resource>) ExecuteAsync"
+      - "Flurl <tainted url>.GetAsync()/GetStringAsync()/PostJsonAsync(...) / new Url(<tainted>)"
+      - "Refit dynamic base address from tainted input"
+      - "Polly/HttpClientFactory named client with tainted BaseAddress"
+      # --- Other request-issuing surfaces (SSRF-capable schemes) ---
+      - "FtpWebRequest / new Uri(\"ftp://...\"+<tainted>)"
+      - "WebSocket ClientWebSocket.ConnectAsync(<tainted uri>)"
+      - "SmtpClient / mail relay host from tainted input"
+      - "XmlDocument/XDocument/XmlReader loading <tainted url> (XXE + SSRF — external entity fetch)"
+      - "XmlUrlResolver.GetEntity(<tainted uri>)"
+      - "Image/PDF/SVG/HTML-to-PDF libraries fetching a tainted remote URL (e.g. wkhtmltopdf, ImageSharp, SkiaSharp remote load)"
+      - "URL preview / webhook callback / 'fetch this URL' feature with tainted destination"
+    sources:
+      - "[FromQuery]/[FromRoute]/[FromBody]/[FromForm]/[FromHeader]/model-bound url params"
+      - "HttpContext.Request.Query/.Form/.Body/.Headers (e.g. a 'url'/'callback'/'redirect'/'webhook' field)"
+      - "Request.QueryString/.Form/.Params (System.Web)"
+      - "Deserialized body fields used as a URL/host/port"
+      - "Webhook configuration / OAuth redirect / image-import URLs supplied by users"
+    sanitizers:
+      - "Allowlist of permitted hosts/domains (exact-match) resolved BEFORE the request"
+      - "Scheme allowlist (only https) + reject userinfo (user@host) in URL"
+      - "Resolve DNS and block private/link-local/loopback ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7, metadata 169.254.169.254) — and re-check after redirects"
+      - "Disable auto-redirect (HttpClientHandler.AllowAutoRedirect=false) or re-validate each redirect target"
+      - "Map a fixed enum/id to a known internal endpoint instead of accepting a raw URL"
+    fp_traps:
+      - "URL is a compile-time constant / fixed config base address"
+      - "HttpClient with a fixed BaseAddress and only a validated/allowlisted relative path appended"
+      - "Tainted value used only as a query-string value on a constant host (not the host itself) — lower risk, context dependent"
+
+  - cwe: "CWE-502"
+    name: "Insecure Deserialization"
+    owasp: "A08:2021 - Software and Data Integrity Failures"
+    sinks:
+      # --- Always-dangerous binary/SOAP/state formatters (RCE via gadget chains) ---
+      - "System.Runtime.Serialization.Formatters.Binary.BinaryFormatter.Deserialize(...) / UnsafeDeserialize(...)  (obsolete & removed in .NET 9 — flag any usage)"
+      - "System.Runtime.Serialization.Formatters.Soap.SoapFormatter.Deserialize(...)"
+      - "System.Runtime.Serialization.NetDataContractSerializer.Deserialize/ReadObject(...)  (serializes CLR type info — dangerous)"
+      - "System.Web.UI.LosFormatter.Deserialize(...)  (ViewState format)"
+      - "System.Web.UI.ObjectStateFormatter.Deserialize(...)  (ViewState — disable EnableViewStateMac=false is the classic RCE)"
+      - "System.Messaging.BinaryMessageFormatter / XmlMessageFormatter deserialize of MSMQ payloads"
+      # --- Type-name-driven serializers (dangerous when type comes from the data) ---
+      - "Newtonsoft.Json JsonConvert.DeserializeObject(..., new JsonSerializerSettings { TypeNameHandling = <Auto|Objects|All|Arrays> })"
+      - "Newtonsoft.Json with TypeNameHandling != None and no SerializationBinder allowlist"
+      - "JsonSerializer.Deserialize with a custom SerializationBinder that resolves arbitrary types"
+      - "System.Web.Script.Serialization.JavaScriptSerializer with a SimpleTypeResolver/custom JavaScriptTypeResolver"
+      - "System.Web.Script.Serialization.JavaScriptSerializer.Deserialize<T> where __type is honored"
+      - "System.Runtime.Serialization.Json.DataContractJsonSerializer with attacker-controlled known-types"
+      - "DataContractSerializer.ReadObject(...) with DataContractResolver resolving arbitrary types / unbounded KnownTypes"
+      - "System.Xml.Serialization.XmlSerializer constructed with a tainted/dynamic Type (new XmlSerializer(Type.GetType(<tainted>)))"
+      - "fastJSON / Jil / ServiceStack.Text with type-hint ($type/__type) honoring enabled"
+      # --- YAML / other ---
+      - "YamlDotNet Deserializer with new DeserializerBuilder().WithTagMapping/arbitrary type resolution (or tag-based type instantiation)"
+      - "SharpYaml / YamlDotNet deserializing to 'object'/dynamic from untrusted YAML"
+      # --- WPF/known gadget triggers (presence is a red flag) ---
+      - "System.Windows.Data.ObjectDataProvider construction from deserialized data (classic gadget)"
+      - "System.Windows.Markup.XamlReader.Load/Parse(<tainted XAML>)  (instantiates arbitrary types/executes)"
+      - "System.Resources.ResourceReader / ResXResourceReader over untrusted .resx (can embed BinaryFormatter)"
+      - "TypeConverter / Activator.CreateInstance(Type.GetType(<tainted>))  (type confusion / instantiation gadget)"
+    sources:
+      - "[FromBody] / Request.Body / ReadFromJsonAsync over a polymorphic type with type-name handling"
+      - "Request.QueryString/.Form/.Cookies passed to a formatter (esp. ViewState __VIEWSTATE field)"
+      - "Uploaded files / blobs deserialized server-side"
+      - "Message-queue payloads (MSMQ, Service Bus, RabbitMQ) deserialized with BinaryFormatter/type-name handling"
+      - "Cache / session blobs if the store is attacker-reachable"
+      - "Hidden form fields / ViewState / cookies carrying serialized state"
+    sanitizers:
+      - "Use System.Text.Json (no type-name handling by default — type fixed by target C# type)"
+      - "Newtonsoft TypeNameHandling = None (default) — safe"
+      - "If polymorphism needed: a strict SerializationBinder allowlist (ISerializationBinder.BindToType returns only known types)"
+      - "DataContractSerializer / XmlSerializer with a FIXED compile-time Type (not from input)"
+      - "DataContractResolver / known-types restricted to an explicit allowlist"
+      - "Cryptographic integrity (signed/HMAC ViewState with EnableViewStateMac, MachineKey) before deserializing"
+    fp_traps:
+      - "System.Text.Json JsonSerializer.Deserialize<T>(...) with a concrete T and no polymorphic config — SAFE"
+      - "Newtonsoft DeserializeObject<T> with default settings (TypeNameHandling.None)"
+      - "XmlSerializer/DataContractSerializer over a fixed Type with no resolver"
+      - "BinaryFormatter over trusted, locally-generated, integrity-protected data — still flag (deprecated), but lower severity"
+
+  - cwe: "CWE-501"
+    name: "Trust Boundary Violation (unvalidated request data stored into session)"
+    owasp: "A04:2021 - Insecure Design"
+    notes: >
+      RECALL GAP: zero existing rules. Core pattern = untrusted REQUEST data written
+      DIRECTLY into a SESSION (or other trusted store) WITHOUT validation, so later
+      reads treat attacker data as trusted. Detect taint flowing from a request source
+      INTO a session-write sink with no sanitizer in between. Also covers caching/storing
+      raw request data into other trusted containers (HttpContext.Items, app state, claims).
+    sinks:
+      # --- ASP.NET Core session (Microsoft.AspNetCore.Http.ISession) ---
+      - "HttpContext.Session.SetString(key, <tainted>)"
+      - "HttpContext.Session.SetInt32(key, <tainted>)"
+      - "HttpContext.Session.Set(key, <tainted byte[]>)"
+      - "ISession.SetString/SetInt32/Set(...) (extension methods) with tainted value"
+      - "context.Session.SetString(...) inside middleware/handlers with tainted request data"
+      # --- Legacy System.Web session / state ---
+      - "Session[\"key\"] = <tainted>  (HttpSessionState indexer)"
+      - "HttpContext.Current.Session[\"key\"] = <tainted>"
+      - "Session.Add(\"key\", <tainted>)  (HttpSessionState.Add)"
+      - "Page.Session[...] = <tainted> in WebForms code-behind"
+      # --- Other trusted-store sinks the same rule should cover ---
+      - "HttpContext.Items[\"key\"] = <tainted>  (per-request trusted bag read elsewhere as trusted)"
+      - "Application[\"key\"] = <tainted>  (HttpApplicationState — app-wide trusted state)"
+      - "Cache.Insert/Set(\"key\", <tainted>) / IMemoryCache.Set(key, <tainted>) when later treated as trusted"
+      - "TempData[\"key\"] = <tainted> (ASP.NET Core) read back as trusted in next request"
+      - "ClaimsIdentity.AddClaim(new Claim(type, <tainted>)) — promoting raw request data into identity/claims"
+      - "Storing raw request value into an authenticated cookie / auth ticket without validation"
+    sources:
+      - "Request.QueryString[...] / Request.Form[...] / Request[...] / Request.Params[...] (System.Web)"
+      - "Request.Cookies[...].Value / Request.Headers[...] / Request.ServerVariables[...]"
+      - "HttpContext.Request.Query/.Form/.Headers/.Cookies/.RouteValues (ASP.NET Core)"
+      - "[FromQuery]/[FromRoute]/[FromBody]/[FromForm]/[FromHeader] / model-bound action params"
+      - "[BindProperty] Razor Page properties"
+      - "WebForms control inputs (TextBox.Text etc.) on postback"
+      - "Deserialized request body fields"
+    sanitizers:
+      - "Type/range/format validation before the session write (int.TryParse, Guid.TryParse, enum parse, regex allowlist)"
+      - "Allowlist membership check (value must be one of a known set) before storing"
+      - "Storing only a SERVER-DERIVED value (e.g. a looked-up entity id from DB, the authenticated user's own id from the principal) rather than the raw request value"
+      - "ModelState.IsValid gate with DataAnnotations [Required]/[Range]/[RegularExpression] on the bound property before persisting"
+      - "Canonicalize + bounds-check the value, then store the validated/normalized result"
+    fp_traps:
+      - "Storing a server-generated/authenticated value into session (e.g. User.FindFirst(...).Value, a CSRF token, a freshly created GUID)"
+      - "Value validated/parsed (TryParse/enum/allowlist) immediately before the SetString/Session[...] write"
+      - "Storing into a request-scoped variable that is NOT later trusted (no trust boundary crossed)"
+      - "Writing a constant/literal into session"
+
+  # ---------------------------------------------------------------------------
+  # C#/.NET high-value additional classes
+  # ---------------------------------------------------------------------------
+
+  - cwe: "CWE-611"
+    name: "XML External Entity (XXE) Injection"
+    owasp: "A05:2021 - Security Misconfiguration"
+    sinks:
+      - "new XmlTextReader(<tainted>)  — XmlResolver non-null on old frameworks; DtdProcessing can be enabled"
+      - "XmlDocument.Load/LoadXml(<tainted>) when XmlResolver is NOT set to null (default resolver resolves DTDs/external entities)"
+      - "new XmlDocument { XmlResolver = new XmlUrlResolver() } then Load/LoadXml(<tainted>)"
+      - "XmlReader.Create(<tainted>, settings) where settings.DtdProcessing = DtdProcessing.Parse AND XmlResolver != null"
+      - "XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = new XmlUrlResolver() }"
+      - "XDocument.Load/Parse(<tainted>) via an XmlReader configured with DtdProcessing.Parse + resolver"
+      - "XPathDocument(<tainted>) backed by an unsafe reader"
+      - "XslCompiledTransform.Load(<tainted xslt>) with XsltSettings.EnableScript/EnableDocumentFunction (also RCE)"
+      - "DataSet.ReadXml/ReadXmlSchema(<tainted>) (XXE + type-confusion deserialization gadget)"
+      - "XmlSerializer.Deserialize(<tainted xml stream>) via an unsafe XmlReader"
+      - "System.Xml.Linq / SqlCommand.ExecuteXmlReader chained into an unsafe reader"
+    sources:
+      - "Request body (application/xml, SOAP), uploaded XML files, [FromBody] XML, SAML/SSO XML assertions"
+      - "Any external XML document path/URL/stream from the request"
+    sanitizers:
+      - "XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit (or Ignore), XmlResolver = null }"
+      - "XmlDocument.XmlResolver = null before Load/LoadXml"
+      - "On .NET Framework 4.5.2+ / .NET Core: XmlReader defaults are safe (DTD ignored) — flag only when DtdProcessing.Parse + non-null resolver is set"
+      - "XmlSecureResolver if DTD must be processed (restricts external resource access)"
+    fp_traps:
+      - "XmlReader.Create with default settings on modern frameworks (DTD disabled by default) — SAFE"
+      - "XmlDocument with XmlResolver = null"
+      - "Parsing a constant/trusted XML literal"
+
+  - cwe: "CWE-643"
+    name: "XPath Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "XmlNode.SelectNodes(<concatenated xpath>) / SelectSingleNode(<concatenated xpath>)"
+      - "XmlDocument.SelectNodes/SelectSingleNode(<tainted>)"
+      - "XPathNavigator.Select/SelectSingleNode/Evaluate(<tainted xpath>)"
+      - "XPathExpression.Compile(<concatenated xpath>)"
+      - "System.Xml.XPath.Extensions XPathSelectElements/XPathSelectElement(<tainted>)"
+      - "XDocument/XElement.XPathSelectElements(<concatenated>)"
+    sources:
+      - "[FromQuery]/[FromForm]/[FromBody]/model-bound params, Request.QueryString/.Form, headers/cookies (esp. username/password fields in XML auth)"
+    sanitizers:
+      - "Parameterized XPath via XsltContext / XPathExpression with variables (IXsltContextVariable) instead of string concat"
+      - "Strict allowlist / escaping of quotes and XPath metacharacters in the injected token"
+      - "Validate input against a regex allowlist before building the expression"
+    fp_traps:
+      - "Constant/literal XPath expression"
+      - "XPath built only from validated enum/allowlisted node names"
+
+  - cwe: "CWE-90"
+    name: "LDAP Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "new DirectorySearcher(<concatenated filter>) / DirectorySearcher.Filter = <concatenated>  (System.DirectoryServices)"
+      - "new DirectoryEntry(\"LDAP://...\" + <tainted>)  (path/DN injection)"
+      - "SearchRequest(distinguishedName, <concatenated filter>, scope, ...)  (System.DirectoryServices.Protocols)"
+      - "LdapConnection.SendRequest(new SearchRequest(..., <tainted filter>, ...))"
+      - "Novell.Directory.Ldap LdapConnection.Search(base, scope, <concatenated filter>, ...)"
+      - "PrincipalSearcher / PrincipalContext queries built from raw user input"
+    sources:
+      - "[FromQuery]/[FromForm]/[FromBody]/model-bound params, Request.QueryString/.Form (esp. username for login/lookup)"
+    sanitizers:
+      - "Escape LDAP filter special characters per RFC 4515 (\\28 \\29 \\5c \\2a \\00) — e.g. AntiXSS Encoder.LdapFilterEncode / LdapDistinguishedNameEncode"
+      - "Strict allowlist validation (alphanumeric) of the search term before building the filter"
+      - "Parameterized/builder APIs that escape attribute values"
+    fp_traps:
+      - "Filter is a constant; search term escaped via LdapFilterEncode before concatenation"
+      - "Search value validated against an allowlist regex"
+
+  - cwe: "CWE-601"
+    name: "Open Redirect (Unvalidated Redirect)"
+    owasp: "A01:2021 - Broken Access Control"
+    sinks:
+      - "Response.Redirect(<tainted url>)  (System.Web & ASP.NET Core HttpResponse.Redirect)"
+      - "HttpResponse.Redirect/RedirectPreserveMethod(<tainted>)"
+      - "Controller.Redirect(<tainted>) / RedirectResult(<tainted>)"
+      - "Controller.RedirectPermanent(<tainted>) / RedirectPermanentResult"
+      - "Results.Redirect(<tainted>) / Results.RedirectPermanent (Minimal API)"
+      - "Controller.RedirectToAction/RedirectToRoute with a tainted url/controller/action drawn from input"
+      - "return Redirect(returnUrl) where returnUrl is user-supplied and not local-checked"
+      - "Setting Location header directly: Response.Headers[\"Location\"] = <tainted>"
+      - "OAuth/OIDC redirect_uri echoed back without allowlist"
+    sources:
+      - "[FromQuery] returnUrl / redirect / next / url params, Request.Query[\"returnUrl\"], Request.Form, Referer header"
+    sanitizers:
+      - "Url.IsLocalUrl(returnUrl) check before redirecting (ASP.NET Core / MVC)"
+      - "LocalRedirect(returnUrl)  (throws if non-local) instead of Redirect(...)"
+      - "Allowlist of permitted absolute destination hosts"
+      - "Only redirect to relative paths after validating it starts with '/' and not '//' or '/\\\\' (protocol-relative bypass) and has no scheme/host"
+    fp_traps:
+      - "LocalRedirect(...) or Redirect after Url.IsLocalUrl guard"
+      - "Redirect to a constant/known route (RedirectToAction(\"Index\",\"Home\"))"
+      - "returnUrl validated with IsLocalUrl before use"
+
+  - cwe: "CWE-94"
+    name: "Code Injection / Server-Side Template Injection (SSTI) / Dynamic Compilation"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "Microsoft.CodeAnalysis (Roslyn) CSharpScript.EvaluateAsync/RunAsync(<tainted code>)"
+      - "CSharpScript.Create(<tainted>).RunAsync()"
+      - "CodeDomProvider.CompileAssemblyFromSource(...) with tainted source"
+      - "System.Reflection.Emit / DynamicMethod built from tainted input"
+      - "RazorEngine / RazorLight CompileRenderAsync(<tainted template>) (template injection → RCE)"
+      - "Scriban / DotLiquid / Fluid / Handlebars.Net / Mustache template parsed from tainted source (SSTI)"
+      - "DataBinder.Eval / Eval(...) with tainted expression in WebForms"
+      - "System.Linq.Dynamic.Core Where/Select(<tainted expression string>)  (dynamic LINQ expression injection)"
+      - "NCalc / Flee / DynamicExpresso expression evaluator over tainted input"
+      - "Activator.CreateInstance(Type.GetType(<tainted type name>)) / Assembly.Load(<tainted>)"
+      - "XamlReader.Parse/Load(<tainted xaml>)  (instantiates types / runs)"
+      - "JavaScript engine (Jint/ClearScript) Evaluate/Execute(<tainted script>)"
+    sources:
+      - "[FromBody]/[FromForm]/[FromQuery] template or expression strings, Request body, uploaded template files"
+    sanitizers:
+      - "Do not evaluate user input as code; use a fixed template and pass data as model only"
+      - "Sandboxed template engine config (disable member access, restrict allowed types/functions)"
+      - "Allowlist of permitted type names / expression tokens"
+    fp_traps:
+      - "Template/expression is a constant or loaded from a trusted, non-user-writable location"
+      - "Data passed as model values into a fixed template (not the template text itself)"
+
+  - cwe: "CWE-943"
+    name: "NoSQL Injection (MongoDB / document stores)"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "MongoDB.Driver BsonDocument.Parse(<concatenated JSON>) used as a filter/query"
+      - "new BsonDocument(\"$where\", <tainted JS string>)  / JSON $where with user-controlled JavaScript"
+      - "FilterDefinition<T> built from a raw concatenated JSON/BSON string"
+      - "collection.Find(<JsonFilterDefinition built from tainted JSON>)"
+      - "Cosmos DB GetItemQueryIterator(new QueryDefinition(<concatenated SQL>)) without WithParameter"
+      - "RavenDB Advanced.RawQuery<T>(<concatenated RQL>)"
+      - "Object passed where a query operator (e.g. {$ne:null}) is reached because the value was bound from JSON without typing"
+    sources:
+      - "[FromBody] JSON deserialized to object/dynamic/BsonDocument, Request body, [FromQuery] used in $where"
+    sanitizers:
+      - "Use typed FilterDefinitionBuilder (Builders<T>.Filter.Eq(...)) with strongly-typed values"
+      - "Deserialize to a concrete typed model (not object/dynamic/BsonDocument) so operators cannot be injected"
+      - "Use .WithParameter(...) for Cosmos parameterized queries"
+      - "Validate/whitelist that user input is a scalar, not an operator object"
+    fp_traps:
+      - "Builders<T>.Filter typed expressions with literal field names"
+      - "Strongly-typed query parameters bound to a concrete model"
+
+  - cwe: "CWE-113"
+    name: "HTTP Response Splitting / Header Injection"
+    owasp: "A03:2021 - Injection"
+    sinks:
+      - "Response.Headers[\"X-...\"] = <tainted>  (CR/LF injection — modern stacks reject CRLF, legacy may not)"
+      - "Response.AddHeader/AppendHeader(name, <tainted>)  (System.Web)"
+      - "HttpResponse.Headers.Append(name, <tainted>)"
+      - "Response.Cookies.Append(name, <tainted value>) / new Cookie(name, <tainted>)  (value CRLF / attribute injection)"
+      - "Response.Redirect(<tainted with CRLF>)  (Location header injection)"
+      - "Setting Content-Disposition filename from <tainted> (header + path injection)"
+    sources:
+      - "[FromQuery]/[FromForm]/[FromHeader]/model-bound params, Request.QueryString/.Form/.Headers reflected into a response header/cookie"
+    sanitizers:
+      - "Reject/strip CR (\\r) and LF (\\n) from header values (modern ASP.NET Core throws InvalidOperationException on CRLF)"
+      - "Use framework cookie APIs (which encode) rather than building Set-Cookie manually"
+      - "Allowlist validation of header values"
+    fp_traps:
+      - "Constant header values; framework that already rejects CRLF in headers"
+      - "Value URL-encoded before being placed in the header"

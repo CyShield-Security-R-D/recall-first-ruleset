@@ -1,0 +1,79 @@
+rules:
+  - id: vygl.scala.scala-stdlib.ssrf-akka-http
+    languages: [scala]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into an Akka HTTP / Pekko HTTP client request
+      (HttpRequest(uri = ...), Http().singleRequest(...), or Uri(...) built from
+      tainted input). An attacker can point the request at internal services,
+      cloud metadata endpoints (169.254.169.254), or arbitrary hosts
+      (Server-Side Request Forgery). Build the Uri from a fixed authority and
+      validate any user-supplied component against a strict allow-list of hosts
+      and schemes before issuing the request.
+    metadata:
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: MEDIUM
+      category: security
+      subcategory: [ssrf]
+      technology: [scala, jvm, akka-http, pekko-http]
+      references:
+        - "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
+        - "https://cwe.mitre.org/data/definitions/918.html"
+        - "https://doc.akka.io/docs/akka-http/current/client-side/request-level.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet request getters, type-anchored to the request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.$M(...)
+              - pattern: $REQ.$M
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getCookies|getHeader|getParameter|getParameterValues|getQueryString)$
+      # Play request accessors, type-anchored to the Play request type
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.queryString(...)
+              - pattern: $REQ.headers.get(...)
+              - pattern: $REQ.body.asFormUrlEncoded.get(...)
+              - pattern: $REQ.parameter(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - play.api.mvc.Request
+                - play.api.mvc.RequestHeader
+      - pattern: scala.io.StdIn.readLine(...)
+      - pattern: StdIn.readLine(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # request-level API
+              - pattern: $HTTP.singleRequest(...)
+              # building an HttpRequest with a tainted uri
+              - pattern: akka.http.scaladsl.model.HttpRequest(uri = $U, ...)
+              - pattern: akka.http.scaladsl.model.HttpRequest($U, ...)
+              - pattern: org.apache.pekko.http.scaladsl.model.HttpRequest(uri = $U, ...)
+              - pattern: HttpRequest(uri = $U, ...)
+              - pattern: HttpRequest($U, ...)
+              - pattern: HttpRequest($U)
+              # explicit Uri construction
+              - pattern: akka.http.scaladsl.model.Uri(...)
+              - pattern: org.apache.pekko.http.scaladsl.model.Uri(...)
+              - pattern: Uri(...)
+              - pattern: Uri.apply(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.toInt
+              - pattern: $X.toLong
+              - pattern: java.util.UUID.fromString(...)
+              - pattern: UUID.fromString(...)

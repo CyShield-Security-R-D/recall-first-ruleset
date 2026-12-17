@@ -1,0 +1,82 @@
+rules:
+- id: vygl.python.pymongo.aggregate-pipeline-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a MongoDB aggregation pipeline (Collection.aggregate / Database.aggregate).
+    A user-controlled pipeline (or pipeline stage value) lets an attacker inject arbitrary stages and
+    operators — $match with operator objects, $lookup into other collections, $out / $merge to overwrite
+    collections, or even server-side JS via $function / $where — leading to data exfiltration, tampering,
+    and DoS. Build the pipeline from validated, type-coerced values and never embed a raw request body
+    or pipeline stage list from the client.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - pymongo
+    - motor
+    - flask
+    - django
+    - fastapi
+    references:
+    - https://www.mongodb.com/docs/manual/reference/operator/aggregation-pipeline/
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://owasp.org/www-community/Injection_Flaws
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: flask.request.args.get(...)
+    - pattern: flask.request.form.get(...)
+    - pattern: flask.request.get_json(...)
+    - pattern: request.args.get(...)
+    - pattern: request.form.get(...)
+    - pattern: request.json
+    - pattern: request.json[...]
+    - pattern: request.get_json(...)
+    - pattern: request.data
+    - pattern: request.GET.get(...)
+    - pattern: request.POST.get(...)
+    - pattern: request.body
+    - pattern: request.query_params.get(...)
+    - pattern: request.query_params[...]
+    - pattern: await request.json()
+  pattern-sanitizers:
+  - pattern-either:
+    - pattern: str(...)
+    - pattern: int(...)
+    - pattern: float(...)
+    - pattern: bool(...)
+    - pattern: ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COLL.aggregate($PIPELINE, ...)
+    - pattern: $COLL.aggregate_raw_batches($PIPELINE, ...)
+    - pattern: await $COLL.aggregate($PIPELINE, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

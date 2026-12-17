@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.mybatis.delete-annotation-dollar-substitution
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MyBatis `@Delete` annotation uses `${...}` string substitution. The value is
+      concatenated directly into the DELETE statement instead of being bound as a
+      `#{...}` PreparedStatement parameter, so attacker-controlled input reaches the
+      SQL verbatim and yields SQL injection — particularly dangerous on DELETE where
+      a tampered WHERE clause can remove arbitrary rows. Use `#{paramName}`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/sqlmap-xml.html#String_Substitution"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '@org.apache.ibatis.annotations.Delete($X)'
+          - pattern: '@Delete($X)'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?s).*\$\{.*'

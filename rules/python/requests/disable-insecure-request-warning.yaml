@@ -1,0 +1,105 @@
+rules:
+- id: vygl.python.requests.disable-insecure-request-warning
+  languages:
+  - python
+  severity: WARNING
+  message: The code suppresses urllib3's InsecureRequestWarning (via urllib3.disable_warnings or by filtering the warning category). This warning is the only runtime signal that TLS certificate verification has been turned off somewhere in the application; silencing it hides man-in-the-middle exposure from operators. Restore certificate verification instead of muting the warning.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - tls
+    technology:
+    - python
+    - requests
+    - urllib3
+    references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://urllib3.readthedocs.io/en/stable/advanced-usage.html#tls-warnings
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import requests
+
+        ...
+
+        '
+    - pattern-inside: 'from requests import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httpx
+
+        ...
+
+        '
+    - pattern-inside: 'from httpx import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib.request
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib.request import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib2
+
+        ...
+
+        '
+    - pattern-inside: 'import urllib3
+
+        ...
+
+        '
+    - pattern-inside: 'from urllib3 import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import aiohttp
+
+        ...
+
+        '
+    - pattern-inside: 'from aiohttp import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import treq
+
+        ...
+
+        '
+    - pattern-inside: 'from treq import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import httplib2
+
+        ...
+
+        '
+    - pattern-inside: 'from httplib2 import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: urllib3.disable_warnings(...)
+    - pattern: requests.packages.urllib3.disable_warnings(...)
+    - pattern: warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+    - pattern: warnings.filterwarnings("ignore", category=urllib3.exceptions.InsecureRequestWarning)

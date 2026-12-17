@@ -1,0 +1,32 @@
+rules:
+  - id: vygl.python.pyramid.csrf-check-disabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Pyramid CSRF protection is explicitly disabled for this view via
+      require_csrf=False (on @view_config / @view_defaults / config.add_view /
+      config.set_default_csrf_options). With CSRF checking turned off, a state-
+      changing view accepts forged cross-origin requests, allowing an attacker
+      to make an authenticated victim perform unintended actions (Cross-Site
+      Request Forgery). Remove require_csrf=False (the default True enforces the
+      check) or, for read-only/safe GET views, restrict the view to safe methods
+      and validate the CSRF token explicitly with pyramid.csrf.check_csrf_token.
+    metadata:
+      cwe:
+        - "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [pyramid]
+      technology: [python, pyramid]
+      references:
+        - "https://docs.pylonsproject.org/projects/pyramid/en/latest/narr/security.html#preventing-cross-site-request-forgery-attacks"
+        - "https://owasp.org/www-community/attacks/csrf"
+        - "https://cwe.mitre.org/data/definitions/352.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: view_config(..., require_csrf=False, ...)
+      - pattern: view_defaults(..., require_csrf=False, ...)
+      - pattern: $CONFIG.add_view(..., require_csrf=False, ...)
+      - pattern: $CONFIG.set_default_csrf_options(..., require_csrf=False, ...)

@@ -1,0 +1,61 @@
+rules:
+- id: vygl.php.laravel.view-name-injection
+  languages:
+  - php
+  severity: WARNING
+  mode: taint
+  message: Untrusted request data flows into the template name passed to `view()` / `View::make()`. An
+    attacker who controls which Blade template is rendered can reach unintended views, and combined with
+    traversal sequences may render arbitrary files on disk as templates (local file inclusion / server-side
+    template selection). Map request input to a fixed allowlist of permitted view names rather than passing
+    it through, e.g. `$views[$key] ?? abort(404)`.
+  metadata:
+    cwe:
+    - 'CWE-73: External Control of File Name or Path'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - php
+    - laravel
+    - blade
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/73.html
+    - https://laravel.com/docs/views
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $REQ->input(...)
+    - pattern: $REQ->query(...)
+    - pattern: $REQ->get(...)
+    - pattern: $REQ->route(...)
+    - pattern: request(...)
+    - pattern: $_GET[...]
+    - pattern: $_REQUEST[...]
+  pattern-sanitizers:
+  - pattern: $MAP[$REQ->input(...)]
+  - pattern: $MAP[$REQ->query(...)]
+  - pattern: $MAP[$REQ->get(...)]
+  - pattern: $MAP[request(...)]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: view($NAME, ...)
+      - pattern: view($NAME)
+      - pattern: View::make($NAME, ...)
+      - pattern: View::make($NAME)
+    - focus-metavariable: $NAME
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

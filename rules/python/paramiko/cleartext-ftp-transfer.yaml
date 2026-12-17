@@ -1,0 +1,40 @@
+rules:
+- id: vygl.python.paramiko.cleartext-ftp-transfer
+  languages:
+  - python
+  severity: WARNING
+  message: A connection is opened with ftplib.FTP, which transmits credentials and file contents in cleartext over the network. Anyone on the path can sniff the login and data. Use ftplib.FTP_TLS with an explicit prot_p() data channel, or transfer files over SSH/SFTP (paramiko SFTPClient) instead of plain FTP.
+  metadata:
+    cwe:
+    - 'CWE-319: Cleartext Transmission of Sensitive Information'
+    owasp:
+    - A02:2021 - Cryptographic Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cleartext-transmission
+    technology:
+    - python
+    - ftp
+    references:
+    - https://cwe.mitre.org/data/definitions/319.html
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+    - https://docs.python.org/3/library/ftplib.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ftplib
+
+        ...
+
+        '
+    - pattern-inside: 'import ftplib.$ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: ftplib.FTP(...)
+    - pattern: FTP(...)
+  - pattern-not: ftplib.FTP_TLS(...)
+  - pattern-not: FTP_TLS(...)

@@ -1,0 +1,80 @@
+rules:
+- id: vygl.javascript.mongoose.query-operator-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data (req.body / req.query / req.params) flows
+    directly into a Mongoose query method such as find(), findOne(), updateOne(), or deleteMany(). Because
+    the query filter is interpreted as a BSON object, an attacker can submit a JSON value like {"$ne":
+    null} or {"$gt": ""} to turn an equality check into an operator query and bypass authentication or
+    dump records (NoSQL operator injection). Cast each field to its expected scalar type (String(...),
+    Number(...)), reject values that are objects, or validate the input against a schema before passing
+    it to the query.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://mongoosejs.com/docs/queries.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.mongoose.query-operator-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  - pattern: mongoose.Types.ObjectId(...)
+  - pattern: new mongoose.Types.ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.find(...)
+    - pattern: $M.findOne(...)
+    - pattern: $M.findOneAndUpdate(...)
+    - pattern: $M.findOneAndDelete(...)
+    - pattern: $M.findOneAndReplace(...)
+    - pattern: $M.updateOne(...)
+    - pattern: $M.updateMany(...)
+    - pattern: $M.replaceOne(...)
+    - pattern: $M.deleteOne(...)
+    - pattern: $M.deleteMany(...)
+    - pattern: $M.countDocuments(...)
+    - pattern: $M.exists(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

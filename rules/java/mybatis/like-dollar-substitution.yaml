@@ -1,0 +1,36 @@
+rules:
+  - id: vygl.java.mybatis.like-dollar-substitution
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MyBatis SQL annotation uses `${...}` inside a LIKE pattern
+      (e.g. `LIKE '%${kw}%'`). The search term is concatenated straight into the
+      SQL instead of being bound with `#{...}`, so it is SQL-injectable and also
+      lets the caller inject extra LIKE wildcards. Bind the term with `#{kw}` and do
+      the wildcard wrapping with a SQL function such as
+      `CONCAT('%', #{kw}, '%')`, rather than substituting it via `${...}`.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [java, mybatis]
+      references:
+        - "https://mybatis.org/mybatis-3/sqlmap-xml.html#String_Substitution"
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: '@Select($X)'
+          - pattern: '@org.apache.ibatis.annotations.Select($X)'
+          - pattern: '@Update($X)'
+          - pattern: '@org.apache.ibatis.annotations.Update($X)'
+          - pattern: '@Delete($X)'
+          - pattern: '@org.apache.ibatis.annotations.Delete($X)'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?is).*like\s+[^)]*\$\{.*'

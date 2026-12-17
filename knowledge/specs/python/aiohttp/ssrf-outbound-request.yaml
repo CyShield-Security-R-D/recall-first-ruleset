@@ -1,0 +1,162 @@
+schema: vygl.spec/1
+id: vygl.python.aiohttp.ssrf-outbound-request
+rule: rules/python/aiohttp/ssrf-outbound-request.yaml
+class: ssrf
+revision: 1
+applicability:
+  summary: Python files importing aiohttp whose async handlers make outbound requests with aiohttp/httpx/requests/urllib3
+    clients.
+  languages:
+  - python
+  frameworks:
+  - name: aiohttp
+    detect:
+      imports:
+      - ^\s*(from\s+aiohttp(\.\w+)*\s+import\b|import\s+aiohttp\b)
+      manifests:
+        pip:
+        - aiohttp
+    versions:
+      tested:
+      - 3.14.3
+      notes:
+      - 'Checked with aiohttp 3.14.3 (scratch install): ClientSession follows redirects by default (allow_redirects=True).'
+  libraries:
+  - aiohttp
+  - httpx
+  - requests
+  - urllib3
+  - urllib
+observation:
+  statement: In a file importing aiohttp, inside an `async def`, a value from <req>.query/rel_url.query/match_info/query_string/headers/cookies
+    or the awaited post()/json()/text()/read() flows into the URL argument of a request method (get/post/put/delete/patch/head/options/request/ws_connect)
+    on a client bound in `with`/`async with`/assignment from aiohttp/httpx/requests/urllib3, a client
+    stored on self, or a module-level call of those libraries. urllib.parse.quote(), `if v in ALLOW:`
+    blocks and ipaddress.ip_address() are sanitizers.
+  location: The request call.
+  bindings:
+    $URL: The URL argument.
+  engine_scope: Intra-file taint; only async functions are sources.
+conditions:
+- ref: ssrf#attacker-control
+  on_match: partially-established
+  resolved_by:
+  - handler-routing
+  note: The source is a request attribute inside an async function; its route registration is not checked.
+- ref: ssrf#destination-control
+  on_match: partially-established
+  resolved_by:
+  - destination-construction
+  - validation
+  note: The sink is the URL argument, but the tainted value may be an encoded path or query part.
+- ref: ssrf#reaches-network-request
+  on_match: established
+  resolved_by:
+  - client-config
+  note: Every sink is a client request method.
+context:
+- id: handler-routing
+  question: Is the coroutine registered as a route (app.router.add_get/add_route, RouteTableDef)?
+  why: Only routed handlers receive attacker requests.
+  retrieve:
+  - kind: decorators
+  - kind: route-registration
+  checks:
+  - id: aiohttp-routedef
+    kind: regex-present
+    item_kinds:
+    - decorators
+    pattern: ^\s*@\s*[\w.]+\.(get|post|put|patch|delete|route|view)\s*\(
+    effect:
+      condition: ssrf#attacker-control
+      status: established
+    note: A RouteTableDef decorator registers the handler.
+- id: destination-construction
+  question: 'Which part of the URL does the untrusted value control: scheme, host or port, or only an
+    encoded path or query on a fixed origin?'
+  why: Only control of the destination makes this SSRF.
+  retrieve:
+  - kind: window
+    lines: 8
+  - kind: flow-steps
+- id: validation
+  question: Is the destination checked against an exact parsed-host allow-list before the call, and is
+    the checked value the one requested?
+  why: Exact allow-lists are effective; prefix, scheme-only or IP-parse checks are not.
+  retrieve:
+  - kind: enclosing-function
+- id: client-config
+  question: Does the call follow redirects?
+  why: requests follows redirects by default; an allowed host that redirects re-opens the issue.
+  retrieve:
+  - kind: window
+    lines: 3
+  - kind: manifest
+mitigations:
+- ref: ssrf#host-allowlist
+  rule_handling: partially-recognized
+  idioms:
+  - 'if host in ALLOWED: ...'
+  note: Only the `if v in ALLOW:` block form on the same variable is recognised.
+- ref: ssrf#fixed-origin
+  rule_handling: partially-recognized
+  idioms:
+  - '"https://api.example.org/u/" + quote(v, safe="")'
+  note: quote() is a sanitizer wherever it is applied, including when the quoted value becomes the host,
+    which is not a mitigation.
+- ref: ssrf#resolved-address-denylist
+  rule_handling: not-recognized
+  note: ipaddress.ip_address() is declared a sanitizer although parsing an address does not reject private
+    or loopback ranges (see limitations).
+- ref: ssrf#prefix-string-check
+  rule_handling: not-recognized
+  note: Correctly still reported.
+limitations:
+- kind: false-negative
+  statement: ipaddress.ip_address() is treated as a sanitizer, so a parsed attacker address (e.g. 127.0.0.1)
+    used as the host is not reported.
+  test: knowledge/tests/vygl.python.aiohttp.ssrf-outbound-request/shapes.py (ip_parsed)
+- kind: false-negative
+  statement: Synchronous functions are never sources.
+- kind: scope
+  statement: Clients created in other modules and passed in are only matched when stored on self or bound
+    in the same function.
+repair:
+  strategies:
+  - ssrf#allowlist-destination
+  - ssrf#map-identifier-to-url
+  examples: []
+tests:
+  fixture: rules/python/aiohttp/ssrf-outbound-request.py
+  semantic:
+  - knowledge/tests/vygl.python.aiohttp.ssrf-outbound-request/shapes.py
+  probes:
+  - probes/pc_aiohttp_ssrf-outbound-request.py
+provenance:
+  authored_by: vygl-rules maintainers; spec drafted by an AI agent (Claude Opus 5.5) on 2026-09-23
+  sources:
+  - knowledge/classes/ssrf.yaml
+  - https://docs.aiohttp.org/en/stable/client_reference.html
+  research:
+  - docs/research/python.yaml (CWE-918)
+review:
+- date: '2026-09-23'
+  reviewer: Claude Opus 5.5 (the AI agent that wrote this spec)
+  reviewer_kind: author-self
+  scope: Rule logic read in full; behaviour checked on opengrep 1.25.0 and semgrep 1.177.0 against the
+    fixture, shapes and the corrected receiver-binding probe (the probe previously never exercised this
+    rule).
+  outcome: accepted-with-limitations
+  notes: Self-review by the author. Not independent human validation.
+engine:
+  modes:
+  - engine: opengrep
+    version: 1.25.0
+    flags:
+    - --taint-intrafile
+    notes: Production mode.
+  - engine: semgrep
+    version: 1.177.0
+    flags: []
+    notes: Reference engine for `make test`; CI pins 1.165.0.
+  interfile: false

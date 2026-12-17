@@ -1,0 +1,16 @@
+# Per-vulnerability ground truth for OWASP NodeGoat, anchored to its own documented tutorials
+# (app/views/tutorial/{a1..a10,redos,ssrf}.html). Each documented vuln that is a SAST-detectable,
+# code-level sink is mapped to its real sink line. Documented but OUT OF SCOPE for pattern/taint
+# SAST: A2 broken auth, A3 XSS (Swig template output, not a code sink), A4 IDOR, A5 misconfig
+# (operational), A7 missing access control, A8 CSRF, A9 vulnerable components (SCA, not SAST).
+window: 4
+vulns:
+  - {name: ssji-eval,         file: app/routes/contributions.js, line: 32, cwe: [94, 95]}   # A1: eval(req.body.*)
+  - {name: nosql-injection,   file: app/data/allocations-dao.js, line: 78, cwe: [943, 94, 89]} # A1: $where built from threshold
+  - {name: open-redirect,     file: app/routes/index.js,         line: 72, cwe: [601]}       # A10: res.redirect(req.query.url)
+  - {name: ssrf,              file: app/routes/research.js,      line: 16, cwe: [918]}       # ssrf: needle.get(url=req.query.url+symbol)
+  - {name: redos,             file: app/routes/profile.js,       line: 59, cwe: [1333, 400]} # redos: /([0-9]+)+\#/ on bankRouting
+  # Two distinct secrets on adjacent lines, both CWE-798 — window:0 (exact line)
+  # so one finding cannot credit both (they must be detected independently).
+  - {name: hardcoded-secret,  file: config/env/all.js,           line: 8,  cwe: [798, 259, 547], window: 0} # A6: cookieSecret literal
+  - {name: hardcoded-crypto-key, file: config/env/all.js,        line: 9,  cwe: [798, 321, 320], window: 0} # A6: cryptoKey literal

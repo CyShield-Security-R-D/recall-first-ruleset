@@ -1,0 +1,66 @@
+rules:
+- id: vygl.python.sqlalchemy.create-engine-echo-enabled
+  languages:
+  - python
+  severity: WARNING
+  message: '`create_engine(..., echo=True)` (or `echo="debug"`) makes SQLAlchemy log every emitted SQL statement, including bound parameter values, to stdout via the default logger. In production this leaks query contents — often containing PII, credentials, or tokens — into application logs. Disable `echo` in non-development environments and rely on structured, redacted logging instead.'
+  metadata:
+    cwe:
+    - 'CWE-532: Insertion of Sensitive Information into Log File'
+    owasp:
+    - A09:2021 - Security Logging and Monitoring Failures
+    confidence: HIGH
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    - sqlalchemy
+    references:
+    - https://docs.sqlalchemy.org/en/20/core/engines.html#configuring-logging
+    - https://cwe.mitre.org/data/definitions/532.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import sqlalchemy
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.orm import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.ext.asyncio import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlalchemy.engine import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'from sqlmodel import $ANY
+
+        ...
+
+        '
+    - pattern-inside: 'import sqlmodel
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: sqlalchemy.create_engine(..., echo=True, ...)
+    - pattern: create_engine(..., echo=True, ...)
+    - pattern: sqlalchemy.create_engine(..., echo="debug", ...)
+    - pattern: create_engine(..., echo="debug", ...)
+    - pattern: sqlalchemy.create_engine(..., echo_pool=True, ...)
+    - pattern: create_engine(..., echo_pool=True, ...)

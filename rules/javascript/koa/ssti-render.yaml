@@ -1,0 +1,72 @@
+rules:
+- id: vygl.javascript.koa.ssti-render
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: Untrusted Koa request data flows into the template name/path argument of a render call (koa-views
+    ctx.render / koa-ejs render / consolidate). If the attacker controls the template that is compiled/rendered,
+    this enables Server-Side Template Injection (and arbitrary file disclosure / RCE depending on the
+    engine). Only ever pass a fixed, hard-coded template name to render(); request data belongs solely
+    in the locals/data object, never in the template path or an inline template string.
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - javascript
+    - koa
+    - koa-views
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+      - pattern-inside: $APP.use(async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.request.query.$F
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.request.body
+      - pattern: $CTX.params.$F
+      - pattern: $CTX.request.params.$F
+      - pattern: $CTX.headers.$F
+      - pattern: $CTX.request.get($H)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $CTX.render($TPL, ...)
+      - pattern: $CTX.render($TPL)
+      - pattern: render($CTX, $TPL, ...)
+    - focus-metavariable: $TPL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

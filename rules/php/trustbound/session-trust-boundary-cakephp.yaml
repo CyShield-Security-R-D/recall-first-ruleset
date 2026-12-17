@@ -1,0 +1,62 @@
+rules:
+- id: vygl.php.trustbound.session-trust-boundary-cakephp
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows directly into the CakePHP session store ($this->request->getSession()->write()),
+    crossing the trust boundary. Session data is typically trusted by downstream code. Validate and canonicalize
+    all request-derived values before storing them, or store only server-derived values.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - php
+    - cakephp
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://book.cakephp.org/4/en/development/sessions.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $THIS->request->getQuery(...)
+    - pattern: $THIS->request->getData(...)
+    - pattern: $THIS->request->getParam(...)
+    - pattern: $THIS->request->getCookie(...)
+    - pattern: $THIS->request->getHeader(...)
+    - pattern: $THIS->request->getQueryParams()
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: file_get_contents("php://input")
+    - pattern: file_get_contents('php://input')
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: filter_var(...)
+  - pattern: in_array($X, $LIST, ...)
+  - pattern: preg_match(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $THIS->request->getSession()->write(...)
+    - pattern: $SESSION->write(...)
+    - pattern: $SESSION->set(...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

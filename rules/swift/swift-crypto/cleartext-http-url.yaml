@@ -1,0 +1,27 @@
+rules:
+  - id: vygl.swift.swift-crypto.cleartext-http-url
+    languages: [swift]
+    severity: WARNING
+    message: >-
+      A network request is built from a hardcoded cleartext http:// URL
+      (URL(string:) / URLRequest / NSURL). Traffic sent over plain HTTP can be
+      read and modified in transit. Use https:// and keep App Transport Security
+      enabled.
+    metadata:
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [transport]
+      technology: [swift, urlsession]
+      references:
+        - "https://mas.owasp.org/MASTG/0x06g-Testing-Network-Communication/"
+        - "https://cwe.mitre.org/data/definitions/319.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: 'URL(string: "http://...")'
+      - pattern: 'NSURL(string: "http://...")'
+      - pattern: 'URLRequest(url: URL(string: "http://...")!)'
+      - pattern-regex: '"http://[^"]+"'

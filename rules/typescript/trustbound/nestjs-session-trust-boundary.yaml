@@ -1,0 +1,76 @@
+rules:
+- id: vygl.typescript.trustbound.nestjs-session-trust-boundary
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data (NestJS `@Body()`, `@Query()`, `@Param()`, `@Headers()`) is stored
+    directly into the NestJS `@Session()` object (`session.<key> = TAINT`) or merged via `Object.assign`.
+    The session is a trusted server-side store; writing attacker-controlled values into it (e.g. `role`,
+    `isAdmin`, `userId`) constitutes a trust-boundary violation that allows privilege escalation or identity
+    spoofing. Validate with `ValidationPipe` + class-validator DTO before assigning; derive identity from
+    a DB lookup, not from request fields.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - nestjs
+    - express-session
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://docs.nestjs.com/techniques/session
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: function $H(@Body() $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Body($A) $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Query() $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Query($A) $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Param($A) $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Headers($A) $SRC, $REST) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Body() $SRC) { ... }
+    - focus-metavariable: $SRC
+  - patterns:
+    - pattern: function $H(@Query() $SRC) { ... }
+    - focus-metavariable: $SRC
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $SESSION.$KEY = ...
+    - pattern: $SESSION[...] = ...
+    - pattern: Object.assign($SESSION, ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

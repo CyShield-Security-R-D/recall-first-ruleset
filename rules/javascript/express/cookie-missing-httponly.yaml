@@ -1,0 +1,43 @@
+rules:
+- id: vygl.javascript.express.cookie-missing-httponly
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $RES.cookie($NAME, $VAL, $OPTS)
+    - pattern: $RES.cookie($NAME, $VAL)
+  - pattern-not: '$RES.cookie($NAME, $VAL, {..., httpOnly: true, ...})'
+  message: 'A cookie is set via res.cookie() without the httpOnly flag. Cookies without httpOnly are readable by client-side JavaScript, so an XSS flaw can steal session tokens. Set httpOnly: true (and secure: true, sameSite: ''strict'' / ''lax'') in the cookie options for any session/authentication cookie.'
+  metadata:
+    cwe:
+    - 'CWE-1004: Sensitive Cookie Without ''HttpOnly'' Flag'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - cookie
+    technology:
+    - javascript
+    - express
+    references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+    - https://cwe.mitre.org/data/definitions/1004.html
+    vygl_provenance: net-new

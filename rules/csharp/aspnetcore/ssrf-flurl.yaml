@@ -1,0 +1,102 @@
+rules:
+- id: vygl.csharp.aspnetcore.ssrf-flurl
+  languages:
+  - csharp
+  severity: ERROR
+  mode: taint
+  message: A URL taken from untrusted HTTP request input flows into a Flurl HTTP call, enabling Server-Side
+    Request Forgery (SSRF). Flurl's fluent API lets user-controlled strings become the entire request
+    URL. Validate the target host/scheme against a strict allow-list before issuing any outbound Flurl
+    request.
+  metadata:
+    cwe:
+    - 'CWE-918: Server-Side Request Forgery (SSRF)'
+    owasp:
+    - A10:2021 - Server-Side Request Forgery (SSRF)
+    confidence: HIGH
+    category: security
+    subcategory:
+    - ssrf
+    technology:
+    - csharp
+    - aspnetcore
+    - flurl
+    references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/
+    - https://cwe.mitre.org/data/definitions/918.html
+    - https://flurl.dev/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.Query[...]
+      - pattern: $REQ.Query.$M(...)
+      - pattern: $REQ.Form[...]
+      - pattern: $REQ.Form.$M(...)
+      - pattern: $REQ.Headers[...]
+      - pattern: $REQ.Headers.$M(...)
+      - pattern: $REQ.Cookies[...]
+      - pattern: $REQ.Cookies.$M(...)
+      - pattern: $REQ.RouteValues[...]
+      - pattern: $REQ.Body
+      - pattern: $CTX.Request.Query[...]
+      - pattern: $CTX.Request.Form[...]
+      - pattern: $CTX.Request.Headers[...]
+      - pattern: $CTX.Request.Cookies[...]
+      - pattern: Request.QueryString[...]
+      - pattern: Request.Form[...]
+      - pattern: Request.Params[...]
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., HttpRequest $REQ, ...) { ... }
+      - pattern-inside: '{ ...; HttpRequest $REQ = ...; ... }'
+      - pattern-inside: '{ ...; var $REQ = $H.Request; ... }'
+      - pattern-inside: 'class $C : Controller { ... }'
+      - pattern-inside: 'class $C : ControllerBase { ... }'
+      - pattern-inside: $RT $FN(..., HttpContext $CTX, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $URL.GetAsync(...)
+      - pattern: $URL.GetStringAsync(...)
+      - pattern: $URL.GetBytesAsync(...)
+      - pattern: $URL.GetStreamAsync(...)
+      - pattern: $URL.GetJsonAsync(...)
+      - pattern: $URL.GetJsonAsync<$T>(...)
+      - pattern: $URL.PostAsync(...)
+      - pattern: $URL.PostJsonAsync(...)
+      - pattern: $URL.PostStringAsync(...)
+      - pattern: $URL.PostMultipartAsync(...)
+      - pattern: $URL.PostUrlEncodedAsync(...)
+      - pattern: $URL.PutAsync(...)
+      - pattern: $URL.PutJsonAsync(...)
+      - pattern: $URL.PutStringAsync(...)
+      - pattern: $URL.PatchAsync(...)
+      - pattern: $URL.PatchJsonAsync(...)
+      - pattern: $URL.PatchStringAsync(...)
+      - pattern: $URL.DeleteAsync(...)
+      - pattern: $URL.HeadAsync(...)
+      - pattern: $URL.OptionsAsync(...)
+      - pattern: $URL.SendAsync(...)
+      - pattern: new Url(...)
+      - pattern: new FlurlClient(...)
+    - pattern-not: new Url("...")
+    - pattern-not: new FlurlClient("...")
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

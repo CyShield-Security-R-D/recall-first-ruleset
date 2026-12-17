@@ -1,0 +1,71 @@
+rules:
+  - id: vygl.rust.web.command-injection
+    languages: [rust]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted HTTP request data (query string, path, form, JSON, or request
+      body) flows into an OS command executed via a process builder
+      (`std::process::Command`, `tokio::process::Command`,
+      `subprocess::Exec`, `duct`), either as an argument or through a shell
+      (`sh -c` / `cmd /C`). This allows arbitrary command execution. Avoid
+      passing user input to a shell; validate against a strict allowlist and
+      pass fixed arguments only.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection]
+      technology: [rust, actix-web, axum]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/78.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        - "https://doc.rust-lang.org/std/process/struct.Command.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.into_inner()
+              - pattern: $Q.0
+              - pattern: $Q.$FIELD
+              - pattern: $Q
+          - pattern-either:
+              # actix-web extractors
+              - pattern-inside: "async fn $F(..., $Q: web::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: web::Bytes, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: String, ...) {...}"
+              # axum extractors
+              - pattern-inside: "async fn $F(..., $Q: Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Form<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., $Q: Bytes, ...) {...}"
+              - pattern-inside: "async fn $F(..., axum::extract::Query($Q): axum::extract::Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Query($Q): Query<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Path($Q): Path<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Json($Q): Json<$T>, ...) {...}"
+              - pattern-inside: "async fn $F(..., Form($Q): Form<$T>, ...) {...}"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # std / tokio / async process builders, arg + args forms
+              - pattern: Command::new(...).arg($X)
+              - pattern: Command::new(...).args($X)
+              - pattern: tokio::process::Command::new(...).arg($X)
+              - pattern: tokio::process::Command::new(...).args($X)
+              - pattern: $C.arg($X)
+              - pattern: $C.args($X)
+              # shell-exec third-party crates that run a command string
+              - pattern: subprocess::Exec::shell($X)
+              - pattern: Exec::shell($X)
+              - pattern: duct_sh::sh($X)
+              - pattern: duct_sh::sh_dangerous($X)
+              - pattern: execute::shell($X)
+              - pattern: run_script::run_script!(...)

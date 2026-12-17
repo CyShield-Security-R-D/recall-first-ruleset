@@ -1,0 +1,142 @@
+rules:
+- id: vygl.java.jdbc.jdbctemplate-sqli
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a Spring JdbcTemplate query (query / queryForObject / queryForList
+    / update / execute / batchUpdate) whose SQL string is built by concatenation. The single-string overloads
+    of these methods execute the SQL verbatim, so interpolating request input is SQL injection. Use the
+    parameterized overloads with `?` placeholders and a varargs / Object[] argument list, or a NamedParameterJdbcTemplate.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    - A1:2017-Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - java
+    - jdbc
+    - spring
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getParameterValues(...)
+      - pattern: $REQ.getParameterMap(...)
+      - pattern: $REQ.getParameterNames(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getHeaders(...)
+      - pattern: $REQ.getHeaderNames(...)
+      - pattern: $REQ.getQueryString(...)
+      - pattern: $REQ.getPathInfo(...)
+      - pattern: $REQ.getRequestURI(...)
+      - pattern: $REQ.getRequestURL(...)
+      - pattern: $REQ.getReader(...)
+      - pattern: $REQ.getInputStream(...)
+      - pattern: $REQ.getCookies(...)
+      - pattern: $REQ.getPart(...)
+      - pattern: $REQ.getParts(...)
+    - metavariable-type:
+        metavariable: $REQ
+        types:
+        - javax.servlet.http.HttpServletRequest
+        - jakarta.servlet.http.HttpServletRequest
+        - javax.servlet.ServletRequest
+        - jakarta.servlet.ServletRequest
+  - patterns:
+    - pattern: $CK.getValue(...)
+    - metavariable-type:
+        metavariable: $CK
+        types:
+        - javax.servlet.http.Cookie
+        - jakarta.servlet.http.Cookie
+  - patterns:
+    - pattern-inside: $RT $FN(..., @$ANNO $TY $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestBody|RequestHeader|CookieValue|MatrixVariable|ModelAttribute|QueryParam|PathParam|FormParam|HeaderParam|CookieParam|MatrixParam|BeanParam)
+    - focus-metavariable: $P
+  pattern-sanitizers:
+  - pattern: Integer.parseInt(...)
+  - pattern: Long.parseLong(...)
+  - pattern: java.util.UUID.fromString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).query($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForObject($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForList($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForMap($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForRowSet($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForStream($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForInt($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).queryForLong($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).update($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).execute($Q, ...)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).execute($Q)
+      - pattern: (org.springframework.jdbc.core.JdbcTemplate $T).batchUpdate($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).query($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForObject($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForList($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForMap($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).queryForRowSet($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).update($Q, ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).execute($Q,
+          ...)
+      - pattern: (org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate $T).batchUpdate($Q,
+          ...)
+      - pattern: $T.query($Q, ...)
+      - pattern: $T.queryForObject($Q, ...)
+      - pattern: $T.queryForList($Q, ...)
+      - pattern: $T.queryForMap($Q, ...)
+      - pattern: $T.queryForRowSet($Q, ...)
+      - pattern: $T.queryForStream($Q, ...)
+      - pattern: $T.queryForInt($Q, ...)
+      - pattern: $T.queryForLong($Q, ...)
+      - pattern: $T.update($Q, ...)
+      - pattern: $T.batchUpdate($Q, ...)
+    - focus-metavariable: $Q
+    - pattern-not: $T.$M("...", ...)
+    - pattern-not: $T.$M("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

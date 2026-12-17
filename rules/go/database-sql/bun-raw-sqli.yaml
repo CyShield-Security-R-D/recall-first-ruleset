@@ -1,0 +1,68 @@
+rules:
+- id: vygl.go.database-sql.bun-raw-sqli
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A SQL string built with fmt.Sprintf or string concatenation flows into uptrace/bun's raw query
+    execution (NewRaw / Exec / Query and their context variants). bun executes the first argument as a
+    raw SQL string, so interpolating dynamic values enables SQL injection. Use bun's placeholder binding
+    instead, e.g. db.NewRaw("SELECT * FROM users WHERE id = ?", id), and pass values as separate arguments.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - bun
+    - postgres
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://bun.uptrace.dev/guide/query-raw.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "github.com/uptrace/bun"
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - patterns:
+          - pattern: fmt.Sprintf($FMT, ...)
+          - pattern-not: fmt.Sprintf($FMT)
+        - patterns:
+          - pattern-either:
+            - pattern: '"..." + $X'
+            - pattern: $X + "..."
+          - pattern-not: '"..." + "..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.NewRaw($Q, ...)
+      - pattern: $DB.Exec($CTX, $Q, ...)
+      - pattern: $DB.Query($CTX, $Q, ...)
+      - pattern: $DB.QueryRow($CTX, $Q, ...)
+      - pattern: $DB.ExecContext($CTX, $Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

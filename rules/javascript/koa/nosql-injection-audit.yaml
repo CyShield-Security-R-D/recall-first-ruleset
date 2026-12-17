@@ -1,0 +1,76 @@
+rules:
+- id: vygl.javascript.koa.nosql-injection-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted Koa request data (often an entire ctx.request.body
+    / ctx.query object) flows into a MongoDB query method such as find(), findOne(), update(), or deleteOne().
+    Because parsed bodies/queries are objects, an attacker can submit operator payloads like {"$ne": null}
+    or {"$gt": ""} to bypass authentication or exfiltrate data (NoSQL injection). Cast inputs to their
+    expected scalar types (String(...), Number(...)) and reject any value that is an object, or validate
+    with a schema before querying.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - koa
+    - mongodb
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.koa.nosql-injection
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COL.find(...)
+    - pattern: $COL.findOne(...)
+    - pattern: $COL.findOneAndUpdate(...)
+    - pattern: $COL.findOneAndDelete(...)
+    - pattern: $COL.update(...)
+    - pattern: $COL.updateOne(...)
+    - pattern: $COL.updateMany(...)
+    - pattern: $COL.deleteOne(...)
+    - pattern: $COL.deleteMany(...)
+    - pattern: $COL.remove(...)
+    - pattern: $COL.count(...)
+    - pattern: $COL.countDocuments(...)
+    - pattern: $COL.aggregate(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,76 @@
+rules:
+- id: vygl.typescript.trustbound.passport-login-unvalidated-user-audit
+  languages:
+  - typescript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Unvalidated request data flows into `req.login()` (Passport.js),
+    which calls `serializeUser` and stores the object in the session. Passing a user object constructed
+    from raw request input (`req.body`, `req.query`, headers) into `req.login` bypasses Passport''s intended
+    authentication flow and lets an attacker inject arbitrary identity attributes into the session. Build
+    the user object exclusively from a DB lookup on a verified credential; never pass request-derived
+    data directly to `req.login`.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - typescript
+    - express
+    - passport
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://www.passportjs.org/concepts/authentication/login/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.typescript.trustbound.passport-login-unvalidated-user
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - patterns:
+    - pattern: $REQ.login($USER, ...)
+    - focus-metavariable: $USER
+  - patterns:
+    - pattern: $REQ.logIn($USER, ...)
+    - focus-metavariable: $USER
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,69 @@
+rules:
+- id: vygl.go.database-sql.gorm-where-sprintf
+  languages:
+  - go
+  severity: ERROR
+  mode: taint
+  message: A condition string built with fmt.Sprintf flows into a GORM chainable query method (Where /
+    Or / Not / Having / Joins / Order / Group / Select). GORM treats these strings as raw SQL fragments,
+    so formatting user values into them allows SQL injection. Pass the value with a placeholder instead,
+    e.g. db.Where("name = ?", name), and let GORM bind it safely.
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    references:
+    - https://gorm.io/docs/security.html
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: fmt.Sprintf($FMT, ...)
+        - pattern-not: fmt.Sprintf($FMT)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Where($Q, ...)
+      - pattern: $DB.Or($Q, ...)
+      - pattern: $DB.Not($Q, ...)
+      - pattern: $DB.Having($Q, ...)
+      - pattern: $DB.Joins($Q, ...)
+      - pattern: $DB.Order($Q, ...)
+      - pattern: $DB.Group($Q, ...)
+      - pattern: $DB.Select($Q, ...)
+    - focus-metavariable: $Q
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

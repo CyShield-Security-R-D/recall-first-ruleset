@@ -1,0 +1,106 @@
+rules:
+- id: vygl.python.graphql.resolver-nosql-injection
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A GraphQL resolver / mutation argument flows into a MongoDB / PyMongo query filter or a $where
+    / mapReduce expression. If the argument is a dict or is interpolated into a $where string, an attacker
+    can inject query operators ($ne, $gt, $regex) or JavaScript and bypass authentication or exfiltrate
+    data (NoSQL injection). Coerce the value to the expected scalar type and build the filter from individual
+    fields rather than passing raw input.
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - nosql
+    technology:
+    - python
+    - graphql
+    - graphene
+    - strawberry
+    - ariadne
+    - mongodb
+    - pymongo
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/943.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-inside: "def $FUNC(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def mutate(self, $INFO, ..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - patterns:
+    - pattern-inside: "def $FUNC($OBJ, $INFO, ..., $ARG, ...):\n    ...\n"
+    - metavariable-regex:
+        metavariable: $FUNC
+        regex: ^resolve_
+    - pattern: $ARG
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "@strawberry.field\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(self, ..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.field\ndef $F(..., $ARG, ...):\n    ...\n"
+      - pattern-inside: "@strawberry.mutation\ndef $F(..., $ARG, ...):\n    ...\n"
+    - pattern: $ARG
+  - pattern: info.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ...):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ...):\n    ...\n"
+    - pattern: $INFO.variable_values[...]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: "def $FUNC(self, $INFO, ..., **$KWARGS):\n    ...\n"
+      - pattern-inside: "def $FUNC($OBJ, $INFO, ..., **$KWARGS):\n    ...\n"
+    - pattern-either:
+      - pattern: $KWARGS[...]
+      - pattern: $KWARGS.get(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $COL.find($Q, ...)
+    - pattern: $COL.find($Q)
+    - pattern: $COL.find_one($Q, ...)
+    - pattern: $COL.find_one($Q)
+    - pattern: $COL.delete_one($Q)
+    - pattern: $COL.delete_many($Q)
+    - pattern: $COL.count_documents($Q)
+    - pattern: $COL.aggregate($Q, ...)
+    - pattern: $COL.update_one($Q, ...)
+    - pattern: $COL.update_many($Q, ...)
+  pattern-sanitizers:
+  - pattern: str(...)
+  - pattern: int(...)
+  - pattern: float(...)
+  - pattern: bson.ObjectId(...)
+  - pattern: ObjectId(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

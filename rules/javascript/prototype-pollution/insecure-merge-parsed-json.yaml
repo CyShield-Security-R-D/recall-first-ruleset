@@ -1,0 +1,61 @@
+rules:
+- id: vygl.javascript.prototype-pollution.insecure-merge-parsed-json
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'The result of `JSON.parse(...)` on a non-literal (attacker-controllable) string is merged
+    into an existing object via `Object.assign(target, ...)` (or an equivalent spread merge). `JSON.parse`
+    faithfully reconstructs any `__proto__`, `constructor`, or `prototype` keys present in the input,
+    and a shallow `Object.assign`/spread copies those keys onto the target''s prototype chain, polluting
+    `Object.prototype` for the whole runtime (prototype pollution, CWE-1321). This enables DoS, authentication
+    bypass, and in some gadget chains RCE. Do not merge untrusted parsed JSON into a shared object: strip/reject
+    keys equal to __proto__/constructor/prototype after parsing, parse into an `Object.create(null)` container,
+    or copy only an explicit allowlist of type-checked fields field-by-field.'
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - node
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://learn.snyk.io/lesson/prototype-pollution/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern: JSON.parse($X)
+    - metavariable-pattern:
+        metavariable: $X
+        patterns:
+        - pattern-not: '''...'''
+        - pattern-not: '"..."'
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: Object.assign($T, ...)
+      - pattern: '{ ..., ...$SRC }'
+    - pattern-not: Object.assign(Object.create(null), ...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

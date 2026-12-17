@@ -1,0 +1,39 @@
+rules:
+- id: vygl.typescript.react.postmessage-no-origin-check
+  languages:
+  - typescript
+  severity: WARNING
+  message: A `message` event listener handles `event.data` without first verifying `event.origin`. Any page (including a malicious one that framed or opened yours) can `postMessage` arbitrary data into this handler, leading to spoofed actions, state tampering, or XSS if the data reaches a DOM sink. Check `event.origin` against an allow-list of trusted origins at the top of the handler and return early on mismatch before using `event.data`.
+  metadata:
+    cwe:
+    - 'CWE-346: Origin Validation Error'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - origin-validation
+    technology:
+    - react
+    - typescript
+    references:
+    - https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#web-messaging
+    - https://cwe.mitre.org/data/definitions/346.html
+    - https://developer.mozilla.org/en-US/docs/Web/API/Window/message_event
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''react''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''react'')
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: window.addEventListener("message", $CB)
+    - pattern: addEventListener("message", $CB)
+  - pattern-not-regex: \.origin

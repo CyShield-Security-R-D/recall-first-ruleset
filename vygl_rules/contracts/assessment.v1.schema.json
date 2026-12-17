@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/assessment.v1.schema.json",
+  "title": "Finding assessment (v1)",
+  "description": "An evidence-linked judgement on one finding. Produced by a deterministic assessor, a model adapter, or a human. A verdict is only as strong as its cited evidence: the normaliser downgrades unsupported claims to 'unresolved' and records why. Operational failures are status=error with no verdict -- never a safe result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "finding", "identity", "status", "verdict", "conditions", "mitigations",
+               "missing_context", "evidence_completeness", "normalization", "created"],
+  "properties": {
+    "schema": {"const": "vygl.assessment/1"},
+    "finding": {"type": "string"},
+    "identity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["digest", "finding", "spec_sha256", "evidence_digest", "assessor"],
+      "description": "Everything the judgement depended on. A cached assessment is reused only when this digest matches.",
+      "properties": {
+        "digest": {"type": "string"},
+        "finding": {"type": "string"},
+        "spec_sha256": {"type": ["string", "null"]},
+        "knowledge_sha256": {"type": ["string", "null"]},
+        "evidence_digest": {"type": "string"},
+        "assessor": {"type": "object", "additionalProperties": false,
+          "required": ["kind", "adapter"],
+          "properties": {"kind": {"enum": ["deterministic", "model", "human"]},
+            "adapter": {"type": "string"}, "provider": {"type": ["string", "null"]},
+            "model": {"type": ["string", "null"]}, "prompt": {"type": ["string", "null"]},
+            "prompt_sha256": {"type": ["string", "null"]},
+            "parameters": {"type": "object"}}}
+      }
+    },
+    "status": {"enum": ["completed", "error"]},
+    "error": {"type": ["object", "null"], "additionalProperties": false,
+      "required": ["kind", "message"],
+      "properties": {"kind": {"enum": ["provider-unavailable", "provider-error", "timeout",
+                                        "malformed-output", "no-recorded-response", "budget-exhausted",
+                                        "configuration"]},
+        "message": {"type": "string"}}},
+    "verdict": {"enum": ["vulnerable", "not_vulnerable", "not_applicable", "unresolved", null],
+      "description": "null exactly when status=error."},
+    "lean": {"enum": ["vulnerable", "not_vulnerable", "none"],
+      "description": "For unresolved verdicts: the assessor's unsupported inclination, kept for audit, never acted on."},
+    "conditions": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["ref", "status", "basis", "evidence"],
+      "properties": {
+        "ref": {"type": "string"},
+        "status": {"enum": ["established", "contradicted", "unresolved"]},
+        "basis": {"enum": ["rule-match", "check", "evidence", "none"]},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "rationale": {"type": "string"}}}},
+    "mitigations": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["ref", "effective", "evidence"],
+      "properties": {
+        "ref": {"type": "string", "description": "<class>#<mitigation id>, or 'unlisted' for a mitigation the knowledge does not describe."},
+        "effective": {"enum": [true, false, "unknown"]},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "rationale": {"type": "string"}}}},
+    "missing_context": {"type": "array", "items": {"type": "string"}},
+    "model_confidence": {"enum": ["low", "medium", "high", null],
+      "description": "The model's self-reported confidence. Not author confidence, not severity, not evidence completeness."},
+    "evidence_completeness": {"type": "object", "additionalProperties": false,
+      "required": ["status", "requested", "found", "missing"],
+      "properties": {"status": {"enum": ["complete", "partial", "none"]},
+        "requested": {"type": "array", "items": {"type": "string"}},
+        "found": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}}}},
+    "rationale": {"type": "string"},
+    "raw": {"type": ["object", "null"], "description": "The assessor's claims before normalisation."},
+    "normalization": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["code", "detail"],
+      "properties": {"code": {"type": "string"}, "detail": {"type": "string"}}}},
+    "usage": {"type": "object", "additionalProperties": false, "properties": {
+      "input_tokens": {"type": "integer"}, "output_tokens": {"type": "integer"},
+      "latency_ms": {"type": "integer"}, "cost_usd": {"type": ["number", "null"]}}},
+    "created": {"type": "string"}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "error"}}},
+     "then": {"properties": {"verdict": {"const": null}}, "required": ["error"]}},
+    {"if": {"properties": {"status": {"const": "completed"}}},
+     "then": {"properties": {"verdict": {"enum": ["vulnerable", "not_vulnerable", "not_applicable", "unresolved"]}}}}
+  ]
+}

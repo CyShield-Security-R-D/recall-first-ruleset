@@ -1,0 +1,30 @@
+rules:
+  - id: vygl.kotlin.android.webview-debugging-enabled
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      WebView.setWebContentsDebuggingEnabled(true) turns on remote debugging for
+      every WebView in the process. Any app holding the ADB/USB connection (or a
+      malicious app with the right privileges) can attach Chrome DevTools to the
+      WebView, inspect the DOM, read in-page secrets, and drive the JavaScript
+      bridge. Enable debugging only in debug builds, e.g. gate it behind
+      BuildConfig.DEBUG, and never ship it enabled in release.
+    metadata:
+      cwe:
+        - "CWE-489: Active Debug Code"
+        - "CWE-215: Insertion of Sensitive Information Into Debugging Code"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+        - "M8: Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [mobile, configuration]
+      technology: [kotlin, android, webview]
+      references:
+        - "https://developer.android.com/reference/android/webkit/WebView#setWebContentsDebuggingEnabled(boolean)"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/489.html"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: WebView.setWebContentsDebuggingEnabled(true)
+      - pattern: $WV.setWebContentsDebuggingEnabled(true)

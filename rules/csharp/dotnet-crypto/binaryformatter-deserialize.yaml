@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.dotnet-crypto.binaryformatter-deserialize
+    languages: [csharp]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: (BinaryFormatter $BF).Deserialize(...)
+          - pattern: new BinaryFormatter().Deserialize(...)
+          - pattern: (BinaryFormatter $BF).UnsafeDeserialize(...)
+          - pattern: (BinaryFormatter $BF).UnsafeDeserializeMethodResponse(...)
+    message: >-
+      BinaryFormatter.Deserialize / UnsafeDeserialize reconstructs an arbitrary
+      object graph and runs type constructors, serialization callbacks and
+      ISerializable code as it does so. Deserializing attacker-controlled bytes
+      with BinaryFormatter is a well-known remote code execution primitive
+      (ysoserial.net gadget chains). BinaryFormatter is obsolete and disabled by
+      default in .NET 5+. Replace it with a contract-based serializer such as
+      System.Text.Json or protobuf and never deserialize untrusted input with
+      BinaryFormatter.
+    metadata:
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [deserialization]
+      technology: [csharp, dotnet]
+      references:
+        - "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        - "https://cwe.mitre.org/data/definitions/502.html"
+        - "https://learn.microsoft.com/en-us/dotnet/standard/serialization/binaryformatter-security-guide"
+      vygl_provenance: net-new

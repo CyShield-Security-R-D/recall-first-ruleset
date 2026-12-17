@@ -1,0 +1,77 @@
+rules:
+  - id: vygl.swift.swift-path-traversal.bundle-resource-tainted-name
+    languages: [swift]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted input flows into a Bundle resource lookup
+      (Bundle.path(forResource:ofType:)/url(forResource:withExtension:)/
+      urls(forResourcesWithExtension:subdirectory:)). When the resource name,
+      subdirectory, or extension is attacker-controlled, a value containing
+      "../" can resolve outside the intended bundle subdirectory and return an
+      unexpected on-disk path that is then read or executed (CWE-22 path
+      traversal). Look resources up by a fixed, hard-coded name; validate any
+      dynamic component against an allowlist and reject ".." or "/".
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: LOW
+      category: security
+      subcategory: [path-traversal]
+      technology: [swift, foundation, bundle, ios, macos]
+      references:
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://developer.apple.com/documentation/foundation/bundle"
+      vygl_provenance: net-new
+      # Naming-convention pseudo-sources ($X.filename/.fileName/.stringValue/
+      # .userInput/.untrustedInput) were deleted per INTERNAL-REVIEW §B1/B5 — they
+      # matched ANY property of that name, including trusted values. The remaining
+      # sources are canonical iOS/Foundation input APIs rooted at free instances
+      # with no uniform lexical wrapper, and Swift has no Semgrep metavariable-type
+      # support. Rule already LOW/WARNING.
+      vygl_lint_allow: [unanchored-source]
+      vygl_lint_note: >-
+        Free-instance iOS/Foundation input APIs (URLRequest.value(forHTTPHeaderField:)/
+        httpBody/allHTTPHeaderFields, URL.query/.lastPathComponent, URLComponents.queryItems,
+        UITextField.text, UserDefaults.string(forKey:)) have no lexical wrapper to anchor and
+        Swift lacks metavariable-type; precision comes from the specific Bundle resource-lookup
+        sinks and sanitizers. Naming-convention pseudo-sources were removed; already LOW/WARNING.
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              # network / web request input
+              - pattern: '$REQ.value(forHTTPHeaderField: ...)'
+              - pattern: $URL.query
+              - pattern: $URL.lastPathComponent
+              - pattern: $COMP.queryItems
+              - pattern: $REQ.httpBody
+              - pattern: $REQ.allHTTPHeaderFields
+              # UI / user-entered text
+              - pattern: $TF.text
+              # process launch arguments / environment
+              - pattern: CommandLine.arguments
+              - pattern: ProcessInfo.processInfo.arguments
+              - pattern: ProcessInfo.processInfo.environment[...]
+              - pattern: ProcessInfo.processInfo.environment
+              # persisted / external strings
+              - pattern: 'UserDefaults.standard.string(forKey: ...)'
+              - pattern: '$UD.string(forKey: ...)'
+              # pasteboard
+              - pattern: UIPasteboard.general.string
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$B.path(forResource: $P, ...)'
+              - pattern: '$B.url(forResource: $P, ...)'
+              - pattern: '$B.urls(forResourcesWithExtension: $P, ...)'
+              - pattern: '$B.paths(forResourcesOfType: $P, ...)'
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: '$X.contains("..")'
+          - pattern: sanitizePath(...)
+          # explicit allowlist membership against a Set/Array literal (replaces the
+          # old `allowlist.contains(...)` variable-name guess)
+          - pattern: '[$E, ...].contains(...)'
+          - pattern: 'Set([...]).contains(...)'

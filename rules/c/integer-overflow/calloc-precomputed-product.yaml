@@ -1,0 +1,35 @@
+rules:
+  - id: vygl.c.integer-overflow.calloc-precomputed-product
+    languages: [c]
+    severity: WARNING
+    message: >-
+      calloc(count, size) is being called with a multiplication or addition baked
+      into one of its two arguments (e.g. calloc(1, n * m) or calloc(n * m, size)).
+      This defeats the whole point of calloc: the libc implementation only checks the
+      single count*size product it computes internally for overflow, so any arithmetic
+      you perform yourself can still wrap around (CWE-190) before calloc sees it,
+      yielding an undersized zero-filled buffer. Pass the real element count and
+      element size as the two separate calloc arguments and let calloc do the
+      overflow-checked multiply.
+    metadata:
+      cwe:
+        - "CWE-190: Integer Overflow or Wraparound"
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/131.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/MEM07-C.+Ensure+that+the+arguments+to+calloc%2C+when+multiplied%2C+do+not+wrap"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: calloc(1, $A * $B)
+          - pattern: calloc(1, $A + $B)
+          - pattern: calloc($A * $B, $S)
+          - pattern: calloc($A + $B, $S)
+          - pattern: calloc($A * $B, $C * $D)
+      - pattern-not: calloc(1, sizeof($T))

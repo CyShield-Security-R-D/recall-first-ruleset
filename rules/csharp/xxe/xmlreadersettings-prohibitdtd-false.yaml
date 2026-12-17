@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.csharp.xxe.xmlreadersettings-prohibitdtd-false
+    languages: [csharp]
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: "new XmlReaderSettings { ..., ProhibitDtd = false, ... }"
+          - pattern: ($XRS).ProhibitDtd = false;
+          - pattern: ($XTR).ProhibitDtd = false;
+    message: >-
+      The obsolete XmlReaderSettings.ProhibitDtd / XmlTextReader.ProhibitDtd flag
+      is set to false, re-enabling DTD processing that was disabled for security.
+      Combined with the default XmlUrlResolver this lets untrusted XML pull in
+      external DTDs and entities, an XML External Entity (XXE) vector for file
+      disclosure, SSRF, and denial of service. Remove the override and use the
+      modern DtdProcessing property (DtdProcessing.Prohibit) with XmlResolver =
+      null.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      category: security
+      subcategory: [xxe]
+      technology: [csharp, dotnet]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.xml.xmlreadersettings.prohibitdtd"
+      vygl_provenance: net-new

@@ -1,0 +1,73 @@
+rules:
+  - id: vygl.solidity.reentrancy-calls.unprotected-ether-withdrawal
+    languages: [solidity]
+    severity: ERROR
+    message: >-
+      A public/external function sends the contract's entire balance to
+      msg.sender (or a caller-supplied address) without any access-control
+      guard. Anyone can call it to drain all funds held by the contract
+      (SWC-105, unprotected ether withdrawal). Restrict the function with an
+      owner/role check, or replace it with a per-user accounting withdrawal.
+    metadata:
+      cwe:
+        - "CWE-284: Improper Access Control"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [access-control]
+      technology: [solidity, smart-contracts]
+      references:
+        - "https://swcregistry.io/docs/SWC-105"
+        - "https://cwe.mitre.org/data/definitions/284.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: "msg.sender.transfer(address(this).balance)"
+          - pattern: "payable(msg.sender).transfer(address(this).balance)"
+          - pattern: "msg.sender.call{value: address(this).balance}(...)"
+          - pattern: "payable(msg.sender).call{value: address(this).balance}(...)"
+      - pattern-either:
+          - pattern-inside: function $F(...) public { ... }
+          - pattern-inside: function $F(...) external { ... }
+      # exclude functions carrying an AUTH-shaped modifier (onlyOwner / onlyRole
+      # / auth* / ...), in any position among other modifiers. The previous
+      # literal-`onlyOwner`-only exclusion missed onlyAdmin/onlyRole(...)/etc.
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $MOD { ... }"
+            - metavariable-regex: &authmod
+                metavariable: $MOD
+                regex: "(?i)^(only[A-Z_].*|is[A-Z_].*|auth.*|restricted|.*owner.*|.*admin.*|.*role.*|.*controller.*|.*manager.*|.*guard.*|nonReentrant)$"
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $MOD(...) { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) public $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside:
+          patterns:
+            - pattern: "function $F(...) external $M1 $MOD { ... }"
+            - metavariable-regex: *authmod
+      - pattern-not-inside: |
+          function $F(...) public {
+            ...
+            require(msg.sender == $OWNER, ...);
+            ...
+          }
+      - pattern-not-inside: |
+          function $F(...) external {
+            ...
+            require(msg.sender == $OWNER, ...);
+            ...
+          }

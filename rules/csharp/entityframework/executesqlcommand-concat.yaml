@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.csharp.entityframework.executesqlcommand-concat
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      The legacy EF6 Database.ExecuteSqlCommand / ExecuteSqlCommandAsync is
+      called with a SQL string produced by concatenation or interpolation. These
+      overloads treat the string as raw SQL, so user-controlled values become
+      part of the executed command and allow SQL injection. Pass the values as
+      SqlParameter / DbParameter arguments using {0} placeholders, e.g.
+      ExecuteSqlCommand("... WHERE Id = {0}", id).
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      category: security
+      subcategory: [injection]
+      technology: [csharp, entityframework]
+      references:
+        - "https://owasp.org/Top10/A03_2021-Injection/"
+        - "https://cwe.mitre.org/data/definitions/89.html"
+        - "https://learn.microsoft.com/en-us/dotnet/api/system.data.entity.database.executesqlcommand"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Database.ExecuteSqlCommand($"...", ...)
+          - pattern: $DB.Database.ExecuteSqlCommandAsync($"...", ...)
+          - pattern: $DB.Database.ExecuteSqlCommand($A + $B, ...)
+          - pattern: $DB.Database.ExecuteSqlCommandAsync($A + $B, ...)
+      - pattern-not: $DB.Database.ExecuteSqlCommand("..." + "...", ...)
+      - pattern-not: $DB.Database.ExecuteSqlCommandAsync("..." + "...", ...)

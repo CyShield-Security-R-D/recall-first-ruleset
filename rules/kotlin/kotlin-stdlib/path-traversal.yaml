@@ -1,0 +1,134 @@
+rules:
+  - id: vygl.kotlin.kotlin-stdlib.path-traversal
+    languages: [kotlin]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted data flows into a filesystem path used to open, read, write, or
+      copy a file. This covers java.io constructors (File / FileInputStream /
+      FileOutputStream / FileReader / FileWriter / RandomAccessFile / PrintWriter),
+      java.nio APIs (Paths.get / Path.of / Files.*), Kotlin stdlib File and Path
+      extensions (readText / readBytes / writeText / appendText / forEachLine /
+      bufferedReader / inputStream / copyTo / resolve / listFiles), and Spring
+      resource loaders (ResourceUtils.getFile / ClassPathResource /
+      FileSystemResource). An attacker can supply '../' sequences or absolute
+      paths to read or write files outside the intended directory. Canonicalize
+      the resolved path and verify it stays within an allowed base directory, or
+      map the input through a fixed allowlist.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "A05:2017 - Broken Access Control"
+      confidence: MEDIUM
+      category: security
+      subcategory: [path-traversal]
+      technology: [kotlin, jvm]
+      references:
+        - "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        - "https://owasp.org/www-community/attacks/Path_Traversal"
+        - "https://cwe.mitre.org/data/definitions/22.html"
+        - "https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.io/"
+      vygl_provenance: net-new
+    pattern-sources:
+      # Servlet / JAX-RS request getters, type-anchored to the request type
+      - patterns:
+          - pattern: $REQ.$M(...)
+          - metavariable-type:
+              metavariable: $REQ
+              types:
+                - javax.servlet.http.HttpServletRequest
+                - jakarta.servlet.http.HttpServletRequest
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(getParameter|getParameterValues|getHeader|getHeaders|getPathInfo|getPathTranslated|getQueryString|getRequestURI|getRequestURL|getServletPath|getInputStream|getReader|getCookies|getPart)$
+      # Ktor request accessors (receiver is the ApplicationCall named `call`)
+      - patterns:
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: ^call$
+          - pattern-either:
+              - pattern: $CALL.parameters[...]
+              - pattern: $CALL.parameters.get(...)
+              - pattern: $CALL.queryParameters[...]
+              - pattern: $CALL.queryParameters.get(...)
+              - pattern: $CALL.receive(...)
+              - pattern: $CALL.receiveText(...)
+              - pattern: $CALL.receiveParameters(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # java.io constructors
+              - pattern: File(...)
+              - pattern: FileInputStream(...)
+              - pattern: FileOutputStream(...)
+              - pattern: FileReader(...)
+              - pattern: FileWriter(...)
+              - pattern: RandomAccessFile(...)
+              - pattern: PrintWriter(...)
+              - pattern: PrintStream(...)
+              # java.nio path factories
+              - pattern: Paths.get(...)
+              - pattern: Path.of(...)
+              # java.nio.file.Files operations
+              - pattern: Files.newInputStream(...)
+              - pattern: Files.newOutputStream(...)
+              - pattern: Files.newBufferedReader(...)
+              - pattern: Files.newBufferedWriter(...)
+              - pattern: Files.newByteChannel(...)
+              - pattern: Files.readAllBytes(...)
+              - pattern: Files.readAllLines(...)
+              - pattern: Files.readString(...)
+              - pattern: Files.readSymbolicLink(...)
+              - pattern: Files.lines(...)
+              - pattern: Files.write(...)
+              - pattern: Files.writeString(...)
+              - pattern: Files.copy(...)
+              - pattern: Files.move(...)
+              - pattern: Files.delete(...)
+              - pattern: Files.deleteIfExists(...)
+              - pattern: Files.createFile(...)
+              - pattern: Files.createDirectory(...)
+              - pattern: Files.createDirectories(...)
+              # Kotlin stdlib java.io.File extensions
+              - pattern: $F.readText(...)
+              - pattern: $F.readBytes(...)
+              - pattern: $F.readLines(...)
+              - pattern: $F.writeText(...)
+              - pattern: $F.writeBytes(...)
+              - pattern: $F.appendText(...)
+              - pattern: $F.appendBytes(...)
+              - pattern: $F.forEachLine(...)
+              - pattern: $F.forEachBlock(...)
+              - pattern: $F.useLines(...)
+              - pattern: $F.bufferedReader(...)
+              - pattern: $F.bufferedWriter(...)
+              - pattern: $F.reader(...)
+              - pattern: $F.writer(...)
+              - pattern: $F.inputStream(...)
+              - pattern: $F.outputStream(...)
+              - pattern: $F.printWriter(...)
+              - pattern: $F.copyTo(...)
+              - pattern: $F.copyRecursively(...)
+              - pattern: $F.resolve(...)
+              - pattern: $F.resolveSibling(...)
+              - pattern: $F.listFiles(...)
+              # Spring resource loaders that resolve to filesystem paths
+              - pattern: ResourceUtils.getFile(...)
+              - pattern: ClassPathResource(...)
+              - pattern: FileSystemResource(...)
+              - pattern: UrlResource(...)
+              - pattern: $LOADER.getResource(...)
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.canonicalPath
+              - pattern: $X.canonicalFile
+              - pattern: $X.toRealPath(...)
+              - pattern: $X.normalize()
+              - pattern: isSafePath(...)
+              - pattern: isValidPath(...)
+              - pattern: sanitizePath(...)
+              - pattern: FilenameUtils.getName(...)
+              - pattern: Paths.get($X).fileName

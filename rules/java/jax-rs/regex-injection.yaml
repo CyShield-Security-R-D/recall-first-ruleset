@@ -1,0 +1,83 @@
+rules:
+- id: vygl.java.jax-rs.regex-injection
+  languages:
+  - java
+  severity: WARNING
+  mode: taint
+  message: Untrusted JAX-RS request data (@QueryParam / @PathParam / @FormParam / @HeaderParam method
+    argument) is compiled as a regular expression (Pattern.compile / String.matches / String.replaceAll
+    / String.split with a user-controlled pattern). An attacker can supply a catastrophic- backtracking
+    pattern to hang the server (ReDoS) or alter matching logic (regex injection). Use a fixed, reviewed
+    pattern; never compile request input as a regex.
+  metadata:
+    cwe:
+    - 'CWE-1333: Inefficient Regular Expression Complexity'
+    owasp:
+    - A06:2017-Security Misconfiguration
+    - A05:2021 - Security Misconfiguration
+    confidence: LOW
+    category: security
+    subcategory:
+    - denial-of-service
+    technology:
+    - java
+    - jax-rs
+    - jersey
+    - resteasy
+    references:
+    - https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS
+    - https://cwe.mitre.org/data/definitions/1333.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: (@javax.ws.rs.QueryParam String $P)
+      - pattern: (@javax.ws.rs.PathParam String $P)
+      - pattern: (@javax.ws.rs.FormParam String $P)
+      - pattern: (@javax.ws.rs.HeaderParam String $P)
+      - pattern: (@jakarta.ws.rs.QueryParam String $P)
+      - pattern: (@jakarta.ws.rs.PathParam String $P)
+      - pattern: (@jakarta.ws.rs.FormParam String $P)
+      - pattern: (@jakarta.ws.rs.HeaderParam String $P)
+    - focus-metavariable: $P
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: java.util.regex.Pattern.compile($RE, ...)
+      - pattern: java.util.regex.Pattern.compile($RE)
+      - pattern: Pattern.compile($RE, ...)
+      - pattern: Pattern.compile($RE)
+      - pattern: Pattern.matches($RE, ...)
+      - pattern: $S.matches($RE)
+    - focus-metavariable: $RE
+    - pattern-not: Pattern.compile("...")
+    - pattern-not: Pattern.compile("...", ...)
+    - pattern-not: $S.matches("...")
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

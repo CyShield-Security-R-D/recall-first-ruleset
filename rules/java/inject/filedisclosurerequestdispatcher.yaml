@@ -1,0 +1,117 @@
+rules:
+- id: vygl.java.inject.filedisclosurerequestdispatcher
+  languages:
+  - java
+  mode: taint
+  pattern-sources:
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getParameterNames();
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getParameterValues(...);
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getParameterMap();
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getHeader(...);
+  - pattern: (javax.servlet.http.HttpServletRequest $VAR).getPathInfo();
+  pattern-sinks:
+  - patterns:
+    - pattern-not-inside: '$VAL = $MAP.getOrDefault(..., "...");
+
+        ...
+
+        '
+    - pattern-inside: '$REQ = $HTTP.getRequestDispatcher(...);
+
+        ...
+
+        '
+    - pattern-either:
+      - pattern: $REQ.include($FST, $SND)
+      - pattern: $REQ.forward($FST, $SND)
+  message: 'The `HttpRequest.getRequestDispatcher()`''s `include` and `forward` methods will return
+
+    any file that is resolvable within the web application context. This includes the `web.xml`
+
+    file, any compiled classes, `jsp` files, and additional JAR or WAR libraries that are
+
+    accessible.
+
+
+    Never pass user-supplied input directly to any of these methods. Use a lookup table or
+
+    hardcode
+
+    which views or paths the user should be directed to. Another option is to use a simple HTTP
+
+    redirect by returning an empty response body with a 301 status code and a `Location` redirect
+
+    header. In Java servlets, this can be done by using the `response.sendRedirect(...)` method.
+
+
+    Example using a redirect instead of a `RequestDispatcher`:
+
+    ```
+
+    // Create a look up table or pull from a data source
+
+    HashMap<String, String> lookupTable = new HashMap<>();
+
+    lookupTable.put("key1", "/Resource1");
+
+    lookupTable.put("key2", "/Resource2");
+
+    // Get user input
+
+    String userInput = request.getParameter("key");
+
+    // Look up resource to redirect to from the user input
+
+    String redirectValue = lookupTable.getOrDefault(userInput, "/Resource1");
+
+    // Redirect the user
+
+    response.sendRedirect(redirectValue);
+
+    ```
+
+    '
+  metadata:
+    shortDescription: Files or directories accessible to external parties
+    category: security
+    security-severity: HIGH
+    cwe:
+    - CWE-552
+    owasp:
+    - A5:2017-Broken Access Control
+    - A01:2021-Broken Access Control
+    confidence: HIGH
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: java_inject_rule-FileDisclosureRequestDispatcher
+    vygl_license: MIT
+  severity: ERROR
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

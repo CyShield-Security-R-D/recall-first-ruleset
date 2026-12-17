@@ -1,0 +1,74 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-set
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: An untrusted request value is used as the path argument to lodash _.set / _.setWith / _.update
+    / _.updateWith. These helpers create intermediate objects along a deep path, so an attacker-controlled
+    path like "__proto__.polluted" or "constructor.prototype.polluted" writes onto Object.prototype (prototype
+    pollution). Never pass user input as the path; use a fixed path and reject path segments equal to
+    __proto__, constructor, or prototype.
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    - https://learn.snyk.io/lesson/prototype-pollution/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $L.set($OBJ, $PATH, ...)
+      - pattern: $L.setWith($OBJ, $PATH, ...)
+      - pattern: $L.update($OBJ, $PATH, ...)
+      - pattern: $L.updateWith($OBJ, $PATH, ...)
+      - pattern: set($OBJ, $PATH, ...)
+      - pattern: setWith($OBJ, $PATH, ...)
+      - pattern: update($OBJ, $PATH, ...)
+    - focus-metavariable: $PATH
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

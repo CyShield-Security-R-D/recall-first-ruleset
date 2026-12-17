@@ -1,0 +1,50 @@
+rules:
+- id: vygl.javascript.express.jwt-missing-revocation-check
+  languages:
+  - javascript
+  severity: WARNING
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ''express-jwt''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''express-jwt'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''express-jwt''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: 'expressJwt({..., secret: $S, ...})'
+    - pattern: 'expressjwt({..., secret: $S, ...})'
+    - pattern: 'expressJwt.expressjwt({..., secret: $S, ...})'
+    - pattern: 'jwt({..., secret: $S, ...})'
+  - pattern-not: 'expressJwt({..., isRevoked: $R, ...})'
+  - pattern-not: 'expressjwt({..., isRevoked: $R, ...})'
+  - pattern-not: 'expressJwt.expressjwt({..., isRevoked: $R, ...})'
+  - pattern-not: 'jwt({..., isRevoked: $R, ...})'
+  message: 'express-jwt middleware is configured without an isRevoked callback, so the service cannot reject tokens that have been logged out, rotated, or otherwise blacklisted before their natural expiry. A stolen or deliberately-revoked JWT stays valid until it expires (CWE-613: Insufficient Session Expiration). Provide an isRevoked function (e.g. backed by express-jwt-blacklist or a token denylist) so revoked tokens are rejected immediately.'
+  metadata:
+    cwe:
+    - 'CWE-613: Insufficient Session Expiration'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - jwt
+    - session
+    technology:
+    - javascript
+    - express
+    references:
+    - https://cwe.mitre.org/data/definitions/613.html
+    - https://github.com/auth0/express-jwt
+    - https://www.npmjs.com/package/express-jwt-blacklist
+    vygl_provenance: net-new

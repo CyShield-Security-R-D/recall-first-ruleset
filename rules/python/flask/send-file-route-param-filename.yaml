@@ -1,0 +1,79 @@
+rules:
+- id: vygl.python.flask.send-file-route-param-filename
+  languages:
+  - python
+  severity: ERROR
+  mode: taint
+  message: A filename/path captured directly from the URL route (a parameter of an @app.route / @blueprint.route
+    handler, e.g. "/<path:filename>") flows into flask.send_file() without sanitization. Because the value
+    is externally controlled, an attacker can request traversal sequences (../../etc/passwd) or absolute
+    paths to read arbitrary files outside the intended directory. Serve files with flask.send_from_directory(base,
+    name) (which calls werkzeug safe_join), or validate the name with werkzeug.utils.secure_filename()
+    and resolve the final path inside a fixed base directory before serving it.
+  metadata:
+    cwe:
+    - 'CWE-73: External Control of File Name or Path'
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - python
+    - flask
+    references:
+    - https://cwe.mitre.org/data/definitions/73.html
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://flask.palletsprojects.com/en/latest/api/#flask.send_file
+    vygl_provenance: net-new
+    vygl_spec: knowledge/specs/python/flask/send-file-route-param-filename.yaml
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import flask
+
+          ...
+
+          '
+      - pattern-inside: 'from flask import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern: $NAME
+        - pattern-inside: "@$APP.route(...)\ndef $VIEW(..., $NAME, ...):\n    ...\n"
+  pattern-sinks:
+  - pattern-either:
+    - pattern: flask.send_file(...)
+    - pattern: send_file(...)
+    - pattern: flask.helpers.send_file(...)
+  pattern-sanitizers:
+  - pattern: werkzeug.utils.secure_filename(...)
+  - pattern: secure_filename(...)
+  - pattern: werkzeug.utils.safe_join(...)
+  - pattern: safe_join(...)
+  - pattern: send_from_directory(...)
+  - pattern: flask.send_from_directory(...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

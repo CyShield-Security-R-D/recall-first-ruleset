@@ -1,0 +1,41 @@
+rules:
+- id: vygl.python.stdlib.ssl-disabled-verification
+  languages:
+  - python
+  severity: ERROR
+  message: TLS certificate verification is disabled, either via ssl._create_unverified_context(), the ssl._create_default_https_context override, by setting check_hostname=False / verify_mode=ssl.CERT_NONE on a context, by passing an unverified context inline into http.client.HTTPSConnection / urllib.request.urlopen, or via the deprecated socket.ssl(). This permits machine-in-the-middle attackers to impersonate the server and intercept or modify traffic. Use ssl.create_default_context() and leave check_hostname=True with verify_mode=ssl.CERT_REQUIRED; supply a proper CA bundle with load_verify_locations() if needed.
+  metadata:
+    cwe:
+    - 'CWE-295: Improper Certificate Validation'
+    owasp:
+    - A07:2021 - Identification and Authentication Failures
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - python
+    references:
+    - https://docs.python.org/3/library/ssl.html#ssl.SSLContext.verify_mode
+    - https://cwe.mitre.org/data/definitions/295.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'import ssl
+
+        ...
+
+        '
+    - pattern-inside: 'from ssl import $ANY
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: ssl._create_unverified_context(...)
+    - pattern: ssl._create_default_https_context = ssl._create_unverified_context
+    - pattern: $CTX.check_hostname = False
+    - pattern: $CTX.verify_mode = ssl.CERT_NONE
+    - pattern: http.client.HTTPSConnection(..., context=ssl._create_unverified_context(...), ...)
+    - pattern: urllib.request.urlopen(..., context=ssl._create_unverified_context(...), ...)
+    - pattern: socket.ssl(...)

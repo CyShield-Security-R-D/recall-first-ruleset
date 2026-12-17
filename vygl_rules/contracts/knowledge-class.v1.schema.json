@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/knowledge-class.v1.schema.json",
+  "title": "Vulnerability-class knowledge record (v1)",
+  "description": "Static security knowledge that holds for a vulnerability class regardless of framework: the conditions that must all hold for a vulnerability, which mitigations are valid or not and their limits, and repair strategies. Referenced by rule specifications as '<class>#<id>'. One authoritative record per class.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "cwe",
+    "summary",
+    "conditions",
+    "mitigations",
+    "repairs",
+    "references",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.knowledge.class/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "cwe": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer"
+      }
+    },
+    "related_cwe": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 20
+    },
+    "conditions": {
+      "description": "Conditions that must ALL hold for an observation of this class to be a vulnerability. Each is independently established, contradicted, or unresolved in a finding.",
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "statement",
+          "why"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 10
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          },
+          "contradicted_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Kinds of evidence that can contradict this condition."
+          },
+          "applicability": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when contradicting this condition makes the finding non-applicable rather than safe."
+          },
+          "contradiction_requires_mitigation": {
+            "type": "boolean",
+            "default": false,
+            "description": "True for neutralisation conditions: a contradiction is accepted only when backed by a credited (valid or conditional) mitigation that addresses this condition, so an insufficient or invalid mitigation cannot be smuggled in as a bare contradiction."
+          }
+        }
+      }
+    },
+    "mitigations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "statement",
+          "limitations",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "kind": {
+            "enum": [
+              "valid",
+              "conditional",
+              "insufficient",
+              "invalid"
+            ],
+            "description": "valid: neutralises the condition it addresses when correctly applied; conditional: valid only under stated preconditions; insufficient: reduces but does not remove the risk; invalid: provides no protection."
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Condition ids this mitigation contradicts when effective."
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 10
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 10,
+            "description": "What code must be observed to credit this mitigation."
+          }
+        }
+      }
+    },
+    "repairs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "strategy",
+          "applies_when",
+          "preserve",
+          "verify"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "applies_when": {
+            "type": "string"
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preserve": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Behaviour a repair must keep."
+          },
+          "verify": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Checks that establish the security property (not alert disappearance)."
+          },
+          "pitfalls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    }
+  },
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "title"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "title": {
+          "type": "string"
+        },
+        "supports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of conditions/mitigations/repairs this reference supports."
+        },
+        "checked": {
+          "type": "string",
+          "description": "Date the reference was consulted (YYYY-MM-DD)."
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authored_by",
+        "license"
+      ],
+      "properties": {
+        "authored_by": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "derived_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

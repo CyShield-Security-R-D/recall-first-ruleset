@@ -1,0 +1,34 @@
+rules:
+  - id: vygl.go.gorilla.session-cookie-samesite-none
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A gorilla/sessions session is configured via `sessions.Options` with
+      `SameSite: http.SameSiteNoneMode`. `SameSiteNoneMode` disables the
+      browser's SameSite protection entirely, so the session cookie is attached
+      to cross-site requests. This re-exposes the session to CSRF and cross-site
+      leakage that the SameSite attribute is meant to prevent (CWE-1275). Unless
+      this cookie genuinely needs to be sent in a third-party / cross-site
+      context (and is paired with `Secure: true` plus anti-CSRF tokens), use
+      `http.SameSiteLaxMode` or `http.SameSiteStrictMode` instead.
+    metadata:
+      cwe:
+        - "CWE-1275: Sensitive Cookie with Improper SameSite Attribute"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [misconfiguration]
+      technology: [go, gorilla-sessions]
+      references:
+        - "https://cwe.mitre.org/data/definitions/1275.html"
+        - "https://pkg.go.dev/github.com/gorilla/sessions#Options"
+        - "https://pkg.go.dev/net/http#SameSite"
+        - "https://owasp.org/Top10/A05_2021-Security_Misconfiguration/"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: 'sessions.Options{..., SameSite: $S, ...}'
+      - metavariable-pattern:
+          metavariable: $S
+          patterns:
+            - pattern: http.SameSiteNoneMode

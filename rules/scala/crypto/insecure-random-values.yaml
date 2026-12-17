@@ -1,0 +1,44 @@
+rules:
+  - id: vygl.scala.crypto.insecure-random-values
+    languages: [scala]
+    severity: WARNING
+    message: >-
+      A security-sensitive value is being generated from the non-cryptographic
+      scala.util.Random (or java.util.Random) PRNG. Its output is deterministic
+      and predictable from a small amount of observed output, so it must not be
+      used to produce tokens, session identifiers, salts, nonces, keys, or other
+      values that need to be unguessable. Use java.security.SecureRandom (e.g.
+      SecureRandom().nextBytes(...)) for any random value with a security
+      requirement.
+    metadata:
+      cwe:
+        - "CWE-330: Use of Insufficiently Random Values"
+        - "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [scala, jvm]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/330.html"
+        - "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+      vygl_provenance: net-new
+    pattern-either:
+      # Fully-qualified access of the scala.util.Random companion object
+      - pattern: scala.util.Random.nextInt
+      - pattern: scala.util.Random.nextInt(...)
+      - pattern: scala.util.Random.nextLong
+      - pattern: scala.util.Random.nextLong(...)
+      - pattern: scala.util.Random.nextBytes(...)
+      - pattern: scala.util.Random.nextString(...)
+      - pattern: scala.util.Random.alphanumeric
+      # Bare companion access (Random imported via `import scala.util.Random`)
+      - pattern: Random.nextInt
+      - pattern: Random.nextInt(...)
+      - pattern: Random.nextLong
+      - pattern: Random.nextLong(...)
+      - pattern: Random.nextBytes(...)
+      - pattern: Random.nextString(...)
+      - pattern: Random.alphanumeric

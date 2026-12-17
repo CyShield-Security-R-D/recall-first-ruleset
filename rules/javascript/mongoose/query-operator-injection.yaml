@@ -1,0 +1,107 @@
+rules:
+- id: vygl.javascript.mongoose.query-operator-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data (req.body / req.query / req.params) flows directly into a Mongoose
+    query method such as find(), findOne(), updateOne(), or deleteMany(). Because the query filter is
+    interpreted as a BSON object, an attacker can submit a JSON value like {"$ne": null} or {"$gt": ""}
+    to turn an equality check into an operator query and bypass authentication or dump records (NoSQL
+    operator injection). Cast each field to its expected scalar type (String(...), Number(...)), reject
+    values that are objects, or validate the input against a schema before passing it to the query.'
+  metadata:
+    cwe:
+    - 'CWE-943: Improper Neutralization of Special Elements in Data Query Logic'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05.6-Testing_for_NoSQL_Injection
+    - https://cwe.mitre.org/data/definitions/943.html
+    - https://mongoosejs.com/docs/queries.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'require(''mongoose'')
+
+          ...
+
+          '
+      - pattern-inside: 'import $X from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import { $X } from ''mongoose''
+
+          ...
+
+          '
+      - pattern-inside: 'import * as $X from ''mongoose''
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.body.$F
+          - pattern: $REQ.query
+          - pattern: $REQ.query.$F
+          - pattern: $REQ.params
+          - pattern: $REQ.params.$F
+        - pattern-either:
+          - pattern-inside: function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: function $H($REQ, $RES) { ... }
+          - pattern-inside: ($REQ, $RES, ...) => { ... }
+          - pattern-inside: ($REQ, $RES) => { ... }
+          - pattern-inside: async ($REQ, $RES, ...) => { ... }
+          - pattern-inside: async ($REQ, $RES) => { ... }
+          - pattern-inside: async function $H($REQ, $RES, ...) { ... }
+          - pattern-inside: async function $H($REQ, $RES) { ... }
+  pattern-sanitizers:
+  - pattern: String(...)
+  - pattern: Number(...)
+  - pattern: Boolean(...)
+  - pattern: mongoose.Types.ObjectId(...)
+  - pattern: new mongoose.Types.ObjectId(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: $M.find(...)
+    - pattern: $M.findOne(...)
+    - pattern: $M.findOneAndUpdate(...)
+    - pattern: $M.findOneAndDelete(...)
+    - pattern: $M.findOneAndReplace(...)
+    - pattern: $M.updateOne(...)
+    - pattern: $M.updateMany(...)
+    - pattern: $M.replaceOne(...)
+    - pattern: $M.deleteOne(...)
+    - pattern: $M.deleteMany(...)
+    - pattern: $M.countDocuments(...)
+    - pattern: $M.exists(...)
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,63 @@
+rules:
+- id: vygl.go.text-template.text-template-html-response
+  languages:
+  - go
+  severity: ERROR
+  message: A text/template template is executed directly onto an http.ResponseWriter. Unlike html/template, text/template performs NO contextual output escaping, so any user-controlled value rendered into the page is reflected verbatim and an attacker can inject script (stored or reflected XSS). When generating HTML, always use html/template, which auto-escapes per context. Reserve text/template for non-HTML output (config files, emails, code generation).
+  metadata:
+    cwe:
+    - 'CWE-79: Improper Neutralization of Input During Web Page Generation (''Cross-site Scripting'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - xss
+    technology:
+    - go
+    - text-template
+    - net-http
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/79.html
+    - https://blogtitle.github.io/robn-go-security-pearls-cross-site-scripting-xss/
+    - https://pkg.go.dev/text/template
+    vygl_provenance: net-new
+  patterns:
+  - pattern-inside: 'import "text/template"
+
+      ...
+
+      '
+  - pattern-either:
+    - pattern: $T.Execute($W, ...)
+    - pattern: $T.ExecuteTemplate($W, ...)
+  - metavariable-pattern:
+      metavariable: $W
+      patterns:
+      - pattern-either:
+        - pattern: $RW
+  - pattern-either:
+    - pattern-inside: "func $F(..., $W http.ResponseWriter, ...) {\n  ...\n}\n"
+    - pattern-inside: "func(..., $W http.ResponseWriter, ...) {\n  ...\n}\n"
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: $T.Execute($W, ...)
+        - pattern: $T.ExecuteTemplate($W, ...)
+      - pattern-inside: 'import $HT "html/template"
+
+          ...
+
+          '
+      - pattern-either:
+        - pattern-inside: 'var $T = $HT.$C(...)
+
+            ...
+
+            '
+        - pattern-inside: '$T := $HT.$C(...)
+
+            ...
+
+            '

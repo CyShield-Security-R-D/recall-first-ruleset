@@ -1,0 +1,50 @@
+rules:
+- id: vygl.php.php-stdlib.mail-additional-params-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into the fifth argument ($additional_params) of mail(). This argument
+    is passed directly to sendmail as command-line flags, enabling OS command injection (e.g. -X /tmp/x.log
+    writes arbitrary files, -C /etc/passwd reads files). An attacker controlling this argument can achieve
+    remote code execution. Never pass user input as the additional_params argument; if the argument is
+    needed, construct it from hardcoded values only.
+  metadata:
+    cwe:
+    - 'CWE-78: Improper Neutralization of Special Elements used in an OS Command (''OS Command Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/78.html
+    - https://www.php.net/manual/en/function.mail.php
+    - https://www.cvedetails.com/cve/CVE-2016-10033/
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $_FILES[...]
+  pattern-sanitizers:
+  - pattern: escapeshellarg(...)
+  pattern-sinks:
+  - pattern: mail($TO, $SUBJ, $MSG, $HEADERS, ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

@@ -1,0 +1,131 @@
+rules:
+- id: vygl.java.spring.path-traversal-file
+  languages:
+  - java
+  severity: ERROR
+  mode: taint
+  message: Untrusted request data flows into a filesystem path or Spring resource loader (`new File(...)`,
+    NIO `Paths.get`/`Path.of`/`Files.*`, Commons IO `FileUtils`, Guava `Files`, or `ResourceLoader.getResource`
+    / `FileSystemResource` / `UrlResource` / `ClassPathResource` / `ResourceUtils.getFile`). An attacker
+    can use `../` sequences (or an absolute path / `file:` URL) to read or write files outside the intended
+    directory. Canonicalize the resolved path and verify it stays within the allowed base directory, reject
+    path separators in user input, or map the input to a fixed allow-list of files.
+  pattern-sources:
+  - patterns:
+    - pattern-inside: $RET $METH(..., @$ANNO $TYPE $P, ...) { ... }
+    - metavariable-regex:
+        metavariable: $ANNO
+        regex: (RequestParam|PathVariable|RequestHeader|CookieValue|RequestBody|RequestPart|ModelAttribute|MatrixVariable)
+    - focus-metavariable: $P
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getParameterValues(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getHeaders(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getQueryString(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getPathInfo(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getRequestURI(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getServletPath(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getInputStream(...)
+  - pattern: (javax.servlet.http.HttpServletRequest $REQ).getReader(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getParameter(...)
+  - pattern: (jakarta.servlet.http.HttpServletRequest $REQ).getHeader(...)
+  - pattern: (org.springframework.web.multipart.MultipartFile $MF).getOriginalFilename(...)
+  - pattern: (javax.servlet.http.Part $PART).getSubmittedFileName(...)
+  - pattern: (jakarta.servlet.http.Part $PART).getSubmittedFileName(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: new java.io.File(...)
+      - pattern: new java.io.FileInputStream(...)
+      - pattern: new java.io.FileOutputStream(...)
+      - pattern: new java.io.FileReader(...)
+      - pattern: new java.io.FileWriter(...)
+      - pattern: new java.io.RandomAccessFile(...)
+      - pattern: new java.io.PrintStream(...)
+      - pattern: new java.io.PrintWriter(...)
+      - pattern: java.nio.file.Paths.get(...)
+      - pattern: java.nio.file.Path.of(...)
+      - pattern: (java.nio.file.FileSystem $FS).getPath(...)
+      - pattern: java.nio.file.Files.newInputStream(...)
+      - pattern: java.nio.file.Files.newOutputStream(...)
+      - pattern: java.nio.file.Files.newBufferedReader(...)
+      - pattern: java.nio.file.Files.newBufferedWriter(...)
+      - pattern: java.nio.file.Files.readAllBytes(...)
+      - pattern: java.nio.file.Files.readAllLines(...)
+      - pattern: java.nio.file.Files.readString(...)
+      - pattern: java.nio.file.Files.lines(...)
+      - pattern: java.nio.file.Files.write(...)
+      - pattern: java.nio.file.Files.writeString(...)
+      - pattern: java.nio.file.Files.copy(...)
+      - pattern: java.nio.file.Files.move(...)
+      - pattern: java.nio.file.Files.delete(...)
+      - pattern: java.nio.file.Files.deleteIfExists(...)
+      - pattern: java.nio.file.Files.createFile(...)
+      - pattern: java.nio.file.Files.createDirectory(...)
+      - pattern: java.nio.file.Files.createDirectories(...)
+      - pattern: java.nio.file.Files.newByteChannel(...)
+      - pattern: java.nio.channels.FileChannel.open(...)
+      - pattern: (org.springframework.core.io.ResourceLoader $RL).getResource(...)
+      - pattern: (org.springframework.context.ApplicationContext $AC).getResource(...)
+      - pattern: new org.springframework.core.io.FileSystemResource(...)
+      - pattern: new org.springframework.core.io.UrlResource(...)
+      - pattern: new org.springframework.core.io.ClassPathResource(...)
+      - pattern: org.springframework.util.ResourceUtils.getFile(...)
+      - pattern: org.apache.commons.io.FileUtils.readFileToString(...)
+      - pattern: org.apache.commons.io.FileUtils.readLines(...)
+      - pattern: org.apache.commons.io.FileUtils.copyFile(...)
+      - pattern: org.apache.commons.io.FileUtils.openInputStream(...)
+      - pattern: com.google.common.io.Files.asCharSource(...)
+      - pattern: com.google.common.io.Files.toByteArray(...)
+    - pattern-not: new $T("...")
+    - pattern-not: new java.io.File("...", "...")
+    - pattern-not: $C.$M("...")
+    - pattern-not: $C.$M("...", "...")
+  pattern-sanitizers:
+  - pattern: org.springframework.util.StringUtils.cleanPath(...)
+  - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+  - pattern: $P.getFileName()
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    confidence: HIGH
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - java
+    - spring
+    references:
+    - https://owasp.org/www-community/attacks/Path_Traversal
+    - https://cwe.mitre.org/data/definitions/22.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: $SB.append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.insert($I, $X)
+    from: $X
+    to: $SB
+  - pattern: $S.concat($X)
+    from: $X
+    to: $S
+  - pattern: $M.put($K, $X)
+    from: $X
+    to: $M
+  - pattern: $M.putAll($X)
+    from: $X
+    to: $M
+  - pattern: $L.add($X)
+    from: $X
+    to: $L
+  - pattern: $L.add($I, $X)
+    from: $X
+    to: $L
+  - pattern: $L.addAll($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

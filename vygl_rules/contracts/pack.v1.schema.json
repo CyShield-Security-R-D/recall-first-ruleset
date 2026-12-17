@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vygl.dev/contracts/pack.v1.schema.json",
+  "title": "Rule pack manifest (v1)",
+  "description": "An explicit, reviewable selection of catalog rules with the disposition of every candidate considered. The pack's identity is a content digest over the manifest, the selected rules, their specs, the class knowledge, repair examples and the contract schemas (see pack.lock.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "version",
+    "description",
+    "scope",
+    "rules",
+    "candidates"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vygl.pack/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cells"
+      ],
+      "properties": {
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "languages",
+              "class",
+              "target"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "class": {
+                "type": "string"
+              },
+              "target": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cell",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cell": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "reviewed",
+              "experimental"
+            ],
+            "description": "reviewed only with a spec whose review record and semantic tests support it; enforced by `vygl-rules pack check`."
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cell",
+          "disposition",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cell": {
+            "type": "string"
+          },
+          "disposition": {
+            "enum": [
+              "included",
+              "excluded",
+              "deferred"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "development_evidence": {
+      "type": "string",
+      "description": "Run directory (benchmark/runs/...) whose recorded per-case evidence the generated documentation summarises per rule and per cell. Development evidence only."
+    }
+  }
+}

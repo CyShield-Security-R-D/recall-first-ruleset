@@ -1,0 +1,73 @@
+rules:
+- id: vygl.csharp.injection.petapoco-rawquery-taint-audit
+  languages:
+  - csharp
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted HTTP request data flows into a PetaPoco or NPoco raw
+    SQL method (db.Query / db.Fetch / db.Execute / db.ExecuteScalar) built by string concatenation or
+    interpolation. PetaPoco/NPoco execute the SQL string verbatim when it is not the Sql.Builder fluent
+    form, so injected values alter the query. Use the Sql.Builder fluent API or pass values via positional
+    @0 placeholders in a constant SQL string, e.g. db.Query<T>("WHERE Name=@0", name).
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - csharp
+    - petapoco
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://github.com/CollaboratingPlatypus/PetaPoco
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.csharp.injection.petapoco-rawquery-taint
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: $RT $FN(..., string $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., String $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., Uri $X, ...) { ... }
+      - pattern-inside: $RT $FN(..., object $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $DB.Query<$T>($Q, ...)
+      - pattern: $DB.Fetch<$T>($Q, ...)
+      - pattern: $DB.Execute($Q, ...)
+      - pattern: $DB.ExecuteScalar<$T>($Q, ...)
+      - pattern: $DB.Single<$T>($Q, ...)
+      - pattern: $DB.SingleOrDefault<$T>($Q, ...)
+      - pattern: $DB.First<$T>($Q, ...)
+      - pattern: $DB.FirstOrDefault<$T>($Q, ...)
+    - pattern-not: $DB.$M<$T>("...", ...)
+    - pattern-not: $DB.$M("...", ...)
+  pattern-propagators:
+  - pattern: $SB.Append($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.AppendFormat($F, $X)
+    from: $X
+    to: $SB
+  - pattern: $M.Add($K, $X)
+    from: $X
+    to: $M
+  - pattern: $L.Add($X)
+    from: $X
+    to: $L
+  - pattern: $L.AddRange($X)
+    from: $X
+    to: $L
+  - pattern: $A[$I] = $X
+    from: $X
+    to: $A

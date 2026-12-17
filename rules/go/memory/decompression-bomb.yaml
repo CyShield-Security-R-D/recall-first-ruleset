@@ -1,0 +1,61 @@
+rules:
+- id: vygl.go.memory.decompression-bomb
+  languages:
+  - go
+  mode: taint
+  severity: ERROR
+  message: "Copying from a decompression stream without a size limit can lead to a\ndecompression bomb:\
+    \ a small compressed input expands into an enormous amount\nof decompressed data, exhausting memory\
+    \ or disk and causing a denial of\nservice (Uncontrolled Resource Consumption).\n\nFunctions such\
+    \ as `gzip.NewReader`, `flate.NewReader`, `zlib.NewReader` and\n`bzip2.NewReader` return a reader\
+    \ whose output size is not bounded by the\ninput size. Passing that reader straight into `io.Copy`\
+    \ or `io.CopyBuffer`\nreads until EOF with no upper limit.\n\nBound the number of bytes read instead.\
+    \ Use `io.CopyN`, or wrap the\ndecompressed reader in `io.LimitReader` with a sane maximum before\
+    \ copying:\n```\nr, _ := gzip.NewReader(src)\nlimited := io.LimitReader(r, 100*1024*1024) // 100 MiB\
+    \ cap\nif _, err := io.Copy(dst, limited); err != nil {\n  log.Fatal(err)\n}\n```\n"
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern: gzip.NewReader(...)
+      - pattern: flate.NewReader(...)
+      - pattern: zlib.NewReader(...)
+      - pattern: bzip2.NewReader(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: io.Copy($DST, $SRC)
+      - pattern: io.CopyBuffer($DST, $SRC, ...)
+    - focus-metavariable: $SRC
+  pattern-sanitizers:
+  - pattern: io.LimitReader(...)
+  metadata:
+    shortDescription: Uncontrolled resource consumption via decompression bomb
+    security-severity: High
+    category: security
+    subcategory:
+    - memory
+    technology:
+    - go
+    cwe:
+    - 'CWE-400: Uncontrolled Resource Consumption'
+    owasp:
+    - A05:2021 - Security Misconfiguration
+    confidence: MEDIUM
+    references:
+    - https://owasp.org/www-community/attacks/Denial_of_Service
+    - https://pkg.go.dev/io#LimitReader
+    - https://cwe.mitre.org/data/definitions/400.html
+    vygl_provenance: net-new
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

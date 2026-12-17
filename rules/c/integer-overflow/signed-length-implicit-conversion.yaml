@@ -1,0 +1,44 @@
+rules:
+  - id: vygl.c.integer-overflow.signed-length-implicit-conversion
+    languages: [c]
+    severity: ERROR
+    mode: taint
+    message: >-
+      A signed integer derived from untrusted input (atoi/strtol/sscanf/recv length)
+      flows into the size_t length parameter of memcpy/memmove/memset/strncpy/strncat/
+      snprintf. When the signed value is negative it is implicitly converted to a huge
+      unsigned size_t (CWE-195 / CWE-191), so a length check like `if (len < cap)` that
+      uses a signed comparison passes while the copy reads/writes gigabytes out of
+      bounds. Use an unsigned size_t length, reject negative values explicitly, and
+      bound the length against the destination capacity before the call.
+    metadata:
+      cwe:
+        - "CWE-195: Signed to Unsigned Conversion Error"
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      category: security
+      subcategory: [vuln]
+      technology: [c]
+      references:
+        - "https://cwe.mitre.org/data/definitions/195.html"
+        - "https://wiki.sei.cmu.edu/confluence/display/c/INT02-C.+Understand+integer+conversion+rules"
+      vygl_provenance: net-new
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: sscanf(...)
+    pattern-sanitizers:
+      - pattern: "$A < $B ? $A : $B"
+      - pattern: "$A > $B ? $B : $A"
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: memcpy($DST, $SRC, $LEN)
+              - pattern: memmove($DST, $SRC, $LEN)
+              - pattern: memset($DST, $C, $LEN)
+              - pattern: strncpy($DST, $SRC, $LEN)
+              - pattern: strncat($DST, $SRC, $LEN)
+          - focus-metavariable: $LEN

@@ -1,0 +1,102 @@
+rules:
+- id: vygl.go.gorm.pluck-tainted-column
+  languages:
+  - go
+  severity: WARNING
+  mode: taint
+  message: 'Heuristic: dynamic SQL column construction. HTTP request data, or a column name built with
+    fmt.Sprintf / string concatenation, flows into the column argument of GORM''s Pluck. Pluck emits that
+    argument as a raw column expression with no placeholder binding, so a non-literal column name can
+    allow SQL injection when any part of it is attacker-influenced. Validate the column against an allow-list
+    of known column names before calling Pluck.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - go
+    - gorm
+    - net-http
+    references:
+    - https://gorm.io/docs/advanced_query.html#Pluck
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://owasp.org/Top10/A03_2021-Injection/
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import "gorm.io/gorm"
+
+          ...
+
+          '
+      - pattern-inside: 'import "github.com/jinzhu/gorm"
+
+          ...
+
+          '
+    - pattern-either:
+      - patterns:
+        - pattern-either:
+          - pattern-inside: 'func $H($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func($W http.ResponseWriter, $R *http.Request, ...) { ... }
+
+              '
+          - pattern-inside: 'func ($RECV $RT) $H($W http.ResponseWriter, $R *http.Request, ...) { ...
+              }
+
+              '
+        - pattern-either:
+          - pattern: $R.URL.Query().Get(...)
+          - pattern: $R.FormValue(...)
+          - pattern: $R.PostFormValue(...)
+          - pattern: $R.Header.Get(...)
+          - pattern: $R.PathValue(...)
+      - patterns:
+        - pattern: fmt.Sprintf($FMT, ...)
+        - pattern-not: fmt.Sprintf($FMT)
+        - pattern-not: fmt.Sprintf($FMT, strconv.Itoa($N))
+        - pattern-not: fmt.Sprintf($FMT, strconv.FormatInt($N, $B))
+      - patterns:
+        - pattern-either:
+          - pattern: '"..." + $X'
+          - pattern: $X + "..."
+        - pattern-not: '"..." + "..."'
+        - metavariable-pattern:
+            metavariable: $X
+            patterns:
+            - pattern-not: strconv.Itoa(...)
+            - pattern-not: strconv.FormatInt(...)
+            - pattern-not: strconv.FormatUint(...)
+  pattern-sanitizers:
+  - patterns:
+    - pattern: $M[$K]
+  - pattern: strconv.Itoa(...)
+  - pattern: strconv.FormatInt(...)
+  - pattern: strconv.Atoi(...)
+  - pattern: strconv.ParseInt(...)
+  - pattern: strconv.ParseUint(...)
+  pattern-sinks:
+  - patterns:
+    - pattern: $DB.Pluck($COL, ...)
+    - focus-metavariable: $COL
+  pattern-propagators:
+  - pattern: append($S, $X)
+    from: $X
+    to: $S
+  - pattern: $M[$K] = $X
+    from: $X
+    to: $M
+  - pattern: $SB.WriteString($X)
+    from: $X
+    to: $SB
+  - pattern: $SB.Write($X)
+    from: $X
+    to: $SB

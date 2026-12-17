@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.kotlin.android.webview-javascript-interface
+    languages: [kotlin]
+    severity: ERROR
+    message: >-
+      A WebView has JavaScript enabled and exposes a native object to page
+      JavaScript via addJavascriptInterface. On Android < 4.2 (and any app
+      annotating methods with @JavascriptInterface that perform sensitive
+      actions) this lets attacker-controlled web content invoke app code and
+      can lead to remote code execution. Only bridge objects when JavaScript is
+      strictly necessary, expose the minimum surface, load only trusted content,
+      and never bridge over http or attacker-influenced URLs.
+    metadata:
+      cwe:
+        - "CWE-749: Exposed Dangerous Method or Function"
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A03:2021 - Injection"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, mobile]
+      technology: [kotlin, android, webview]
+      references:
+        - "https://developer.android.com/reference/android/webkit/WebView#addJavascriptInterface(java.lang.Object,%20java.lang.String)"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/749.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-either:
+          - pattern: $WV.addJavascriptInterface(...)
+          - patterns:
+              - pattern: $WV.getSettings().setJavaScriptEnabled(true)

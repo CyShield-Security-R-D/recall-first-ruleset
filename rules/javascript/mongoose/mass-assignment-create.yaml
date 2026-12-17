@@ -1,0 +1,54 @@
+rules:
+- id: vygl.javascript.mongoose.mass-assignment-create
+  languages:
+  - javascript
+  severity: WARNING
+  message: 'The entire request body is passed to a Mongoose document constructor or Model.create() / insertMany(). Every field the attacker includes is written to the document, so privileged schema fields (role, isAdmin, verified, balance) can be set even though the form never exposed them (mass assignment). Construct the document from an explicit list of permitted fields, e.g. new Model({ name: req.body.name }), or use a DTO / pick() helper that strips unexpected keys before persisting.'
+  metadata:
+    cwe:
+    - 'CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - mass-assignment
+    technology:
+    - javascript
+    - mongoose
+    - mongodb
+    references:
+    - https://cwe.mitre.org/data/definitions/915.html
+    - https://owasp.org/www-community/attacks/Mass_Assignment
+    - https://mongoosejs.com/docs/api/model.html#Model.create()
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''mongoose'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import { $X } from ''mongoose''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''mongoose''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: new $M($REQ.body)
+    - pattern: new $M($REQ.query)
+    - pattern: $M.create($REQ.body)
+    - pattern: $M.create($REQ.query)
+    - pattern: $M.create($REQ.body, ...)
+    - pattern: $M.insertMany($REQ.body)
+    - pattern: $M.insertMany($REQ.query)

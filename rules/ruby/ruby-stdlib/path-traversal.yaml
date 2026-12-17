@@ -1,0 +1,130 @@
+rules:
+- id: vygl.ruby.ruby-stdlib.path-traversal
+  languages:
+  - ruby
+  severity: ERROR
+  mode: taint
+  message: Untrusted input flows into a filesystem path passed to a Ruby stdlib read/write/open/delete
+    sink (File.*, IO.*, Kernel#open, URI.open, FileUtils.*, Dir.*, or Pathname instance methods). Without
+    normalization an attacker can use "../" sequences or absolute paths to read, overwrite, or delete
+    arbitrary files. Note that Kernel#open and IO.* also execute a shell command when the path begins
+    with "|". Resolve the path with File.expand_path against a fixed base directory and verify it stays
+    inside that base (start_with? check), or map the input through an allow-list.
+  metadata:
+    cwe:
+    - 'CWE-22: Improper Limitation of a Pathname to a Restricted Directory (''Path Traversal'')'
+    owasp:
+    - A01:2021 - Broken Access Control
+    - A05:2017 - Broken Access Control
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - path-traversal
+    technology:
+    - ruby
+    references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+    - https://cwe.mitre.org/data/definitions/22.html
+    - https://codeql.github.com/codeql-query-help/ruby/rb-kernel-open/
+    - https://docs.ruby-lang.org/en/master/Pathname.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: params[...]
+    - pattern: params.fetch(...)
+    - pattern: params.dig(...)
+    - pattern: request.params[...]
+    - pattern: request.GET[...]
+    - pattern: request.POST[...]
+    - pattern: request.query_string
+    - pattern: request.path_info
+    - pattern: request.env[...]
+    - pattern: cookies[...]
+    - pattern: ENV[...]
+    - pattern: ENV.fetch(...)
+    - pattern: ARGV[...]
+    - pattern: gets
+    - pattern: STDIN.read(...)
+    - pattern: $stdin.read(...)
+  pattern-sinks:
+  - pattern-either:
+    - pattern: open(...)
+    - pattern: IO.read(...)
+    - pattern: IO.write(...)
+    - pattern: IO.binread(...)
+    - pattern: IO.binwrite(...)
+    - pattern: IO.foreach(...)
+    - pattern: IO.readlines(...)
+    - pattern: IO.sysopen(...)
+    - pattern: URI.open(...)
+    - pattern: File.read(...)
+    - pattern: File.write(...)
+    - pattern: File.open(...)
+    - pattern: File.new(...)
+    - pattern: File.binread(...)
+    - pattern: File.binwrite(...)
+    - pattern: File.readlines(...)
+    - pattern: File.foreach(...)
+    - pattern: File.delete(...)
+    - pattern: File.unlink(...)
+    - pattern: File.rename(...)
+    - pattern: File.truncate(...)
+    - pattern: File.symlink(...)
+    - pattern: File.link(...)
+    - pattern: File.sysopen(...)
+    - pattern: FileUtils.rm(...)
+    - pattern: FileUtils.rm_f(...)
+    - pattern: FileUtils.rm_r(...)
+    - pattern: FileUtils.rm_rf(...)
+    - pattern: FileUtils.cp(...)
+    - pattern: FileUtils.cp_r(...)
+    - pattern: FileUtils.copy(...)
+    - pattern: FileUtils.mv(...)
+    - pattern: FileUtils.move(...)
+    - pattern: FileUtils.install(...)
+    - pattern: FileUtils.touch(...)
+    - pattern: FileUtils.ln(...)
+    - pattern: FileUtils.ln_s(...)
+    - pattern: FileUtils.mkdir(...)
+    - pattern: FileUtils.mkdir_p(...)
+    - pattern: FileUtils.rmdir(...)
+    - pattern: Dir.glob(...)
+    - pattern: Dir[...]
+    - pattern: Dir.entries(...)
+    - pattern: Dir.foreach(...)
+    - pattern: Dir.open(...)
+    - pattern: Dir.children(...)
+    - pattern: Dir.mkdir(...)
+    - pattern: Dir.rmdir(...)
+    - pattern: Dir.delete(...)
+    - pattern: Dir.chdir(...)
+    - pattern: Pathname.new(...)
+    - pattern: Pathname(...)
+    - pattern: $P.read(...)
+    - pattern: $P.read
+    - pattern: $P.binread(...)
+    - pattern: $P.binread
+    - pattern: $P.write(...)
+    - pattern: $P.binwrite(...)
+    - pattern: $P.readlines(...)
+    - pattern: $P.readlines
+    - pattern: $P.each_line(...)
+    - pattern: $P.delete(...)
+    - pattern: $P.delete
+    - pattern: $P.unlink(...)
+    - pattern: $P.unlink
+    - pattern: $P.rmtree(...)
+    - pattern: $P.rmtree
+    - pattern: $P.mkpath(...)
+  pattern-sanitizers:
+  - pattern: File.basename(...)
+  pattern-propagators:
+  - pattern: $A << $X
+    from: $X
+    to: $A
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $H[$K] = $X
+    from: $X
+    to: $H

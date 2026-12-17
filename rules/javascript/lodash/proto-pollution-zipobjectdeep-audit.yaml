@@ -1,0 +1,63 @@
+rules:
+- id: vygl.javascript.lodash.proto-pollution-zipobjectdeep-audit
+  languages:
+  - javascript
+  severity: WARNING
+  mode: taint
+  message: 'AUDIT TIER (low confidence). Untrusted request data flows into lodash _.zipObjectDeep. The
+    first argument is an array of property *paths*; zipObjectDeep builds nested objects from them exactly
+    like _.set, so an attacker-supplied path such as "__proto__.polluted" or "constructor.prototype.polluted"
+    pollutes Object.prototype (prototype pollution). Validate every path segment and reject __proto__,
+    constructor, and prototype, or avoid deriving paths from user input.
+
+    The value reaching this sink arrives as a function parameter and is not validated in this file. Whether
+    it is attacker-controlled depends on the callers, which intrafile analysis cannot see. Confirm the
+    callers before acting on this finding.'
+  metadata:
+    cwe:
+    - 'CWE-1321: Improperly Controlled Modification of Object Prototype Attributes (''Prototype Pollution'')'
+    owasp:
+    - A08:2021 - Software and Data Integrity Failures
+    confidence: LOW
+    category: security
+    subcategory:
+    - audit
+    technology:
+    - javascript
+    - lodash
+    references:
+    - https://cwe.mitre.org/data/definitions/1321.html
+    - https://lodash.com/docs/4.17.15#zipObjectDeep
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+    vygl_provenance: net-new
+    vygl_audit_tier_of: vygl.javascript.lodash.proto-pollution-zipobjectdeep
+  pattern-sources:
+  - patterns:
+    - focus-metavariable: $X
+    - pattern-either:
+      - pattern-inside: function $FN(..., $X, ...) { ... }
+      - pattern-inside: function (..., $X, ...) { ... }
+      - pattern-inside: (..., $X, ...) => { ... }
+      - pattern-inside: $FN(..., $X, ...) { ... }
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $L.zipObjectDeep($PATHS, ...)
+      - pattern: zipObjectDeep($PATHS, ...)
+    - focus-metavariable: $PATHS
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

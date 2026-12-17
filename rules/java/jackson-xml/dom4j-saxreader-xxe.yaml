@@ -1,0 +1,31 @@
+rules:
+  - id: vygl.java.jackson-xml.dom4j-saxreader-xxe
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A dom4j org.dom4j.io.SAXReader reads XML without disabling DOCTYPE declarations or external
+      entities. SAXReader resolves external entities by default, so reading untrusted XML enables
+      XML External Entity (XXE) attacks: local file disclosure, SSRF, and denial of service. Before
+      calling read(), call setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+      and disable external-general-entities / external-parameter-entities.
+    metadata:
+      cwe:
+        - "CWE-611: Improper Restriction of XML External Entity Reference"
+      owasp:
+        - "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      category: security
+      subcategory: [xxe]
+      technology: [java, dom4j, xml]
+      references:
+        - "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#java"
+        - "https://cwe.mitre.org/data/definitions/611.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern-inside: |
+          $READER = new org.dom4j.io.SAXReader();
+          ...
+      - pattern: $READER.read(...)
+      - pattern-not-inside: |
+          $READER.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+          ...

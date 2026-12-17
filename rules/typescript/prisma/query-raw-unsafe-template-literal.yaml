@@ -1,0 +1,72 @@
+rules:
+- id: vygl.typescript.prisma.query-raw-unsafe-template-literal
+  languages:
+  - typescript
+  severity: ERROR
+  message: 'A `$queryRawUnsafe(...)` / `$executeRawUnsafe(...)` call is built from a template literal or string concatenation that embeds a dynamic value. Unlike the tagged-template `$queryRaw`, the `*Unsafe` variants do NOT parameterize interpolations — the resulting string is sent to the database as-is, so any embedded variable is a SQL injection vector. Switch to the tagged-template `$queryRaw\`...\`` form, or pass dynamic values as positional parameters: `$queryRawUnsafe(''... WHERE id = $1'', value)`.'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - typescript
+    - prisma
+    - sql
+    references:
+    - https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries#queryrawunsafe
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  patterns:
+  - pattern-either:
+    - pattern-inside: 'require(''@prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''@prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'require(''.prisma/client'')
+
+        ...
+
+        '
+    - pattern-inside: 'import $X from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import {$X} from ''.prisma/client''
+
+        ...
+
+        '
+    - pattern-inside: 'import * as $X from ''.prisma/client''
+
+        ...
+
+        '
+  - pattern-either:
+    - pattern: $DB.$M(`...${...}...`, ...)
+    - pattern: $DB.$M($A + $B, ...)
+  - metavariable-regex:
+      metavariable: $M
+      regex: ^\$(queryRawUnsafe|executeRawUnsafe)$

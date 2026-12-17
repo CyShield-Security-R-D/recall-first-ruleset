@@ -1,0 +1,94 @@
+rules:
+- id: vygl.python.jinja2.environment-from-string-untrusted
+  languages:
+  - python
+  severity: WARNING
+  mode: taint
+  message: 'Untrusted input flows into a non-sandboxed jinja2.Environment().from_string(), which compiles
+    the argument as template SOURCE. A regular Environment exposes Python internals to template expressions,
+    so attacker-controlled template syntax leads to Server-Side Template Injection (secret disclosure
+    / RCE). Do not compile templates from user input; if dynamic template text is truly required, render
+    it inside a SandboxedEnvironment or ImmutableSandboxedEnvironment (note: sandboxing mitigates but
+    does not fully eliminate the risk), and prefer fixed template files with render() context.'
+  metadata:
+    cwe:
+    - 'CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine'
+    owasp:
+    - A03:2021 - Injection
+    confidence: MEDIUM
+    category: security
+    subcategory:
+    - injection
+    - ssti
+    technology:
+    - python
+    - jinja2
+    references:
+    - https://jinja.palletsprojects.com/en/stable/sandbox/
+    - https://cwe.mitre.org/data/definitions/1336.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: 'import jinja2
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2 import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.sandbox import $ANY
+
+          ...
+
+          '
+      - pattern-inside: 'from jinja2.nativetypes import $ANY
+
+          ...
+
+          '
+    - pattern-either:
+      - pattern-either:
+        - pattern: request.args.get(...)
+        - pattern: request.form.get(...)
+        - pattern: request.values.get(...)
+        - pattern: request.args[...]
+        - pattern: request.form[...]
+        - pattern: request.json[...]
+        - pattern: request.data
+        - pattern: request.cookies.get(...)
+        - pattern: flask.request.args.get(...)
+        - pattern: flask.request.form.get(...)
+        - pattern: input(...)
+        - pattern: os.environ.get(...)
+        - pattern: os.environ[...]
+  pattern-sinks:
+  - patterns:
+    - focus-metavariable: $SRC
+    - pattern-either:
+      - pattern: jinja2.Environment(...).from_string($SRC, ...)
+      - pattern: Environment(...).from_string($SRC, ...)
+    - pattern-not-inside: SandboxedEnvironment(...).from_string($SRC, ...)
+    - pattern-not-inside: ImmutableSandboxedEnvironment(...).from_string($SRC, ...)
+  pattern-propagators:
+  - pattern: $L.append($X)
+    from: $X
+    to: $L
+  - pattern: $L.extend($X)
+    from: $X
+    to: $L
+  - pattern: $L.insert($I, $X)
+    from: $X
+    to: $L
+  - pattern: $D[$K] = $X
+    from: $X
+    to: $D
+  - pattern: $D.update($X)
+    from: $X
+    to: $D
+  - pattern: $D.setdefault($K, $X)
+    from: $X
+    to: $D

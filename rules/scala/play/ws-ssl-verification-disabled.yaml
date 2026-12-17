@@ -1,0 +1,29 @@
+rules:
+  - id: vygl.scala.play.ws-ssl-verification-disabled
+    languages: [scala]
+    severity: ERROR
+    message: >-
+      Play WS / SSLConfig is configured to accept any TLS certificate
+      (loose.acceptAnyCertificate = true or a custom hostname verifier that
+      always returns true). This disables certificate and hostname validation,
+      exposing outbound calls to man-in-the-middle attacks. Trust only valid
+      certificates from a configured trust store.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+      category: security
+      subcategory: [tls]
+      technology: [scala, play, play-ws]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/295.html"
+        - "https://www.playframework.com/documentation/latest/WsSSL"
+      vygl_provenance: net-new
+    pattern-either:
+      - pattern: '$C.copy(loose = $C.loose.copy(acceptAnyCertificate = true))'
+      - pattern: 'SSLLooseConfig(acceptAnyCertificate = true, ...)'
+      - pattern: 'SSLLooseConfig(..., acceptAnyCertificate = true, ...)'
+      - pattern-regex: 'acceptAnyCertificate\s*=\s*true'

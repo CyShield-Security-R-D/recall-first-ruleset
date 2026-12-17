@@ -1,0 +1,39 @@
+# License: Apache 2.0 (c) gosec
+# source (original): https://github.com/securego/gosec/blob/master/rules/rsa.go
+# Modified for vygl-rules: rule id renamed, metadata edited.
+rules:
+- id: vygl.go.crypto.weakkeystrength
+  languages:
+  - go
+  patterns:
+  - pattern-either:
+    - pattern: 'rsa.GenerateKey(..., $ARG)
+
+        '
+  - metavariable-comparison:
+      metavariable: $ARG
+      comparison: $ARG < 2048
+  message: "The application is generating an RSA key that is less than the recommended\
+    \ 2048 bits.\nThe National Institute of Standards and Technology (NIST) deprecated\
+    \ signing Digital\nCertificates that contained RSA Public Keys of 1024 bits in\
+    \ December 2010. While\n1024-bit RSA keys have not been factored yet, advances\
+    \ in compute may make it possible\nin the near future.\n\nTo generate an RSA key\
+    \ of 2048 pass the number of bits as the second parameter to\nthe `rsa.GenerateKey`\
+    \ function:\n```\nimport (\n  \"crypto/rand\"\n  \"crypto/rsa\"\n)\n\nfunc generate()\
+    \ {\n  key, err := rsa.GenerateKey(rand.Reader, 2048)\n  if err != nil {\n   \
+    \ log.Fatal(err)\n  }\n}\n```\n"
+  metadata:
+    shortDescription: Inadequate encryption strength
+    security-severity: Medium
+    category: security
+    cwe:
+    - 'CWE-326: Inadequate Encryption Strength'
+    owasp:
+    - A3:2017-Sensitive Data Exposure
+    - A02:2021-Cryptographic Failures
+    confidence: MEDIUM
+    vygl_provenance: vendored
+    vygl_source: gitlab-sast-rules
+    vygl_source_id: go_crypto_rule-weakkeystrength
+    vygl_license: Apache-2.0
+  severity: WARNING

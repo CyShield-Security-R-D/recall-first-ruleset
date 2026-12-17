@@ -1,0 +1,74 @@
+rules:
+  - id: vygl.kotlin.android.webview-load-untrusted-url
+    languages: [kotlin]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted data (an incoming Intent extra, deep-link URI, or activity
+      argument) flows into WebView.loadUrl / loadData / loadDataWithBaseURL /
+      postUrl. An attacker who can launch the activity controls the page the
+      WebView renders, enabling phishing, javascript: execution against bridged
+      interfaces, or loading file:// content. Validate the URL against an
+      allowlist of trusted https origins before loading it.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+        - "M4: Insufficient Input/Output Validation"
+      confidence: MEDIUM
+      category: security
+      subcategory: [injection, mobile]
+      technology: [kotlin, android, webview]
+      references:
+        - "https://developer.android.com/reference/android/webkit/WebView#loadUrl(java.lang.String)"
+        - "https://owasp.org/www-project-mobile-top-10/"
+        - "https://cwe.mitre.org/data/definitions/601.html"
+      vygl_provenance: net-new
+    pattern-sources:
+      # The whole Intent delivered to an exported component is attacker-controlled
+      - pattern: getIntent()
+      # Intent extras / data, anchored to a receiver named like an Intent
+      - patterns:
+          - metavariable-regex:
+              metavariable: $INTENT
+              regex: ^(intent|.*Intent)$
+          - pattern-either:
+              - pattern: $INTENT.getStringExtra(...)
+              - pattern: $INTENT.getCharSequenceExtra(...)
+              - pattern: $INTENT.getData()
+              - pattern: $INTENT.data
+              - pattern: $INTENT.dataString
+              - pattern: $INTENT.getDataString()
+              - pattern: $INTENT.extras
+              - pattern: $INTENT.getExtras()
+      # Uri (deep links), anchored to a Uri-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $URI
+              regex: ^(uri|.*Uri|data)$
+          - pattern-either:
+              - pattern: $URI.getQueryParameter(...)
+              - pattern: $URI?.getQueryParameter(...)
+      # Bundle / Fragment arguments, anchored to a Bundle-named receiver
+      - patterns:
+          - metavariable-regex:
+              metavariable: $BUNDLE
+              regex: ^(bundle|.*Bundle|extras|args|arguments|savedInstanceState)$
+          - pattern-either:
+              - pattern: $BUNDLE.getString(...)
+              - pattern: $BUNDLE?.getString(...)
+      - patterns:
+          - pattern: $ARGS.getString(...)
+          - metavariable-regex:
+              metavariable: $ARGS
+              regex: ^(args|arguments|bundle|extras)$
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $WV.loadUrl($U)
+          - pattern: $WV.loadUrl($U, ...)
+          - pattern: $WV.postUrl($U, ...)
+          - pattern: $WV.loadData($U, ...)
+          - pattern: $WV.loadDataWithBaseURL($U, ...)
+          - pattern: $WV.loadDataWithBaseURL(..., $U, ...)

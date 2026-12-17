@@ -1,0 +1,95 @@
+rules:
+- id: vygl.typescript.trustbound.jwt-claims-trust-boundary
+  languages:
+  - typescript
+  severity: ERROR
+  mode: taint
+  message: Unvalidated request data flows into JWT payload claims that are later trusted server-side (signed
+    via `jwt.sign(TAINT, ...)` or `jose.SignJWT(...).sign()`). If an attacker can influence the payload
+    (e.g. `role`, `isAdmin`, `sub`, `userId`) before signing, any consumer that decodes the token and
+    trusts those claims is vulnerable to privilege escalation or identity spoofing. Derive sensitive claims
+    exclusively from server-side sources (DB lookups on a verified principal); never copy request fields
+    directly into JWT payloads.
+  metadata:
+    cwe:
+    - 'CWE-501: Trust Boundary Violation'
+    owasp:
+    - A04:2021 - Insecure Design
+    confidence: HIGH
+    category: security
+    subcategory:
+    - trust-boundary
+    technology:
+    - typescript
+    - jsonwebtoken
+    - jose
+    - jwt
+    references:
+    - https://cwe.mitre.org/data/definitions/501.html
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+    - https://github.com/auth0/node-jsonwebtoken
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[...]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+  pattern-sanitizers:
+  - patterns:
+    - pattern-either:
+      - pattern: $SCHEMA.parse(...)
+      - pattern: $SCHEMA.safeParse(...)
+      - pattern: $SCHEMA.validate(...)
+      - pattern: $SCHEMA.validateSync(...)
+    - metavariable-regex:
+        metavariable: $SCHEMA
+        regex: (?i)^\w*schema$
+  pattern-sinks:
+  - patterns:
+    - pattern: $JWT.sign($PAYLOAD, ...)
+    - focus-metavariable: $PAYLOAD
+  - patterns:
+    - pattern: jwt.sign($PAYLOAD, ...)
+    - focus-metavariable: $PAYLOAD
+  - patterns:
+    - pattern: sign($PAYLOAD, ...)
+    - focus-metavariable: $PAYLOAD
+  - patterns:
+    - pattern: new SignJWT($PAYLOAD)
+    - focus-metavariable: $PAYLOAD
+  - patterns:
+    - pattern: new jose.SignJWT($PAYLOAD)
+    - focus-metavariable: $PAYLOAD
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

@@ -1,0 +1,39 @@
+rules:
+  - id: vygl.kotlin.ktor.jwt-verifier-no-audience-issuer
+    languages: [kotlin]
+    severity: WARNING
+    message: >-
+      A JWT verifier is built with JWT.require(...).build() without constraining
+      the audience (withAudience) or issuer (withIssuer). A verifier that checks
+      only the signature will accept any token signed with the same key,
+      including tokens minted for a different service or audience, enabling token
+      reuse and authentication bypass. Pin the expected issuer and audience on
+      the verifier.
+    metadata:
+      cwe:
+        - "CWE-287: Improper Authentication"
+        - "CWE-345: Insufficient Verification of Data Authenticity"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: LOW
+      category: security
+      subcategory: [access-control]
+      technology: [kotlin, ktor, jwt]
+      references:
+        - "https://ktor.io/docs/server-jwt.html"
+        - "https://cwe.mitre.org/data/definitions/287.html"
+      vygl_provenance: net-new
+    patterns:
+      - pattern: JWT.require($ALG).build()
+      - pattern-not-inside: |
+          JWT.require($ALG)
+            ...
+            .withAudience(...)
+            ...
+            .build()
+      - pattern-not-inside: |
+          JWT.require($ALG)
+            ...
+            .withIssuer(...)
+            ...
+            .build()

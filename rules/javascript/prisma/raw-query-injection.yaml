@@ -1,0 +1,103 @@
+rules:
+- id: vygl.javascript.prisma.raw-query-injection
+  languages:
+  - javascript
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted request data flows into a Prisma raw-query escape hatch ($queryRawUnsafe() / $executeRawUnsafe(),
+    or $queryRaw() / $executeRaw() built with Prisma.raw(...) / string concatenation) as a concatenated
+    or template-literal SQL string. The *Unsafe variants and Prisma.raw() emit the string verbatim with
+    no parameterization, so attacker input becomes executable SQL (SQL injection). Use the tagged-template
+    form prisma.$queryRaw`... WHERE id = ${id}` (auto-parameterized) or pass values to $queryRawUnsafe
+    as positional parameters: prisma.$queryRawUnsafe(''... WHERE id = $1'', id).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - javascript
+    - prisma
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://www.prisma.io/docs/orm/prisma-client/queries/raw-database-access/raw-queries
+    - https://cwe.mitre.org/data/definitions/89.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - patterns:
+    - pattern-either:
+      - pattern-inside: function $H($REQ, $RES, ...) { ... }
+      - pattern-inside: function $H($REQ, $RES) { ... }
+      - pattern-inside: ($REQ, $RES, ...) => { ... }
+      - pattern-inside: ($REQ, $RES) => { ... }
+      - pattern-inside: async ($REQ, $RES, ...) => { ... }
+      - pattern-inside: async ($REQ, $RES) => { ... }
+    - pattern-either:
+      - pattern: $REQ.body
+      - pattern: $REQ.body.$F
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.query
+      - pattern: $REQ.query.$F
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params
+      - pattern: $REQ.params.$F
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.headers
+      - pattern: $REQ.headers.$F
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies
+      - pattern: $REQ.cookies.$F
+      - pattern: $REQ.cookies[$K]
+  - patterns:
+    - pattern-either:
+      - pattern-inside: async ($CTX, $NEXT) => { ... }
+      - pattern-inside: ($CTX, $NEXT) => { ... }
+      - pattern-inside: async ($CTX) => { ... }
+      - pattern-inside: ($CTX) => { ... }
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX) => { ... })
+      - pattern-inside: $ROUTER.$M($PATH, async ($CTX, $NEXT) => { ... })
+    - pattern-either:
+      - pattern: $CTX.request.body
+      - pattern: $CTX.request.body.$F
+      - pattern: $CTX.query
+      - pattern: $CTX.query.$F
+      - pattern: $CTX.params
+      - pattern: $CTX.params.$F
+  - pattern: args.$F
+  - pattern: input.$F
+  pattern-sanitizers:
+  - pattern: Number(...)
+  - pattern: parseInt(...)
+  - pattern: parseFloat(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: $P.$queryRawUnsafe($SQL, ...)
+      - pattern: $P.$executeRawUnsafe($SQL, ...)
+      - pattern: $PRISMA.raw($SQL, ...)
+      - pattern: $PRISMA.sql.raw($SQL, ...)
+    - pattern-not: $P.$queryRawUnsafe("...", ...)
+    - pattern-not: $P.$executeRawUnsafe("...", ...)
+    - pattern-not: $PRISMA.raw("...", ...)
+    - pattern-not: $PRISMA.sql.raw("...", ...)
+    - focus-metavariable: $SQL
+  pattern-propagators:
+  - pattern: $A.push($X)
+    from: $X
+    to: $A
+  - pattern: $A.unshift($X)
+    from: $X
+    to: $A
+  - pattern: Object.assign($O, $X)
+    from: $X
+    to: $O
+  - pattern: $A.concat($X)
+    from: $X
+    to: $A
+  - pattern: $S += $X
+    from: $X
+    to: $S

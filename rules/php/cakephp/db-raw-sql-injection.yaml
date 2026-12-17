@@ -1,0 +1,71 @@
+rules:
+- id: vygl.php.cakephp.db-raw-sql-injection
+  languages:
+  - php
+  severity: ERROR
+  mode: taint
+  message: 'Untrusted HTTP request data flows into a CakePHP raw SQL method (Connection::execute / query,
+    or Query::where with a raw string expression). Concatenating user input into the SQL string enables
+    SQL injection. Use parameterized queries: pass the user value in the params array argument of execute/query
+    (e.g. $conn->execute($sql, [$id])), or use the ORM fluent conditions with array form (->where([''column''
+    => $value])).'
+  metadata:
+    cwe:
+    - 'CWE-89: Improper Neutralization of Special Elements used in an SQL Command (''SQL Injection'')'
+    owasp:
+    - A03:2021 - Injection
+    confidence: HIGH
+    category: security
+    subcategory:
+    - injection
+    technology:
+    - php
+    - cakephp
+    references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+    - https://cwe.mitre.org/data/definitions/89.html
+    - https://book.cakephp.org/4/en/orm/query-builder.html
+    - https://book.cakephp.org/4/en/orm/database-basics.html
+    vygl_provenance: net-new
+  pattern-sources:
+  - pattern-either:
+    - pattern: $_GET[...]
+    - pattern: $_POST[...]
+    - pattern: $_REQUEST[...]
+    - pattern: $_COOKIE[...]
+    - pattern: $_SERVER[...]
+    - pattern: $this->request->getQuery(...)
+    - pattern: $this->request->getData(...)
+    - pattern: $this->request->getParam(...)
+    - pattern: $this->request->getCookie(...)
+    - pattern: $REQ->getQuery(...)
+    - pattern: $REQ->getData(...)
+  pattern-sanitizers:
+  - pattern: intval(...)
+  - pattern: (int)$X
+  - pattern: (float)$X
+  pattern-sinks:
+  - patterns:
+    - pattern: $CONN->execute($SQL, ...)
+    - pattern-not: $CONN->execute("...", ...)
+  - patterns:
+    - pattern: $CONN->query($SQL, ...)
+    - pattern-not: $CONN->query("...", ...)
+  - patterns:
+    - pattern: $Q->where($EXPR)
+    - pattern-not: $Q->where([...])
+    - pattern-not: $Q->where("...", ...)
+  - patterns:
+    - pattern: $Q->andWhere($EXPR)
+    - pattern-not: $Q->andWhere([...])
+    - pattern-not: $Q->andWhere("...", ...)
+  pattern-propagators:
+  - pattern: $A[] = $X
+    from: $X
+    to: $A
+  - pattern: $A[$K] = $X
+    from: $X
+    to: $A
+  - pattern: $S .= $X
+    from: $X
+    to: $S

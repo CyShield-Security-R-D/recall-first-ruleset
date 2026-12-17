@@ -1,0 +1,33 @@
+rules:
+  - id: vygl.java.spring.preauthorize-concat
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A Spring Security `@PreAuthorize` / `@PostAuthorize` / `@PreFilter`
+      expression is built with Java string concatenation. The annotation value
+      is a SpEL expression evaluated at runtime; concatenating values (especially
+      anything derived from input) into it allows the authorization expression to
+      be subverted, and even constant concatenation hides the real check from
+      review. Use a single static SpEL string and reference method arguments with
+      `#paramName` instead of concatenating.
+    patterns:
+      - pattern-either:
+          - pattern: '@org.springframework.security.access.prepost.PreAuthorize($X + $Y)'
+          - pattern: '@org.springframework.security.access.prepost.PostAuthorize($X + $Y)'
+          - pattern: '@org.springframework.security.access.prepost.PreFilter($X + $Y)'
+          - pattern: '@PreAuthorize($X + $Y)'
+          - pattern: '@PostAuthorize($X + $Y)'
+          - pattern: '@PreFilter($X + $Y)'
+    metadata:
+      cwe:
+        - "CWE-863: Incorrect Authorization"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+      category: security
+      subcategory: [authorization]
+      technology: [java, spring, spring-security]
+      references:
+        - "https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html"
+        - "https://cwe.mitre.org/data/definitions/863.html"
+      vygl_provenance: net-new

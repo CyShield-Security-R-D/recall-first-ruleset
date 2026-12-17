@@ -1,0 +1,58 @@
+rules:
+  - id: vygl.php.crypto.weak-hash
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Use of a cryptographically weak / broken hashing or obfuscation primitive
+      (md5, md5_file, sha1, sha1_file, the legacy crypt() called without an
+      explicit modern salt, str_rot13, or hash()/hash_file()/hash_hmac() invoked
+      with a weak algorithm such as md5, sha1, crc32, adler32). MD5 and SHA-1 are
+      broken against collision attacks and are far too fast for any security
+      purpose; crypt() with no/weak salt falls back to DES; str_rot13 provides no
+      cryptographic protection whatsoever. For data integrity / general hashing
+      use SHA-256 or better (hash('sha256', ...), or SHA-3 / BLAKE2 via
+      sodium_crypto_generichash). For passwords use password_hash() with
+      PASSWORD_DEFAULT, and for MACs use hash_hmac('sha256', ...).
+    metadata:
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: MEDIUM
+      category: security
+      subcategory: [crypto]
+      technology: [php]
+      references:
+        - "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        - "https://cwe.mitre.org/data/definitions/328.html"
+        - "https://www.php.net/manual/en/function.hash.php"
+        - "https://www.php.net/manual/en/function.sodium-crypto-generichash.php"
+      vygl_provenance: net-new
+    pattern-either:
+      - patterns:
+          - pattern: md5(...)
+          # Hashing a class name (static::class / self::class / __CLASS__) to
+          # derive a deterministic, NON-secret namespace key (e.g. a session
+          # value name or "remember me" cookie name) is not a credential hash.
+          # semgrep-php does not match `static::class` via an AST pattern, so the
+          # class-name operand is excluded with a regex on the matched text.
+          - pattern-not-regex: 'md5\(\s*(static|self|parent)\s*::\s*class\s*\)'
+          - pattern-not-regex: 'md5\(\s*__CLASS__\s*\)'
+      - pattern: md5_file(...)
+      - patterns:
+          - pattern: sha1(...)
+          # Same as above: sha1(static::class) is a non-security namespace key.
+          - pattern-not-regex: 'sha1\(\s*(static|self|parent)\s*::\s*class\s*\)'
+          - pattern-not-regex: 'sha1\(\s*__CLASS__\s*\)'
+      - pattern: sha1_file(...)
+      - pattern: crypt(...)
+      - pattern: str_rot13(...)
+      - patterns:
+          - pattern-either:
+              - pattern: hash("$ALGO", ...)
+              - pattern: hash_file("$ALGO", ...)
+              - pattern: hash_hmac("$ALGO", ...)
+          - metavariable-regex:
+              metavariable: $ALGO
+              regex: (?i)^(md[245]|sha1|crc32b?|adler32|fnv\w*|joaat)$
