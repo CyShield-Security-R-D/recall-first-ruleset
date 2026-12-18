@@ -2,7 +2,7 @@
 
 # Recall-first ruleset
 
-### Replication package for *Separating Recall from Precision in Static Application Security Testing: An Evaluation of Recall-First Rules with Language Model Verification*
+### Replication package for *Separating Recall from Precision in Static Application Security Testing: Recall-First Rules and the Limits of LLM-Based Verification*
 
 Sarah Ali, Jana El Feky, Mohamed Amgad, Ahmed Saafan and Amr Elmougy · preprint, December 2026
 
@@ -21,7 +21,7 @@ Sarah Ali, Jana El Feky, Mohamed Amgad, Ahmed Saafan and Amr Elmougy · preprint
 
 ## ✦ Replication package
 
-This repository accompanies the preprint *Separating Recall from Precision in Static Application Security Testing: An Evaluation of Recall-First Rules with Language Model Verification* (December 2026). It holds the recall-first
+This repository accompanies the preprint *Separating Recall from Precision in Static Application Security Testing: Recall-First Rules and the Limits of LLM-Based Verification* (December 2026). It holds the recall-first
 ruleset in the two editions the preprint evaluates, both scorers, the advisory datasets, the
 pre-registered held-out protocol with its sample and selection record, the run records and the
 verifier reproduction harness. This branch holds the **low-noise edition**; the high-sensitivity edition is on the [`main`](../../tree/main) branch.

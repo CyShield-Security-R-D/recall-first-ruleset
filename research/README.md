@@ -1,6 +1,6 @@
 # Research material
 
-Write-ups and the verifier harness behind the preprint *Separating Recall from Precision in Static Application Security Testing: An Evaluation of Recall-First Rules with Language Model Verification*; the
+Write-ups and the verifier harness behind the preprint *Separating Recall from Precision in Static Application Security Testing: Recall-First Rules and the Limits of LLM-Based Verification*; the
 [replication-package table](../README.md#-replication-package) maps each part of the preprint
 to a path. They were written during the study and use its development names: `vygl-rules` is
 the recall-first ruleset, **Vygl Sense** the high-sensitivity edition (branch `main`) and
